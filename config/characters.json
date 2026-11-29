@@ -3,7 +3,8 @@
   "default": "placeholder",
   "cards": {
     "shark": "cube-camera-demo",
-    "hummingbird": "missing-assets-demo"
+    "hummingbird": "missing-assets-demo",
+	"shieldarmy": "shieldarmy"
   },
   "characters": {
     "placeholder": {
@@ -82,6 +83,13 @@
         "idle": [{ "id": "hb_idle", "file": "assets/models/hummingbird_idle.glb" }],
         "attack": [{ "id": "hb_attack", "file": "assets/models/hummingbird_attack.glb" }]
       }
-    }
+    },
+	"shieldarmy": {
+		"model": { "path": "assets/models/ShieldArmy/ShieldArmy.glb" },
+		"animations": {
+			"idle": [{ "id": "Idle", "file": "assets/models/ShieldArmy/Idle.glb" }],
+			"attack": [{ "id": "Attack", "file": "assets/models/ShieldArmy/Attack.glb" }]
+      }
+	}
   }
 }
