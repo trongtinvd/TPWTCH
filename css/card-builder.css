@@ -1,0 +1,401 @@
+/* card-builder.css - the dev Card Builder panel (js/dev/card-builder.js). Colours: theme.css (--cb-*). */
+/* the game (body) shrinks to the left of the panel: a transform makes body the box of its position: fixed children */
+html.cb-on body {
+  transform: translateZ(0);
+  width: calc(100% - var(--cb-w));
+}
+#cardBuilder {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--cb-w);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  background-color: var(--bg); /* opaque: on a phone the panel covers the game */
+  border-left: 1px solid var(--panel-line);
+  color: var(--fg);
+  font:
+    13px system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  transition: transform 0.2s;
+}
+#cardBuilder[hidden] {
+  display: none;
+}
+.cb-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--panel-line);
+  font-family: var(--title-font);
+}
+.cb-bar b {
+  color: var(--gold);
+  font-size: 16px;
+  flex: 1;
+}
+.cb-dev {
+  font-size: 10px;
+  padding: 1px 5px;
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  color: var(--gold);
+  margin-right: auto;
+}
+.cb-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 10px 40px;
+}
+.cb-tab {
+  display: none;
+}
+/* phone / narrow: the panel slides over the game; the tab on its left edge shows / hides it */
+@media (max-width: 760px) {
+  html.cb-on body {
+    transform: none;
+    width: 100%;
+  }
+  #cardBuilder {
+    width: 100%;
+  }
+  html.cb-away #cardBuilder {
+    transform: translateX(100%);
+  }
+  .cb-tab {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 45%;
+    width: 24px;
+    height: 56px;
+    padding: 0;
+    border-radius: 0 8px 8px 0;
+    opacity: 0.8;
+  }
+  html.cb-away .cb-tab {
+    left: -34px;
+    width: 34px;
+    border-radius: 8px 0 0 8px;
+    opacity: 1;
+  }
+}
+.cb-btn {
+  background: var(--btn);
+  color: #fff;
+  border: 1px solid var(--panel-line);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.cb-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.cb-btn.on {
+  background: var(--gold);
+  color: var(--bg);
+  font-weight: 700;
+}
+.cb-go {
+  background: var(--btn-go);
+}
+.cb-exit {
+  background: var(--btn-exit);
+}
+.cb-sec {
+  border-bottom: 1px solid rgba(201, 165, 74, 0.25);
+  padding: 4px 0 8px;
+}
+.cb-sec-h {
+  margin: 8px 0 6px;
+  font-family: var(--title-font);
+  font-size: 14px;
+  color: var(--gold);
+  cursor: pointer;
+  user-select: none;
+}
+.cb-hint,
+.cb-dim {
+  font-size: 11px;
+  opacity: 0.7;
+  margin: 4px 0;
+}
+.cb-tabs,
+.cb-actions,
+.cb-nums,
+.cb-shead,
+.cb-ntop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.cb-tabs .cb-btn {
+  flex: 1;
+}
+.cb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0;
+  font-size: 11px;
+  opacity: 0.95;
+}
+.cb-nums .cb-field {
+  flex: 1;
+}
+.cb-shead .cb-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.cb-in {
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--fg);
+  border: 1px solid var(--panel-line);
+  border-radius: 5px;
+  padding: 4px 6px;
+  font-size: 12px;
+  min-width: 0;
+}
+.cb-in.bad,
+.cb-lit.bad {
+  border-color: var(--cb-bad);
+}
+.cb-shead input[type='number'],
+.cb-lit[type='number'] {
+  width: 4.5em;
+}
+.cb-lit {
+  width: 8em;
+}
+.cb-sname {
+  flex: 1;
+}
+.cb-art-img {
+  max-width: 100%;
+  max-height: 140px;
+  border: 1px solid var(--panel-line);
+  border-radius: 6px;
+}
+.cb-spells {
+  margin-top: 8px;
+}
+.cb-spells-h {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+  margin-bottom: 3px;
+}
+.cb-spell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  margin-bottom: 3px;
+  border: 1px solid rgba(201, 165, 74, 0.35);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.cb-spell.on {
+  border-color: var(--cb-sel);
+  background: rgba(63, 224, 122, 0.12);
+}
+.cb-spell.bad {
+  border-color: var(--cb-bad);
+}
+.cb-spell-n {
+  font-weight: 600;
+}
+.cb-spell-s {
+  flex: 1;
+  font-size: 11px;
+  opacity: 0.6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cb-x {
+  padding: 2px 7px;
+  background: transparent;
+}
+/* ---- section 3: the spell as code */
+.cb-code {
+  margin-top: 6px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(201, 165, 74, 0.3);
+  border-radius: 6px;
+  padding: 4px 0;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  overflow-x: auto;
+}
+.cb-part {
+  color: var(--gold);
+  padding: 4px 8px 0 34px;
+  font-weight: 700;
+}
+.cb-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding-right: 6px;
+  white-space: nowrap;
+}
+.cb-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.cb-ln {
+  width: 26px;
+  text-align: right;
+  opacity: 0.35;
+  font-size: 10px;
+  flex: none;
+}
+.cb-ind {
+  flex: none;
+  align-self: stretch;
+  border-right: 1px dotted rgba(201, 165, 74, 0.25);
+}
+.cb-arg {
+  opacity: 0.6;
+}
+.cb-node,
+.cb-slot {
+  padding: 2px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cb-node {
+  border-left: 3px solid var(--c, var(--fg));
+  background: rgba(255, 255, 255, 0.07);
+  font-weight: 600;
+}
+.cb-slot {
+  border: 1px dashed rgba(236, 230, 212, 0.4);
+  opacity: 0.75;
+}
+.cb-node.on,
+.cb-slot.on {
+  outline: 2px solid var(--cb-sel);
+  opacity: 1;
+}
+.cb-node.bad,
+.cb-slot.bad {
+  outline: 2px solid var(--cb-bad);
+}
+.cb-row .cb-in {
+  padding: 1px 4px;
+  font-family: inherit;
+}
+.cb-tools {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+  opacity: 0.35;
+}
+.cb-row:hover .cb-tools {
+  opacity: 1;
+}
+.cb-tool {
+  padding: 0 6px;
+  background: transparent;
+  font-size: 11px;
+}
+/* ---- section 4: the nodes */
+.cb-ntop .cb-in {
+  flex: 1;
+}
+.cb-check {
+  font-size: 11px;
+}
+.cb-cat-h {
+  margin: 8px 0 4px;
+  font-weight: 700;
+  color: var(--c);
+  cursor: pointer;
+  user-select: none;
+}
+.cb-cat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cb-nbtn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--c);
+}
+.cb-nbtn:not(:disabled):hover {
+  background: var(--c);
+  color: var(--bg);
+}
+.cat-summon {
+  --c: var(--cb-summon);
+}
+.cat-effect {
+  --c: var(--cb-effect);
+}
+.cat-passive {
+  --c: var(--cb-passive);
+}
+.cat-event {
+  --c: var(--cb-event);
+}
+.cat-function {
+  --c: var(--cb-function);
+}
+.cat-info {
+  --c: var(--cb-info);
+}
+.cat-math {
+  --c: var(--cb-math);
+}
+.cat-meta {
+  --c: var(--cb-meta);
+}
+.cat-bad {
+  --c: var(--cb-bad);
+}
+/* ---- section 5: actions and what is still wrong */
+.cb-valid {
+  margin-top: 8px;
+  font-weight: 700;
+}
+.cb-valid.bad {
+  color: var(--cb-bad);
+}
+.cb-valid.warn {
+  color: var(--gold);
+}
+.cb-valid.ok {
+  color: var(--cb-sel);
+}
+.cb-plist {
+  margin: 4px 0;
+  padding-left: 16px;
+  font-size: 11px;
+}
+.cb-plist .error {
+  color: var(--cb-bad);
+}
+.cb-plist .empty {
+  opacity: 0.7;
+}
+.cb-paste {
+  width: min(70vw, 520px);
+  height: 40vh;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--fg);
+  font-family: ui-monospace, Consolas, monospace;
+}

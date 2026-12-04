@@ -47,6 +47,7 @@ const scripts = [
   'js/game/bot.js',
   'js/game/bot-match.js',
   'js/log/debuglog.js',
+  'js/dev/node-catalog.js', // the dev Card Builder's catalog (pure data)
   ...testFiles,
 ].map(f => (path.isAbsolute(f) ? f : path.join(root, f)));
 for (const f of scripts) vm.runInContext(fs.readFileSync(f, 'utf8'), sandbox, { filename: f });

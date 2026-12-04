@@ -114,4 +114,17 @@
   --hp-low: #e04848 #6e1212;
   --hp-same: #3f7fd8 #143672;
   --hp-high: #3fb26a #12522b;
+
+  /* ---- dev Card Builder (css/card-builder.css): panel width and the node category colours ---- */
+  --cb-w: min(460px, 42vw);
+  --cb-summon: #c9a54a;
+  --cb-effect: #d4524f;
+  --cb-passive: #3fa66a;
+  --cb-event: #d98a2b;
+  --cb-function: #8e5bd0;
+  --cb-info: #3f7fd8;
+  --cb-math: #3aa7b8;
+  --cb-meta: #8f9cc8;
+  --cb-bad: #ff5a4d;
+  --cb-sel: #3fe07a;
 }

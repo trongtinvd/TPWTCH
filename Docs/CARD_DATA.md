@@ -96,3 +96,17 @@ Parser/validator: literals, nesting, type errors, unknown node, undeclared targe
 ## Open
 
 - Q60: when a spell summons, does the card itself become that summon (so it is the card that later goes to GY / hand / deck), and what happens when a spell summons two?
+
+## Card Builder (dev only)
+
+Main menu > **Card Builder** (shown on localhost, a `file:` page, or with `?dev`). A Vs Self game with empty decks on the left, the builder on the right. Code: `js/dev/node-catalog.js` (nodes, types, card shape, validator; tested in `tests/suites/card-builder.js`) and `js/dev/card-builder.js` (DOM only).
+
+Card shape it exports (`*.card.json`), by frame:
+
+- **spell**: `name, art {type: none|model|png, path}, types [..], hp` (spell HP), `spell`.
+- **unit / enchantment**: the same plus `power, unitHp, summon` (the summon spell, top level = Summon nodes), `activated [..], trigger [..], passive [..]`.
+- A spell: `{name, kind, speed, hp, when, cond, cost: [statements], effect: [statements]}`; statements run top to bottom. Passive spells hold only Passive nodes and have no stack parts; trigger spells have `when` (an event node).
+
+Node categories: Summon, Pure effect, Passive, Trigger event, Function (then, and, if, any, all, repeat), Target & info, Math, Meta (capsule, force execute, read early, note). The list is data in `node-catalog.js`; nothing runs yet, so "Add constructed spell to hand" is disabled until the node engine exists.
+
+The Summon nodes say "summon **this card**": the builder assumes Q60's first half (the card becomes the summon). Not decided yet.

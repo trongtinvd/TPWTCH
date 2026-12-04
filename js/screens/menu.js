@@ -416,6 +416,10 @@ const MenuUI = {
       ],
       ['Replays', () => Replays.open()],
       ['Settings', () => settingsDialog()],
+      // dev only (localhost, a file: page or ?dev): the Card Builder
+      ...(typeof CardBuilder !== 'undefined' && CardBuilder.enabled()
+        ? [['Card Builder', () => CardBuilder.open()]]
+        : []),
     ].forEach(([t, f]) => {
       const b = mkBtn(t, f, 'mbtn');
       bs.appendChild(b);
@@ -425,6 +429,7 @@ const MenuUI = {
     document.body.appendChild(r);
   },
   show() {
+    if (typeof CardBuilder !== 'undefined') CardBuilder.detach(); // the game left the Card Builder (Exit, Leave, a result dialog)
     if (!this.root) this.build();
     this.away = true;
     rp.playing = false;

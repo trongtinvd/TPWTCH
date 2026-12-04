@@ -1,0 +1,854 @@
+// card-builder.js - DEV ONLY: the Card Builder. A Vs Self game with empty decks runs on the left; the builder panel sits on the right
+// (phone: it slides over the game, the tab on its edge shows / hides it). Shown in the main menu only on a dev host (localhost,
+// 127.0.0.1, a file: page) or with ?dev in the address. Sections, top to bottom: 1 frame, 2 frame panel, 3 spell builder (opens when a
+// spell is selected), 4 nodes (by category), 5 actions. The card data and the node catalog are js/dev/node-catalog.js (pure, tested);
+// this file is only the DOM. Nothing here runs a card: "Add to hand" waits for the node engine (Docs/CARD_DATA.md).
+const CardBuilder = (function () {
+  const C = NodeCatalog,
+    DRAFT = 'tpw_cardBuilderDraft', // the card being edited survives a reload (Store = localStorage)
+    UNDO_MAX = 60;
+  let root = null,
+    body = null,
+    card = null,
+    sel = null, // the selected spell: its path in the card, ['spell'] | ['summon'] | ['activated', 0] | ...
+    slot = null, // the selected slot of that spell: {path (inside the spell), type, append (a list's "+" row)}
+    shown = false,
+    fitOnly = true, // the node list shows only the nodes that fit the selected slot
+    search = '',
+    previewUrl = null, // a picked PNG, shown before it is copied to its path
+    models = []; // the card model paths (assets/3dModels/cards/index.json), offered for the 3D art
+  const undo = [],
+    folded = new Set(), // folded capsules and closed sections / categories (keys)
+    enabled = () =>
+      /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ||
+      location.protocol === 'file:' ||
+      /[?&]dev\b/.test(location.search);
+  // ---- data helpers
+  const getAt = (o, path) => path.reduce((x, k) => (x == null ? x : x[k]), o);
+  const spell = () => (sel ? getAt(card, sel) : null);
+  const kindOf = s => C.SPELL_KINDS[s.kind];
+  const key = p => p.join('.');
+  const samePath = (a, b) => !!a && !!b && key(a) === key(b);
+  function save() {
+    try {
+      Store.set(DRAFT, JSON.stringify(card));
+    } catch (e) {}
+  }
+  function snapshot() {
+    undo.push(JSON.stringify({ card, sel }));
+    if (undo.length > UNDO_MAX) undo.shift();
+  }
+  function change(fn) {
+    // every edit: undo point, the edit, save, redraw
+    snapshot();
+    fn();
+    save();
+    render();
+  }
+  function load() {
+    try {
+      const raw = Store.get(DRAFT);
+      if (raw) {
+        card = C.importCard(raw);
+        return;
+      }
+    } catch (e) {
+      console.warn('[builder] the saved draft could not be read: ' + e.message);
+    }
+    card = C.emptyCard();
+  }
+  // the spells a frame shows, with their labels
+  function spellItems() {
+    if (card.frame === 'spell') return [{ path: ['spell'], label: 'Spell' }];
+    const out = [{ path: ['summon'], label: 'Summon spell' }];
+    for (const f in C.LISTS)
+      card[f].forEach((s, i) =>
+        out.push({ path: [f, i], label: s.name || C.SPELL_KINDS[f].label + ' ' + (i + 1), list: f })
+      );
+    return out;
+  }
+  // ---- errors, keyed by their path in the card (rows and spell items light up)
+  let problems = [];
+  const errAt = p => problems.some(e => e.level === 'error' && key(e.path) === key(p));
+  const errUnder = p => problems.some(e => e.level === 'error' && key(e.path).startsWith(key(p)));
+  // ---- DOM helpers
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const btn = (text, fn, cls, title) => {
+    const b = el('button', 'cb-btn' + (cls ? ' ' + cls : ''), text);
+    b.type = 'button';
+    b.onclick = e => {
+      e.stopPropagation();
+      fn(e);
+    };
+    if (title) b.title = title;
+    return b;
+  };
+  function field(label, input) {
+    const w = el('label', 'cb-field');
+    w.append(el('span', null, label), input);
+    return w;
+  }
+  function input(type, value, onSet, attrs) {
+    const i = el('input', 'cb-in');
+    i.type = type;
+    i.value = value;
+    Object.assign(i, attrs || {});
+    i.addEventListener('change', () => change(() => onSet(type === 'number' ? Math.trunc(+i.value || 0) : i.value)));
+    return i;
+  }
+  function select(opts, value, onSet) {
+    const s = el('select', 'cb-in');
+    for (const o of opts) {
+      const op = el('option', null, o);
+      op.value = o;
+      s.appendChild(op);
+    }
+    s.value = value;
+    s.addEventListener('change', () => change(() => onSet(s.value)));
+    return s;
+  }
+  function section(id, title, fill, opts = {}) {
+    const s = el('section', 'cb-sec' + (opts.cls ? ' ' + opts.cls : ''));
+    const closed = opts.closed != null ? opts.closed : folded.has('sec:' + id);
+    const h = el('h3', 'cb-sec-h', (closed ? '▸ ' : '▾ ') + title);
+    if (opts.closed == null)
+      h.onclick = () => {
+        folded.has('sec:' + id) ? folded.delete('sec:' + id) : folded.add('sec:' + id);
+        render();
+      };
+    s.appendChild(h);
+    if (!closed) {
+      const b = el('div', 'cb-sec-b');
+      fill(b);
+      s.appendChild(b);
+    } else if (opts.hint) s.appendChild(el('div', 'cb-hint', opts.hint));
+    return s;
+  }
+  // ---- 1. frame
+  function frameSection(b) {
+    const row = el('div', 'cb-tabs');
+    for (const f of C.FRAMES)
+      row.appendChild(
+        btn(
+          f[0].toUpperCase() + f.slice(1),
+          () => change(() => setFrame(f)),
+          card.frame === f ? 'on' : '',
+          f + ' frame'
+        )
+      );
+    b.appendChild(row);
+  }
+  function setFrame(f) {
+    // an untouched summon spell follows the frame: units go to an empty front zone, enchantments to an empty back zone
+    const defUnit = JSON.stringify([['summonUnit', ['zones', 'me', 'front', 'empty']]]),
+      defEnch = JSON.stringify([['summonEnchantment', ['zones', 'me', 'back', 'empty']]]),
+      now = JSON.stringify(card.summon.effect);
+    if (f === 'enchantment' && now === defUnit) card.summon.effect = JSON.parse(defEnch);
+    if (f === 'unit' && now === defEnch) card.summon.effect = JSON.parse(defUnit);
+    card.frame = f;
+    sel = null;
+    slot = null;
+  }
+  // ---- 2. frame panel
+  function framePanel(b) {
+    b.appendChild(
+      field(
+        'Name',
+        input('text', card.name, v => (card.name = v), { placeholder: 'Card name' })
+      )
+    );
+    const art = el('div', 'cb-art');
+    art.appendChild(
+      field(
+        'Card art',
+        select(['none', 'model', 'png'], card.art.type, v => {
+          card.art = { type: v, path: v === card.art.type ? card.art.path : '' };
+        })
+      )
+    );
+    if (card.art.type !== 'none') {
+      const p = input('text', card.art.path, v => (card.art.path = v.trim()), {
+        placeholder: card.art.type === 'png' ? 'assets/cardArt/name.png' : 'assets/3dModels/cards/name.glb',
+      });
+      if (card.art.type === 'model') {
+        p.setAttribute('list', 'cbModels');
+        const dl = el('datalist');
+        dl.id = 'cbModels';
+        models.forEach(m => dl.appendChild(Object.assign(el('option'), { value: m })));
+        art.appendChild(dl);
+      }
+      art.appendChild(field(card.art.type === 'png' ? 'PNG path' : 'Model path', p));
+      if (card.art.type === 'png') {
+        const f = el('input');
+        f.type = 'file';
+        f.accept = 'image/png';
+        f.className = 'cb-file';
+        f.onchange = () => {
+          const file = f.files[0];
+          if (!file) return;
+          previewUrl = URL.createObjectURL(file);
+          change(() => (card.art.path = 'assets/cardArt/' + file.name));
+        };
+        art.appendChild(field('Pick a PNG', f));
+        if (card.art.path) {
+          const img = el('img', 'cb-art-img');
+          img.src = previewUrl || card.art.path;
+          img.alt = '';
+          img.onerror = () => (img.hidden = true);
+          art.appendChild(img);
+        }
+      }
+    }
+    b.appendChild(art);
+    b.appendChild(
+      field(
+        'Types',
+        input(
+          'text',
+          card.types.join(', '),
+          v =>
+            (card.types = v
+              .split(',')
+              .map(x => x.trim())
+              .filter(Boolean)),
+          { placeholder: 'Beast, Fire' }
+        )
+      )
+    );
+    const nums = el('div', 'cb-nums');
+    nums.appendChild(
+      field(
+        'Spell HP',
+        input('number', card.hp, v => (card.hp = Math.max(0, v)), { min: 0 })
+      )
+    );
+    if (card.frame !== 'spell') {
+      nums.appendChild(
+        field(
+          'Unit HP',
+          input('number', card.unitHp, v => (card.unitHp = Math.max(0, v)), { min: 0 })
+        )
+      );
+      nums.appendChild(
+        field(
+          'Unit power',
+          input('number', card.power, v => (card.power = Math.max(0, v)), { min: 0 })
+        )
+      );
+    }
+    b.appendChild(nums);
+    // the spells: click one to edit it in section 3
+    const items = spellItems();
+    const group = (title, list) => {
+      const g = el('div', 'cb-spells');
+      g.appendChild(el('div', 'cb-spells-h', title));
+      items.filter(it => (it.list || null) === list).forEach(it => g.appendChild(spellItem(it)));
+      if (list)
+        g.appendChild(
+          btn('+ Add ' + C.LISTS[list] + ' spell', () =>
+            change(() => {
+              card[list].push(C.newSpell(list));
+              sel = [list, card[list].length - 1];
+              slot = firstSlot();
+            })
+          )
+        );
+      b.appendChild(g);
+    };
+    if (card.frame === 'spell') group('Spell', null);
+    else {
+      group('Summon spell', null);
+      group('Activate spells', 'activated');
+      group('Trigger spells', 'trigger');
+      group('Passive spells', 'passive');
+    }
+  }
+  function spellItem(it) {
+    const s = getAt(card, it.path),
+      row = el('div', 'cb-spell' + (samePath(sel, it.path) ? ' on' : '') + (errUnder(it.path) ? ' bad' : ''));
+    row.appendChild(el('span', 'cb-spell-n', it.label));
+    const first = s.effect[0];
+    row.appendChild(el('span', 'cb-spell-s', first ? (C.byId[first[0]] ? C.byId[first[0]].label : first[0]) : 'empty'));
+    row.onclick = () => {
+      sel = samePath(sel, it.path) ? null : it.path;
+      slot = sel ? firstSlot() : null;
+      render();
+    };
+    if (it.list) {
+      const i = it.path[1];
+      row.appendChild(
+        btn(
+          '✕',
+          () =>
+            change(() => {
+              card[it.list].splice(i, 1);
+              sel = null;
+              slot = null;
+            }),
+          'cb-x',
+          'Delete this spell'
+        )
+      );
+    }
+    return row;
+  }
+  // ---- 3. spell builder: the spell as code, one node per line, read top to bottom
+  let line = 0;
+  function spellSection(b) {
+    const s = spell(),
+      k = kindOf(s);
+    line = 0;
+    const head = el('div', 'cb-shead');
+    head.appendChild(el('b', null, k.label));
+    if (s.kind === 'activated' || s.kind === 'trigger' || s.kind === 'passive')
+      head.appendChild(
+        input('text', s.name, v => (s.name = v), { placeholder: 'Spell name', className: 'cb-in cb-sname' })
+      );
+    if (k.speeds)
+      head.appendChild(
+        field(
+          'Speed',
+          select(k.speeds, s.speed, v => (s.speed = v))
+        )
+      );
+    if ('hp' in s)
+      head.appendChild(
+        field(
+          'HP',
+          input('number', s.hp, v => (s.hp = Math.max(0, v)), { min: 0 })
+        )
+      );
+    else if (!k.noStack) head.appendChild(el('span', 'cb-dim', 'HP ' + card.hp + ' (spell HP)'));
+    b.appendChild(head);
+    const code = el('div', 'cb-code');
+    if (k.when) part(code, 'when', () => rowsFor(code, s.when, ['when'], 'event', 0));
+    if (!k.noStack) {
+      part(code, 'if', () => rowsFor(code, s.cond, ['cond'], 'bool', 0, { opt: true }));
+      part(code, 'cost', () => listRows(code, s.cost, ['cost'], 'action', 0));
+    }
+    part(code, k.noStack ? 'passive' : 'do', () => listRows(code, s.effect, ['effect'], k.stmt, 0));
+    b.appendChild(code);
+    b.appendChild(
+      el(
+        'div',
+        'cb-hint',
+        'Click a "+" slot (or a node to replace it), then a node below. Drag a node onto a slot works too. "if" stays empty = always.'
+      )
+    );
+  }
+  function part(code, label, fill) {
+    code.appendChild(el('div', 'cb-part', label + ':'));
+    fill();
+  }
+  function rowEl(depth) {
+    const r = el('div', 'cb-row');
+    r.appendChild(el('span', 'cb-ln', String(++line)));
+    const ind = el('span', 'cb-ind');
+    ind.style.width = depth * 14 + 'px';
+    r.appendChild(ind);
+    return r;
+  }
+  // a "+" slot: empty single slot or a list's append row
+  function slotRow(code, path, type, depth, label, append, opt) {
+    const r = rowEl(depth);
+    if (label) r.appendChild(el('span', 'cb-arg', label + ':'));
+    const on = slot && samePath(slot.path, path) && !!slot.append === !!append;
+    const b = el(
+      'span',
+      'cb-slot' + (on ? ' on' : '') + (errAt(sel.concat(path)) && !append ? ' bad' : ''),
+      (append ? '+ ' : '\u25cb ') + type + (opt ? ' (optional)' : '')
+    );
+    b.dataset.type = type;
+    b.onclick = () => {
+      slot = { path, type, append };
+      render();
+    };
+    // drop a node from section 4 here
+    b.addEventListener('dragover', e => {
+      if (C.accepts(type, (C.byId[dragId] || {}).ret)) e.preventDefault();
+    });
+    b.addEventListener('drop', e => {
+      e.preventDefault();
+      slot = { path, type, append };
+      insert(dragId);
+    });
+    r.appendChild(b);
+    code.appendChild(r);
+  }
+  function listRows(code, list, path, type, depth) {
+    list.forEach((n, i) => rowsFor(code, n, path.concat(i), type, depth, { inList: true }));
+    slotRow(code, path, type, depth, null, true);
+  }
+  function rowsFor(code, node, path, type, depth, o = {}) {
+    if (node == null) return slotRow(code, path, type, depth, o.label, false, o.opt);
+    const d = C.byId[node[0]];
+    const r = rowEl(depth);
+    if (o.label) r.appendChild(el('span', 'cb-arg', o.label + ':'));
+    const chip = el(
+      'span',
+      'cb-node cat-' +
+        (d ? d.cat : 'bad') +
+        (slot && !slot.append && samePath(slot.path, path) ? ' on' : '') +
+        (errAt(sel.concat(path)) ? ' bad' : ''),
+      d ? d.label : node[0] + ' ?'
+    );
+    chip.title = d ? d.doc : 'unknown node';
+    chip.onclick = () => {
+      slot = { path, type, append: false };
+      render();
+    };
+    r.appendChild(chip);
+    const sp = spell();
+    if (d) {
+      // the inline arguments (choices and literals) on the node's own line
+      for (let i = 1; i < node.length || i <= d.args.length; i++) {
+        const a = C.argAt(d, i);
+        if (!a || a.kind === 'slot') continue;
+        const at = path.concat(i);
+        if (a.kind === 'enum') {
+          const s = select(a.opts, node[i], v => (getAt(sp, path)[i] = v));
+          s.title = a.n;
+          r.appendChild(s);
+        } else {
+          const inp = input(
+            a.t === 'num' ? 'number' : 'text',
+            node[i] == null ? '' : node[i],
+            v => (getAt(sp, path)[i] = v),
+            {
+              placeholder: a.n,
+              className: 'cb-in cb-lit' + (errAt(sel.concat(at)) ? ' bad' : ''),
+            }
+          );
+          inp.title = a.n;
+          r.appendChild(inp);
+        }
+      }
+      if (node[0] === 'capsule') {
+        const f = folded.has('cap:' + key(sel.concat(path)));
+        r.appendChild(
+          btn(
+            f ? '▸' : '▾',
+            () => {
+              const k = 'cap:' + key(sel.concat(path));
+              folded.has(k) ? folded.delete(k) : folded.add(k);
+              render();
+            },
+            'cb-tool',
+            f ? 'Unfold' : 'Fold'
+          )
+        );
+      }
+    }
+    // the row's tools: move up / down in its list, delete
+    const tools = el('span', 'cb-tools'),
+      movable = o.inList || o.rest;
+    if (movable) {
+      tools.appendChild(btn('↑', () => change(() => moveNode(path, -1)), 'cb-tool', 'Move up'));
+      tools.appendChild(btn('↓', () => change(() => moveNode(path, 1)), 'cb-tool', 'Move down'));
+    }
+    tools.appendChild(btn('✕', () => change(() => removeNode(path, movable)), 'cb-tool', 'Delete'));
+    r.appendChild(tools);
+    code.appendChild(r);
+    if (!d || (node[0] === 'capsule' && folded.has('cap:' + key(sel.concat(path))))) return;
+    // the child nodes, one level deeper
+    for (let i = 1; i <= Math.max(node.length - 1, d.args.length); i++) {
+      const a = C.argAt(d, i);
+      if (!a || a.kind !== 'slot') continue;
+      if (a.rest) {
+        for (let j = i; j < node.length; j++)
+          rowsFor(code, node[j], path.concat(j), a.t, depth + 1, { label: a.n, rest: true });
+        slotRow(code, path, a.t, depth + 1, a.n, true);
+        break;
+      }
+      rowsFor(code, node[i], path.concat(i), a.t, depth + 1, { label: a.n, opt: a.opt });
+    }
+  }
+  function moveNode(path, dir) {
+    const sp = spell(),
+      list = getAt(sp, path.slice(0, -1)),
+      i = path[path.length - 1],
+      j = i + dir,
+      min = Array.isArray(list) && typeof list[0] === 'string' ? firstRest(list) : 0; // a node's rest part starts after its fixed args
+    if (j < min || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    if (slot && samePath(slot.path, path)) slot.path = path.slice(0, -1).concat(j);
+  }
+  const firstRest = node => C.byId[node[0]].args.findIndex(a => a.rest) + 1;
+  function removeNode(path, inList) {
+    const sp = spell(),
+      parent = getAt(sp, path.slice(0, -1)),
+      i = path[path.length - 1];
+    if (inList) parent.splice(i, 1);
+    else if (path.length === 1) sp[path[0]] = null;
+    else parent[i] = null;
+    slot = null;
+  }
+  // put a node from the catalog at the selected slot (append to a list, fill a slot, or replace a node)
+  function insert(id) {
+    const d = C.byId[id],
+      sp = spell();
+    if (!d || !slot || !sp || !C.accepts(slot.type, d.ret)) return;
+    change(() => {
+      const n = C.make(id);
+      let at;
+      if (slot.append) {
+        const list = getAt(sp, slot.path);
+        list.push(n);
+        at = slot.path.concat(list.length - 1);
+      } else {
+        if (slot.path.length === 1) sp[slot.path[0]] = n;
+        else getAt(sp, slot.path.slice(0, -1))[slot.path[slot.path.length - 1]] = n;
+        at = slot.path;
+      }
+      // next: the new node's first empty slot, else the next empty slot below it, else keep adding to the same list
+      slot = emptyIn(n, at) || nextEmpty(sp, at) || (slot.append ? slot : null);
+    });
+  }
+  function emptyIn(node, path) {
+    const d = C.byId[node[0]];
+    for (let i = 1; i <= d.args.length; i++) {
+      const a = d.args[i - 1];
+      if (a.kind !== 'slot') continue;
+      if (a.rest) return { path, type: a.t, append: true };
+      if (a.opt) continue;
+      if (node[i] == null) return { path: path.concat(i), type: a.t, append: false };
+      const deeper = emptyIn(node[i], path.concat(i));
+      if (deeper) return deeper;
+    }
+    return null;
+  }
+  // the spell's nodes and empty (required) slots in reading order, top to bottom
+  function order(sp) {
+    const k = kindOf(sp),
+      out = [];
+    const visit = (n, path, type, opt) => {
+      if (n == null) {
+        if (!opt) out.push({ path, type, append: false, empty: true });
+        return;
+      }
+      out.push({ path });
+      const d = C.byId[n[0]];
+      if (!d) return;
+      for (let i = 1; i <= d.args.length; i++) {
+        const a = d.args[i - 1];
+        if (a.kind !== 'slot') continue;
+        if (a.rest) {
+          for (let j = i; j < n.length; j++) visit(n[j], path.concat(j), a.t);
+          break;
+        }
+        visit(n[i], path.concat(i), a.t, a.opt);
+      }
+    };
+    if (k.when) visit(sp.when, ['when'], 'event');
+    if (!k.noStack) {
+      visit(sp.cond, ['cond'], 'bool', true);
+      sp.cost.forEach((n, i) => visit(n, ['cost', i], 'action'));
+    }
+    sp.effect.forEach((n, i) => visit(n, ['effect', i], k.stmt));
+    return out;
+  }
+  function nextEmpty(sp, at) {
+    const list = order(sp),
+      i = list.findIndex(e => !e.empty && samePath(e.path, at)),
+      e = list.slice(i + 1).find(x => x.empty);
+    return e ? { path: e.path, type: e.type, append: false } : null;
+  }
+  function firstSlot() {
+    const s = spell();
+    if (!s) return null;
+    const k = kindOf(s);
+    if (k.when && s.when == null) return { path: ['when'], type: 'event', append: false };
+    return { path: ['effect'], type: k.stmt, append: true };
+  }
+  // ---- 4. nodes
+  let dragId = null;
+  function nodeSection(b) {
+    const top = el('div', 'cb-ntop');
+    const q = el('input', 'cb-in');
+    q.type = 'search';
+    q.placeholder = 'Search nodes';
+    q.value = search;
+    q.oninput = () => {
+      search = q.value;
+      renderNodes(list);
+    };
+    const fit = el('label', 'cb-check');
+    const cb = el('input');
+    cb.type = 'checkbox';
+    cb.checked = fitOnly;
+    cb.onchange = () => {
+      fitOnly = cb.checked;
+      renderNodes(list);
+    };
+    fit.append(cb, document.createTextNode(' only nodes that fit'));
+    top.append(q, fit);
+    b.appendChild(top);
+    b.appendChild(
+      el(
+        'div',
+        'cb-hint',
+        slot ? 'Slot: ' + slot.type + (slot.append ? ' (add a line)' : '') : 'Select a slot in the spell first.'
+      )
+    );
+    const list = el('div');
+    b.appendChild(list);
+    renderNodes(list);
+  }
+  function sig(d) {
+    return (
+      d.id +
+      '(' +
+      d.args
+        .map(
+          a =>
+            a.n + ': ' + (a.kind === 'enum' ? a.opts.join('|') : a.kind === 'lit' ? a.t : a.t) + (a.rest ? '...' : '')
+        )
+        .join(', ') +
+      ') → ' +
+      d.ret +
+      '\n' +
+      d.doc
+    );
+  }
+  function renderNodes(list) {
+    list.textContent = '';
+    const q = search.trim().toLowerCase();
+    for (const cat of C.CATS) {
+      const nodes = C.NODES.filter(
+        n =>
+          n.cat === cat.id &&
+          (!q || (n.label + ' ' + n.id + ' ' + n.doc).toLowerCase().includes(q)) &&
+          (!fitOnly || !slot || C.accepts(slot.type, n.ret))
+      );
+      if (!nodes.length) continue;
+      const fk = 'cat:' + cat.id,
+        closed = folded.has(fk) && !q;
+      const h = el('div', 'cb-cat-h cat-' + cat.id, (closed ? '▸ ' : '▾ ') + cat.label + ' (' + nodes.length + ')');
+      h.title = cat.doc;
+      h.onclick = () => {
+        folded.has(fk) ? folded.delete(fk) : folded.add(fk);
+        renderNodes(list);
+      };
+      list.appendChild(h);
+      if (closed) continue;
+      const g = el('div', 'cb-cat');
+      for (const n of nodes) {
+        const ok = !!slot && C.accepts(slot.type, n.ret);
+        const b = btn(n.label, () => insert(n.id), 'cb-nbtn cat-' + n.cat, sig(n));
+        b.disabled = !ok;
+        b.draggable = true;
+        b.addEventListener('dragstart', e => {
+          dragId = n.id;
+          e.dataTransfer.setData('text/plain', n.id);
+        });
+        g.appendChild(b);
+      }
+      list.appendChild(g);
+    }
+  }
+  // ---- 5. actions
+  function actionSection(b) {
+    const row = el('div', 'cb-actions');
+    const add = btn(
+      'Add constructed spell to hand',
+      () => {},
+      'cb-go',
+      'Needs the node engine (Docs/CARD_DATA.md), not built yet'
+    );
+    add.disabled = true;
+    row.append(
+      add,
+      btn('Export JSON', exportJson, '', 'Download the card as JSON (also copied to the clipboard)'),
+      btn('Import', importFile, '', 'Open a .json card file'),
+      btn('Paste JSON', importPaste, '', 'Paste a card JSON'),
+      btn('New card', () =>
+        confirmBox('Start a new card? The current one is lost (export it first).', 'New card', 'Cancel').then(
+          ok => ok && change(() => ((card = C.emptyCard()), (sel = null), (slot = null)))
+        )
+      )
+    );
+    b.appendChild(row);
+    b.appendChild(el('div', 'cb-hint', '"Add to hand" waits for the node engine (Docs/CARD_DATA.md).'));
+    // what is still wrong or missing
+    const errs = problems.filter(e => e.level === 'error'),
+      empty = problems.filter(e => e.level === 'empty');
+    const v = el('div', 'cb-valid ' + (errs.length ? 'bad' : empty.length ? 'warn' : 'ok'));
+    v.textContent = errs.length
+      ? errs.length + ' error(s)'
+      : empty.length
+        ? 'No error, ' + empty.length + ' empty slot(s)'
+        : 'The card is complete';
+    b.appendChild(v);
+    const ul = el('ul', 'cb-plist');
+    errs
+      .concat(empty)
+      .slice(0, 12)
+      .forEach(e => ul.appendChild(el('li', e.level, key(e.path) + ': ' + e.msg)));
+    b.appendChild(ul);
+  }
+  const fileName = () => (card.name.trim() || 'card').replace(/[^\w -]+/g, '').replace(/\s+/g, '_') + '.card.json';
+  function exportJson() {
+    const text = JSON.stringify(C.exportCard(card), null, 2);
+    const go = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = fileName();
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+    };
+    if (problems.some(e => e.level === 'error'))
+      confirmBox('The card has errors. Export it anyway?', 'Export', 'Cancel').then(ok => ok && go());
+    else go();
+  }
+  function useImported(text) {
+    try {
+      const c = C.importCard(text);
+      const errs = C.validateCard(c).filter(e => e.level === 'error');
+      change(() => ((card = c), (sel = null), (slot = null)));
+      if (errs.length) console.warn('[builder] imported with errors:', errs);
+    } catch (e) {
+      confirmBox('Not a card: ' + e.message, 'OK', 'Close');
+    }
+  }
+  function importFile() {
+    const f = el('input');
+    f.type = 'file';
+    f.accept = '.json,application/json';
+    f.onchange = () => f.files[0] && f.files[0].text().then(useImported);
+    f.click();
+  }
+  function importPaste() {
+    modal((box, close) => {
+      box.appendChild(el('h2', null, 'Paste a card JSON'));
+      const t = el('textarea', 'cb-paste');
+      box.appendChild(t);
+      const r = el('div', 'cb-actions');
+      r.append(
+        btn(
+          'Import',
+          () => {
+            close();
+            useImported(t.value);
+          },
+          'cb-go'
+        ),
+        btn('Cancel', () => close())
+      );
+      box.appendChild(r);
+      setTimeout(() => t.focus(), 0);
+    });
+  }
+  // ---- the panel
+  function build() {
+    root = el('div');
+    root.id = 'cardBuilder';
+    const bar = el('div', 'cb-bar');
+    bar.append(
+      el('b', null, 'Card Builder'),
+      el('span', 'cb-dev', 'dev'),
+      btn(
+        'Undo',
+        () => {
+          const s = undo.pop();
+          if (!s) return;
+          const o = JSON.parse(s);
+          card = o.card;
+          sel = o.sel;
+          slot = null;
+          save();
+          render();
+        },
+        '',
+        'Undo the last change'
+      ),
+      btn('Exit', () => close(), 'cb-exit', 'Back to the main menu')
+    );
+    const tab = btn(
+      '◀',
+      () => {
+        document.documentElement.classList.toggle('cb-away');
+        tab.textContent = document.documentElement.classList.contains('cb-away') ? '◀' : '▶';
+      },
+      'cb-tab',
+      'Show / hide the builder'
+    );
+    tab.textContent = '▶';
+    body = el('div', 'cb-body');
+    root.append(tab, bar, body);
+    document.documentElement.appendChild(root); // outside <body>: the game (body) shrinks to the left of the panel, see card-builder.css
+    fetch('assets/3dModels/cards/index.json', { cache: 'no-cache' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(j => {
+        const dir = (j && j.dir) || '';
+        models = Object.values((j && j.cards) || {})
+          .filter(e => e.type === 'gltf')
+          .map(e => (e.path.startsWith('assets/') ? e.path : dir + e.path));
+      })
+      .catch(() => {});
+  }
+  function render() {
+    if (!root) return;
+    problems = C.validateCard(card);
+    if (sel && !spell()) sel = null;
+    const scroll = body.scrollTop;
+    body.textContent = '';
+    body.appendChild(section('frame', '1. Card frame', frameSection));
+    body.appendChild(
+      section('panel', '2. ' + card.frame[0].toUpperCase() + card.frame.slice(1) + ' frame', framePanel)
+    );
+    body.appendChild(
+      sel
+        ? section('spell', '3. Spell builder', spellSection, { closed: false, cls: 'cb-builder' })
+        : section('spell', '3. Spell builder', null, {
+            closed: true,
+            hint: 'Select a spell on the frame to edit its nodes.',
+          })
+    );
+    body.appendChild(section('nodes', '4. Nodes', nodeSection));
+    body.appendChild(section('actions', '5. Actions', actionSection));
+    body.scrollTop = scroll;
+  }
+  function open() {
+    if (!root) build();
+    load();
+    sel = null;
+    slot = null;
+    // the game on the left: Vs Self with the (empty) Full Pool decks; constructed cards are added to a hand once the engine runs them
+    MenuUI.play({ mode: 'self', p1: BUILTIN_DECKS[0].name, p2: BUILTIN_DECKS[0].name, shuffle: false });
+    shown = true;
+    root.hidden = false;
+    document.documentElement.classList.add('cb-on');
+    document.documentElement.classList.remove('cb-away');
+    render();
+    dispatchEvent(new Event('resize')); // the canvas and the cameras follow the smaller game area
+  }
+  function detach() {
+    // the builder panel goes away (Exit, or the game returned to the main menu by itself)
+    if (!shown) return;
+    shown = false;
+    if (root) root.hidden = true;
+    document.documentElement.classList.remove('cb-on', 'cb-away');
+    dispatchEvent(new Event('resize'));
+  }
+  function close() {
+    detach();
+    MenuUI.show();
+  }
+  return {
+    enabled,
+    open,
+    close,
+    detach,
+    get card() {
+      return card;
+    },
+  };
+})();
