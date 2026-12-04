@@ -5,7 +5,6 @@ Last pass: 2026-11-22 (the owner answered every numbered question). What is left
 
 ## Still open
 
-- Q57 (summons) When a zone's main summon leaves, does a support summon become main? Which one (oldest, owner's choice)?
 - Q58 (summons) What does "suppressed" mean for a summon in GY / hand / deck / exile: no stats or abilities at all, or some abilities still work there?
 - Q59 (summons) Replaying a summon from hand: does it go on the stack (with what HP), or enter the board directly? Does it keep anything from its last time on the board?
 
@@ -110,6 +109,10 @@ These rulings differ from the prototype (or need new code). Each needs tests fir
 - [x] 56. Control: the owner stays the owner, the controller is the player who plays it. Spells, abilities and attacks care about the controller unless the text says otherwise. A card going from the board to zone X goes to its **owner's** zone X.
 - [x] 57. Adjacency counts both players' cards unless the card says otherwise (Widow Maker: opponent's only).
 - [x] 58. Material checks ("same power / same HP") use current values. **Kept.**
+
+### Summons (2026-12-04)
+
+- Q57 When a zone's main summon leaves, all its support summons die. (Ruling 2026-12-04.)
 
 ### Card-specific, resolved
 

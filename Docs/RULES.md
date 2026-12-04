@@ -17,9 +17,9 @@ Replaces the creature / enchantment card types and tokens below (Glyphcast doc u
 - **Summon** (replaces creatures / enchantments): created by a spell. It can move to the GY, hand, deck or exile; there it is a **suppressed summon**.
 - **Replay from hand:** a summon in hand can be replayed for 1 AP. Game config toggle "Replay summons from hand" (default on).
 - **Lesser Summon** (replaces tokens): exists only on the board; leaving the board makes it disappear.
-- **Several summons per zone:** one is the zone's **main summon**, the others are support / effects on that zone.
+- **Several summons per zone:** one is the zone's **main summon**, the others are support / effects on that zone. When the main summon leaves the zone, all its support summons die (Q57).
 - **Card data:** effects are math-like expression trees (stored in prefix order). The node graph editor is a dev-only tool; there is no player card builder. Our rules stay: costs ("Condition: Cost; Effect"), modes / costs / targets settled when put on the stack, stack HP 0 resolves / -1 countered, players alive at 0.
-- Open: Q57-Q59 in OPEN_QUESTIONS.md.
+- Open: Q58-Q59 in OPEN_QUESTIONS.md.
 
 ## Card types
 
