@@ -5,7 +5,9 @@ Last pass: 2026-11-22 (the owner answered every numbered question). What is left
 
 ## Still open
 
-- (nothing numbered is open; the card-specific points below remain)
+- Q57 (summons) When a zone's main summon leaves, does a support summon become main? Which one (oldest, owner's choice)?
+- Q58 (summons) What does "suppressed" mean for a summon in GY / hand / deck / exile: no stats or abilities at all, or some abilities still work there?
+- Q59 (summons) Replaying a summon from hand: does it go on the stack (with what HP), or enter the board directly? Does it keep anything from its last time on the board?
 
 ### Card-specific (numbered)
 

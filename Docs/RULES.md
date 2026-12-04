@@ -9,7 +9,21 @@ Tags: **[proto]** = how the three.js prototype behaves today (where it differs f
 - **Creatures go in the front row, enchantments (any non-creature permanent) in the back row, unless a card says otherwise.** Occupied destination: move fails.
 - **[proto]** Extra Deck and Exile exist only as board zones. Zones are not yet first-class objects (see "Zones and columns"). Tokens (The Vine, Drummer) and effects like Creeping Parasite put creatures into any free zone the effect names, subject to "unusable".
 
+## Summons (card-system redesign 2026-12-04) [not built]
+
+Replaces the creature / enchantment card types and tokens below (Glyphcast doc used only as a reference). Rules not final.
+
+- **Every card is a spell.** Creatures and enchantments are no longer card types: spells summon them.
+- **Summon** (replaces creatures / enchantments): created by a spell. It can move to the GY, hand, deck or exile; there it is a **suppressed summon**.
+- **Replay from hand:** a summon in hand can be replayed for 1 AP. Game config toggle "Replay summons from hand" (default on).
+- **Lesser Summon** (replaces tokens): exists only on the board; leaving the board makes it disappear.
+- **Several summons per zone:** one is the zone's **main summon**, the others are support / effects on that zone.
+- **Card data:** effects are math-like expression trees (stored in prefix order). The node graph editor is a dev-only tool; there is no player card builder. Our rules stay: costs ("Condition: Cost; Effect"), modes / costs / targets settled when put on the stack, stack HP 0 resolves / -1 countered, players alive at 0.
+- Open: Q57-Q59 in OPEN_QUESTIONS.md.
+
 ## Card types
+
+**Superseded by "Summons" above (kept until the redesign is built).**
 
 | Type                   | Enters    | Notes                                                            |
 | ---------------------- | --------- | ---------------------------------------------------------------- |
