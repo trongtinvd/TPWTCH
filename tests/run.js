@@ -37,7 +37,7 @@ const testFiles = testFile ? ['tests/harness.js', testFile] : listed(/<script sr
 if (!testFiles.length) throw new Error('no tests/*.js scripts found in index.html');
 const scripts = [
   'js/core/camera-config.js', // the camera config (pure normalize)
-  'js/content/cards.js',
+  'js/content/card-api.js',
   ...simFiles,
   ...listed(/<script src="(js\/anim\/anim-logic\.js)">/g), // the pure 3D side view logic
   ...listed(/<script src="(js\/avatar\/avatar-logic\.js)">/g), // the pure avatar logic

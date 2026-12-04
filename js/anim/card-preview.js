@@ -414,8 +414,8 @@ const CardPreview = (function () {
     const m = /[?&]anim3d=([^&#]+)/.exec(location.search),
       first = m
         ? decodeURIComponent(m[1])
-        : (Cards.list.find(d => L.cardModelEntry(index, d.id).type !== 'none') || Cards.list[0]).id;
-    select(first);
+        : (Cards.list.find(d => L.cardModelEntry(index, d.id).type !== 'none') || Cards.list[0] || {}).id;
+    if (first) select(first); // no cards during the redesign: nothing to show
   });
   return { select, play: playAnim, replay: () => playAnim(animSel.value), scene, current: () => cur };
 })();

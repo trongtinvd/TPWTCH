@@ -13,23 +13,7 @@ const BUILTIN_DECKS = [
     name: 'Starter Aggro',
     builtin: true,
     extra: [],
-    cards: [
-      'hummingbird',
-      'archer',
-      'scout',
-      'avatar',
-      'blackhawk',
-      'shark',
-      'boltmaster',
-      'shieldguard',
-      'kingeye',
-      'wardrum',
-      'superbolt',
-      'zap',
-      'bolt',
-      'heal',
-      'intuition',
-    ],
+    cards: [], // the old cards moved to backup/ (card redesign); refilled with the new cards
   },
 ];
 const DeckStore = (function () {

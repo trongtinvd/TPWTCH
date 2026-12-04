@@ -347,9 +347,12 @@ DEFS.forEach(d => {
   (d.triggers || []).forEach((_, i) => artCanvas({ id: 'tok-' + d.id + '-' + (100 + i) }));
   Object.values(d.tokens || {}).forEach(artCanvas);
 });
-artR.dispose();
-artR.forceContextLoss();
-artR = null;
+if (artR) {
+  // no card (the redesign): the art renderer was never made
+  artR.dispose();
+  artR.forceContextLoss();
+  artR = null;
+}
 // ---- the card back (face-down cards, the bottom face of every card, decks): a framed emblem of a small house under a sky of rays ----
 function drawCardBack(g, w, h) {
   const css = (n, d) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d,

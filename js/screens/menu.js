@@ -121,7 +121,7 @@ const MenuScene = (function () {
   function rotateCards() {
     const shown = slots.map(m => m.def.id),
       L = DEFS.filter(d => !shown.includes(d.id)),
-      pick = () => L.splice(Math.floor(Math.random() * L.length), 1)[0];
+      pick = () => L.splice(Math.floor(Math.random() * L.length), 1)[0] || { id: 'none', name: '' }; // no cards (redesign): a plain placeholder model
     const a = pick(),
       b = pick();
     setSlot(0, a);
