@@ -33,18 +33,6 @@ const Tests = (function () {
   const start = (seed, extra) => {
     const s = Sim.create(seed, DEFS.concat(FIXTURES, extra || []));
     for (const p of ['Player', 'Opponent']) D(s, { type: 'Start', player: p });
-    for (const p of ['Player', 'Opponent']) {
-      const P = s.piles[p],
-        i = P.hand.findIndex(c => c.def.id === 'shieldguard');
-      if (i >= 0) {
-        const c = P.hand.splice(i, 1)[0];
-        c.loc = 'deck';
-        P.deck.push(c);
-        const n = P.deck.shift();
-        n.loc = 'hand';
-        P.hand.push(n);
-      }
-    } // Shieldguard in an opening hand would open an attack response window and skew unrelated combat tests
     return s;
   };
   const take = (s, o, id, loc, slot) => {
@@ -162,7 +150,7 @@ const Tests = (function () {
         }
       }
       if (textMode === 'written') CardText.setMode('written');
-      if (!n)
+      if (!n && want.length)
         out.push('FAIL no suite matches "' + want.join(',') + '"  | suites: ' + suites.map(s => s.name).join(', '));
       out.push(
         '---- ' +

@@ -108,7 +108,7 @@ Simulation -> `InputWindowRequested` -> presentation prompt -> `PlayerCommand` -
 ## Determinism and replays
 
 Initial state + RNG seed + commands = same result. Statuses use the global `s.seq` counter, so ids are deterministic too.
-**Golden replays** (`tests/golden/replays.json`, suite `26-golden-replays.js`): 12 recorded bot-vs-bot games (seed, options, decks as card ids, commands, an FNV-1a hash of each command's events and of the final state). Replaying the commands must give the same hashes and the bot must choose the same commands: the safety net for refactors and the spec a port must replay. After an intended rules or bot change, `node tests/run.js --record-golden` rewrites the file (one command per line, so the diff shows what changed).
+**Golden replays** (removed 2026-12-04, re-record once the new decks exist; `tests/golden/replays.json`, suite `26-golden-replays.js`): 12 recorded bot-vs-bot games (seed, options, decks as card ids, commands, an FNV-1a hash of each command's events and of the final state). Replaying the commands must give the same hashes and the bot must choose the same commands: the safety net for refactors and the spec a port must replay. After an intended rules or bot change, `node tests/run.js --record-golden` rewrites the file (one command per line, so the diff shows what changed).
 
 **Bot vs Bot** (`js/game/bot-match.js`, start panel `js/screens/bot-match-ui.js`, main menu button): `BOTS` is the bot list the panel offers (only `random` now; a new bot is one more entry with `decide(state, p, rnd, mem, trace)`). `BotMatch.record(cfg)` makes a replay record with `bb = {seed, bots}`; the Sim seed and each seat's bot generator come from that one seed, so seed + decks + options + bots always play the same match. `BotMatch.run(rec)` plays it headless (max 4000 commands; `end` = decided / max / stuck), then the replay viewer opens it: watched with the animations, or with "Skip presentation" jumped to the end (`Replays.jumpEnd`). The viewer plays the bots again to show their decisions in the log. A summary opens at the end (Export log, Save replay, Watch from start, Run again, Main menu); matches are not saved to Replays unless asked (only 5 are kept).
 
@@ -141,6 +141,8 @@ Headless runs, replay, stats, AI tournaments, personality evolution. Benchmark f
 8. State growth from kept-but-removed statuses.
 
 ## Rules tests
+
+**2026-12-04: every suite and the golden replays were deleted for the card-system redesign (clean rewrite). `Docs/OLD_TESTS.md` lists every old check; the list below describes the old suite.**
 
 Status of the tests in `tests/suites/` (`node tests/run.js`, or `cardGame.selfTest()` in the console; headless):
 
