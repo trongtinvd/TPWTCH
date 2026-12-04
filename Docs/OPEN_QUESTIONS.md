@@ -5,6 +5,7 @@ Last pass: 2026-11-22 (the owner answered every numbered question). What is left
 
 ## Still open
 
+- Q60 (summons) When a spell summons, does the card itself become the summon (the card later goes to GY / hand / deck as that summon)? What if one spell summons two? See CARD_DATA.md.
 
 ### Card-specific (numbered)
 
