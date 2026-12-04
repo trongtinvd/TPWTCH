@@ -5,7 +5,6 @@ Last pass: 2026-11-22 (the owner answered every numbered question). What is left
 
 ## Still open
 
-- Q58 (summons) What does "suppressed" mean for a summon in GY / hand / deck / exile: no stats or abilities at all, or some abilities still work there?
 - Q59 (summons) Replaying a summon from hand: does it go on the stack (with what HP), or enter the board directly? Does it keep anything from its last time on the board?
 
 ### Card-specific (numbered)
@@ -113,6 +112,7 @@ These rulings differ from the prototype (or need new code). Each needs tests fir
 ### Summons (2026-12-04)
 
 - Q57 When a zone's main summon leaves, all its support summons die. (Ruling 2026-12-04.)
+- Q58 A suppressed summon (GY / hand / deck / exile) has no stats and no abilities, except abilities whose text names that zone. (Ruling 2026-12-04.)
 
 ### Card-specific, resolved
 
