@@ -1,0 +1,62 @@
+// eval.js - card engine v2: runs one expression tree (prefix order, nested arrays) by looking every node up in the dictionary.
+// Docs/ARCHITECTURE.md "Card engine v2". Nodes evaluate their arguments only when they ask (ctx.ev), so Then / if / and stay lazy.
+const Engine = (function () {
+  // owner ruling 2026-12-05: capsule inlining and nested grants stop at 200 MB or 10 s, whichever comes first (configurable)
+  const LIMITS = { bytes: 200 * 1024 * 1024, ms: 10000 };
+  // 0, empty, '' and an empty set are falsy
+  const truthy = v => (Array.isArray(v) ? v.length > 0 : !!v);
+  // a value as a number: a set counts its objects; anything else that is not a finite number is 0
+  const num = v => (Array.isArray(v) ? v.length : typeof v === 'number' && isFinite(v) ? v : 0);
+  function ev(ctx, tree) {
+    if (tree == null) return null;
+    if (!Array.isArray(tree)) return tree; // an inline enum / literal argument
+    return Dict.need(ctx.dict, tree[0])(ctx, tree.slice(1));
+  }
+  function bind(ctx) {
+    ctx.ev = t => ev(ctx, t);
+    return ctx;
+  }
+  const makeCtx = ctx => bind(Object.assign({ dict: Dict.BASE, params: {}, state: null }, ctx, { ev: null }));
+  // the same run with another dictionary (a map node)
+  const withDict = (ctx, dict) => bind(Object.assign({}, ctx, { dict }));
+  const run = (tree, ctx) => ev(makeCtx(ctx), tree);
+  // a spell: its parameters in order (a later one may read an earlier one), then each statement top to bottom
+  function runSpell(spell, ctx) {
+    const c = makeCtx(ctx);
+    c.params = Object.assign({}, c.params);
+    for (const p of spell.params || []) c.params[p.name] = p.value == null ? null : ev(c, p.value);
+    return { results: (spell.effect || []).map(t => ev(c, t)), params: c.params };
+  }
+  // Engine.call: how combat, targeting, the UI and the bot ask a value (values as arguments, not trees).
+  // Cached per state version (rule 8); a value asked again while it is being worked out returns the base meaning (rule 7).
+  const caches = new WeakMap(),
+    working = [];
+  function call(ctx, name, values) {
+    const c = makeCtx(ctx),
+      key = name + JSON.stringify(values || []),
+      args = (values || []).map(v => ['$v', v]);
+    if (working.some(w => w.dict === c.dict && w.key === key)) {
+      const base = Dict.baseLookup(c.dict, name);
+      if (!base) throw new Error('unknown node ' + name);
+      return base(c, args);
+    }
+    let byDict = null;
+    if (c.state) {
+      let cache = caches.get(c.state);
+      if (!cache || cache.ver !== c.state.ver) caches.set(c.state, (cache = { ver: c.state.ver, byDict: new Map() }));
+      if (!cache.byDict.has(c.dict)) cache.byDict.set(c.dict, new Map());
+      byDict = cache.byDict.get(c.dict);
+      if (byDict.has(key)) return byDict.get(key);
+    }
+    working.push({ dict: c.dict, key });
+    try {
+      const out = Dict.need(c.dict, name)(c, args);
+      if (byDict) byDict.set(key, out);
+      return out;
+    } finally {
+      working.pop();
+    }
+  }
+  return { LIMITS, truthy, num, run, runSpell, call, value: ev, withDict };
+})();
+Dict.register('$v', (ctx, a) => a[0]); // internal: a value passed by Engine.call
