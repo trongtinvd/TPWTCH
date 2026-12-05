@@ -219,6 +219,7 @@ Permanents die at **HP <= -1** (damage > HP). Damage = `damage` statuses (amount
 ### Life [proto]
 
 Gaining life adds a `life` status to a player (or +HP to a target card). Life total = 20 + life - damage - paid; uncapped both ways.
+Paying life is losing life (P6, 2026-12-05): anything that checks lost life (Ward) counts paid life too.
 
 ## Shields and other card statuses [proto]
 

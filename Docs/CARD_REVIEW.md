@@ -41,7 +41,7 @@ Decided 2026-12-05:
 
 Still open (can wait for the card):
 
-- **P6** Ward: does paying life count as lost life?
+- **P6** Ward: does paying life count as lost life? **Yes** (owner ruling 2026-12-05): paid life is lost life.
 - Not reviewed: Widow Maker, Vanguard, Zapping Ground.
 
 ## Cards
