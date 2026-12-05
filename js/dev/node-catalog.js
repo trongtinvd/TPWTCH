@@ -427,6 +427,14 @@ const NodeCatalog = (function () {
       'Zones / summons next to the objects (both players).'
     ),
     N(
+      'nth',
+      'set',
+      'set',
+      'nth',
+      [S('set', 'set'), S('n', 'num')],
+      'The object at position n of the set: 1 = the oldest (deck and stack: the bottom), count(set) = the newest (deck: the top); out of range = empty.'
+    ),
+    N(
       'closestZone',
       'set',
       'set',
@@ -502,6 +510,7 @@ const NodeCatalog = (function () {
     N('life', 'value', 'num', 'life of', [S('who', 'player')], 'The player’s life.'),
     N('power', 'value', 'num', 'power of', [S('what', 'set')], 'Power (the sum for several), rounded down.'),
     N('hp', 'value', 'num', 'HP of', [S('what', 'set')], 'Current HP (the sum for several).'),
+    N('stackPos', 'value', 'num', 'stack position', [S('what', 'set')], 'Position on the stack, bottom = 1; -1 if not on the stack.'),
     N('stackHp', 'value', 'num', 'stack HP of', [S('what', 'set')], 'The stack HP of stack objects.'),
     N('counters', 'value', 'num', 'counters on', [S('what', 'set'), L('kind', 'str')], 'Counters of a kind (the sum).'),
     N('count', 'value', 'num', 'count', [S('set', 'set')], 'How many objects are in the set.'),

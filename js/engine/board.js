@@ -7,7 +7,7 @@ const Board = (function () {
   // piles per player (top first for the deck, oldest first for the others); the stack is shared, top first
   const PILES = ['hand', 'deck', 'extra', 'gy', 'exile'];
   // pool = the loader's frozen cards (id -> card): the printed values of summons and the token frames of Lesser Summons
-  // cfg: {life} (the starting life, 20 by default)
+  // cfg: {life, seed} (the starting life, 20 by default; the seed of every random result, 1 by default)
   function newState(pool, cfg) {
     const zones = {};
     for (const owner of [0, 1])
@@ -24,7 +24,8 @@ const Board = (function () {
             spells: [], // spells granted to the zone by other spells
           };
     const st = { ver: 0, seq: 0, nextId: 1, nextCard: 1, pool: pool || {}, zones, objs: {}, stack: [], events: [], pending: [] };
-    st.cfg = Object.assign({ life: 20 }, cfg);
+    st.cfg = Object.assign({ life: 20, seed: 1 }, cfg);
+    st.rng = st.cfg.seed >>> 0; // the seeded random generator's state (a plain number, so the state stays JSON)
     st.players = [{ statuses: [] }, { statuses: [] }]; // life, damage and paid statuses (js/engine/damage.js)
     st.result = null; // {winner: 0 / 1 / null (draw), why}, set once
     for (const p of PILES) st[p] = [[], []];
@@ -279,7 +280,55 @@ const Board = (function () {
     for (const id of z.supports.slice()) n += moveTo(ctx, st.objs[id], { at: 'gy' }, 'rule');
     return n;
   });
+  // ---- randomness (stage 9): mulberry32 on st.rng; the same seed gives the same game
+  function random(st) {
+    let t = (st.rng = (st.rng + 0x6d2b79f5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  // shuffles player p's deck (Fisher-Yates); no place changes, one shuffle event. 1 if the deck has a card
+  function shuffle(ctx, p) {
+    const st = ctx.state,
+      d = st.deck[p];
+    if (!d || !d.length) return 0;
+    for (let i = d.length - 1; i > 0; i--) {
+      const j = Math.floor(random(st) * (i + 1));
+      [d[i], d[j]] = [d[j], d[i]];
+    }
+    touch(st);
+    const ev = { type: 'shuffle', who: p };
+    if (T()) T().emit(st, ev);
+    else st.events.push(Object.assign(ev, { seq: ++st.seq }));
+    return 1;
+  }
+  // ---- positions (stage 9, owner 2026-12-05): 1 = the oldest, least likely to change (deck and stack: the bottom; other piles:
+  // the first one in). age(st, id) = the position in its pile or the stack, null elsewhere (board, vanished)
+  function age(st, id) {
+    const o = obj(st, id);
+    if (!o || !o.place) return null;
+    const at = o.place.at,
+      pile = at === 'stack' ? st.stack : PILES.includes(at) ? st[at][o.owner] : null;
+    if (!pile) return null;
+    const i = pile.indexOf(id);
+    if (i < 0) return null;
+    return at === 'stack' || at === 'deck' ? pile.length - i : i + 1;
+  }
+  // a set oldest first: objects in one pile (or the stack) by position; anything else by the move that put it there (setup = 0),
+  // ties keep the set order
+  function byAge(st, ids) {
+    const places = new Set(ids.map(id => { const o = obj(st, id); return o && o.place ? o.place.at + (o.place.at === 'stack' ? '' : '/' + o.owner) : '?'; }));
+    let key;
+    if (places.size === 1 && ids.every(id => age(st, id) != null)) key = id => age(st, id);
+    else {
+      const last = {};
+      for (const e of st.events) if (e.type === 'move') last[e.what] = e.seq;
+      key = id => last[id] || 0;
+    }
+    return ids.map((id, i) => [key(id), i, id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+  }
   return {
+    random, shuffle, age, byAge,
     PILES, newState, zoneKey, isZone, obj, isCard, isSummon, onBoard, suppressed, placeName, rule,
     place, move, moveAll, shiftPile, ctl, distance, summon, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
   };

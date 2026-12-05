@@ -68,6 +68,42 @@
     return k ? 1 : 0;
   };
   R('draw', fromTop('hand', 'draw'));
+  // discard: each player picks n cards of their hand (all of them if fewer) and puts them in the GY together, one move each
+  // (as: discard). 1 if any card moved
+  R('discard', (ctx, a) => {
+    const st = ctx.state,
+      n = Math.floor(Engine.num(ctx.ev(a[1])));
+    let k = 0;
+    for (const p of touched(ctx, a[0])) {
+      if (n < 1) continue;
+      const ids = Targets.choose(ctx, p, st.hand[p].filter(id => Board.isCard(st.objs[id])), n);
+      for (const id of ids) k += Board.move(ctx, id, 'gy', 'effect', 'discard');
+    }
+    return k ? 1 : 0;
+  });
+  R('shuffle', (ctx, a) => {
+    let k = 0;
+    for (const p of touched(ctx, a[0])) k += Board.shuffle(ctx, p);
+    return k ? 1 : 0;
+  });
+  // nth(set, n): the object at position n, oldest = 1 (Board.byAge); out of range = empty
+  R('nth', (ctx, a) => {
+    const xs = Board.byAge(ctx.state, [...new Set(set(ctx, a[0]))]),
+      n = Math.floor(Engine.num(ctx.ev(a[1])));
+    return n >= 1 && n <= xs.length ? [xs[n - 1]] : [];
+  });
+  // stackPos(what): the first object's position on the stack, bottom = 1; -1 if it is not there
+  R('stackPos', (ctx, a) => {
+    const [x] = set(ctx, a[0]),
+      o = Board.obj(ctx.state, x);
+    return o && o.place.at === 'stack' ? Board.age(ctx.state, x) : -1;
+  });
+  // stackObjects(kind): what is on the stack. Stage 9: spells (cards) only; abilities and attacks come with stage 10
+  R('stackObjects', (ctx, a) => {
+    const kind = ctx.ev(a[0]),
+      st = ctx.state;
+    return kind === 'any' || kind === 'spell' ? st.stack.filter(id => Board.isCard(st.objs[id])) : [];
+  });
   R('mill', fromTop('gy', 'mill'));
   R('player', (ctx, a) => {
     const w = ctx.ev(a[0]),

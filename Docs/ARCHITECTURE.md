@@ -54,7 +54,7 @@ The interpreter for the card data in `CARD_DATA.md`. Spec = `CARD_DATA.md` + `RU
 | 6 | Targeting | `legalTarget`, `affects`, self / it / filter / all / any / pick / target, `Targets.declare` (built, Patch39); zone HP (built, Patch41); shields: owner adds them later |
 | 7 | Triggers | event nodes, matching with look-back, the pending queue `st.pending` (built, Patch43); stack order and `may` in stage 10 |
 | 8 | Control and shift | `gainControl` (pure `controller` map), `shift` (the pile moves), `closestZone`, `Board.ctl` (built, Patch45) |
-| 9 | Hand and randomness | discard, shuffle (seeded), `nth`, `stackPos` |
+| 9 | Hand and randomness | discard, shuffle (seeded), `nth`, `stackPos` (built, Patch48) |
 | 10 | Turn and stack | turns, priority, stack resolution, `hitStack`, expiry |
 
 **Contract of a node implementation:** `impl(ctx, args)` where `args` are the raw subtrees and `ctx.ev(arg)` evaluates one. Arguments are evaluated only when the node asks (Then, Combine, if, and, or, fallback need that; plain nodes evaluate all, left to right). A node never throws on game input: empty set, dead object, a target that left, 0 or negative numbers give a defined result (bad math = 0). Unknown nodes cannot reach the engine (the loader rejects them).
