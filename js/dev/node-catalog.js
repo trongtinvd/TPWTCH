@@ -130,6 +130,22 @@ const NodeCatalog = (function () {
       'The only zone change (destroy / bounce / spin / exile are words for it). A Summon sent to hand or deck stays: the move did not happen. A Lesser Summon that leaves the board vanishes.'
     ),
     N(
+      'shift',
+      'effect',
+      'action',
+      'Shift',
+      [S('what', 'obj'), S('zone', 'set', { opt: true })],
+      'Moves a main summon and its supports (same order) to an adjacent zone with no main in its row, either side; zone = allowed zones (empty = any). Nothing dies.'
+    ),
+    N(
+      'gainControl',
+      'effect',
+      'action',
+      'Gain control',
+      [S('what', 'set'), S('who', 'player'), E('until', ['leaves', 'endOfTurn', 'never'])],
+      'A `controller` map on each summon on the board (newest wins; older maps still read the old controller). It stays in its zone; ends when it leaves the board or at "until".'
+    ),
+    N(
       'addCounter',
       'effect',
       'action',
@@ -409,6 +425,14 @@ const NodeCatalog = (function () {
       'adjacent to',
       [S('what', 'set')],
       'Zones / summons next to the objects (both players).'
+    ),
+    N(
+      'closestZone',
+      'set',
+      'set',
+      'closest zones',
+      [S('from', 'obj'), S('set', 'set')],
+      'The zones of the set nearest to "from" (a zone or a summon’s zone) on the grid; ties: all of them.'
     ),
     N(
       'eventObj',

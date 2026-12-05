@@ -105,7 +105,7 @@ const Stats = (function () {
           entries = Engine.runSpell(L.sp, {
             state: st,
             dict: d,
-            controller: L.o.controller,
+            controller: Board.ctl(Engine.ctx({ state: st, dict: d }), L.o.id), // read below it (pure maps, owner 2026-12-05)
             self: L.o.id,
             card: { cardId: L.o.source.cardId, owner: L.o.owner },
           }).results;

@@ -41,11 +41,12 @@ const Triggers = (function () {
       spellsOf(st, o).forEach(({ sp, ok, dflt }, index) => {
         const key = o.id + '#' + index;
         if (!ok || !sp.when || done.has(key) || !works(sp, dflt, w)) return;
-        const ctx = { state: st, controller: o.controller, self: o.id, event: ev };
+        const c = Board.ctl(st, o.id), // the controller now, in the game dictionary (a `controller` map changes it)
+          ctx = { state: st, controller: c, self: o.id, event: ev };
         if (!Board.isSummon(o)) ctx.card = { cardId: o.cardId, owner: o.owner };
         if (!Engine.truthy(Engine.run(sp.when, ctx))) return;
         done.add(key);
-        st.pending.push({ kind: 'trigger', self: o.id, index, controller: o.controller, event: ev });
+        st.pending.push({ kind: 'trigger', self: o.id, index, controller: c, event: ev });
       });
     }
   }
@@ -112,7 +113,7 @@ const Triggers = (function () {
   R('onCast', (ctx, a) => {
     const e = evt(ctx),
       o = e.type === 'move' && e.to.at === 'stack' ? Board.obj(ctx.state, e.what) : null;
-    return o && set(ctx, a[0]).includes(o.controller) ? 1 : 0;
+    return o && set(ctx, a[0]).includes(Board.ctl(ctx, o.id)) ? 1 : 0;
   });
   // ---- reading the event
   R('eventObj', (ctx, a) => {

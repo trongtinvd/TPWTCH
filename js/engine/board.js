@@ -96,7 +96,7 @@ const Board = (function () {
     touch(st);
     st.events.push(ev);
     if (T()) T().after(st, ev);
-    if (wasMain && !(to.at === 'board' && to.zone === from.zone)) rule(ctx, 'mainLeft', from.zone);
+    if (wasMain && ev.as !== 'shift' && !(to.at === 'board' && to.zone === from.zone)) rule(ctx, 'mainLeft', from.zone); // a shift takes its supports along
     return 1;
   }
   // a summon somewhere on the board. Role main: the zone has no main. Role support: the zone has a main (goes on top of the supports).
@@ -146,6 +146,29 @@ const Board = (function () {
     });
     return n;
   }
+  // shift (owner 2026-12-05): a main summon and its supports move together to another zone, same order, each with its own
+  // board -> board move event (as: shift); nothing dies. Every "before" look sees the whole pile at its old place
+  function shiftPile(ctx, id, zone) {
+    if (!ctx.ev) ctx = Engine.withDict(ctx, ctx.dict || gameDict(ctx.state));
+    const st = ctx.state,
+      o = obj(st, id);
+    if (!isSummon(o) || !onBoard(o) || o.place.role !== 'main' || !st.zones[zone] || zone === o.place.zone) return 0;
+    const list = [o].concat(st.zones[o.place.zone].supports.slice().reverse().map(x => st.objs[x])), // bottom support first: unshift keeps the order
+      lookBack = new Map(list.map(x => [x.id, x.place])),
+      evs = list.map((x, i) => prepare(st, x, { at: 'board', zone, role: i ? 'support' : 'main' }, 'effect', 'shift'));
+    if (T()) evs.forEach(ev => T().before(st, ev, lookBack));
+    list.forEach((x, i) => moveTo(ctx, x, evs[i].to, 'effect', 'shift', evs[i]));
+    return 1;
+  }
+  // the controller of an object, read in the dictionary of ctx (pure maps, owner 2026-12-05: a `controller` map changes it; a
+  // map older than it still reads the old one). A zone: its owner. x = a ctx or a state (the game dictionary)
+  function ctl(x, id) {
+    const ctx = x.zones ? baseCtx(x) : x.ev ? x : Engine.ctx(x);
+    return Dict.need(ctx.dict, 'controller')(ctx, [['$v', id]]);
+  }
+  // the grid distance of two zones (adjacent = 1, Board model)
+  const distance = (st, a, b) =>
+    Math.abs(gridRow(st.zones[a]) - gridRow(st.zones[b])) + Math.abs(st.zones[a].column - st.zones[b].column);
   // a card object of a pool card, put in a pile at game setup (no event). Refused (null): unknown, a token (not deckable),
   // an extra deck unit outside the extra deck, or any other frame in it
   function addCard(st, cardId, owner, pile) {
@@ -258,6 +281,6 @@ const Board = (function () {
   });
   return {
     PILES, newState, zoneKey, isZone, obj, isCard, isSummon, onBoard, suppressed, placeName, rule,
-    place, move, moveAll, summon, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
+    place, move, moveAll, shiftPile, ctl, distance, summon, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
   };
 })();

@@ -91,7 +91,7 @@
     return (at === 'board' ? board : at === 'any' ? board.concat(off) : [0, 1].flatMap(o => st[at][o])).filter(id => {
       const o = st.objs[id];
       if (!Board.isSummon(o)) return false; // the GY and exile hold cards too
-      if (p != null && (Board.onBoard(o) ? o.controller : o.owner) !== p) return false;
+      if (p != null && (Board.onBoard(o) ? Board.ctl(ctx, id) : o.owner) !== p) return false;
       if (role === 'main' || role === 'support') return Board.onBoard(o) && o.place.role === role;
       return role === 'lesser' ? o.lesser : true;
     });
@@ -157,6 +157,45 @@
     const o = Board.obj(st, x);
     return o ? o[field] : null;
   };
+  // ---- stage 8, control and shift (owner 2026-12-05)
+  // shift(what, zone): the first main summon of "what" (and its supports) to an adjacent zone with no main, usable, in the
+  // summon's row (rowFor), either player's side; zone = the allowed zones (empty = any). The spell's controller picks. 1 / 0
+  R('shift', (ctx, a) => {
+    const st = ctx.state,
+      o = Targets.touch(ctx, set(ctx, a[0])).map(x => Board.obj(st, x)).find(x => Board.isSummon(x) && Board.onBoard(x));
+    if (!o || o.place.role !== 'main') return 0;
+    const allowed = set(ctx, a[1]),
+      row = Board.rule(ctx, 'rowFor', o.printed.kind);
+    const options = set(ctx, ['adjacent', ['$v', [o.place.zone]]]).filter(k => {
+      const z = st.zones[k];
+      return !!z && !z.main && z.row === row && Board.rule(ctx, 'zoneUsable', k) && (!allowed.length || allowed.includes(k));
+    });
+    if (!options.length) return 0;
+    const [zone] = choose(ctx, ctx.controller, options, 1);
+    return options.includes(zone) ? Board.shiftPile(ctx, o.id, zone) : 0;
+  });
+  // gainControl(what, who, until): a `controller` map status on each summon on the board not already controlled by that player
+  // (pure map: newest wins; it ends when the summon leaves the board, or at until). The summon stays in its zone. 1 / 0
+  R('gainControl', (ctx, a) => {
+    const st = ctx.state,
+      p = playersOf(ctx, a[1])[0],
+      until = ctx.ev(a[2]) || 'leaves';
+    if (p == null) return 0;
+    const ids = set(ctx, a[0]).filter(x => Board.isSummon(Board.obj(st, x)) && Board.onBoard(Board.obj(st, x)) && Board.ctl(ctx, x) !== p);
+    if (!ids.length) return 0;
+    return Dict.need(Dict.BASE, 'addMap')(ctx, [['$v', ids], 'controller', ['$v', p], until]);
+  });
+  // closestZone(from, set): the zones of the set nearest to "from" (a zone, or a summon's zone) on the grid; ties: all, in set order
+  R('closestZone', (ctx, a) => {
+    const st = ctx.state,
+      x = set(ctx, a[0])[0],
+      o = Board.obj(st, x),
+      from = Board.isZone(st, x) ? x : Board.onBoard(o) ? o.place.zone : null;
+    if (!from) return [];
+    const zs = set(ctx, a[1]).filter(k => Board.isZone(st, k));
+    const best = Math.min(...zs.map(k => Board.distance(st, from, k)));
+    return zs.filter(k => Board.distance(st, from, k) === best);
+  });
   R('owner', player('owner'));
   R('controller', player('controller'));
 })();
