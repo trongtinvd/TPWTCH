@@ -52,7 +52,7 @@ The interpreter for the card data in `CARD_DATA.md`. Spec = `CARD_DATA.md` + `RU
 | 4 | Stats | game dictionary, power, HP, buff, setBase, addMap |
 | 5 | Damage and life | damage, current HP, life, pay life, death and loss check |
 | 6 | Targeting | `legalTarget`, `affects`, self / it / filter / all / any / pick / target, `Targets.declare` (built, Patch39); zone HP (built, Patch41); shields: owner adds them later |
-| 7 | Triggers | `onMove` / `onDamaged` matching, the trigger queue |
+| 7 | Triggers | event nodes, matching with look-back, the pending queue `st.pending` (built, Patch43); stack order and `may` in stage 10 |
 | 8 | Control and shift | `gainControl`, `shift`, `closestZone` |
 | 9 | Hand and randomness | discard, shuffle (seeded), `nth`, `stackPos` |
 | 10 | Turn and stack | turns, priority, stack resolution, `hitStack`, expiry |

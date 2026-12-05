@@ -270,6 +270,8 @@ const NodeCatalog = (function () {
     ),
     N('onTurnStart', 'event', 'event', 'turn starts', [S('whose', 'player')], 'At the start of the player’s turn.'),
     N('onTurnEnd', 'event', 'event', 'turn ends', [S('whose', 'player')], 'At the end of the player’s turn.'),
+    N('onCombatStart', 'event', 'event', 'combat starts', [S('whose', 'player')], 'When the player’s combat phase starts.'),
+    N('onCombatEnd', 'event', 'event', 'combat ends', [S('whose', 'player')], 'When the player’s combat phase ends.'),
     N('onDraw', 'event', 'event', 'draws', [S('who', 'player')], 'When the player draws a card.'),
     N('onCast', 'event', 'event', 'casts a spell', [S('who', 'player')], 'When the player puts a spell on the stack.'),
     N(

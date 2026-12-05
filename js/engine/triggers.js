@@ -1,0 +1,128 @@
+// triggers.js - card engine v2, stage 7 (Triggers): event nodes (a trigger spell's "when"), matching trigger spells to events, and
+// the pending queue (Docs/RULES.md "Triggers"). Look-back (owner 2026-12-05): a move is matched twice, against the board just
+// before it and just after it, so a summon leaving with the event still triggers (onDies(self)) and one entering sees itself
+// (onEnter(self)). A spell is pending at most once per event. Putting pending triggers on the stack is stage 10.
+const Triggers = (function () {
+  const R = Dict.register;
+  const set = (ctx, x) => {
+    const v = ctx.ev(x);
+    return Array.isArray(v) ? v : v == null || v === '' ? [] : [v];
+  };
+  // ---- where an object is, as a spell's "in" word: board (main), support, a pile, stack; null = nowhere (vanished)
+  function where(place) {
+    if (!place || place.at === 'none') return null;
+    if (place.at === 'board') return place.role === 'main' ? 'board' : 'support';
+    return place.at;
+  }
+  // a move place against an onMove word: any, board, main, support, a pile, stack, vanish
+  function placeIs(place, word) {
+    if (word === 'any' || word == null) return true;
+    if (word === 'vanish') return place.at === 'none';
+    if (word === 'board') return place.at === 'board';
+    if (word === 'main' || word === 'support') return place.at === 'board' && place.role === word;
+    return place.at === word;
+  }
+  // the trigger spells of an object and the default "in" of each (summon: board, card: hand)
+  function spellsOf(st, o) {
+    if (Board.isSummon(o))
+      return (o.spells.trigger || []).map(sp => ({ sp, ok: !sp.on || sp.on !== 'card', dflt: 'board' }));
+    const c = st.pool[o.cardId];
+    return ((c && c.trigger) || []).map(sp => ({ sp, ok: !sp.on || sp.on !== 'summon', dflt: 'hand' }));
+  }
+  const works = (sp, dflt, w) => !!w && (sp.in && sp.in.length ? sp.in : [dflt]).includes(w);
+  const matched = new WeakMap(); // event -> Set of "object#index" already pending
+  // match every trigger spell against one event, with each object at the place placeOf(o) gives (the look)
+  function match(st, ev, placeOf) {
+    if (!st.pending) st.pending = [];
+    if (!matched.has(ev)) matched.set(ev, new Set());
+    const done = matched.get(ev);
+    for (const o of Object.values(st.objs)) {
+      const w = where(placeOf(o));
+      spellsOf(st, o).forEach(({ sp, ok, dflt }, index) => {
+        const key = o.id + '#' + index;
+        if (!ok || !sp.when || done.has(key) || !works(sp, dflt, w)) return;
+        const ctx = { state: st, controller: o.controller, self: o.id, event: ev };
+        if (!Board.isSummon(o)) ctx.card = { cardId: o.cardId, owner: o.owner };
+        if (!Engine.truthy(Engine.run(sp.when, ctx))) return;
+        done.add(key);
+        st.pending.push({ kind: 'trigger', self: o.id, index, controller: o.controller, event: ev });
+      });
+    }
+  }
+  const now = o => o.place;
+  // a move about to happen: the look before. lookBack (Damage.check batches): the places before the whole batch
+  function before(st, ev, lookBack) {
+    match(st, ev, o => (lookBack && lookBack.has(o.id) ? lookBack.get(o.id) : o.id === ev.what ? ev.from : o.place));
+  }
+  // a move that happened: the look after
+  const after = (st, ev) => match(st, ev, now);
+  // any other event (damage, healed, life, paid, turnStart, combatStart, attack ...): pushed with the next seq, matched now
+  function emit(st, ev) {
+    ev.seq = ++st.seq;
+    st.events.push(ev);
+    match(st, ev, now);
+    return ev;
+  }
+  // the pending triggers, oldest first; taking them clears the queue (stage 10 orders them and puts them on the stack)
+  function take(st) {
+    const out = st.pending || [];
+    st.pending = [];
+    return out;
+  }
+  // the spell of a pending trigger
+  const spellOf = (st, t) => spellsOf(st, st.objs[t.self])[t.index].sp;
+
+  // ---- event nodes: truthy when ctx.event matches
+  const evt = ctx => ctx.event || {};
+  const isMove = (ctx, a, from, to) => {
+    const e = evt(ctx);
+    return e.type === 'move' && placeIs(e.from, from) && placeIs(e.to, to) && set(ctx, a[0]).includes(e.what) ? 1 : 0;
+  };
+  R('onMove', (ctx, a) => isMove(ctx, a, ctx.ev(a[1]), ctx.ev(a[2])));
+  R('onEnter', (ctx, a) => {
+    const e = evt(ctx);
+    return e.type === 'move' && e.from.at !== 'board' ? isMove(ctx, a, 'any', 'board') : 0;
+  });
+  R('onLeave', (ctx, a) => {
+    const e = evt(ctx);
+    return e.type === 'move' && e.to.at !== 'board' ? isMove(ctx, a, 'board', 'any') : 0;
+  });
+  R('onDies', (ctx, a) => isMove(ctx, a, 'board', 'gy'));
+  R('onDamaged', (ctx, a) => {
+    const e = evt(ctx),
+      by = ctx.ev(a[1]);
+    if (e.type !== 'damage' || !set(ctx, a[0]).includes(e.what)) return 0;
+    const combat = (e.flags || []).includes('combat');
+    return by === 'combat' ? +combat : by === 'effect' ? +!combat : 1;
+  });
+  R('onAttack', (ctx, a) => (evt(ctx).type === 'attack' && set(ctx, a[0]).includes(evt(ctx).what) ? 1 : 0));
+  // player events: the event's player is one of the players named
+  const playerEvent = type => (ctx, a) => (evt(ctx).type === type && set(ctx, a[0]).includes(evt(ctx).player) ? 1 : 0);
+  R('onTurnStart', playerEvent('turnStart'));
+  R('onTurnEnd', playerEvent('turnEnd'));
+  R('onCombatStart', playerEvent('combatStart'));
+  R('onCombatEnd', playerEvent('combatEnd'));
+  // a draw: a card moved as "draw"; the drawer = the card's owner
+  R('onDraw', (ctx, a) => {
+    const e = evt(ctx),
+      o = e.type === 'move' && e.as === 'draw' ? Board.obj(ctx.state, e.what) : null;
+    return o && set(ctx, a[0]).includes(o.owner) ? 1 : 0;
+  });
+  // a cast: a card put on the stack; the caster = its controller there
+  R('onCast', (ctx, a) => {
+    const e = evt(ctx),
+      o = e.type === 'move' && e.to.at === 'stack' ? Board.obj(ctx.state, e.what) : null;
+    return o && set(ctx, a[0]).includes(o.controller) ? 1 : 0;
+  });
+  // ---- reading the event
+  R('eventObj', (ctx, a) => {
+    const e = evt(ctx),
+      x = ctx.ev(a[0]) === 'source' ? e.source : e.what;
+    return x == null ? [] : [x];
+  });
+  R('eventAmount', ctx => {
+    const e = evt(ctx);
+    return e.type === 'move' ? 1 : typeof e.n === 'number' ? e.n : 0;
+  });
+  return { emit, before, after, take, spellOf, where };
+})();

@@ -23,7 +23,7 @@ const Board = (function () {
             statuses: [],
             spells: [], // spells granted to the zone by other spells
           };
-    const st = { ver: 0, seq: 0, nextId: 1, nextCard: 1, pool: pool || {}, zones, objs: {}, stack: [], events: [] };
+    const st = { ver: 0, seq: 0, nextId: 1, nextCard: 1, pool: pool || {}, zones, objs: {}, stack: [], events: [], pending: [] };
     st.cfg = Object.assign({ life: 20 }, cfg);
     st.players = [{ statuses: [] }, { statuses: [] }]; // life, damage and paid statuses (js/engine/damage.js)
     st.result = null; // {winner: 0 / 1 / null (draw), why}, set once
@@ -68,11 +68,22 @@ const Board = (function () {
   }
   // the one place change. to: {at: board, zone, role} | {at: gy / exile / hand / extra / stack} | {at: deck, end: top / bottom} |
   // {at: none} (vanished). by: rule / effect / cost / setup. as: what the move was (draw, mill, cast), kept on the event
-  function moveTo(ctx, o, to, by, as) {
+  // Triggers (stage 7) match each move twice: before it (look-back) and after it. pre = an event made by prepare whose
+  // "before" look is already done (a batch, moveAll)
+  const T = () => (typeof Triggers !== 'undefined' ? Triggers : null);
+  function prepare(st, o, to, by, as) {
+    if (o.lesser && to.at !== 'board') to = { at: 'none' }; // a Lesser Summon only exists on the board
+    const ev = { type: 'move', what: o.id, from: o.place, to, by, seq: ++st.seq };
+    if (as) ev.as = as;
+    return ev;
+  }
+  function moveTo(ctx, o, to, by, as, pre) {
     const st = ctx.state,
+      ev = pre || prepare(st, o, to, by, as),
       from = o.place,
       wasMain = from.at === 'board' && from.role === 'main';
-    if (o.lesser && to.at !== 'board') to = { at: 'none' }; // a Lesser Summon only exists on the board
+    to = ev.to;
+    if (!pre && T()) T().before(st, ev);
     lift(st, o);
     if (from.at === 'board' && to.at !== 'board') o.statuses = []; // leaving the board ends every status
     if (isCard(o)) o.statuses = o.statuses.filter(s => s.keep); // a card's status lives in its place, unless it keeps (RULES Statuses)
@@ -83,9 +94,8 @@ const Board = (function () {
     } else if (to.at !== 'none') drop(st, o, to);
     o.place = to.at === 'deck' ? { at: 'deck' } : to;
     touch(st);
-    const ev = { type: 'move', what: o.id, from, to, by, seq: ++st.seq };
-    if (as) ev.as = as;
     st.events.push(ev);
+    if (T()) T().after(st, ev);
     if (wasMain && !(to.at === 'board' && to.zone === from.zone)) rule(ctx, 'mainLeft', from.zone);
     return 1;
   }
@@ -121,6 +131,20 @@ const Board = (function () {
     if (t.at === 'stack') o.controller = ctx.controller == null ? o.owner : ctx.controller;
     else o.controller = o.owner;
     return moveTo(ctx, o, t, by || 'effect', as);
+  }
+  // summons moved together (Damage.check: deaths at once): every "before" look sees the board before the whole batch
+  function moveAll(ctx, ids, to, by, as) {
+    if (!ctx.ev) ctx = Engine.withDict(ctx, ctx.dict || gameDict(ctx.state));
+    const st = ctx.state,
+      list = ids.map(id => obj(st, id)).filter(o => isSummon(o) && onBoard(o)),
+      lookBack = new Map(list.map(o => [o.id, o.place])),
+      evs = list.map(o => prepare(st, o, { at: to }, by, as));
+    if (T()) evs.forEach(ev => T().before(st, ev, lookBack));
+    let n = 0;
+    list.forEach((o, i) => {
+      if (o.place === evs[i].from) n += moveTo(ctx, o, { at: to }, by, as, evs[i]); // still where it was
+    });
+    return n;
   }
   // a card object of a pool card, put in a pile at game setup (no event). Refused (null): unknown, a token (not deckable),
   // an extra deck unit outside the extra deck, or any other frame in it
@@ -234,6 +258,6 @@ const Board = (function () {
   });
   return {
     PILES, newState, zoneKey, isZone, obj, isCard, isSummon, onBoard, suppressed, placeName, rule,
-    place, move, summon, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
+    place, move, moveAll, summon, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
   };
 })();

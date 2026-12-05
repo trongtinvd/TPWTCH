@@ -38,7 +38,7 @@ const Damage = (function () {
     amount(st.players[p].statuses, 'paid');
   // a mode: one flag name ('normal' = none) or a list of flags (any mix)
   const flagsOf = m => (Array.isArray(m) ? m : [m]).filter(f => FLAGS.includes(f));
-  const event = (st, e) => st.events.push(Object.assign(e, { seq: ++st.seq }));
+  const event = (st, e) => Triggers.emit(st, e);
 
   // ---- values
   R('hp', (ctx, a) =>
@@ -121,11 +121,7 @@ const Damage = (function () {
         .map(z => z.main)
         .filter(id => id && Engine.run(['hp', ['$v', id]], { state: st }) <= -1 && !held(st.objs[id]));
       if (!dying.length) break;
-      for (const id of dying) {
-        const o = st.objs[id];
-        if (o.place.at === 'board')
-          died += Board.move({ state: st, controller: o.controller }, id, 'gy', 'rule', 'dies');
-      }
+      died += Board.moveAll({ state: st }, dying, 'gy', 'rule', 'dies'); // together: triggers look at the board before them all
     }
     if (!st.result) {
       const lost = [0, 1].filter(p => life(st, p) <= -1 && !held(st.players[p]));
