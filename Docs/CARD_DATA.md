@@ -75,9 +75,56 @@ Text form printed by the builder and logs (`toText`): `(dealDamage (target me (s
 **Expression-system rules**
 
 - **Never mutate stored trees.** A value = printed base + the ordered list of wrappers (`statuses[]`), folded in order. Removing the source removes its wrapper.
-- **Transforms match semantic nodes, not math.** Buffs are their own node (`buff(what, power, n)`); `addBecomeSubtract`-style transforms (not designed yet) touch only those, never a raw `add` inside a damage formula.
-- **Capsules** (Noita void egg): `capsule(spellId, arg(name, value) ..)` runs another card's default spell. At load every capsule is inlined with its parameters filled, so the engine and log only see the flat spell. The validator builds the capsule graph and rejects cycles and too-deep nesting; the same spell capsuled twice is fine (each use is a copy). Capsules reference ids, not names; editing a spell changes its users at the next load, and their tests re-run. Example: Double fire ball = `Duplicate(capsule(fireBall))` (Duplicate not designed yet).
+- **Transforms are maps, not rewrites**: see Engine functions and maps. Maps from outside a spell touch only engine functions and action / value nodes, never a raw `add` inside a damage formula.
+- **Capsules** (Noita void egg): `capsule(spellId, arg(name, value) ..)` runs another card's default spell. At load every capsule is inlined with its parameters filled, so the engine and log only see the flat spell. The validator builds the capsule graph and rejects cycles and too-deep nesting; the same spell capsuled twice is fine (each use is a copy). Capsules reference ids, not names; editing a spell changes its users at the next load, and their tests re-run. Example: Double fire ball = `Duplicate(capsule(fireBall))` (Duplicate = a map on `cast`, see below).
 - **Fuzz test**: random spells built from the node set run in the sim, checking invariants (no crash, integer HP, card counts conserved, the game ends).
+
+## Engine functions and maps (agreed 2026-12-05) [not built]
+
+How passives, transforms and modifiers work. Nothing is rewritten: every name is looked up in a **dictionary**, and effects change what a name points to.
+
+**Engine functions.** Every card node (actions, values) **and every engine check** is a named function in the dictionary. The engine (combat, draw phase, targeting, the UI, the bot) reads only through it, never around it. Engine checks so far:
+
+| Function                                         | Used for (examples)                                  |
+| ------------------------------------------------ | ---------------------------------------------------- |
+| `power`, `hp`, `name`, `hasType`, `stackHp`      | stat and text changes                                |
+| `apCost(spell)`, `speedOf(spell)`                | cost changes, Flash                                  |
+| `canAttack`, `mustAttack`                        | can't attack / must attack                           |
+| `legalTarget(source, x)`, `resolveTarget`        | red shield, taunt, King Eye clouds passing effects   |
+| `affects(source, x)`                             | blue shield                                          |
+| `zoneUsable(zone)`, `rowFor(summon)`, `adjacent` | unusable column, back-row units, Widow adjacency     |
+| `spellsOf(x)`, `spellWorks(spell, zone)`         | lose / gain / copy spells, Q58 suppression           |
+| `phasesOf(turn)`, `drawCount(p)`, `handLimit(p)` | skip or extra combat, extra draws                    |
+| `controller(x)`, `printed(x)`                    | control switch, "is a copy of"                       |
+| `visibleTo(player, x)`                           | hidden zones, reveals (the sim alone sees the truth) |
+| `loses(player)`, `cast(spell)`, `summons(..)`    | can't lose, Duplicate, "counts as two"               |
+
+**Maps.** A map points a name to another function: `{add: subtract}`, or to a capsule: `{add: capsule(mySubtract)}`.
+
+- The new function gets the **previous** function plus the arguments. So "+1 power" = `power(x) → prev(x) + 1` when x is in the set, else `prev(x)`.
+- **Same signature**: the target takes the same arguments and returns the same type (validator). Variadic nodes map only to variadic ones (`subtract` becomes variadic: a − b − c ..). A capsule target declares matching params.
+- **Where maps come from**, outermost last: board passives → statuses on an object → wrappers on one spell → inline `map(..)` in an expression.
+- **Inline maps** may remap anything, math included (the designer wrapped that part on purpose). **Outside maps** (passives, statuses, modifier cards) may remap only engine functions and action / value nodes, never Math, Flow or Meta nodes.
+
+**Rules**
+
+1. **Newest wins.** Newer wraps older: `B(A(base))`. A map can only affect what is inside it (older maps), never a newer one. The order cards were played is part of the game.
+2. **No self-loops.** A map's target is looked up in the dictionary where the map was declared, so `{add: capsule(x)}` where x uses `add` calls the old `add`.
+3. **Once per event.** Each map changes an event at most once (the event remembers which maps changed it), so "instead" maps can't ping-pong. Endless loops are only possible through triggers (they use the stack, e.g. a Sanguine Bond + Exquisite Blood style combo).
+4. **Allow against forbid:** newest wins, like everything else.
+5. **Two steps.** (a) Spells: each object's spell list is folded from its wrappers (disable, grant, replace, extend); disables go newest first, and an active one removes older wrappers. Conditions in this step read **printed** values. (b) Values: only passives that survived (a) add their maps.
+6. **Granted passives are local.** A passive granted by a map lives inside that map's dictionary and takes its time position; it disappears with it. Grants inside grants have a depth cap (like capsules); past it the game stops nesting and logs a warning.
+7. **Self-reading values** (a value asked for again while it is being worked out) return the base value: always ends, same result every time. Confusing combos are avoided when designing cards, not blocked by the engine.
+8. **Cache** each result per game state; any change clears it.
+9. **Log** shows the chain: `power(Wolf): 3 → +1 War Drum → ×2 Black Hawk = 8`; a remapped call shows `add→subtract(3, 3) = 0`.
+
+**New nodes (not in the builder yet)**
+
+- `map(name, to, expr)` (Meta): runs `expr` with `name` pointing to `to` (a node id or a capsule). `addBecomeSubtract(x)` = `map(add, subtract, x)`.
+- `addMap(what, name, to, until: endOfTurn|leaves|never)` (Effect): a one-shot status that maps a function for those objects (or players / zones). Covers "until end of turn" changes: Black Hawk's ×2, Quick Intuition's damage denied, Spirit's "you can't gain life", Infinity Wall's unusable column.
+- The current Passive nodes (`buff`, `setBase`, `disableSpells`, `grantKeyword`, `replaceSpell`, `extendSpell`, `replacement`, `rename`, `cantAttack`, `passiveShield`) stay as friendly names; each is a map on one of the functions above.
+
+**Open:** a forced endless trigger loop nobody can stop (today only the 200 MB log cap ends it; MTG calls it a draw).
 
 ## Choices in Patch21 to review
 
@@ -90,121 +137,123 @@ Text form printed by the builder and logs (`toText`): `(dealDamage (target me (s
 
 ## Nodes
 
+Enum choices are written `a/b`.
+
 **Summon** (Make Summons (persistent) and Lesser Summons (vanish when they leave the board))
 
-| Node                                                 | Returns   | Does                                                                                                                     |
-| ---------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `SummonUnit(zone: set?, role: main                   | support)` | action                                                                                                                   | Summons this card’s unit in a zone picked from the set (empty = an empty front zone). Summon Unit / Extra Deck Unit frames only. |
-| `SummonEnchantment(zone: set?, role: main            | support)` | action                                                                                                                   | Summons this card’s enchantment in a zone picked from the set (empty = an empty back zone). Summon Enchantment frame only.       |
-| `SummonLesserUnit(cardId: "str", zone: set?)`        | action    | Creates the Lesser Summon of the token frame with this id (looked up like a capsule). Vanishes when it leaves the board. |
-| `SummonLesserEnchantment(cardId: "str", zone: set?)` | action    | Creates the lesser enchantment of the token frame with this id, in the back row. Vanishes when it leaves the board.      |
+| Node                                                 | Returns | Does                                                                                                                             |
+| ---------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `SummonUnit(zone: set?, role: main/support)`         | action  | Summons this card’s unit in a zone picked from the set (empty = an empty front zone). Summon Unit / Extra Deck Unit frames only. |
+| `SummonEnchantment(zone: set?, role: main/support)`  | action  | Summons this card’s enchantment in a zone picked from the set (empty = an empty back zone). Summon Enchantment frame only.       |
+| `SummonLesserUnit(cardId: "str", zone: set?)`        | action  | Creates the Lesser Summon of the token frame with this id (looked up like a capsule). Vanishes when it leaves the board.         |
+| `SummonLesserEnchantment(cardId: "str", zone: set?)` | action  | Creates the lesser enchantment of the token frame with this id, in the back row. Vanishes when it leaves the board.              |
 
 **Effect** (Change the game: draw, damage, life, move, counters..)
 
-| Node                                            | Returns               | Does                                                                          |
-| ----------------------------------------------- | --------------------- | ----------------------------------------------------------------------------- |
-| `draw(who: player, n: num)`                     | action                | The player draws n cards.                                                     |
-| `mill(who: player, n: num)`                     | action                | The top n cards of the deck go to the GY.                                     |
-| `discard(who: player, n: num)`                  | action                | The player discards n cards of their choice.                                  |
-| `dealDamage(to: set, n: num, mode: normal       | nonLethal             | temporary                                                                     | combat)`   | action  | Deals n damage to each object.                                |
-| `removeDamage(from: set, n: num)`               | action                | Removes n damage from each object.                                            |
-| `gainLife(who: player, n: num)`                 | action                | The player gains n life.                                                      |
-| `payLife(who: player, n: num)`                  | action                | The player pays n life. Paying to -1 loses the game.                          |
-| `move(what: set, to: gy                         | hand                  | deckTop                                                                       | deckBottom | exile)` | action                                                        | The only zone change (destroy / bounce / spin / exile are words for it). A Summon sent to hand or deck stays: the move did not happen. A Lesser Summon that leaves the board vanishes. |
-| `addCounter(to: set, kind: "str", n: num)`      | action                | Puts n counters of a kind on each object.                                     |
-| `removeCounter(from: set, kind: "str", n: num)` | action                | Removes up to n counters of a kind.                                           |
-| `shield(what: set, color: blue                  | red, until: endOfTurn | leaves                                                                        | never)`    | action  | Blue: unaffected by non-targeting effects. Red: untargetable. |
-| `hitStack(what: set, n: num)`                   | action                | Damages a stack object (HP 0 resolves, -1 countered). No effect on an Attack. |
-| `attack(attacker: set, target: set)`            | action                | The summon attacks the target (an Attack stack object).                       |
-| `cancelAttack(what: set)`                       | action                | Removes the Attack from the stack.                                            |
-| `gainAP(who: player, n: num)`                   | action                | The player gains n action points.                                             |
-| `spendAP(who: player, n: num)`                  | action                | The player spends n action points (a cost).                                   |
-| `reveal(what: set)`                             | action                | Reveals the cards to both players.                                            |
-| `shuffle(who: player)`                          | action                | Shuffles the player’s deck.                                                   |
-| `win(who: player)`                              | action                | The player wins.                                                              |
+| Node                                                                   | Returns | Does                                                                                                                                                                                   |
+| ---------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `draw(who: player, n: num)`                                            | action  | The player draws n cards.                                                                                                                                                              |
+| `mill(who: player, n: num)`                                            | action  | The top n cards of the deck go to the GY.                                                                                                                                              |
+| `discard(who: player, n: num)`                                         | action  | The player discards n cards of their choice.                                                                                                                                           |
+| `dealDamage(to: set, n: num, mode: normal/nonLethal/temporary/combat)` | action  | Deals n damage to each object.                                                                                                                                                         |
+| `removeDamage(from: set, n: num)`                                      | action  | Removes n damage from each object.                                                                                                                                                     |
+| `gainLife(who: player, n: num)`                                        | action  | The player gains n life.                                                                                                                                                               |
+| `payLife(who: player, n: num)`                                         | action  | The player pays n life. Paying to -1 loses the game.                                                                                                                                   |
+| `move(what: set, to: gy/hand/deckTop/deckBottom/exile)`                | action  | The only zone change (destroy / bounce / spin / exile are words for it). A Summon sent to hand or deck stays: the move did not happen. A Lesser Summon that leaves the board vanishes. |
+| `addCounter(to: set, kind: "str", n: num)`                             | action  | Puts n counters of a kind on each object.                                                                                                                                              |
+| `removeCounter(from: set, kind: "str", n: num)`                        | action  | Removes up to n counters of a kind.                                                                                                                                                    |
+| `shield(what: set, color: blue/red, until: endOfTurn/leaves/never)`    | action  | Blue: unaffected by non-targeting effects. Red: untargetable.                                                                                                                          |
+| `hitStack(what: set, n: num)`                                          | action  | Damages a stack object (HP 0 resolves, -1 countered). No effect on an Attack.                                                                                                          |
+| `attack(attacker: set, target: set)`                                   | action  | The summon attacks the target (an Attack stack object).                                                                                                                                |
+| `cancelAttack(what: set)`                                              | action  | Removes the Attack from the stack.                                                                                                                                                     |
+| `gainAP(who: player, n: num)`                                          | action  | The player gains n action points.                                                                                                                                                      |
+| `spendAP(who: player, n: num)`                                         | action  | The player spends n action points (a cost).                                                                                                                                            |
+| `reveal(what: set)`                                                    | action  | Reveals the cards to both players.                                                                                                                                                     |
+| `shuffle(who: player)`                                                 | action  | Shuffles the player’s deck.                                                                                                                                                            |
+| `win(who: player)`                                                     | action  | The player wins.                                                                                                                                                                       |
 
 **Passive** (Continuous effects. Only in passive spells)
 
-| Node                                                     | Returns      | Does                                                                     |
-| -------------------------------------------------------- | ------------ | ------------------------------------------------------------------------ |
-| `buff(what: set, stat: power                             | hp, n: num)` | passive                                                                  | The objects get +n to the stat while this applies (a wrapper on the printed value). |
-| `setBase(what: set, stat: power                          | hp, n: num)` | passive                                                                  | The objects have the stat equal to n (later wrappers still apply).                  |
-| `grantKeyword(what: set, keyword: Flash                  | Retaliate    | Duplicate)`                                                              | passive                                                                             | The objects have the keyword. |
-| `disableSpells(what: set, which: all                     | activate     | trigger                                                                  | passive)`                                                                           | passive                       | The objects’ spells of that kind do nothing (crossed out). |
-| `replaceSpell(what: set, spell: "str", with: action ..)` | passive      | The named spell of the objects does these statements instead.            |
-| `extendSpell(what: set, spell: "str", also: action ..)`  | passive      | The named spell of the objects also does these statements after its own. |
-| `replacement(if: event, instead: action ..)`             | passive      | If the event would happen, these statements happen instead.              |
-| `rename(what: set, name: "str")`                         | passive      | The objects’ name is this name.                                          |
-| `cantAttack(what: set)`                                  | passive      | The objects can’t attack.                                                |
-| `passiveShield(what: set, color: blue                    | red)`        | passive                                                                  | The objects have the shield while this applies.                                     |
+| Node                                                            | Returns | Does                                                                                |
+| --------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------- |
+| `buff(what: set, stat: power/hp, n: num)`                       | passive | The objects get +n to the stat while this applies (a wrapper on the printed value). |
+| `setBase(what: set, stat: power/hp, n: num)`                    | passive | The objects have the stat equal to n (later wrappers still apply).                  |
+| `grantKeyword(what: set, keyword: Flash/Retaliate/Duplicate)`   | passive | The objects have the keyword.                                                       |
+| `disableSpells(what: set, which: all/activate/trigger/passive)` | passive | The objects’ spells of that kind do nothing (crossed out).                          |
+| `replaceSpell(what: set, spell: "str", with: action ..)`        | passive | The named spell of the objects does these statements instead.                       |
+| `extendSpell(what: set, spell: "str", also: action ..)`         | passive | The named spell of the objects also does these statements after its own.            |
+| `replacement(if: event, instead: action ..)`                    | passive | If the event would happen, these statements happen instead.                         |
+| `rename(what: set, name: "str")`                                | passive | The objects’ name is this name.                                                     |
+| `cantAttack(what: set)`                                         | passive | The objects can’t attack.                                                           |
+| `passiveShield(what: set, color: blue/red)`                     | passive | The objects have the shield while this applies.                                     |
 
 **Trigger event** (What a trigger spell waits for (its "when" slot))
 
-| Node                          | Returns | Does                                                   |
-| ----------------------------- | ------- | ------------------------------------------------------ |
-| `onEnter(what: set)`          | event   | When one of the objects enters the board.              |
-| `onLeave(what: set)`          | event   | When one of the objects leaves the board.              |
-| `onDies(what: set)`           | event   | When one of the objects goes from the board to the GY. |
-| `onAttack(what: set)`         | event   | When one of the objects attacks.                       |
-| `onDamaged(what: set, by: any | combat  | effect)`                                               | event | When one of the objects takes damage. |
-| `onTurnStart(whose: player)`  | event   | At the start of the player’s turn.                     |
-| `onTurnEnd(whose: player)`    | event   | At the end of the player’s turn.                       |
-| `onDraw(who: player)`         | event   | When the player draws a card.                          |
-| `onCast(who: player)`         | event   | When the player puts a spell on the stack.             |
+| Node                                          | Returns | Does                                                   |
+| --------------------------------------------- | ------- | ------------------------------------------------------ |
+| `onEnter(what: set)`                          | event   | When one of the objects enters the board.              |
+| `onLeave(what: set)`                          | event   | When one of the objects leaves the board.              |
+| `onDies(what: set)`                           | event   | When one of the objects goes from the board to the GY. |
+| `onAttack(what: set)`                         | event   | When one of the objects attacks.                       |
+| `onDamaged(what: set, by: any/combat/effect)` | event   | When one of the objects takes damage.                  |
+| `onTurnStart(whose: player)`                  | event   | At the start of the player’s turn.                     |
+| `onTurnEnd(whose: player)`                    | event   | At the end of the player’s turn.                       |
+| `onDraw(who: player)`                         | event   | When the player draws a card.                          |
+| `onCast(who: player)`                         | event   | When the player puts a spell on the stack.             |
 
 **Flow** (Then, Combine, if, all, any, repeat: combine simple spells)
 
-| Node                                       | Returns                              | Does                                                                                                                |
-| ------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `Then(do: action ..)`                      | action                               | Runs a; if truthy runs the next, and so on. Returns 1 if the last step ran truthy, else 0.                          |
-| `Combine(do: action ..)`                   | action                               | Runs all; returns a bitmask of the ones that succeeded (first = highest bit, max 31). Read it with bit / countBits. |
-| `if(cond: num, do: action, else: action?)` | action                               | Branch on a number (non-zero = true), read when it runs.                                                            |
-| `all(in: set, do: action)`                 | action                               | Runs "do" once per object of the set ("it" = that object).                                                          |
-| `any(who: me                               | foe, from: set, n: num, do: action)` | action                                                                                                              | all(pick(who, from, n), do). |
-| `repeat(times: num, do: action)`           | action                               | Runs "do" n times (values read again each time).                                                                    |
+| Node                                              | Returns | Does                                                                                                                |
+| ------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `Then(do: action ..)`                             | action  | Runs a; if truthy runs the next, and so on. Returns 1 if the last step ran truthy, else 0.                          |
+| `Combine(do: action ..)`                          | action  | Runs all; returns a bitmask of the ones that succeeded (first = highest bit, max 31). Read it with bit / countBits. |
+| `if(cond: num, do: action, else: action?)`        | action  | Branch on a number (non-zero = true), read when it runs.                                                            |
+| `all(in: set, do: action)`                        | action  | Runs "do" once per object of the set ("it" = that object).                                                          |
+| `any(who: me/foe, from: set, n: num, do: action)` | action  | all(pick(who, from, n), do).                                                                                        |
+| `repeat(times: num, do: action)`                  | action  | Runs "do" n times (values read again each time).                                                                    |
 
 **Sets & targets** (Targets, picks and sets of game objects)
 
-| Node                             | Returns                                | Does                                                                      |
-| -------------------------------- | -------------------------------------- | ------------------------------------------------------------------------- |
-| `self()`                         | obj                                    | The card or summon this spell is on.                                      |
-| `it()`                           | obj                                    | The current object of all / any / filter.                                 |
-| `player(who: me                  | foe                                    | active                                                                    | nonActive)`                                               | player                                                                                               | One player, seen from this spell’s controller. |
-| `target(chooser: me              | foe, from: set, n: num, need: required | optional)`                                                                | set                                                       | Chosen when put on the stack (Yu-Gi-Oh way). One that became illegal fizzles; it is not asked again. |
-| `pick(chooser: me                | foe, from: set, n: num)`               | set                                                                       | Chosen at resolution (the UI or bot answers).             |
-| `summons(of: me                  | foe                                    | any, at: board                                                            | gy                                                        | exile                                                                                                | any, role: all                                 | main                                                | support | lesser)`     | set | Summons (never in hand or deck). Off the board they are suppressed. |
-| `cards(whose: player, pile: hand | deck                                   | gy                                                                        | exile                                                     | extra)`                                                                                              | set                                            | The cards in a player’s pile. Never counts summons. |
-| `zones(of: me                    | foe                                    | any, row: front                                                           | back                                                      | any, state: empty                                                                                    | occupied                                       | any)`                                               | set     | Board zones. |
-| `stackObjects(kind: any          | spell                                  | ability                                                                   | attack)`                                                  | set                                                                                                  | Objects on the stack.                          |
-| `filter(set: set, where: num)`   | set                                    | The objects of the set for which "where" is non-zero ("it" = the object). |
-| `adjacent(what: set)`            | set                                    | Zones / summons next to the objects (both players).                       |
-| `eventObj(part: subject          | source)`                               | set                                                                       | In a trigger: the object of the event, or what caused it. |
+| Node                                                                             | Returns | Does                                                                                                 |
+| -------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `self()`                                                                         | obj     | The card or summon this spell is on.                                                                 |
+| `it()`                                                                           | obj     | The current object of all / any / filter.                                                            |
+| `player(who: me/foe/active/nonActive)`                                           | player  | One player, seen from this spell’s controller.                                                       |
+| `target(chooser: me/foe, from: set, n: num, need: required/optional)`            | set     | Chosen when put on the stack (Yu-Gi-Oh way). One that became illegal fizzles; it is not asked again. |
+| `pick(chooser: me/foe, from: set, n: num)`                                       | set     | Chosen at resolution (the UI or bot answers).                                                        |
+| `summons(of: me/foe/any, at: board/gy/exile/any, role: all/main/support/lesser)` | set     | Summons (never in hand or deck). Off the board they are suppressed.                                  |
+| `cards(whose: player, pile: hand/deck/gy/exile/extra)`                           | set     | The cards in a player’s pile. Never counts summons.                                                  |
+| `zones(of: me/foe/any, row: front/back/any, state: empty/occupied/any)`          | set     | Board zones.                                                                                         |
+| `stackObjects(kind: any/spell/ability/attack)`                                   | set     | Objects on the stack.                                                                                |
+| `filter(set: set, where: num)`                                                   | set     | The objects of the set for which "where" is non-zero ("it" = the object).                            |
+| `adjacent(what: set)`                                                            | set     | Zones / summons next to the objects (both players).                                                  |
+| `eventObj(part: subject/source)`                                                 | set     | In a trigger: the object of the event, or what caused it.                                            |
 
 **Values** (Read a number or a text from the game)
 
-| Node                               | Returns | Does                                                             |
-| ---------------------------------- | ------- | ---------------------------------------------------------------- |
-| `value(n: "num")`                  | num     | A constant number.                                               |
-| `string(text: "str")`              | str     | A constant text.                                                 |
-| `isUnit(what: set)`                | num     | 1 if every object is a unit summon, else 0.                      |
-| `isEnchantment(what: set)`         | num     | 1 if every object is an enchantment summon.                      |
-| `isSummon(what: set)`              | num     | 1 if every object is a Summon (not a card).                      |
-| `isLesser(what: set)`              | num     | 1 if every object is a Lesser Summon.                            |
-| `isIn(what: set, place: board      | hand    | deck                                                             | gy     | exile       | extra       | stack)`    | num      | 1 if every object is there. |
-| `hasType(what: set, type: "str")`  | num     | 1 if every object has the type.                                  |
-| `row(what: obj)`                   | num     | Front 0, back 1.                                                 |
-| `column(what: obj)`                | num     | Column 0-4, from its controller’s left.                          |
-| `history(who: player, kind: draws  | casts   | summons                                                          | deaths | damageDealt | damageTaken | lifeGained | lifePaid | mills                       | discards | attacks, scope: game | turn)` | num | How many times it happened to the player this game / turn. |
-| `life(who: player)`                | num     | The player’s life.                                               |
-| `power(what: set)`                 | num     | Power (the sum for several), rounded down.                       |
-| `hp(what: set)`                    | num     | Current HP (the sum for several).                                |
-| `stackHp(what: set)`               | num     | The stack HP of stack objects.                                   |
-| `counters(what: set, kind: "str")` | num     | Counters of a kind (the sum).                                    |
-| `count(set: set)`                  | num     | How many objects are in the set.                                 |
-| `name(what: obj)`                  | str     | The object’s name (after rename wrappers).                       |
-| `owner(what: obj)`                 | player  | The object’s owner.                                              |
-| `controller(what: obj)`            | player  | The object’s controller.                                         |
-| `eventAmount()`                    | num     | In a trigger: the event’s number (damage dealt, cards drawn...). |
+| Node                                                                                                                                          | Returns | Does                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------- |
+| `value(n: "num")`                                                                                                                             | num     | A constant number.                                               |
+| `string(text: "str")`                                                                                                                         | str     | A constant text.                                                 |
+| `isUnit(what: set)`                                                                                                                           | num     | 1 if every object is a unit summon, else 0.                      |
+| `isEnchantment(what: set)`                                                                                                                    | num     | 1 if every object is an enchantment summon.                      |
+| `isSummon(what: set)`                                                                                                                         | num     | 1 if every object is a Summon (not a card).                      |
+| `isLesser(what: set)`                                                                                                                         | num     | 1 if every object is a Lesser Summon.                            |
+| `isIn(what: set, place: board/hand/deck/gy/exile/extra/stack)`                                                                                | num     | 1 if every object is there.                                      |
+| `hasType(what: set, type: "str")`                                                                                                             | num     | 1 if every object has the type.                                  |
+| `row(what: obj)`                                                                                                                              | num     | Front 0, back 1.                                                 |
+| `column(what: obj)`                                                                                                                           | num     | Column 0-4, from its controller’s left.                          |
+| `history(who: player, kind: draws/casts/summons/deaths/damageDealt/damageTaken/lifeGained/lifePaid/mills/discards/attacks, scope: game/turn)` | num     | How many times it happened to the player this game / turn.       |
+| `life(who: player)`                                                                                                                           | num     | The player’s life.                                               |
+| `power(what: set)`                                                                                                                            | num     | Power (the sum for several), rounded down.                       |
+| `hp(what: set)`                                                                                                                               | num     | Current HP (the sum for several).                                |
+| `stackHp(what: set)`                                                                                                                          | num     | The stack HP of stack objects.                                   |
+| `counters(what: set, kind: "str")`                                                                                                            | num     | Counters of a kind (the sum).                                    |
+| `count(set: set)`                                                                                                                             | num     | How many objects are in the set.                                 |
+| `name(what: obj)`                                                                                                                             | str     | The object’s name (after rename wrappers).                       |
+| `owner(what: obj)`                                                                                                                            | player  | The object’s owner.                                              |
+| `controller(what: obj)`                                                                                                                       | player  | The object’s controller.                                         |
+| `eventAmount()`                                                                                                                               | num     | In a trigger: the event’s number (damage dealt, cards drawn...). |
 
 **Math** (Arithmetic and logic. Bad input (÷0, sqrt of negative, log of 0) gives 0)
 
@@ -264,7 +313,7 @@ Validator: literals, nesting, type errors, unknown node, undeclared param, frame
 
 ## Not designed yet
 
-Modifiers / transforms (`addBecomeSubtract`, `Duplicate`), secrets, `onMoved(what, from, to, by)` event, optional trigger (`may`) behaviour, fusion beyond the summon rule.
+Duplicate's exact map (cast for spells, summon for units) and depth cap, secrets, `onMoved(what, from, to, by)` event, optional trigger (`may`) behaviour, fusion beyond the summon rule.
 
 ## Card Builder (dev only)
 
