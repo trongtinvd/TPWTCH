@@ -5,8 +5,6 @@ Last pass: 2026-11-22 (the owner answered every numbered question). What is left
 
 ## Still open
 
-- Q60 (summons) When a spell summons, does the card itself become the summon (the card later goes to GY / hand / deck as that summon)? What if one spell summons two? See CARD_DATA.md.
-
 ### Card-specific (numbered)
 
 | #   | Card              | Open point                                                                                                                                                |
@@ -113,7 +111,8 @@ These rulings differ from the prototype (or need new code). Each needs tests fir
 
 - Q57 When a zone's main summon leaves, all its support summons die. (Ruling 2026-12-04.)
 - Q58 A suppressed summon (GY / hand / deck / exile) has no stats and no abilities, except abilities whose text names that zone. (Ruling 2026-12-04.)
-- Q59 A summon replayed from hand enters the board directly (no stack), fresh; its enter triggers still use the stack. (Ruling 2026-12-04.)
+- ~~Q59 A summon replayed from hand enters the board directly (no stack), fresh.~~ Obsolete 2026-12-05: summons are never in hand.
+- Q60 The card never becomes the summon: a spell creates a separate Summon object; the card goes to the GY after use. (Ruling 2026-12-04.)
 
 ### Card-specific, resolved
 

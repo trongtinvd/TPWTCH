@@ -14,12 +14,11 @@ Tags: **[proto]** = how the three.js prototype behaves today (where it differs f
 Replaces the creature / enchantment card types and tokens below (Glyphcast doc used only as a reference). Rules not final.
 
 - **Every card is a spell.** Creatures and enchantments are no longer card types: spells summon them.
-- **Summon** (replaces creatures / enchantments): created by a spell. It can move to the GY, hand, deck or exile; there it is a **suppressed summon**: no stats and no abilities, except abilities whose text names that zone (e.g. "While in GY: ...") (Q58).
-- **Replay from hand:** a summon in hand can be replayed for 1 AP. Game config toggle "Replay summons from hand" (default on). It enters the board directly (no stack, like any permanent), fresh: base stats, no statuses or counters from before. Its enter triggers still use the stack (Q59).
+- **Summon** (replaces creatures / enchantments): a game object created by a spell, never a card (Q60). It is only ever on the board, in the GY or in exile (never hand or deck). Off the board it is a **suppressed summon**: no stats and no spells, except spells whose `in` names that zone (Q58). Moving a Summon to hand or deck does nothing: it stays, and the move counts as not happened (2026-12-05).
 - **Lesser Summon** (replaces tokens): exists only on the board; leaving the board makes it disappear.
 - **Several summons per zone:** one is the zone's **main summon**, the others are support / effects on that zone. When the main summon leaves the zone, all its support summons die (Q57): summons go to the GY, Lesser Summons vanish.
 - **Card data:** effects are math-like expression trees (stored in prefix order). The node graph editor is a dev-only tool; there is no player card builder. Our rules stay: costs ("Condition: Cost; Effect"), modes / costs / targets settled when put on the stack, stack HP 0 resolves / -1 countered, players alive at 0.
-- Card data format: `CARD_DATA.md` (draft). Open: Q60.
+- Card data format: `CARD_DATA.md` (frames, spells, nodes; draft for review).
 
 ## Card types
 
