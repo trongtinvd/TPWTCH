@@ -88,6 +88,21 @@ const Stack = (function () {
     return ctx;
   }
   const targetsOf = (sp, decl) => new Map(Targets.nodesOf(sp).map((t, i) => [t, (decl && decl[i]) || []]));
+  // fix nodes of a spell (cond, cost, effect, params), in tree order: read once when it is put on the stack (after the targets,
+  // before the costs), stored as numbers in stackObj.fixed; ctx.fixed maps each node to its number at resolution (Patch70)
+  function fixNodes(sp) {
+    const out = [];
+    const walk = t => {
+      if (!Array.isArray(t)) return;
+      if (t[0] === 'fix' && !out.includes(t)) out.push(t);
+      t.slice(1).forEach(walk);
+    };
+    for (const p of sp.params || []) walk(p.value);
+    walk(sp.cond);
+    for (const k of ['cost', 'effect']) (sp[k] || []).forEach(walk);
+    return out;
+  }
+  const fixedOf = (sp, vals) => new Map(fixNodes(sp).map((t, i) => [t, (vals && vals[i]) || 0]));
   // speedOf(spell): a map can change it (Flash)
   R('speedOf', (ctx, a) => {
     const sp = ctx.ev(a[0]);
@@ -121,8 +136,10 @@ const Stack = (function () {
     if (n <= 0) return 0;
     let k = 0;
     for (const id of Targets.touch(ctx, set(ctx, a[0]).filter(x => onStack(Board.obj(st, x)) && !noHp(Board.obj(st, x))))) {
-      Board.addStatus(st, id, { kind: 'stackDamage', amount: n, source: ctx.self || null });
-      Triggers.emit(st, { type: 'stackHit', what: id, n, source: ctx.self || null });
+      const d = Damage.damageTo(ctx, id, n);
+      if (d <= 0) continue;
+      Board.addStatus(st, id, { kind: 'stackDamage', amount: d, source: ctx.self || null });
+      Triggers.emit(st, { type: 'stackHit', what: id, n: d, source: ctx.self || null });
       k = 1;
     }
     return k;
@@ -164,8 +181,11 @@ const Stack = (function () {
     if (!d) return 'target';
     const decl = Targets.nodesOf(sp).map(t => d.targets.get(t) || []);
     ctx.targets = targetsOf(sp, decl);
+    const fixed = fixNodes(sp).map(t => Engine.num(Engine.run(t[1], ctx)));
+    ctx.fixed = fixedOf(sp, fixed);
     for (const t of sp.cost || []) if (!Engine.truthy(Engine.run(t, ctx))) return 'cost';
     o.stackObj = { decl };
+    if (fixed.length) o.stackObj.fixed = fixed;
     if (ctx.event) o.stackObj.event = ctx.event;
     log(st, { type, what: o.id, player: p });
     check(st);
@@ -243,6 +263,7 @@ const Stack = (function () {
       const sp = spellOf(st, o),
         ctx = runCtx(st, o, choose);
       ctx.targets = targetsOf(sp, o.stackObj && o.stackObj.decl);
+      ctx.fixed = fixedOf(sp, o.stackObj && o.stackObj.fixed);
       Engine.runSpell(sp, ctx);
     }
     if (onStack(o)) leave(st, o, 'resolve');

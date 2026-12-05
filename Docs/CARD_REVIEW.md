@@ -44,19 +44,19 @@ Still open (can wait for the card):
 - **P6** Ward: does paying life count as lost life? **Yes** (owner ruling 2026-12-05): paid life is lost life.
 - Not reviewed: Widow Maker, Vanguard, Zapping Ground.
 
-## Built (Patch69, `js/content/engine-cards.js`, suite `engine-pool`)
+## Built (Patch69-70, `js/content/engine-cards.js`, suites `engine-pool`, `engine-more-nodes`)
 
-Built: Heal, Zap, Archer, Throwing Bandages, Charm, Bolt, Red Hummingbird, Black Hawk, Shield Army. Claude's choices to confirm: summon cards keep spell HP 0 (old permanents never used the stack); Hummingbird's "this or a foe summon attacks" is two triggers (no set union yet) and its GY ability has no "you lost life" condition (the sketch dropped it); Bolt's "something below it" is a cast condition; Shield Army's copies use `SummonLesserUnit('shieldarmy')` (P4 built: a non-token card of the same frame makes a Lesser copy).
+Built: Heal, Zap, Archer, Throwing Bandages, Charm, Bolt, Red Hummingbird, Black Hawk, Shield Army (Patch69); Superbolt, GrainFall, Quick Intuition, Bolt Master, Scout, Infinity Wall (Patch70). Spell HP not given by the old card (the summon cards) = a fixed random 0-3 (owner 2026-12-06).
+
+Patch70 nodes: `union(set ..)`, `players(me/foe/any)`, `outer()` (the `it` of the filter / all / any around this one), `name(what)`, `fix` (read when put on the stack, stored on the stack object), engine function `damageTo(what, n)` (how much damage it takes; dealDamage, combat and hitStack ask it; Quick Intuition maps it to 0). Validator: a player slot takes a set of players; a number slot takes a player (players are 0 / 1, so `equal(controller(it), player(foe))` works).
+
+Claude's choices to confirm: summon cards' spell HP above; Hummingbird's GY ability has no "you lost life" condition (the sketch dropped it); Bolt's "something below it" is a cast condition; Shield Army's copies use `SummonLesserUnit('shieldarmy')` (P4 built); Scout uses `fix(column(self))` (the sketch read the column after the cost moved Scout away); Infinity Wall's target is a front zone of yours whose column is full (all 4 zones occupied), it exiles every summon in the column (supports too); Quick Intuition's "damage denied" is the `damageTo` map (stack damage too); GrainFall / Superbolt let you target yourself.
 
 Waiting for a node or a fix:
 
 | Needs | Cards |
 | ----- | ----- |
-| a set union (summons + players / stack objects) | Superbolt, Quick Intuition |
-| `players(who)` | GrainFall |
-| `name` | Bolt Master |
-| `fix` (read when put on the stack) | Scout: the sketch reads `column(self)` after the cost moved it to the GY (always 0); `fix(column(self))` |
-| the outer `it` inside a nested `filter` | Infinity Wall (full column), The Vine (zone not holding a Vine; also a back-row `rowFor` map for the Lesser Vine) |
+| summoning into any zone (back row, the foe's side) | The Vine |
 | `hasWrapper` | Ward |
 | `spendAP`, `sayYes`, `move` to the board | War Drum |
 | `phasesOf` | Deep Sea Shark |

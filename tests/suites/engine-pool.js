@@ -206,4 +206,107 @@ Tests.add('engine-pool', () => {
   const copy = army.find(s => st.objs[s].lesser);
   Board.move({ state: st, controller: 0 }, copy, 'gy');
   eq('Shield Army: a copy leaving the board vanishes', [at(st, copy), mains(st, 0).length], ['none', 2]);
+  // ---- Superbolt: Slow. 20 damage to any target (a main summon or a player)
+  [st, ids] = game(['superbolt', 'superbolt']);
+  const big = put(st, 'shieldarmy', 1, 'z1f0');
+  settle(st);
+  eq(
+    'Superbolt: a main summon (the first option): 20 damage kills a 0/10',
+    [cast(st, 0, ids[0][0]), at(settle(st), big)],
+    [null, 'gy']
+  );
+  eq(
+    'Superbolt: a player (the only target left): the foe takes 20',
+    [go(st, 0, 'cast', { card: ids[0][1], answers: [[1]] }), life(settle(st), 1)],
+    [null, 0]
+  );
+
+  // ---- GrainFall: Slow. Target player mills 10
+  [st, ids] = game(['grainfall']);
+  const deckFoe = st.deck[1].length;
+  cast(st, 0, ids[0][0]);
+  settle(st);
+  eq('GrainFall: the first option is you: your deck mills 10', st.deck[0].length, Math.max(0, deckFoe - 10));
+  [st, ids] = game(['grainfall']);
+  go(st, 0, 'cast', { card: ids[0][0], answers: [[1]] });
+  eq(
+    'GrainFall: target your foe: their deck mills 10',
+    [st.choice, settle(st).deck[1].length],
+    [null, Math.max(0, deckFoe - 10)]
+  );
+
+  // ---- Quick Intuition
+  [st, ids] = game(['intuition']);
+  const guard = put(st, 'shieldarmy', 0, 'z0f0');
+  settle(st);
+  for (let i = 0; i < 5; i++) Board.addCard(st, 'filler', 0, 'deck');
+  eq('Quick Intuition: draws up to 7 in hand', [cast(st, 0, ids[0][0]), settle(st).hand[0].length], [null, 7]);
+  run(st, ['dealDamage', ['$v', [guard]], num(5), 'normal']);
+  eq('Quick Intuition: the target takes no damage this turn', hp(st, guard), 10);
+  go(st, 0, 'endTurn');
+  settle(st);
+  run(st, ['dealDamage', ['$v', [guard]], num(5), 'normal']);
+  eq('Quick Intuition: damage again after the turn', hp(st, guard), 5);
+  // GY ability: cancel a foe attack
+  [st, ids] = game([], ['filler']);
+  const qi = Board.addCard(st, 'intuition', 0, 'gy');
+  go(st, 0, 'endTurn');
+  settle(st);
+  const raider = put(st, 'archer', 1, 'z1f2');
+  go(st, 1, 'combat');
+  go(st, 1, 'attack', { obj: raider });
+  const l1 = life(st, 0);
+  eq(
+    'Quick Intuition: from the GY, Fast: exile it, cancel the foe attack',
+    [go(st, 0, 'activate', { obj: qi, i: 0 }), at(st, qi), life(settle(st), 0)],
+    [null, 'exile', l1]
+  );
+
+  // ---- Bolt Master: enters: a Superbolt from your deck into your hand
+  [st, ids] = game(['boltmaster']);
+  const sb = Board.addCard(st, 'superbolt', 0, 'deck');
+  cast(st, 0, ids[0][0]);
+  eq('Bolt Master: the Superbolt goes from the deck to the hand', at(settle(st), sb), 'hand');
+
+  // ---- Scout: Fast, a foe unit faces it: sacrifice; 3 damage to the foe units in its column (read when activated)
+  [st] = game();
+  const scout = put(st, 'scout', 0, 'z0f2');
+  const facing = put(st, 'shieldarmy', 1, 'z1f2');
+  settle(st);
+  const side = put(st, 'archer', 1, 'z1f3');
+  eq(
+    'Scout: sacrifice on the stack, 3 damage to the facing unit only',
+    [go(st, 0, 'activate', { obj: scout, i: 0 }), at(st, scout), hp(settle(st), facing), hp(st, side)],
+    [null, 'gy', 7, 2]
+  );
+  [st] = game();
+  const lone = put(st, 'scout', 0, 'z0f2');
+  put(st, 'shieldarmy', 1, 'z1f3');
+  settle(st);
+  eq('Scout: nobody facing it = cannot activate', go(st, 0, 'activate', { obj: lone, i: 0 }), 'cond');
+
+  // ---- Infinity Wall: a full column: exile all, unusable for the rest of the game, back to hand
+  [st, ids] = game(['infinitywall']);
+  const col = [
+    put(st, 'archer', 0, 'z0f1'),
+    put(st, 'charm', 0, 'z0b1'),
+    put(st, 'archer', 1, 'z1f1'),
+    put(st, 'charm', 1, 'z1b1'),
+  ];
+  settle(st);
+  const keep = put(st, 'archer', 0, 'z0f0');
+  settle(st);
+  eq(
+    'Infinity Wall: exiles the column, comes back to hand',
+    [cast(st, 0, ids[0][0]), col.map(x => at(settle(st), x)), st.objs[keep].place.at, at(st, ids[0][0])],
+    [null, ['exile', 'exile', 'exile', 'exile'], 'board', 'hand']
+  );
+  eq(
+    "Infinity Wall: the column's zones are unusable",
+    ['z0f1', 'z0b1', 'z1f1', 'z1b1', 'z0f0'].map(k =>
+      Board.rule(Engine.ctx({ state: st, controller: 0 }), 'zoneUsable', k) ? 1 : 0
+    ),
+    [0, 0, 0, 0, 1]
+  );
+  check('Infinity Wall: no full column = cannot be cast', cast(st, 0, ids[0][0]) !== null);
 });

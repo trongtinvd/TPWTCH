@@ -1,11 +1,12 @@
 // engine-cards.js - the old cards rebuilt on the new engine (card engine v2, Docs/CARD_REVIEW.md). Each card is a v2 card (the Card
 // Builder's export shape, Docs/CARD_DATA.md "Card data file"); EngineCards.all() returns fresh copies ready for EngineLoader.load.
-// Only cards whose nodes are built are here; the rest wait in CARD_REVIEW.md (column "Built") with what they need.
+// Only cards whose nodes are built are here; the rest wait in CARD_REVIEW.md ("Built") with what they need.
 const EngineCards = (function () {
   const n = x => ['value', x];
   const me = ['player', 'me'],
     foe = ['player', 'foe'],
-    self = ['self'];
+    self = ['self'],
+    it = ['it'];
   const spell = (kind, o) =>
     Object.assign(
       {
@@ -21,58 +22,36 @@ const EngineCards = (function () {
       kind === 'activate' ? { oncePerTurn: false } : { when: null, may: false },
       o
     );
-  const act = o => spell('activate', o);
-  const trig = o => spell('trigger', o);
+  const act = o => spell('activate', Object.assign({ on: 'summon', in: ['board'] }, o));
+  const trig = o => spell('trigger', Object.assign({ on: 'summon', in: ['board'] }, o));
+  const pas = o => Object.assign({ name: '', kind: 'passive', effect: [], on: 'summon', in: ['board'] }, o);
+  const dflt = (speed, effect, more) =>
+    Object.assign({ kind: 'default', speed, cond: null, cost: [], params: [], effect }, more);
   // a card: frame + printed fields + spells (missing fields come from NodeCatalog.emptyCard via importCard)
   const card = (frame, id, name, o) => Object.assign({ v: 2, frame, id, name }, o);
-  const unit = (id, name, power, hp, o) =>
+  // spellHp = the card's stack HP. The old summon cards had none: each got a fixed random 0-3 (owner 2026-12-06)
+  const unit = (id, name, spellHp, power, hp, o) =>
     card(
       'summonUnit',
       id,
       name,
       Object.assign(
-        {
-          summonPower: power,
-          summonHp: hp,
-          defaultSpell: {
-            kind: 'default',
-            speed: 'Slow',
-            cond: null,
-            cost: [],
-            params: [],
-            effect: [['SummonUnit', null, 'main']],
-          },
-        },
+        { spellHp, summonPower: power, summonHp: hp, defaultSpell: dflt('Slow', [['SummonUnit', null, 'main']]) },
         o
       )
     );
-  const ench = (id, name, hp, o) =>
+  const ench = (id, name, spellHp, hp, o) =>
     card(
       'summonEnchantment',
       id,
       name,
-      Object.assign(
-        {
-          summonHp: hp,
-          defaultSpell: {
-            kind: 'default',
-            speed: 'Slow',
-            cond: null,
-            cost: [],
-            params: [],
-            effect: [['SummonEnchantment', null, 'main']],
-          },
-        },
-        o
-      )
+      Object.assign({ spellHp, summonHp: hp, defaultSpell: dflt('Slow', [['SummonEnchantment', null, 'main']]) }, o)
     );
   const sp = (id, name, speed, hp, effect, more) =>
-    card('spell', id, name, {
-      spellHp: hp,
-      defaultSpell: Object.assign({ kind: 'default', speed, cond: null, cost: [], params: [], effect }, more),
-    });
+    card('spell', id, name, { spellHp: hp, defaultSpell: dflt(speed, effect, more) });
   // the stack object right below this one (Bolt)
   const under = ['nth', ['stackObjects', 'any'], ['subtract', ['stackPos', self], n(1)]];
+  const sameColumn = (x, y) => ['equal', ['column', x], ['column', y]];
 
   const CARDS = [
     // Heal: Quick. Gain 3 life.
@@ -80,7 +59,7 @@ const EngineCards = (function () {
     // Zap: Quick, spell HP 0. Deal 1 damage to the foe.
     sp('zap', 'Zap', 'Quick', 0, [['dealDamage', foe, n(1), 'normal']]),
     // Archer 3/2: Slow, front row: pay 1 life; deal 2 damage to the foe
-    unit('archer', 'Archer', 3, 2, {
+    unit('archer', 'Archer', 0, 3, 2, {
       activate: [
         act({
           name: 'Volley',
@@ -88,8 +67,6 @@ const EngineCards = (function () {
           cond: ['equal', ['row', self], n(0)],
           cost: [['payLife', me, n(1)]],
           effect: [['dealDamage', foe, n(2), 'normal']],
-          on: 'summon',
-          in: ['board'],
         }),
       ],
     }),
@@ -98,48 +75,27 @@ const EngineCards = (function () {
       ['removeDamage', ['target', 'me', ['summons', 'any', 'board', 'main'], n(1), 'required'], n(7)],
     ]),
     // Charm (enchantment, HP 5): Slow: exile your oldest GY card; draw 1
-    ench('charm', 'Charm', 5, {
+    ench('charm', 'Charm', 1, 5, {
       activate: [
         act({
           name: 'Recall',
           hp: 1,
           cost: [['move', ['nth', ['cards', me, 'gy'], n(1)], 'exile']],
           effect: [['draw', me, n(1)]],
-          on: 'summon',
-          in: ['board'],
         }),
       ],
     }),
     // Bolt: Quick, only with something below it on the stack: deal 3 damage to the stack object right below it
     sp('bolt', 'Bolt', 'Quick', 2, [['hitStack', under, n(3)]], { cond: ['greaterThan', ['stackPos', self], n(1)] }),
-    // Red Hummingbird 2/1: enters: draw 1; this or a foe summon attacks: you may shift this; from your GY (the summon): Fast, exile it; gain 3 life
-    unit('hummingbird', 'Red Hummingbird', 2, 1, {
+    // Red Hummingbird 2/1: enters: draw 1; this or a foe summon attacks: you may shift this; from the GY (the summon), Fast: exile it; gain 3
+    unit('hummingbird', 'Red Hummingbird', 0, 2, 1, {
       trigger: [
-        trig({
-          name: 'Arrive',
-          hp: 1,
-          when: ['onEnter', self],
-          effect: [['draw', me, n(1)]],
-          on: 'summon',
-          in: ['board'],
-        }),
+        trig({ name: 'Arrive', when: ['onEnter', self], effect: [['draw', me, n(1)]] }),
         trig({
           name: 'Flit',
-          hp: 1,
-          when: ['onAttack', self],
+          when: ['onAttack', ['union', self, ['summons', 'foe', 'board', 'main']]],
           may: true,
           effect: [['shift', self, null]],
-          on: 'summon',
-          in: ['board'],
-        }),
-        trig({
-          name: 'Flit away',
-          hp: 1,
-          when: ['onAttack', ['summons', 'foe', 'board', 'main']],
-          may: true,
-          effect: [['shift', self, null]],
-          on: 'summon',
-          in: ['board'],
         }),
       ],
       activate: [
@@ -149,41 +105,180 @@ const EngineCards = (function () {
           hp: 1,
           cost: [['move', self, 'exile']],
           effect: [['gainLife', me, n(3)]],
-          on: 'summon',
           in: ['gy'],
         }),
       ],
     }),
     // Black Hawk 1/0: at the start of your combat: double this summon's power 5 times (until end of turn)
-    unit('blackhawk', 'Black Hawk', 1, 0, {
+    unit('blackhawk', 'Black Hawk', 2, 1, 0, {
       trigger: [
         trig({
           name: 'Dive',
-          hp: 1,
           when: ['onCombatStart', me],
           effect: [['repeat', n(5), ['addMap', self, 'power', ['multiply', ['prev'], n(2)], 'endOfTurn']]],
-          on: 'summon',
-          in: ['board'],
         }),
       ],
     }),
     // Shield Army 0/10: enters (not a Lesser copy): make 2 Lesser copies of it (P4: the old Duplicate 2)
-    unit('shieldarmy', 'Shield Army', 0, 10, {
+    unit('shieldarmy', 'Shield Army', 2, 0, 10, {
       trigger: [
         trig({
           name: 'Muster',
-          hp: 1,
           when: ['onEnter', self],
           cond: ['not', ['isLesser', self]],
           effect: [['repeat', n(2), ['SummonLesserUnit', 'shieldarmy', null]]],
-          on: 'summon',
-          in: ['board'],
         }),
       ],
+    }),
+    // Superbolt: Slow. Deal 20 damage to any target (a main summon or a player)
+    sp('superbolt', 'Superbolt', 'Slow', 3, [
+      [
+        'dealDamage',
+        ['target', 'me', ['union', ['summons', 'any', 'board', 'main'], ['players', 'any']], n(1), 'required'],
+        n(20),
+        'normal',
+      ],
+    ]),
+    // GrainFall: Slow. Target player mills 10
+    sp('grainfall', 'GrainFall', 'Slow', 2, [['mill', ['target', 'me', ['players', 'any'], n(1), 'required'], n(10)]]),
+    // Quick Intuition: Quick. Draw until 7 in hand; up to 1 target main summon or stack object takes no damage until end of turn.
+    // From the GY (the card), Fast, while a foe attack is on the stack: exile it; cancel that attack
+    card('spell', 'intuition', 'Quick Intuition', {
+      spellHp: 4,
+      defaultSpell: dflt('Quick', [
+        ['draw', me, ['subtract', n(7), ['count', ['cards', me, 'hand']]]],
+        [
+          'addMap',
+          ['target', 'me', ['union', ['summons', 'any', 'board', 'main'], ['stackObjects', 'any']], n(1), 'optional'],
+          'damageTo',
+          n(0),
+          'endOfTurn',
+        ],
+      ]),
+      activate: [
+        act({
+          name: 'Foresight',
+          speed: 'Fast',
+          hp: 1,
+          on: 'card',
+          in: ['gy'],
+          cost: [['move', self, 'exile']],
+          effect: [
+            [
+              'cancelAttack',
+              [
+                'target',
+                'me',
+                ['filter', ['stackObjects', 'attack'], ['equal', ['controller', it], foe]],
+                n(1),
+                'required',
+              ],
+            ],
+          ],
+        }),
+      ],
+    }),
+    // Bolt Master 2/3: enters: put a Superbolt from your deck into your hand
+    unit('boltmaster', 'Bolt Master', 3, 2, 3, {
+      trigger: [
+        trig({
+          name: 'Call the bolt',
+          when: ['onEnter', self],
+          effect: [
+            [
+              'move',
+              [
+                'pick',
+                'me',
+                ['filter', ['cards', me, 'deck'], ['sameText', ['name', it], ['string', 'Superbolt']]],
+                n(1),
+              ],
+              'hand',
+            ],
+          ],
+        }),
+      ],
+    }),
+    // Scout 1/1: Fast, a foe unit faces this: put this summon into the GY; deal 3 damage to the foe units in its column. The column is
+    // read when put on the stack (fix): the cost has moved Scout away by resolution; a unit that moved away dodges
+    unit('scout', 'Scout', 2, 1, 1, {
+      activate: [
+        act({
+          name: 'Ambush',
+          speed: 'Fast',
+          hp: 0,
+          cond: [
+            'count',
+            ['filter', ['summons', 'foe', 'board', 'main'], ['and', ['isUnit', it], sameColumn(it, self)]],
+          ],
+          cost: [['move', self, 'gy']],
+          effect: [
+            [
+              'dealDamage',
+              [
+                'filter',
+                ['summons', 'foe', 'board', 'main'],
+                ['and', ['isUnit', it], ['equal', ['column', it], ['fix', ['column', self]]]],
+              ],
+              n(3),
+              'normal',
+            ],
+          ],
+        }),
+      ],
+    }),
+    // Infinity Wall: Quick. Target a full column (its 4 zones hold a main summon): exile every summon in it; the column is unusable
+    // for the rest of the game; return this card to your hand
+    card('spell', 'infinitywall', 'Infinity Wall', {
+      spellHp: 6,
+      defaultSpell: dflt(
+        'Quick',
+        [
+          [
+            'if',
+            ['count', ['param', 'col']],
+            [
+              'Then',
+              ['move', ['filter', ['summons', 'any', 'board', 'all'], sameColumn(it, ['param', 'col'])], 'exile'],
+              [
+                'addMap',
+                ['filter', ['zones', 'any', 'any', 'any'], sameColumn(it, ['param', 'col'])],
+                'zoneUsable',
+                n(0),
+                'never',
+              ],
+              ['move', self, 'hand'],
+            ],
+            null,
+          ],
+        ],
+        {
+          params: [
+            {
+              name: 'col',
+              value: [
+                'target',
+                'me',
+                [
+                  'filter',
+                  ['zones', 'me', 'front', 'any'],
+                  [
+                    'equal',
+                    ['count', ['filter', ['zones', 'any', 'any', 'occupied'], sameColumn(it, ['outer'])]],
+                    n(4),
+                  ],
+                ],
+                n(1),
+                'required',
+              ],
+            },
+          ],
+        }
+      ),
     }),
   ];
   // fresh copies (a test or a game may not change the pool)
   const all = () => CARDS.map(c => NodeCatalog.importCard(c));
   const ids = () => CARDS.map(c => c.id);
-  return { all, ids };
+  return { all, ids, act, trig, pas };
 })();

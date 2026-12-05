@@ -53,6 +53,9 @@ const Damage = (function () {
     const p = playersOf(ctx, a[0])[0];
     return p === undefined ? 0 : life(ctx.state, p);
   });
+  // damageTo(what, n): how much of n damage (or stack damage) the object / player takes; a map changes it (Quick Intuition: 0)
+  R('damageTo', (ctx, a) => Engine.num(ctx.ev(a[1])));
+  const damageTo = (ctx, x, n) => Math.floor(Engine.num(Dict.need(ctx.dict, 'damageTo')(ctx, [['$v', [x]], ['$v', n]])));
   // ---- actions: 1 if anything happened
   R('dealDamage', (ctx, a) => {
     const st = ctx.state,
@@ -61,12 +64,13 @@ const Damage = (function () {
     if (n <= 0) return 0;
     let k = 0;
     for (const x of Targets.touch(ctx, set(ctx, a[0]))) {
-      const h = holder(ctx, x);
-      if (!h) continue;
-      const s = { kind: 'damage', amount: n, orig: n, flags, source: ctx.self || null };
+      const h = holder(ctx, x),
+        d = h ? damageTo(ctx, x, n) : 0;
+      if (d <= 0) continue;
+      const s = { kind: 'damage', amount: d, orig: d, flags, source: ctx.self || null };
       if (flags.includes('temporary')) s.until = 'endOfTurn';
       add(st, h, s);
-      event(st, { type: 'damage', what: x, n, source: ctx.self || null, flags });
+      event(st, { type: 'damage', what: x, n: d, source: ctx.self || null, flags });
       k++;
     }
     return k ? 1 : 0;
@@ -129,5 +133,5 @@ const Damage = (function () {
     }
     return died;
   }
-  return { FLAGS, check, life };
+  return { damageTo, FLAGS, check, life };
 })();

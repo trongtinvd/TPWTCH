@@ -9,11 +9,11 @@ const NodeCatalog = (function () {
   // is known when the card loads)
   const ACCEPTS = {
     action: ['action', 'num', 'any'], // a statement; a number works too (Then: a falsy step stops the chain)
-    num: ['num', 'any'],
+    num: ['num', 'player', 'any'], // a player is the number 0 / 1 (compare players: equal(controller(it), player(foe)))
     str: ['str', 'any'],
     obj: ['obj', 'player', 'any'], // one game object
     set: ['set', 'obj', 'player', 'any'], // a set of game objects (summons, cards, zones, stack objects, players)
-    player: ['player', 'any'],
+    player: ['player', 'set', 'any'], // a set of players works too (players(any), a target among players)
     passive: ['passive'],
     event: ['event'],
     arg: ['arg'],
@@ -354,6 +354,9 @@ const NodeCatalog = (function () {
     // ---- Sets & targets
     N('self', 'set', 'obj', 'self', [], 'The card or summon this spell is on.'),
     N('it', 'set', 'obj', 'it', [], 'The current object of all / any / filter.'),
+    N('outer', 'set', 'obj', 'outer it', [], 'The current object of the all / any / filter around this one (its "it").'),
+    N('union', 'set', 'set', 'union', [R('sets', 'set')], 'Every object of the sets, each once.'),
+    N('players', 'set', 'set', 'players', [E('who', ['me', 'foe', 'any'])], 'The players as a set (any = you and your foe).'),
     N(
       'player',
       'set',
@@ -819,7 +822,7 @@ const NodeCatalog = (function () {
   }
   const COMBINE_MAX = 31; // a JS 32-bit bitmask
   // engine rules a map may change besides the nodes (js/engine/board.js); outside maps never remap Math, Flow or Meta nodes
-  const ENGINE_FNS = ['cardDest', 'zoneUsable', 'rowFor', 'mainLeft'];
+  const ENGINE_FNS = ['cardDest', 'zoneUsable', 'rowFor', 'mainLeft', 'damageTo'];
   const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)
   function check(node, slotType, path, out) {

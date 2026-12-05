@@ -25,7 +25,14 @@ const Targets = (function () {
   // ---- sets
   R('self', ctx => (ctx.self == null ? [] : [ctx.self]));
   R('it', ctx => (ctx.it == null ? [] : [ctx.it]));
-  const each = (ctx, x) => Engine.withFields(ctx, { it: x });
+  // it = the current object; outer = the it of the all / filter / any around this one (Patch70)
+  const each = (ctx, x) => Engine.withFields(ctx, { it: x, outers: (ctx.outers || []).concat([ctx.it == null ? null : ctx.it]) });
+  R('outer', ctx => {
+    const o = ctx.outers && ctx.outers[ctx.outers.length - 1];
+    return o == null ? [] : [o];
+  });
+  // union(set ..): every object of the sets, each once, in order (Patch70)
+  R('union', (ctx, a) => [...new Set(a.flatMap(x => set(ctx, x)))]);
   R('filter', (ctx, a) => set(ctx, a[0]).filter(x => Engine.truthy(each(ctx, x).ev(a[1]))));
   // all: "do" once per object; 1 if any run was truthy
   R('all', (ctx, a) => set(ctx, a[0]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[1])) ? 1 : k), 0));

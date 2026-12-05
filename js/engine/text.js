@@ -186,6 +186,18 @@ const EngineText = (function () {
       return one(s, s + "'s", s.replace(/^this ?/, '') || 'object');
     },
     it: (n, ctx) => (ctx.itPh ? ctx.itPh : one('it', 'its', 'object')),
+    outer: () => one('that object', "that object's", 'object'),
+    union: (n, ctx) => {
+      const parts = n.slice(1).map(x => R(x, ctx)),
+        pl = parts.map(p => (p.single ? p.sg || text(p) : p.pl || text(p)));
+      const sg = pl.join(' or ').replace(/^target /, ''),
+        all = pl.join(' and ');
+      return { sg, pl: all, noun: 'object', single: false };
+    },
+    players: n =>
+      n[1] === 'any'
+        ? { sg: 'player', pl: 'players', noun: 'player', single: false }
+        : Object.assign({}, PLAYER[n[1]] || PLAYER.me),
     player: n => Object.assign({}, PLAYER[n[1]] || PLAYER.me),
     owner: (n, ctx) => {
       const p = fmt(R(n[1], ctx), 'poss');

@@ -113,6 +113,11 @@
     if (w === 'active' || w === 'nonActive') return t ? (w === 'active' ? t.player : 1 - t.player) : null;
     return who(ctx, w);
   });
+  // players(who): me / foe / any (you first) as a set of players (Patch70)
+  R('players', (ctx, a) => {
+    const w = ctx.ev(a[0]);
+    return w === 'any' ? [ctx.controller, 1 - ctx.controller] : [who(ctx, w)].filter(p => p === 0 || p === 1);
+  });
   // ---- sets
   const zonesInOrder = st => Object.keys(st.zones); // P0 front 0-4, P0 back, P1 front, P1 back
   const summonsIn = (st, k) => {
@@ -235,6 +240,11 @@
     const zs = set(ctx, a[1]).filter(k => Board.isZone(st, k));
     const best = Math.min(...zs.map(k => Board.distance(st, from, k)));
     return zs.filter(k => Board.distance(st, from, k) === best);
+  });
+  // name(what): the first object's printed name ('' for none); a map (rename) changes it
+  R('name', (ctx, a) => {
+    const o = Board.obj(ctx.state, set(ctx, a[0])[0]);
+    return (o && o.printed && o.printed.name) || '';
   });
   R('owner', player('owner'));
   R('controller', player('controller'));
