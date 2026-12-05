@@ -239,7 +239,7 @@ const Board = (function () {
       t = type || 'ability',
       o = { id: 'a' + (st.nextAbility = (st.nextAbility || 0) + 1), type: t, owner: controller, controller, source, index, statuses: [], place: { at: 'none' } };
     st.objs[o.id] = o;
-    moveTo(ctx, o, { at: 'stack' }, 'rule', t === 'trigger' ? 'trigger' : 'activate');
+    moveTo(ctx, o, { at: 'stack' }, 'rule', t === 'ability' ? 'activate' : t);
     return o.id;
   }
   const vanish = (ctx, id) => {

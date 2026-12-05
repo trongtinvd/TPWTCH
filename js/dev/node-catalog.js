@@ -174,8 +174,8 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Attack',
-      [S('attacker', 'set'), S('target', 'set')],
-      'The summon attacks the target (an Attack stack object).'
+      [S('attacker', 'set')],
+      'Each summon makes an extra attack down its column (an Attack stack object, no attack counter needed).'
     ),
     N('cancelAttack', 'effect', 'action', 'Cancel attack', [S('what', 'set')], 'Removes the Attack from the stack.'),
     N(

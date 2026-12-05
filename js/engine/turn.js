@@ -120,6 +120,7 @@ const Turn = (function () {
   }
   function endCombat(st, ending) {
     st.turn.ending = ending;
+    Board.expire(st, 'combatEnd'); // attack counters
     step(st, 'combatEnded');
     emit(st, { type: 'combatEnd', player: st.turn.player });
     due(st, 'combatEnd');
@@ -227,6 +228,7 @@ const Turn = (function () {
         spendAP(st, p, 'combat');
         st.turn.combats++;
         step(st, 'combat');
+        if (typeof Combat !== 'undefined') Combat.start(st, p); // attack counters (combat.js)
         emit(st, { type: 'combatStart', player: p });
         due(st, 'combatStart');
       },

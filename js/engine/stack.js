@@ -95,7 +95,9 @@ const Stack = (function () {
   }
 
   // ---- stack HP: the printed HP (card: spellHp, ability: its spell's hp) minus stackDamage statuses
+  const noHp = o => o.type === 'attack'; // an attack has no HP: never hit, never countered (stage 10d)
   function baseHp(st, o) {
+    if (noHp(o)) return 0;
     if (Board.isCard(o)) return cardOf(st, o).spellHp || 0;
     return spellOf(st, o).hp || 0;
   }
@@ -106,13 +108,13 @@ const Stack = (function () {
       return onStack(o) ? k + baseHp(ctx.state, o) - o.statuses.reduce((d, s) => d + (s.kind === 'stackDamage' ? s.amount : 0), 0) : k;
     }, 0)
   );
-  // hitStack(what, n): damage to stack objects (1 if any was hit). Attacks are not hit (stage 10d)
+  // hitStack(what, n): damage to stack objects (1 if any was hit). Attacks are not hit
   R('hitStack', (ctx, a) => {
     const st = ctx.state,
       n = Math.floor(Engine.num(ctx.ev(a[1])));
     if (n <= 0) return 0;
     let k = 0;
-    for (const id of Targets.touch(ctx, set(ctx, a[0]).filter(x => onStack(Board.obj(st, x))))) {
+    for (const id of Targets.touch(ctx, set(ctx, a[0]).filter(x => onStack(Board.obj(st, x)) && !noHp(Board.obj(st, x))))) {
       Board.addStatus(st, id, { kind: 'stackDamage', amount: n, source: ctx.self || null });
       Triggers.emit(st, { type: 'stackHit', what: id, n, source: ctx.self || null });
       k = 1;
@@ -130,7 +132,7 @@ const Stack = (function () {
   function check(st) {
     for (const id of st.stack.slice()) {
       const o = st.objs[id];
-      if (hpNow(st, id) > -1) continue;
+      if (noHp(o) || hpNow(st, id) > -1) continue;
       leave(st, o, 'counter');
       log(st, { type: 'countered', what: id });
     }
@@ -229,11 +231,14 @@ const Stack = (function () {
   // ---- resolve the top object: its spell with the declared targets, then it leaves (unless the spell moved it), then the checks
   function resolveTop(st, choose) {
     const id = st.stack[0],
-      o = st.objs[id],
-      sp = spellOf(st, o),
-      ctx = runCtx(st, o, choose);
-    ctx.targets = targetsOf(sp, o.stackObj && o.stackObj.decl);
-    Engine.runSpell(sp, ctx);
+      o = st.objs[id];
+    if (o.type === 'attack') Combat.resolve(st, o); // combat.js
+    else {
+      const sp = spellOf(st, o),
+        ctx = runCtx(st, o, choose);
+      ctx.targets = targetsOf(sp, o.stackObj && o.stackObj.decl);
+      Engine.runSpell(sp, ctx);
+    }
     if (onStack(o)) leave(st, o, 'resolve');
     else delete o.stackObj;
     log(st, { type: 'resolve', what: id });

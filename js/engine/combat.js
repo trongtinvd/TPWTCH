@@ -1,0 +1,107 @@
+// combat.js - card engine v2, stage 10d (Combat): attack counters, the attack command, attack stack objects and combat damage
+// (Docs/RULES.md "Combat", "Attack counters"; owner 2026-12-05). An attack is a stack object with no HP (hitStack does not hit
+// it, it is never countered); the defender gets priority first. It resolves down the attacker's column: the foe's front zone,
+// back zone (an attacker on the foe's side hits only what lies beyond it), then the foe. Only main summons take damage (the
+// summons beneath are suspended), zone HP is never hit. Q20 trample: a main summon with more coming than its HP takes HP + 1 and
+// the rest minus its HP goes on. Strike back (cfg.strikeBack): every main summon hit deals its power back at once, no stack.
+const Combat = (function () {
+  const R = Dict.register;
+  const set = (ctx, x) => {
+    const v = ctx.ev(x);
+    return Array.isArray(v) ? v : v == null || v === '' ? [] : [v];
+  };
+  function log(st, ev) {
+    ev.seq = ++st.seq;
+    st.events.push(ev);
+    st.ver++;
+    return ev;
+  }
+  const run = (st, node, more) => Engine.run(node, Object.assign({ state: st }, more));
+  const isMain = o => Board.isSummon(o) && Board.onBoard(o) && o.place.role === 'main';
+  const power = (st, id) => run(st, ['power', ['$v', id]]);
+  const hp = (st, id) => run(st, ['hp', ['$v', id]]);
+  const live = st => Dict.need(Stats.live(st), 'canAttack');
+  R('canAttack', () => 1); // a dictionary check: a map can forbid it (cantAttack)
+
+  // ---- attack counters: one per main summon the turn player controls when a combat starts; they end with the combat
+  function start(st, p) {
+    for (const z of Object.values(st.zones))
+      if (z.main && Board.ctl(st, z.main) === p) Board.addStatus(st, z.main, { kind: 'attackCounter', until: 'combatEnd' });
+  }
+  // ---- declare: an attack object on the stack (top), the attack event. The command gives the defender priority
+  function declare(st, id) {
+    const p = Board.ctl(st, id),
+      src = st.objs[id],
+      k = Board.addAbility(Engine.ctx({ state: st, controller: p }), id, null, p, 'attack');
+    st.objs[k].stackObj = { zone: src.place.zone };
+    log(st, { type: 'attack', what: id, attack: k, player: p });
+    Triggers.emit(st, { type: 'attack', what: id, attack: k, player: p });
+    return k;
+  }
+  // attack(attacker): extra attacks made by an effect, no counter needed (1 if any was declared)
+  R('attack', (ctx, a) => {
+    const st = ctx.state,
+      ids = set(ctx, a[0]).filter(x => isMain(Board.obj(st, x)));
+    for (const id of ids) declare(st, id);
+    return ids.length ? 1 : 0;
+  });
+  // cancelAttack(what): removes attacks from the stack (no damage); their triggers stay
+  R('cancelAttack', (ctx, a) => {
+    const st = ctx.state;
+    let k = 0;
+    for (const id of set(ctx, a[0])) {
+      const o = Board.obj(st, id);
+      if (!o || o.type !== 'attack' || o.place.at !== 'stack') continue;
+      delete o.stackObj;
+      Board.vanish(Engine.ctx({ state: st, controller: o.controller }), id);
+      log(st, { type: 'attackCancelled', what: id });
+      k = 1;
+    }
+    return k;
+  });
+
+  // ---- resolve: power (0 if the attacker left the board) + bonus statuses, down the column it stands (or stood) in
+  function resolve(st, o) {
+    const src = st.objs[o.source],
+      here = isMain(src);
+    if (here) o.stackObj.zone = src.place.zone;
+    const z = st.zones[o.stackObj.zone],
+      foe = 1 - o.controller,
+      path = z.owner === foe ? (z.row === 'front' ? ['back'] : []) : ['front', 'back'];
+    let left = (here ? power(st, src.id) : 0) + o.statuses.reduce((s, x) => s + (x.kind === 'bonus' ? x.amount : 0), 0);
+    for (const row of path) {
+      if (left <= 0) return;
+      const m = st.zones[Board.zoneKey(foe, row, z.column)].main;
+      if (!m || !Stats.hasStat(st, m, 'hp')) continue;
+      const h = Math.max(hp(st, m), 0),
+        deal = left > h ? h + 1 : left,
+        back = st.cfg.strikeBack ? power(st, m) : 0; // read before it may die
+      run(st, ['dealDamage', ['$v', m], ['value', deal], 'combat'], { controller: o.controller, self: o.source });
+      if (back > 0 && isMain(st.objs[o.source]))
+        run(st, ['dealDamage', ['$v', o.source], ['value', back], 'combat'], { controller: Board.ctl(st, m), self: m });
+      left = left > h ? left - h : 0;
+    }
+    if (left > 0) run(st, ['dealDamage', ['$v', foe], ['value', left], 'combat'], { controller: o.controller, self: o.source });
+  }
+
+  // ---- the attack command: turn player, combat step, open game state (empty stack), a main summon they control with a counter
+  function why(st, p, cmd) {
+    const w = Turn.openFor(st, p);
+    if (w) return w;
+    if (st.turn.step !== 'combat') return 'step';
+    const o = Board.obj(st, cmd.obj);
+    if (!isMain(o) || Board.ctl(st, o.id) !== p) return 'attacker';
+    if (!Engine.truthy(live(st)(Engine.ctx({ state: st }), [['$v', o.id]]))) return 'cannot';
+    return o.statuses.some(s => s.kind === 'attackCounter') ? null : 'counter';
+  }
+  Turn.command('attack', {
+    why,
+    run(st, p, cmd) {
+      const o = st.objs[cmd.obj];
+      o.statuses.splice(o.statuses.findIndex(s => s.kind === 'attackCounter'), 1);
+      declare(st, o.id);
+      Turn.added(st, p);
+    },
+  });
+  return { start, resolve, declare };
+})();
