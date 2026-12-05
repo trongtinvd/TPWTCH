@@ -12,9 +12,12 @@ const Damage = (function () {
   const isPlayer = x => x === 0 || x === 1;
   const playersOf = (ctx, x) => Targets.touch(ctx, [...new Set(set(ctx, x))].filter(isPlayer));
   const amount = (list, kind) => list.reduce((s, x) => s + (x.kind === kind ? x.amount : 0), 0);
-  // the statuses of a player or an object with HP (a main summon); null when it cannot take damage
-  function holder(st, x) {
+  // the statuses of a player, an object with HP (a main summon) or a zone with a bar (maxHp > 0: zone HP is none until an
+  // effect maps it, owner 2026-12-05); null when it cannot take damage. A bar running out does nothing (no rule)
+  function holder(ctx, x) {
+    const st = ctx.state;
     if (isPlayer(x)) return st.players[x];
+    if (Board.isZone(st, x)) return Dict.need(ctx.dict, 'maxHp')(ctx, [['$v', x]]) > 0 ? st.zones[x] : null;
     return Stats.hasStat(st, x, 'hp') ? st.objs[x] : null;
   }
   function add(st, h, s) {
@@ -40,7 +43,7 @@ const Damage = (function () {
   // ---- values
   R('hp', (ctx, a) =>
     set(ctx, a[0]).reduce((s, id) => {
-      const h = holder(ctx.state, id);
+      const h = holder(ctx, id);
       return h && !isPlayer(id)
         ? s + Dict.need(ctx.dict, 'maxHp')(ctx, [['$v', id]]) - amount(h.statuses, 'damage')
         : s;
@@ -58,7 +61,7 @@ const Damage = (function () {
     if (n <= 0) return 0;
     let k = 0;
     for (const x of Targets.touch(ctx, set(ctx, a[0]))) {
-      const h = holder(st, x);
+      const h = holder(ctx, x);
       if (!h) continue;
       const s = { kind: 'damage', amount: n, orig: n, flags, source: ctx.self || null };
       if (flags.includes('temporary')) s.until = 'endOfTurn';
@@ -75,7 +78,7 @@ const Damage = (function () {
     if (n <= 0) return 0;
     let k = 0;
     for (const x of Targets.touch(ctx, set(ctx, a[0]))) {
-      const h = holder(st, x);
+      const h = holder(ctx, x);
       if (!h) continue;
       let left = n;
       for (let i = h.statuses.length - 1; i >= 0 && left > 0; i--) {

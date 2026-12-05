@@ -132,6 +132,8 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 
 **Built (Patch34, Claude's choices to confirm):** the game dictionary = base, then board passives (main summons only, time = when they entered) and map statuses (time = status seq, the game clock shared with events), newest wins. It is live: a spell reads the passives and statuses as they are at each step. `power` / `hp` of a set = the sum; a stat map skips objects without that stat (enchantment power, suppressed summons). A passive's sets and numbers are read when asked (a summon entering later is buffed), in the dictionary below it. Stat maps (`buff`, `setBase`, an `addMap` on power / hp) apply per object; any other `addMap` applies when its first argument holds the object or zone. Players get statuses with life (later).
 
+**Zone HP (owner 2026-12-05, built Patch41):** a zone has `hp` only (no power); `maxHp` base 0 = no bar. Stat maps on a zone change its one shared bar; `dealDamage` / `removeDamage` act on a zone whose `maxHp` > 0. No rule when it runs out (the effect that gave the bar decides); attacks do not hit it.
+
 ## Choices accepted 2026-12-05 (were Claude's Patch21 choices)
 
 `SummonUnit` / `SummonEnchantment(zone, role)`; `isIn(what, place)`; `summons(of, at, role)`; `buff` / `setBase`; `row` (front 0, back 1) and `column` (thumb 0 .. pinky 4, same for both players) as numbers; the `history` kinds (plus `moves`).

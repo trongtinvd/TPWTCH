@@ -12,8 +12,10 @@ const Stats = (function () {
     return Array.isArray(v) ? v : v == null || v === '' ? [] : [v];
   };
   const one = (c, id) => [['$v', id]];
-  // an object has the stat: a main summon (Q58: a suppressed summon has no stats); power only on units
+  // an object has the stat: a main summon (Q58: a suppressed summon has no stats); power only on units. A zone has hp only
+  // (zone HP: base 0 = no bar until an effect maps it, owner 2026-12-05)
   function hasStat(st, id, stat) {
+    if (Board.isZone(st, id)) return stat === 'hp';
     const o = Board.obj(st, id);
     return Board.isSummon(o) && !Board.suppressed(st, id) && (stat === 'hp' || o.printed.kind === 'unit');
   }
@@ -28,7 +30,10 @@ const Stats = (function () {
   };
   // ---- base stats (the sum for a set). maxHp = printed hp; hp (current) is in damage.js
   const base = stat => (ctx, a) =>
-    set(ctx, a[0]).reduce((s, id) => s + (hasStat(ctx.state, id, stat) ? ctx.state.objs[id].printed[stat] || 0 : 0), 0);
+    set(ctx, a[0]).reduce(
+      (s, id) => s + (hasStat(ctx.state, id, stat) && !Board.isZone(ctx.state, id) ? ctx.state.objs[id].printed[stat] || 0 : 0),
+      0
+    );
   R('power', base('power'));
   R('maxHp', base('hp'));
   // ---- passive nodes: in a passive spell they return a map entry {map, fn}; the game dictionary adds it
