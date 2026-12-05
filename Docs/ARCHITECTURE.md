@@ -38,7 +38,7 @@ The interpreter for the card data in `CARD_DATA.md`. Spec = `CARD_DATA.md` + `RU
 | `js/engine/eval.js` | `Engine.run(tree, ctx)`: walks one prefix tree, looks each node up in the dictionary, returns its value. |
 | `js/engine/dict.js` | The base dictionary (node id -> implementation) and the map chain (below). |
 | `js/engine/nodes/*.js` | Implementations by category: `math`, `logic`, `flow` (Then, Combine, if), `meta` (param, fallback, map), `values`, `sets`, `actions`, `passives`, `events`. Each file registers into the base dictionary. |
-| `js/engine/board.js` | Step 2: zone and Summon objects, places, onMove (RULES.md "Board model"). |
+| `js/engine/board.js` | Step 2 (built): zone and Summon objects, places, the one place change `moveTo` (one `move` event each: what, from, to, by, seq), suppression; rules `zoneUsable`, `rowFor`, `mainLeft` as dictionary functions. Board nodes (Summon*, `move`, `summons`, `zones`, `adjacent`, board values) in `nodes/board.js`. Cards (hand, deck, stack) not yet. |
 
 **Contract of a node implementation:** `impl(ctx, args)` where `args` are the raw subtrees and `ctx.ev(arg)` evaluates one. Arguments are evaluated only when the node asks (Then, Combine, if, and, or, fallback need that; plain nodes evaluate all, left to right). A node never throws on game input: empty set, dead object, a target that left, 0 or negative numbers give a defined result (bad math = 0). Unknown nodes cannot reach the engine (the loader rejects them).
 

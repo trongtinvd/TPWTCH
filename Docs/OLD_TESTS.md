@@ -54,18 +54,18 @@ Old code: `git show 1b1a214:tests/suites/<file>`.
 
 ### placement
 
-- [ ] a creature cannot be placed in a back-row zone
-- [ ] a creature cannot be placed on the opponent’s side
-- [ ] a non-creature permanent cannot be placed in a front-row zone
+- [x] a creature cannot be placed in a back-row zone (v2: engine-board)
+- [x] a creature cannot be placed on the opponent’s side (v2: engine-board)
+- [x] a non-creature permanent cannot be placed in a front-row zone (v2: engine-board)
 - [ ] summon: creature stands on the chosen zone, left the hand, action point used
 - [ ] summon opens an enter-response window for the opponent and puts nothing on the stack
 - [ ] the turn player cannot act while the opponent may respond
 - [ ] after a summon a second permanent is rejected (action point used)
 - [ ] after a summon a Slow spell is rejected (action point used)
 - [ ] after a summon a Quick spell is still legal (free action)
-- [ ] an occupied zone is rejected
-- [ ] full front row: a sixth creature is rejected for the right reason, nothing is created or moved
-- [ ] full front row: the five creatures are still in place, back row is still usable
+- [x] an occupied zone is rejected (v2: engine-board)
+- [x] full front row: a sixth creature is rejected for the right reason, nothing is created or moved (v2: engine-board)
+- [x] full front row: the five creatures are still in place, back row is still usable (v2: engine-board)
 - [ ] the non-turn player cannot place a permanent on the turn player’s turn
 - [ ] with priority but off-turn, permanents are still turn-player-only
 - [ ] battle phase: permanents are rejected
@@ -273,7 +273,7 @@ Old code: `git show 1b1a214:tests/suites/<file>`.
 - [ ] Infinity Wall exiles every card on the column
 - [ ] all four zones of the column become unusable
 - [ ] Infinity Wall returns to its owner’s hand
-- [ ] a card cannot be placed on an unusable zone
+- [x] a card cannot be placed on an unusable zone (v2: engine-board)
 - [ ] a card found on an unusable zone is sent to the graveyard
 
 ### king-eye
