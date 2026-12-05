@@ -57,8 +57,8 @@ const BotMatchUI = (function () {
   const last = () =>
     Object.assign(
       {
-        p1: BUILTIN_DECKS[0].name,
-        p2: BUILTIN_DECKS[1].name,
+        p1: builtinDecks()[0].name,
+        p2: builtinDecks()[0].name,
         bot1: 'random',
         bot2: 'random',
         seed: '',
@@ -75,7 +75,7 @@ const BotMatchUI = (function () {
   function run(c, seed) {
     // plays the match headless, then opens it in the replay viewer
     cfg = c;
-    const deck = n => DeckStore.find(n) || BUILTIN_DECKS[0],
+    const deck = n => DeckStore.find(n) || builtinDecks()[0],
       rec = BotMatch.record({
         seed,
         bots: { Player: c.bot1, Opponent: c.bot2 },

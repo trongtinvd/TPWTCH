@@ -924,7 +924,7 @@ const CardBuilder = (function () {
     sel = null;
     slot = null;
     // the game on the left: Vs Self with the (empty) Full Pool decks; constructed cards are added to a hand once the engine runs them
-    MenuUI.play({ mode: 'self', p1: BUILTIN_DECKS[0].name, p2: BUILTIN_DECKS[0].name, shuffle: false });
+    MenuUI.play({ mode: 'self', p1: builtinDecks()[0].name, p2: builtinDecks()[0].name, shuffle: false });
     shown = true;
     root.hidden = false;
     document.documentElement.classList.add('cb-on');

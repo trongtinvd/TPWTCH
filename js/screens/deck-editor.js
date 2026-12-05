@@ -14,7 +14,7 @@ const DeckEditor = (function () {
     fIn: 'all',
     fOnly: false,
   };
-  const byId = Object.fromEntries(DEFS.map(d => [d.id, d]));
+  const byId = new Proxy({}, { get: (_, id) => EngineDecks.byId(id) || undefined }); // the new cards (js/content/engine-decks.js)
   const statsOf = d =>
     d.type === 'creature'
       ? 'ATK ' + d.atk + ' \u00b7 HP ' + d.hp
@@ -71,7 +71,7 @@ const DeckEditor = (function () {
         ? d.type === 'spell' && String(d.timing).toLowerCase() === S.fType
         : d.type === S.fType && !d.extra);
   const cardList = () =>
-    rankCards(S.query, DEFS).filter(
+    rankCards(S.query, EngineDecks.defs()).filter(
       d => (!S.fOnly || cardMatches(S.query, d)) && typeOk(d) && (S.fIn === 'all' || inAny(d.id) === (S.fIn === 'in'))
     );
   function renderList() {
@@ -90,7 +90,7 @@ const DeckEditor = (function () {
         im.alt = '';
         im.draggable = false;
         b.textContent = d.name;
-        sp.textContent = TYPES[d.type].label + ' \u00b7 ' + statsOf(d);
+        sp.textContent = (d.type === 'creature' ? 'Unit' : TYPES[d.type].label) + ' \u00b7 ' + statsOf(d);
         nm.append(b, sp);
         r.append(im, nm);
         if (inDeck) r.appendChild(mkEl('i', '', '\u2713'));
@@ -115,14 +115,12 @@ const DeckEditor = (function () {
     im.alt = d.name;
     insp.querySelector('.art').appendChild(im);
     insp.querySelector('h3').textContent = d.name;
-    insp.querySelector('.meta').textContent = TYPES[d.type].label + (d.type === 'spell' ? ' \u00b7 ' + d.timing : '');
+    insp.querySelector('.meta').textContent = (d.type === 'creature' ? 'Unit' : TYPES[d.type].label) + (d.type === 'spell' ? ' \u00b7 ' + d.timing : '');
     insp.querySelector('.stats').innerHTML = statsOf(d)
       .split(' \u00b7 ')
       .map(x => '<span class="stat">' + x + '</span>')
       .join('');
-    insp.querySelector('p').textContent = textParts(d)
-      .map(x => x.text)
-      .join(' '); // generated or written (CardText.mode), never d.text edited
+    insp.querySelector('p').textContent = d.text; // generated from the card data (EngineText)
     insp.querySelector('.where').textContent =
       k >= 0
         ? 'In the deck: position ' + (k + 1) + ' of ' + S.cards.length + (k === 0 ? ' (top)' : '')
@@ -373,8 +371,8 @@ const DeckEditor = (function () {
       mkSel(
         [
           ['all', 'All types'],
-          ['creature', 'Creatures'],
-          ['extra', 'Extra deck creatures'],
+          ['creature', 'Units'],
+          ['extra', 'Extra deck units'],
           ['enchantment', 'Enchantments'],
           ['quick', 'Quick spells'],
           ['slow', 'Slow spells'],

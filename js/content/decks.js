@@ -2,29 +2,21 @@
 const DECK_MIN = 10,
   DECK_MAX = 100, // the editor grid is 10 x 10
   EXTRA_MAX = 20; // the extra deck grid is 10 x 2
-const BUILTIN_DECKS = [
-  {
-    name: 'Full Pool',
-    builtin: true,
-    cards: DEFS.filter(d => !d.extra).map(d => d.id),
-    extra: DEFS.filter(d => d.extra).map(d => d.id),
-  },
-  {
-    name: 'Starter Aggro',
-    builtin: true,
-    extra: [],
-    cards: [], // the old cards moved to backup/ (card redesign); refilled with the new cards
-  },
-];
+// the default decks (the new cards, js/content/engine-decks.js), filled on first use: the engine loads after this file
+const BUILTIN_DECKS = [];
+function builtinDecks() {
+  if (!BUILTIN_DECKS.length) BUILTIN_DECKS.push(...EngineDecks.builtins());
+  return BUILTIN_DECKS;
+}
 const DeckStore = (function () {
   const PRE = 'tpw_deck_',
-    known = new Set(DEFS.map(d => d.id));
+    known = id => !!EngineDecks.byId(id);
   const skey = n =>
     PRE + encodeURIComponent(n).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
-  const exIds = new Set(DEFS.filter(d => d.extra).map(d => d.id));
+  const isExtra = id => !!(EngineDecks.byId(id) || {}).extra;
   const clean = (ids, extra) =>
     ids
-      .filter(id => known.has(id) && exIds.has(id) === !!extra)
+      .filter(id => known(id) && isExtra(id) === !!extra)
       .filter((id, i, a) => a.indexOf(id) === i)
       .slice(0, extra ? EXTRA_MAX : DECK_MAX);
   const parse = t => t.split(',').filter(Boolean);
@@ -43,7 +35,7 @@ const DeckStore = (function () {
       } catch (e) {}
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
-  const list = () => BUILTIN_DECKS.concat(fromStore());
+  const list = () => builtinDecks().concat(fromStore());
   return {
     list,
     find: name => list().find(d => d.name === name) || null,
@@ -56,17 +48,8 @@ const DeckStore = (function () {
   };
 })();
 function deckProblem(cards, extra = []) {
-  // reason string, or null if the deck is valid (extra: the extra deck, optional, at most EXTRA_MAX extra deck creatures, singleton)
-  if (extra.length > EXTRA_MAX) return 'The extra deck holds at most ' + EXTRA_MAX + ' cards';
-  if (new Set(extra).size !== extra.length) return 'Decks are singleton: no duplicate cards';
-  if (extra.some(id => !DEFS.some(d => d.id === id && d.extra)))
-    return 'Only extra deck creatures go in the extra deck';
-  if (cards.some(id => DEFS.some(d => d.id === id && d.extra))) return 'Extra deck creatures go in the extra deck';
-  if (cards.length < DECK_MIN) return 'A deck needs at least ' + DECK_MIN + ' cards (' + cards.length + ')';
-  if (cards.length > DECK_MAX) return 'A deck holds at most ' + DECK_MAX + ' cards';
-  if (new Set(cards).size !== cards.length) return 'Decks are singleton: no duplicate cards';
-  if (cards.some(id => !DEFS.some(d => d.id === id))) return 'Unknown card in the deck';
-  return null;
+  // reason string, or null if the deck is valid (the new cards: js/content/engine-decks.js)
+  return EngineDecks.problem(cards, extra);
 }
 function saveProblem(name, cards, ownName, extra) {
   // ownName: the saved (non-default) deck being edited, so it may keep its own name

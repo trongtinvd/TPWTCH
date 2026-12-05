@@ -728,7 +728,7 @@ function newGame(cfg) {
   autoStep();
 }
 function resetGame() {
-  const c = ui.lastCfg || { mode: 'self', p1: BUILTIN_DECKS[0].name, p2: BUILTIN_DECKS[1].name, shuffle: true };
+  const c = ui.lastCfg || { mode: 'self', p1: builtinDecks()[0].name, p2: builtinDecks()[0].name, shuffle: true };
   ui.lastCfg = c;
   ui.mode = c.mode;
   ui.botSeat = c.botSeat || 'Opponent';
@@ -739,8 +739,8 @@ function resetGame() {
   Result.reset();
   clearTimeout(ui.stepTimer);
   clearTimeout(ui.botTimer);
-  const deckOf = n => (DeckStore.find(n) || BUILTIN_DECKS[0]).cards,
-    exOf = n => (DeckStore.find(n) || BUILTIN_DECKS[0]).extra || [];
+  const deckOf = n => (DeckStore.find(n) || builtinDecks()[0]).cards,
+    exOf = n => (DeckStore.find(n) || builtinDecks()[0]).extra || [];
   const rules = gameRules(c),
     names = gameNames(c);
   sim = Sim.create(newSeed(), DEFS, {
