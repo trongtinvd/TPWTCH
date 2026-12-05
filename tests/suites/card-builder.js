@@ -503,4 +503,25 @@ Tests.add('cardbuilder', () => {
     C.toText(['dealDamage', ['self'], ['value', 3], 'normal']),
     '(dealDamage (self) (value 3) normal)'
   );
+  // ---- map / fallback / variadic subtract (2026-12-05, engine step 1)
+  const errOf = n => errs(C.check(n, 'num', [], []));
+  eq('cb: subtract is variadic', errOf(['subtract', ['value', 9], ['value', 2], ['value', 3]]), []);
+  eq('cb: fallback takes two of any type', errOf(['fallback', ['param', 'x'], ['value', 1]]), []);
+  eq('cb: map add -> subtract is legal', errOf(['map', 'add', 'subtract', ['add', ['value', 1], ['value', 2]]]), []);
+  eq('cb: map add -> multiply is legal', C.mapProblem('add', 'multiply'), '');
+  eq(
+    'cb: map to another signature is refused',
+    C.mapProblem('add', 'divide'),
+    'add and divide have different signatures'
+  );
+  eq('cb: map from an unknown node', C.mapProblem('nope', 'add'), 'unknown node "nope"');
+  eq('cb: map to an unknown node', C.mapProblem('add', 'nope'), 'unknown node "nope"');
+  eq('cb: map with a bad signature is a validation error', errOf(['map', 'not', 'add', ['value', 1]]), [
+    'map: not and add have different signatures',
+  ]);
+  eq(
+    'cb: map wrapping an action is legal',
+    errs(C.check(['map', 'add', 'subtract', ['note', 'x']], 'action', [], [])),
+    []
+  );
 });

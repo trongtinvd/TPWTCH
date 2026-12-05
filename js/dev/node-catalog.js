@@ -500,7 +500,14 @@ const NodeCatalog = (function () {
     ),
     // ---- Math
     N('add', 'math', 'num', 'add', [R('n', 'num')], 'Sum.'),
-    N('subtract', 'math', 'num', 'subtract', [S('a', 'num'), S('b', 'num')], 'a - b.'),
+    N(
+      'subtract',
+      'math',
+      'num',
+      'subtract',
+      [R('n', 'num')],
+      'a - b - c ... (variadic, so add and subtract can map to each other).'
+    ),
     N('multiply', 'math', 'num', 'multiply', [R('n', 'num')], 'Product.'),
     N('divide', 'math', 'num', 'divide', [S('a', 'num'), S('b', 'num')], 'a / b, rounded down; ÷0 gives 0.'),
     N('pow', 'math', 'num', 'pow', [S('a', 'num'), S('b', 'num')], 'a to the power b, rounded down.'),
@@ -557,6 +564,22 @@ const NodeCatalog = (function () {
       [S('do', 'action')],
       'Runs even if an earlier Then step did not happen or the targets became illegal.'
     ),
+    N(
+      'fallback',
+      'meta',
+      'any',
+      'fallback',
+      [S('a', 'any'), S('b', 'any')],
+      'a if it is truthy, else b (a parameter not passed is empty).'
+    ),
+    N(
+      'map',
+      'meta',
+      'any',
+      'map',
+      [L('name', 'str', 'add'), L('to', 'str', 'subtract'), S('do', 'any')],
+      'Runs "do" with the node "name" pointing to the node "to" (same signature). Newest map wins; "to" is looked up where the map is.'
+    ),
     N('fix', 'meta', 'num', 'read early', [S('value', 'num')], 'Reads the number when the spell is put on the stack.'),
     N('note', 'meta', 'action', 'note', [L('text', 'str')], 'A comment for the designer. Does nothing.'),
   ];
@@ -596,6 +619,16 @@ const NodeCatalog = (function () {
       if (a && a.kind === 'slot') walk(node[i], path.concat(i), fn);
     }
   }
+  // a map may only point a node to a node with the same signature: same return type, same arguments (a variadic node only to a
+  // variadic one). Returns the reason it may not, or ''.
+  function mapProblem(name, to) {
+    const a = byId[name],
+      b = byId[to];
+    if (!a) return 'unknown node "' + name + '"';
+    if (!b) return 'unknown node "' + to + '"';
+    const sig = d => JSON.stringify([d.ret, d.args.map(x => [x.kind, x.t || x.opts || '', !!x.rest, !!x.opt])]);
+    return sig(a) === sig(b) ? '' : name + ' and ' + to + ' have different signatures';
+  }
   const COMBINE_MAX = 31; // a JS 32-bit bitmask
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)
   function check(node, slotType, path, out) {
@@ -616,6 +649,10 @@ const NodeCatalog = (function () {
       });
     if (d.id === 'Combine' && node.length - 1 > COMBINE_MAX)
       out.push({ path, level: 'error', msg: 'Combine takes at most ' + COMBINE_MAX + ' steps' });
+    if (d.id === 'map') {
+      const why = mapProblem(node[1], node[2]);
+      if (why) out.push({ path, level: 'error', msg: 'map: ' + why });
+    }
     for (let i = 1; i < node.length; i++) {
       const a = argAt(d, i),
         v = node[i],
@@ -938,6 +975,7 @@ const NodeCatalog = (function () {
     walk,
     check,
     checkPure,
+    mapProblem,
     COMBINE_MAX,
     FRAMES,
     FRAME_LABELS,
