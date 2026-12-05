@@ -1,0 +1,380 @@
+// fuzz.js - card engine v2 fuzz harness (Docs/CARD_DATA.md "Fuzz test"): random cards built from the catalog nodes the engine
+// implements (js/dev/node-catalog.js, Dict.BASE), seeded games of random legal commands, and invariants checked after every
+// command. A failure reports its seed, so `node tests/run.js --fuzz=1 --seed=N` replays exactly that game. No THREE, no DOM.
+// Suite engine-fuzz runs a few games in every test run; a longer run: node tests/run.js --fuzz=500 [--seed=1]
+const Fuzz = (function () {
+  // ---- seeded random numbers (mulberry32), separate from the game's own rng (st.rng)
+  function rng(seed) {
+    let a = seed >>> 0;
+    const f = () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    f.int = (lo, hi) => lo + Math.floor(f() * (hi - lo + 1));
+    f.pick = xs => xs[Math.floor(f() * xs.length)];
+    f.chance = p => f() < p;
+    f.shuffle = xs => {
+      const a = xs.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(f() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
+    return f;
+  }
+
+  // ---- random cards. Only nodes with an engine implementation are used (new nodes join the fuzz by themselves).
+  // Left out: param / arg (need declared parameters), prev (only inside a map's "to"), note (does nothing).
+  const SKIP = ['param', 'arg', 'prev', 'note'];
+  const nodes = () => NodeCatalog.NODES.filter(n => Dict.BASE.table[n.id] && !SKIP.includes(n.id));
+  // leaves: nodes with no required slot (what a slot gets once the tree is deep enough)
+  // shallow: every required slot takes a type that has leaves (deep slots: actions, passives, events, args)
+  const isLeaf = d => d.args.every(a => a.kind !== 'slot' || a.opt || a.rest);
+  const shallow = d => d.args.every(a => a.kind !== 'slot' || a.opt || !['action', 'passive', 'event', 'arg'].includes(a.t));
+  const WEIGHT = { effect: 6, summon: 2, function: 3, set: 3, value: 3, math: 2, meta: 1, passive: 4, event: 4 };
+  const MAX_DEPTH = 3;
+
+  function gen(r, type, depth, ctx) {
+    // simple, common shapes first: a small number, a player
+    if (type === 'num' && (depth >= MAX_DEPTH || r.chance(0.5))) return ['value', r.int(-1, 4)];
+    if (type === 'player' && (depth >= MAX_DEPTH || r.chance(0.7))) return ['player', r.pick(['me', 'foe', 'active', 'nonActive'])];
+    let cands = nodes().filter(d => NodeCatalog.accepts(type, d.ret));
+    if (type === 'action') cands = cands.filter(d => d.ret === 'action'); // statements are actions (a bare number is legal, dull)
+    if (!ctx.trigger) cands = cands.filter(d => d.id !== 'eventObj' && d.id !== 'eventAmount');
+    if (!ctx.summons) cands = cands.filter(d => d.id !== 'SummonUnit' && d.id !== 'SummonEnchantment');
+    if (!ctx.tokens.unit) cands = cands.filter(d => d.id !== 'SummonLesserUnit');
+    if (!ctx.tokens.ench) cands = cands.filter(d => d.id !== 'SummonLesserEnchantment');
+    if (!ctx.spellIds.length) cands = cands.filter(d => d.id !== 'capsule');
+    if (depth >= MAX_DEPTH) {
+      const leaves = cands.filter(isLeaf);
+      cands = leaves.length ? leaves : cands.filter(shallow);
+    }
+    if (!cands.length) return type === 'num' ? ['value', 0] : null;
+    const total = cands.reduce((s, d) => s + (WEIGHT[d.cat] || 1), 0);
+    let x = r() * total,
+      d = cands[0];
+    for (const c of cands) if ((x -= WEIGHT[c.cat] || 1) < 0) {
+      d = c;
+      break;
+    }
+    return build(r, d, depth, ctx);
+  }
+  function lit(r, d, a, ctx) {
+    if (a.t === 'num') return r.int(-1, 4);
+    if (a.n === 'cardId') return r.pick(d.id === 'SummonLesserUnit' ? ctx.tokens.unit : ctx.tokens.ench);
+    if (a.n === 'spellId') return r.pick(ctx.spellIds);
+    if (a.n === 'name' || a.n === 'to') return null; // a map pair, set by build
+    if (a.n === 'kind') return 'charge';
+    if (a.n === 'type') return 'Beast';
+    return r.pick(['x', 'Beast', 'fuzz']);
+  }
+  function build(r, d, depth, ctx) {
+    const out = [d.id];
+    for (const a of d.args) {
+      if (a.rest) {
+        const n = a.t === 'arg' ? 0 : depth >= MAX_DEPTH ? 1 : r.int(1, d.id === 'Combine' || d.id === 'Then' ? 3 : 2);
+        for (let i = 0; i < n; i++) out.push(gen(r, a.t, depth + 1, ctx));
+        break;
+      }
+      if (a.kind === 'enum') out.push(r.pick(a.opts));
+      else if (a.kind === 'lit') out.push(lit(r, d, a, ctx));
+      else if (a.opt && r.chance(0.5)) out.push(null);
+      else if (d.id === 'repeat' && a.n === 'times') out.push(['value', r.int(0, 3)]); // no huge loops from math
+      else out.push(gen(r, a.t, depth + 1, ctx));
+    }
+    if (d.id === 'map' || d.id === 'addMap') {
+      // a pair of implemented nodes with the same signature (the validator's rule), else a harmless add -> subtract
+      const ids = nodes().map(n => n.id),
+        pairs = [];
+      for (const a of ids) for (const b of ids) if (a !== b && !NodeCatalog.mapProblem(a, b)) pairs.push([a, b]);
+      const [a, b] = pairs.length ? r.pick(pairs) : ['add', 'subtract'];
+      out[d.args.findIndex(x => x.n === 'name') + 1] = a;
+      out[d.args.findIndex(x => x.n === 'to') + 1] = b;
+    }
+    return out;
+  }
+  const stmts = (r, type, ctx, lo, hi) => {
+    const out = [],
+      n = r.int(lo, hi);
+    for (let i = 0; i < n; i++) {
+      const s = gen(r, type, 1, ctx);
+      if (s) out.push(s);
+    }
+    return out;
+  };
+  function card(r, id, frame, ctx, token) {
+    const c = NodeCatalog.setFrame(NodeCatalog.emptyCard(), frame);
+    Object.assign(c, { id, name: id, types: r.chance(0.3) ? ['Beast'] : [], token: !!token, spellHp: r.int(0, 2) });
+    const sctx = Object.assign({}, ctx, { summons: false });
+    if (frame === 'spell') {
+      c.defaultSpell.speed = r.pick(['Slow', 'Quick']);
+      c.defaultSpell.effect = stmts(r, 'action', sctx, 1, 3);
+      if (r.chance(0.3)) c.defaultSpell.cond = gen(r, 'num', 1, sctx);
+      if (r.chance(0.3)) c.defaultSpell.cost = stmts(r, 'action', sctx, 1, 1);
+    } else {
+      c.summonHp = r.int(1, 5);
+      if (frame === 'summonUnit') c.summonPower = r.int(0, 4);
+      if (r.chance(0.3)) c.defaultSpell.effect[0][1] = ['zones', 'me', 'any', 'empty'];
+    }
+    if (r.chance(0.35)) {
+      const s = NodeCatalog.newSpell('trigger', frame);
+      s.when = gen(r, 'event', 1, sctx);
+      s.may = r.chance(0.3);
+      s.effect = stmts(r, 'action', Object.assign({}, sctx, { trigger: true }), 1, 2);
+      if (s.when) c.trigger.push(s);
+    }
+    if (r.chance(0.3)) {
+      const s = NodeCatalog.newSpell('activate', frame);
+      s.speed = r.pick(['Slow', 'Fast']);
+      s.oncePerTurn = r.chance(0.5);
+      s.effect = stmts(r, 'action', sctx, 1, 2);
+      if (r.chance(0.4)) s.cost = stmts(r, 'action', sctx, 1, 1);
+      c.activate.push(s);
+    }
+    if (frame !== 'spell' && r.chance(0.3)) {
+      const s = NodeCatalog.newSpell('passive', frame);
+      s.effect = stmts(r, 'passive', sctx, 1, 1);
+      if (s.effect.length) c.passive.push(s);
+    }
+    return c;
+  }
+  const playable = c =>
+    !NodeCatalog.validateCard(c).some(e => e.level === 'error' || (e.level === 'empty' && !e.path.includes('params')));
+  // a pool: 2 token cards, then deck cards (spells, units, enchantments); a card the validator or loader refuses is made again
+  // (the refusal count is kept: a generator that mostly makes broken cards is itself a finding)
+  function pool(r, n) {
+    const ctx = { tokens: { unit: [], ench: [] }, spellIds: [] },
+      cards = [],
+      stats = { refused: 0 };
+    const add = (id, frame, token) => {
+      for (let i = 0; i < 20; i++) {
+        const c = card(r, id, frame, ctx, token);
+        if (playable(c)) return cards.push(c), c;
+        stats.refused++;
+      }
+      return null;
+    };
+    if (add('tokU', 'summonUnit', true)) ctx.tokens.unit.push('tokU');
+    if (add('tokE', 'summonEnchantment', true)) ctx.tokens.ench.push('tokE');
+    for (let i = 0; i < n; i++) {
+      const frame = r.pick(['spell', 'spell', 'summonUnit', 'summonUnit', 'summonEnchantment']),
+        c = add('f' + i, frame);
+      if (c && frame === 'spell') ctx.spellIds.push(c.id);
+    }
+    // the loader inlines capsules (a cycle or the limit refuses the card): drop refused cards until it loads clean
+    const limits = { bytes: 1 << 20, ms: 500 };
+    let res = EngineLoader.load(cards, { limits });
+    for (let k = 0; k < 10 && res.errors.length; k++) {
+      const bad = new Set(res.errors.map(e => e.split(':')[0]));
+      stats.refused += bad.size;
+      res = EngineLoader.load(
+        cards.filter(c => !bad.has(c.id)),
+        { limits }
+      );
+    }
+    return { cards: res.cards, errors: res.errors, stats };
+  }
+
+  // ---- the commands a player could send now (Turn.why decides which are legal)
+  function candidates(st, p, r) {
+    const out = [];
+    if (st.choice) {
+      if (st.choice.player !== p) return out;
+      const c = st.choice,
+        n = Math.min(c.n, c.options.length),
+        about = c.about && c.about.kind;
+      // order: a permutation of every option; others: n options. Several tries (one wrong pick must not look like a dead end),
+      // and now and then fewer than n
+      const k = about === 'order' ? c.options.length : n;
+      for (let i = 0; i < 8; i++) out.push({ t: 'answer', ids: r.shuffle(c.options).slice(0, k) });
+      if (k > 0 && r.chance(0.2)) out.push({ t: 'answer', ids: r.shuffle(c.options).slice(0, r.int(0, k - 1)) });
+      return out;
+    }
+    for (const t of ['pass', 'draw', 'combat', 'endCombat', 'endTurn']) out.push({ t });
+    for (const id of st.hand[p]) out.push({ t: 'cast', card: id });
+    for (const o of Object.values(st.objs)) {
+      if (o.type !== 'card' && o.type !== 'summon') continue;
+      const c = st.pool[o.cardId];
+      for (let i = 0; c && i < (c.activate || []).length; i++) out.push({ t: 'activate', obj: o.id, i });
+      if (o.type === 'summon' && o.place.at === 'board') out.push({ t: 'attack', obj: o.id });
+    }
+    return out;
+  }
+  const W = { pass: 4, endTurn: 1, endCombat: 2, combat: 2, draw: 1, cast: 3, activate: 2, attack: 3, answer: 1 };
+  // a random legal command: candidates tried in a weighted random order until one is legal (null = nobody can act)
+  function next(st, r) {
+    let left = [];
+    for (const p of [0, 1]) for (const cmd of candidates(st, p, r)) left.push({ p, cmd });
+    while (left.length) {
+      const total = left.reduce((s, m) => s + W[m.cmd.t], 0);
+      let x = r() * total,
+        i = left.length - 1;
+      for (let k = 0; k < left.length; k++) if ((x -= W[left[k].cmd.t]) < 0) {
+        i = k;
+        break;
+      }
+      const m = left[i];
+      if (!Turn.why(st, m.p, m.cmd)) return m;
+      left.splice(i, 1);
+    }
+    return null;
+  }
+
+  // ---- invariants: a list of problems (empty = fine)
+  const PILES = ['hand', 'deck', 'extra', 'gy', 'exile'];
+  const STEPS = ['start', 'draw', 'main', 'combat', 'combatEnded', 'end'];
+  function problems(st, cards0) {
+    const bad = [],
+      seen = {};
+    const note = (id, where) => {
+      if (seen[id]) bad.push(id + ' in two places: ' + seen[id] + ', ' + where);
+      seen[id] = where;
+      if (!st.objs[id]) bad.push(where + ' holds unknown object ' + id);
+    };
+    for (const pile of PILES)
+      for (const p of [0, 1])
+        for (const id of st[pile][p]) {
+          note(id, pile + p);
+          const o = st.objs[id];
+          if (o && (o.place.at !== pile || o.owner !== p)) bad.push(id + ' listed in ' + pile + p + ' but placed ' + JSON.stringify(o.place) + ' owner ' + o.owner);
+        }
+    for (const id of st.stack) {
+      note(id, 'stack');
+      const o = st.objs[id];
+      if (o && o.place.at !== 'stack') bad.push(id + ' on the stack but placed ' + JSON.stringify(o.place));
+    }
+    for (const z of Object.values(st.zones)) {
+      for (const [id, role] of [[z.main, 'main']].concat(z.supports.map(s => [s, 'support']))) {
+        if (!id) continue;
+        note(id, z.key + ' ' + role);
+        const o = st.objs[id];
+        if (o && (o.place.at !== 'board' || o.place.zone !== z.key || o.place.role !== role))
+          bad.push(id + ' in ' + z.key + ' ' + role + ' but placed ' + JSON.stringify(o.place));
+      }
+      if (!z.main && z.supports.length) bad.push(z.key + ' has supports and no main summon (Q57)');
+    }
+    let cards = 0;
+    for (const o of Object.values(st.objs)) {
+      const at = o.place.at;
+      if (at !== 'none' && !seen[o.id]) bad.push(o.id + ' placed ' + JSON.stringify(o.place) + ' but in no list');
+      if (o.type === 'card') {
+        cards++;
+        if (at === 'board' || at === 'none') bad.push('card ' + o.id + ' at ' + at);
+      } else if (o.type === 'summon') {
+        const lesser = st.pool[o.cardId] && st.pool[o.cardId].token;
+        if (!['board', 'gy', 'exile', 'none'].includes(at)) bad.push('summon ' + o.id + ' at ' + at + ' (Summons: board, GY, exile only)');
+        if (lesser && at !== 'board' && at !== 'none') bad.push('Lesser Summon ' + o.id + ' at ' + at);
+      } else if (at !== 'stack' && at !== 'none') bad.push(o.type + ' ' + o.id + ' at ' + at + ' (stack only)');
+    }
+    if (cards !== cards0) bad.push('card count ' + cards + ', was ' + cards0);
+    const ctx = { state: st, controller: 0 },
+      int = (what, v) => Number.isInteger(v) || bad.push(what + ' is ' + v + ', not an integer');
+    for (const p of [0, 1]) int('life of player ' + p, Engine.call(ctx, 'life', [p]));
+    for (const o of Object.values(st.objs))
+      if (o.type === 'summon' && o.place.at === 'board' && o.place.role === 'main') {
+        int('hp of ' + o.id, Engine.call(ctx, 'hp', [o.id]));
+        int('power of ' + o.id, Engine.call(ctx, 'power', [o.id]));
+      }
+    for (const id of st.stack) int('stackHp of ' + id, Engine.call(ctx, 'stackHp', [id]));
+    const t = st.turn;
+    if (![0, 1].includes(t.player)) bad.push('turn player ' + t.player);
+    if (![0, 1].includes(t.priority)) bad.push('priority ' + t.priority);
+    if (!STEPS.includes(t.step)) bad.push('step ' + t.step);
+    if (st.choice && (![0, 1].includes(st.choice.player) || !Array.isArray(st.choice.options))) bad.push('bad choice ' + JSON.stringify(st.choice));
+    for (const p of [0, 1]) if (st.ap[p].some(x => x.spent && !x.spent.why)) bad.push('action point spent with no reason');
+    return bad;
+  }
+  const snap = st => {
+    const pool = st.pool;
+    st.pool = null;
+    try {
+      return JSON.stringify(st);
+    } finally {
+      st.pool = pool;
+    }
+  };
+
+  // ---- one game: {seed, ok, ended, steps, cmds, problem, refused}. opts: {cards: deck cards per pool, steps: command cap, ms}
+  function game(seed, opts) {
+    const o = Object.assign({ cards: 10, steps: 300, ms: 2000, deck: 15 }, opts),
+      r = rng(seed),
+      pl = pool(r, o.cards),
+      res = { seed, ok: true, ended: false, steps: 0, cmds: [], problem: null, refused: pl.stats.refused };
+    let st;
+    const fail = (why, detail) => {
+      Object.defineProperty(res, 'state', { value: st, enumerable: false }); // the state at the failure (for a closer look)
+      return Object.assign(res, { ok: false, problem: why + (detail ? ': ' + detail : '') });
+    };
+    if (pl.errors.length) return fail('pool did not load', pl.errors.slice(0, 3).join('; '));
+    const deckIds = Object.keys(pl.cards).filter(id => !pl.cards[id].token);
+    if (!deckIds.length) return fail('no deck cards');
+    const none = { opp: {}, own: {} },
+      cfg = { seed, stops: r.chance(0.5) ? [none, none] : undefined, strikeBack: r.chance(0.3) };
+    const setup = () => {
+      const st = Board.newState(pl.cards, Object.assign({}, cfg));
+      for (const p of [0, 1]) for (let i = 0; i < o.deck; i++) Board.addCard(st, deckIds[(i * 7 + p * 3 + seed) % deckIds.length], p, 'deck');
+      Turn.begin(st);
+      return st;
+    };
+    try {
+      st = setup();
+    } catch (e) {
+      return fail('setup threw', e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e));
+    }
+    const cards0 = Object.values(st.objs).filter(x => x.type === 'card').length;
+    let bad = problems(st, cards0);
+    if (bad.length) return fail('after setup', bad.join('; '));
+    while (res.steps < o.steps && !st.result) {
+      let m;
+      try {
+        m = next(st, r);
+      } catch (e) {
+        return fail('threw while checking commands', e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e));
+      }
+      if (!m) return fail('stuck: no legal command for either player', JSON.stringify({ turn: st.turn, choice: st.choice, stack: st.stack, pending: st.pending }));
+      const before = snap(st),
+        t0 = Date.now();
+      res.cmds.push(m);
+      res.steps++;
+      try {
+        const why = Turn.act(st, m.p, m.cmd);
+        if (why) return fail('legal command refused', JSON.stringify(m) + ' -> ' + why);
+      } catch (e) {
+        return fail('threw on ' + JSON.stringify(m), e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e));
+      }
+      if (Date.now() - t0 > o.ms) return fail('slow command', JSON.stringify(m) + ' took ' + (Date.now() - t0) + ' ms');
+      if (snap(st) === before && m.cmd.t !== 'setStop') return fail('legal command changed nothing', JSON.stringify(m));
+      bad = problems(st, cards0);
+      if (bad.length) return fail('after ' + JSON.stringify(m), bad.slice(0, 4).join('; '));
+    }
+    res.ended = !!st.result;
+    // the state stays JSON, and the same commands give the same game (the rng lives in the state)
+    const end = snap(st);
+    if (JSON.stringify(JSON.parse(end)) !== end) return fail('state is not plain JSON');
+    try {
+      const again = setup();
+      for (const m of res.cmds) Turn.act(again, m.p, m.cmd);
+      if (snap(again) !== end) return fail('replay differs (not deterministic)');
+    } catch (e) {
+      return fail('replay threw', String(e));
+    }
+    return res;
+  }
+  // several games from seed on: {games, failed: [res], ended, steps, refused}
+  function run(n, seed, opts) {
+    const out = { games: n, failed: [], ended: 0, steps: 0, refused: 0 };
+    for (let i = 0; i < n; i++) {
+      const g = game(seed + i, opts);
+      out.steps += g.steps;
+      out.refused += g.refused;
+      if (g.ended) out.ended++;
+      if (!g.ok) out.failed.push(g);
+    }
+    return out;
+  }
+  return { rng, gen, card, pool, candidates, next, problems, game, run };
+})();

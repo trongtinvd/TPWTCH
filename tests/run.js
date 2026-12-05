@@ -3,6 +3,7 @@
 //   --only  run just the suites whose name equals / starts with one of the words (e.g. --only combat,stack)
 //   --list  print the suite names and exit
 //   --record-golden  re-record tests/golden/replays.json (after an intended rules or bot change; review the diff)
+//   --fuzz=N [--seed=S]  run N fuzz games from seed S (default 1) instead of the few in every run (only the engine-fuzz suite)
 //   a file path: load that file (after the harness) instead of the suites listed in index.html
 const vm = require('vm');
 const fs = require('fs');
@@ -17,8 +18,9 @@ const opt = a => {
   return args[i].includes('=') ? args[i].slice(a.length + 1) : args[i + 1] || '';
 };
 const only = opt('--only');
-const skip = new Set(); // the value of --only is not a file
-if (flag('--only') && !args.find(x => x.startsWith('--only='))) skip.add(args[args.indexOf('--only') + 1]);
+const skip = new Set(); // the value of --only / --fuzz / --seed is not a file
+for (const a of ['--only', '--fuzz', '--seed'])
+  if (flag(a) && !args.find(x => x.startsWith(a + '='))) skip.add(args[args.indexOf(a) + 1]);
 const testFile = args.find(a => !a.startsWith('--') && !skip.has(a));
 
 // Every script shares one global scope, exactly like the browser.
@@ -33,7 +35,7 @@ vm.createContext(sandbox);
 const listed = re => [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(re)].map(m => m[1]);
 const simFiles = listed(/<script src="(js\/sim\/[^"]+)">/g);
 if (!simFiles.length) throw new Error('no js/sim/*.js scripts found in index.html');
-const testFiles = testFile ? ['tests/harness.js', testFile] : listed(/<script src="(tests\/[^"]+)">/g);
+const testFiles = testFile ? ['tests/harness.js', 'tests/fuzz.js', testFile, 'tests/selftest.js'] : listed(/<script src="(tests\/[^"]+)">/g);
 if (!testFiles.length) throw new Error('no tests/*.js scripts found in index.html');
 const scripts = [
   'js/core/camera-config.js', // the camera config (pure normalize)
@@ -85,7 +87,8 @@ if (sandbox.GOLDEN_RECORD) {
   );
   process.exit(0);
 }
-sandbox.TEST_FILTER = only;
+if (flag('--fuzz')) sandbox.FUZZ = { games: +opt('--fuzz') || 100, seed: +opt('--seed') || 1 };
+sandbox.TEST_FILTER = only || (flag('--fuzz') ? 'engine-fuzz' : '');
 const out = JSON.parse(vm.runInContext('JSON.stringify(selfTest(TEST_FILTER))', sandbox));
 console.log(flag('--json') ? JSON.stringify(out) : out.filter(str => !str.startsWith('PASS')).join('\n'));
 process.exit(out.some(l => l.startsWith('FAIL')) ? 1 : 0);
