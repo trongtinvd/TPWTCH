@@ -20,6 +20,20 @@ Replaces the creature / enchantment card types and tokens below (Glyphcast doc u
 - **Card data:** effects are math-like expression trees (stored in prefix order). The node graph editor is a dev-only tool; there is no player card builder. Our rules stay: costs ("Condition: Cost; Effect"), modes / costs / targets settled when put on the stack, stack HP 0 resolves / -1 countered, players alive at 0.
 - Card data format: `CARD_DATA.md` (frames, spells, nodes; draft for review).
 
+## Board model (Summons redesign, decided 2026-12-05) [not built]
+
+- **Zones:** 2 players x 2 rows (front, back) x 5 columns = 20 zones. Columns are named after each player's **right hand**, left to right from that player: **thumb, index, middle, ring, pinky** (`column` = 0-4). Columns face by finger: my thumb column faces the opponent's thumb column. Each player's screen draws its own side thumb-left and mirrors the opponent's side so the fingers line up. Adjacent = neighbouring fingers, the same for both players (both players' summons count unless the card says otherwise). Replaces "columns from the controller's left".
+- **A zone is an object:** owner, row, column, a **main summon**, any number of **supports** beneath it (ordered, top first), zone statuses (unusable, cloud, zone HP) and **spells granted to the zone** by other spells (passive / trigger / activate). Spells and statuses on the zone stay when summons leave; they end by their own `until`.
+- **A Summon is an object:** id, owner, controller, source card (the card that made it), printed values from its frame (name, types, art, power, HP), ordered statuses (wrappers), its spells, its place (a zone as main or support, the GY, or exile), lesser or not, and when it entered (for "newest wins").
+- **Places:** a Summon is only on the board (main or support), in the GY or in exile. Moving it to hand or deck does nothing (the move counts as not happened). A **Lesser Summon** is only on the board: leaving it, it vanishes (never GY or exile).
+- **Suppressed:** a support, or a summon in the GY / exile, has no stats and no spells, except spells whose `in` lists that place (`support`, `gy`, `exile`) (Q58).
+- **Summoning:** `SummonUnit` / `SummonEnchantment(zone, role)`. Role main: the zone must have no main (else the summon fails). Role support: the zone must have a main; the new summon goes on top of its supports. Units go to the front row, enchantments to the back row, unless a map says otherwise (`rowFor`, `zoneUsable`).
+- **Main leaves:** all its supports die (Q57): summons to the GY, Lesser Summons vanish, unless an "instead" map changes it (Shieldguard: the top support becomes the main).
+- Leaving the board ends all statuses on the summon (as before).
+- **onMove(what, from, to)** fires on every place change: board ↔ board (shift), main ↔ support, to / from GY, exile, vanish, and card moves (hand, deck, extra, stack). Enter / leave / dies are shorthands of it. Each move records `by` (rule, effect, cost) (Q45).
+- **castFree** is a cast: it uses the stack (it can be answered) and counts as a cast; it only skips the cost and / or the condition.
+- **Yes / no questions** (`may` triggers, `sayYes`): asked when the spell is put on the stack → the player who plays it answers; asked at resolution → the controller answers.
+
 ## Card types
 
 **Superseded by "Summons" above (kept until the redesign is built).**

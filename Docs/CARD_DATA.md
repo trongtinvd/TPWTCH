@@ -35,7 +35,7 @@ Every spell has a structure; the builder shows only the fields of its kind.
   speed,            // default: Slow|Quick; activate: Slow|Fast
   hp,               // stack HP (activate, trigger); the card's spellHp for the default spell
   oncePerTurn,      // activate only
-  when, may,        // trigger only: the event node; may = optional trigger (behaviour not designed yet)
+  when, may,        // trigger only: the event node; may = optional: the player who puts it on the stack answers yes / no
   cond,             // Condition: a number expression, no action nodes
   cost: [..],       // Cost; paid when put on the stack, kept if countered
   params: [{name, value}],   // real parameters, e.g. target = target(me, summons(foe, board, all), value(1), required)
@@ -130,14 +130,9 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 
 **Open:** a forced endless trigger loop nobody can stop (today only the 200 MB log cap ends it; MTG calls it a draw).
 
-## Choices in Patch21 to review
+## Choices accepted 2026-12-05 (were Claude's Patch21 choices)
 
-- `SummonUnit` / `SummonEnchantment` have a `role: main|support` and an optional zone set (empty = an empty zone of their row).
-- `isIn(what, place)` instead of separate inGy / onBoard nodes.
-- `summons(of, at: board|gy|exile|any, role: all|main|support|lesser)`.
-- `buff` / `setBase(what, stat, n)` as passive nodes.
-- `row` / `column` return numbers (front 0, back 1; column 0-4 from its controller's left).
-- The `history` kinds list is a first guess.
+`SummonUnit` / `SummonEnchantment(zone, role)`; `isIn(what, place)`; `summons(of, at, role)`; `buff` / `setBase`; `row` (front 0, back 1) and `column` (thumb 0 .. pinky 4, same for both players) as numbers; the `history` kinds (plus `moves`).
 
 ## Nodes
 
@@ -193,17 +188,18 @@ Enum choices are written `a/b`.
 
 **Trigger event** (What a trigger spell waits for (its "when" slot))
 
-| Node                                          | Returns | Does                                                   |
-| --------------------------------------------- | ------- | ------------------------------------------------------ |
-| `onEnter(what: set)`                          | event   | When one of the objects enters the board.              |
-| `onLeave(what: set)`                          | event   | When one of the objects leaves the board.              |
-| `onDies(what: set)`                           | event   | When one of the objects goes from the board to the GY. |
-| `onAttack(what: set)`                         | event   | When one of the objects attacks.                       |
-| `onDamaged(what: set, by: any/combat/effect)` | event   | When one of the objects takes damage.                  |
-| `onTurnStart(whose: player)`                  | event   | At the start of the player’s turn.                     |
-| `onTurnEnd(whose: player)`                    | event   | At the end of the player’s turn.                       |
-| `onDraw(who: player)`                         | event   | When the player draws a card.                          |
-| `onCast(who: player)`                         | event   | When the player puts a spell on the stack.             |
+| Node                                                                                                                                               | Returns | Does                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `onEnter(what: set)`                                                                                                                               | event   | When one of the objects enters the board.                                                                                   |
+| `onLeave(what: set)`                                                                                                                               | event   | When one of the objects leaves the board.                                                                                   |
+| `onDies(what: set)`                                                                                                                                | event   | When one of the objects goes from the board to the GY.                                                                      |
+| `onAttack(what: set)`                                                                                                                              | event   | When one of the objects attacks.                                                                                            |
+| `onDamaged(what: set, by: any/combat/effect)`                                                                                                      | event   | When one of the objects takes damage.                                                                                       |
+| `onTurnStart(whose: player)`                                                                                                                       | event   | At the start of the player’s turn.                                                                                          |
+| `onTurnEnd(whose: player)`                                                                                                                         | event   | At the end of the player’s turn.                                                                                            |
+| `onDraw(who: player)`                                                                                                                              | event   | When the player draws a card.                                                                                               |
+| `onCast(who: player)`                                                                                                                              | event   | When the player puts a spell on the stack.                                                                                  |
+| `onMove(what: set, from: any/board/main/support/hand/deck/extra/gy/exile/stack, to: any/board/main/support/hand/deck/extra/gy/exile/stack/vanish)` | event   | When one of the objects changes place (shift and main ↔ support included). onEnter / onLeave / onDies are shorthands of it. |
 
 **Flow** (Then, Combine, if, all, any, repeat: combine simple spells)
 
@@ -235,29 +231,29 @@ Enum choices are written `a/b`.
 
 **Values** (Read a number or a text from the game)
 
-| Node                                                                                                                                          | Returns | Does                                                             |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------- |
-| `value(n: "num")`                                                                                                                             | num     | A constant number.                                               |
-| `string(text: "str")`                                                                                                                         | str     | A constant text.                                                 |
-| `isUnit(what: set)`                                                                                                                           | num     | 1 if every object is a unit summon, else 0.                      |
-| `isEnchantment(what: set)`                                                                                                                    | num     | 1 if every object is an enchantment summon.                      |
-| `isSummon(what: set)`                                                                                                                         | num     | 1 if every object is a Summon (not a card).                      |
-| `isLesser(what: set)`                                                                                                                         | num     | 1 if every object is a Lesser Summon.                            |
-| `isIn(what: set, place: board/hand/deck/gy/exile/extra/stack)`                                                                                | num     | 1 if every object is there.                                      |
-| `hasType(what: set, type: "str")`                                                                                                             | num     | 1 if every object has the type.                                  |
-| `row(what: obj)`                                                                                                                              | num     | Front 0, back 1.                                                 |
-| `column(what: obj)`                                                                                                                           | num     | Column 0-4, from its controller’s left.                          |
-| `history(who: player, kind: draws/casts/summons/deaths/damageDealt/damageTaken/lifeGained/lifePaid/mills/discards/attacks, scope: game/turn)` | num     | How many times it happened to the player this game / turn.       |
-| `life(who: player)`                                                                                                                           | num     | The player’s life.                                               |
-| `power(what: set)`                                                                                                                            | num     | Power (the sum for several), rounded down.                       |
-| `hp(what: set)`                                                                                                                               | num     | Current HP (the sum for several).                                |
-| `stackHp(what: set)`                                                                                                                          | num     | The stack HP of stack objects.                                   |
-| `counters(what: set, kind: "str")`                                                                                                            | num     | Counters of a kind (the sum).                                    |
-| `count(set: set)`                                                                                                                             | num     | How many objects are in the set.                                 |
-| `name(what: obj)`                                                                                                                             | str     | The object’s name (after rename wrappers).                       |
-| `owner(what: obj)`                                                                                                                            | player  | The object’s owner.                                              |
-| `controller(what: obj)`                                                                                                                       | player  | The object’s controller.                                         |
-| `eventAmount()`                                                                                                                               | num     | In a trigger: the event’s number (damage dealt, cards drawn...). |
+| Node                                                                                                                                                | Returns | Does                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `value(n: "num")`                                                                                                                                   | num     | A constant number.                                                                                                         |
+| `string(text: "str")`                                                                                                                               | str     | A constant text.                                                                                                           |
+| `isUnit(what: set)`                                                                                                                                 | num     | 1 if every object is a unit summon, else 0.                                                                                |
+| `isEnchantment(what: set)`                                                                                                                          | num     | 1 if every object is an enchantment summon.                                                                                |
+| `isSummon(what: set)`                                                                                                                               | num     | 1 if every object is a Summon (not a card).                                                                                |
+| `isLesser(what: set)`                                                                                                                               | num     | 1 if every object is a Lesser Summon.                                                                                      |
+| `isIn(what: set, place: board/hand/deck/gy/exile/extra/stack)`                                                                                      | num     | 1 if every object is there.                                                                                                |
+| `hasType(what: set, type: "str")`                                                                                                                   | num     | 1 if every object has the type.                                                                                            |
+| `row(what: obj)`                                                                                                                                    | num     | Front 0, back 1.                                                                                                           |
+| `column(what: obj)`                                                                                                                                 | num     | Column 0-4: thumb, index, middle, ring, pinky (each player’s right hand). The same for both players: same column = facing. |
+| `history(who: player, kind: draws/casts/summons/deaths/damageDealt/damageTaken/lifeGained/lifePaid/mills/discards/attacks/moves, scope: game/turn)` | num     | How many times it happened to the player this game / turn.                                                                 |
+| `life(who: player)`                                                                                                                                 | num     | The player’s life.                                                                                                         |
+| `power(what: set)`                                                                                                                                  | num     | Power (the sum for several), rounded down.                                                                                 |
+| `hp(what: set)`                                                                                                                                     | num     | Current HP (the sum for several).                                                                                          |
+| `stackHp(what: set)`                                                                                                                                | num     | The stack HP of stack objects.                                                                                             |
+| `counters(what: set, kind: "str")`                                                                                                                  | num     | Counters of a kind (the sum).                                                                                              |
+| `count(set: set)`                                                                                                                                   | num     | How many objects are in the set.                                                                                           |
+| `name(what: obj)`                                                                                                                                   | str     | The object’s name (after rename wrappers).                                                                                 |
+| `owner(what: obj)`                                                                                                                                  | player  | The object’s owner.                                                                                                        |
+| `controller(what: obj)`                                                                                                                             | player  | The object’s controller.                                                                                                   |
+| `eventAmount()`                                                                                                                                     | num     | In a trigger: the event’s number (damage dealt, cards drawn...).                                                           |
 
 **Math** (Arithmetic and logic. Bad input (÷0, sqrt of negative, log of 0) gives 0)
 
@@ -317,7 +313,7 @@ Validator: literals, nesting, type errors, unknown node, undeclared param, frame
 
 ## Not designed yet
 
-Duplicate's exact map (cast for spells, summon for units) and depth cap, secrets, `onMoved(what, from, to, by)` event, optional trigger (`may`) behaviour, fusion beyond the summon rule.
+Duplicate's exact map (cast for spells, summon for units) and depth cap, secrets, declare a name, look at / reorder the deck top, a forced endless trigger loop.
 
 ## Card Builder (dev only)
 
