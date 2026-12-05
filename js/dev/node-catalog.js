@@ -715,13 +715,21 @@ const NodeCatalog = (function () {
     }
     return out;
   }
-  // a condition reads the game, it never changes it: no action node anywhere inside
-  function checkPure(node, path, out) {
-    walk(node, path, (n, p) => {
+  // a condition reads the game, it never changes it: no action node anywhere inside. Passives and trigger events neither (owner
+  // 2026-12-05: they are read again and again; fuzz seed 53), except in the slots that hold statements run later (LATER)
+  const LATER = { replacement: ['instead'], replaceSpell: ['with'], extendSpell: ['also'] };
+  function checkPure(node, path, out, what) {
+    const visit = (n, p) => {
+      if (!Array.isArray(n) || typeof n[0] !== 'string') return;
       const d = byId[n[0]];
-      if (d && d.ret === 'action')
-        out.push({ path: p, level: 'error', msg: 'a condition can’t change the game: ' + d.id });
-    });
+      if (!d) return;
+      if (d.ret === 'action') out.push({ path: p, level: 'error', msg: (what || 'a condition') + ' can’t change the game: ' + d.id });
+      for (let i = 1; i < n.length; i++) {
+        const a = argAt(d, i);
+        if (a && a.kind === 'slot' && !(LATER[d.id] || []).includes(a.n)) visit(n[i], p.concat(i));
+      }
+    };
+    visit(node, path);
     return out;
   }
   // ---- the card. Frames are one-use wands: layout + semantic weight
@@ -865,7 +873,10 @@ const NodeCatalog = (function () {
       out.push({ path: path.concat('oncePerTurn'), level: 'error', msg: 'once per turn must be true / false' });
     if (k.may && typeof s.may !== 'boolean')
       out.push({ path: path.concat('may'), level: 'error', msg: 'may must be true / false' });
-    if (k.when) check(s.when, 'event', path.concat('when'), out);
+    if (k.when) {
+      check(s.when, 'event', path.concat('when'), out);
+      if (s.when != null) checkPure(s.when, path.concat('when'), out, 'a trigger event');
+    }
     if (!k.noStack && s.cond != null) {
       check(s.cond, 'num', path.concat('cond'), out);
       checkPure(s.cond, path.concat('cond'), out);
@@ -910,6 +921,9 @@ const NodeCatalog = (function () {
       }
       s[f].forEach((n, i) => {
         check(n, f === 'cost' ? 'action' : k.stmt, path.concat(f, i), out);
+        // (a statement that is no passive at all already has its type error)
+        if (k.stmt === 'passive' && Array.isArray(n) && byId[n[0]] && byId[n[0]].ret === 'passive')
+          checkPure(n, path.concat(f, i), out, 'a passive');
         refs(n, path.concat(f, i));
         // the frame-bound summon nodes
         walk(n, path.concat(f, i), (x, xp) => {

@@ -258,6 +258,24 @@ Tests.add('cardbuilder', () => {
       'a condition can’t change the game: draw',
     ]
   );
+  // passives and trigger events are read again and again: they can't change the game either (owner 2026-12-05, fuzz seed 53:
+  // a passive's set summoned a token on every stat read)
+  const sneaky = ['fallback', ['removeDamage', ['it'], ['value', 1]], ['SummonLesserUnit', 'tokU', null]];
+  eq(
+    'cb: a passive with an action inside is refused',
+    errs(C.checkSpell(sp('passive', [['buff', sneaky, 'power', ['value', 1]]], 'summonUnit'), [], [], { frame: 'summonUnit' })),
+    ['a passive can’t change the game: removeDamage', 'a passive can’t change the game: SummonLesserUnit']
+  );
+  eq(
+    'cb: a trigger event with an action inside is refused',
+    errs(C.checkSpell(Object.assign(sp('trigger', [draw1], 'summonUnit'), { when: ['onEnter', sneaky] }), [], [], { frame: 'summonUnit' })),
+    ['a trigger event can’t change the game: removeDamage', 'a trigger event can’t change the game: SummonLesserUnit']
+  );
+  eq(
+    'cb: a passive may hold actions that run later (replacement "instead")',
+    errs(C.checkSpell(sp('passive', [['replacement', ['onDraw', ['player', 'me']], draw1]], 'summonUnit'), [], [], { frame: 'summonUnit' })),
+    []
+  );
   // parameters
   const fb = Object.assign(sp('default', [['dealDamage', ['param', 'target'], ['value', 3], 'normal']]), {
     params: [{ name: 'target', value: ['target', 'me', ['summons', 'foe', 'board', 'all'], ['value', 1], 'required'] }],
