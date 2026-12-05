@@ -150,6 +150,8 @@ Spec: project doc `claude/SPEC_secret_cards.md`. Code: `js/sim/secrets.js`.
 
 ## Turn and action points [proto]
 
+**Engine v2 (stage 10a, owner rulings 2026-12-05, built):** no "main phase ended" stop and no deferred commands: Combat happens at once (point spent, combatStart window), End turn goes to the end step (end window). Stops: turn started, cards drawn, main started, combat started, combat ended, stack emptied (replaces "enter": summons only enter through a resolving spell, and enter triggers go on the stack), end; default on as the non-turn player: stack emptied and end. The Draw action is legal with an empty deck (draws what is left, no loss; a loss on an empty draw can come later as a map). The race stays, with the start dialog's toggle.
+
 **Turn order [rule update 2026-11-24, proto]:** start (action point, turn-start triggers, the turn-start stop) -> **draw phase** (the turn player draws `cfg.drawPhase` cards, 1 by default, then the "cards drawn" stop) -> main phase -> combat phase (optional) -> main phase or end phase. The draw phase comes once the start is over (nothing on the stack, no open window or choice); the first turn of the game has one too. `state.step` = start | draw | main | combat | end (shown in the status line).
 
 Each player holds **action points** (shown as four-point stars under the life bar; click one for its inspection panel). A player gains **one at the start of their own turn** (the first player when the game starts). **Unspent points stay**, so a player can hold several. Spending one is how the old "major action" works:
