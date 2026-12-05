@@ -97,7 +97,7 @@ Tests.add('engine-cards', () => {
   Board.addStatus(st, kept, { kind: 'revealed', keep: true });
   Board.addStatus(st, lost, { kind: 'revealed' });
   run(st, ['move', v([kept, lost]), 'deckTop']);
-  eq('move: a card’s statuses end when it changes place, unless keep', [st.objs[kept].statuses, st.objs[lost].statuses], [[{ kind: 'revealed', keep: true }], []]);
+  eq('move: a card’s statuses end when it changes place, unless keep', [st.objs[kept].statuses, st.objs[lost].statuses].map(l => l.map(x => ({ kind: x.kind, keep: x.keep }))), [[{ kind: 'revealed', keep: true }], []]);
   eq('move: several cards in set order, each onto the deck top', st.deck[0], [lost, kept]);
 
   // ---- the stack (engine only: casting comes later)

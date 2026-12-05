@@ -12,6 +12,7 @@ const Dict = (function () {
   // the implementation of a name in a dictionary, or null
   function lookup(dict, name) {
     for (let d = dict; d; d = d.parent) {
+      if (d.live) return lookup(d.live(), name); // the game dictionary as it is now (js/engine/stats.js)
       if (d.table) {
         if (has(d.table, name)) return d.table[name];
         continue;
@@ -33,7 +34,10 @@ const Dict = (function () {
   }
   // the meaning before any map (the base tables only): what a self-reading value returns (rule 7)
   function baseLookup(dict, name) {
-    for (let d = dict; d; d = d.parent) if (d.table && has(d.table, name)) return d.table[name];
+    for (let d = dict; d; d = d.parent) {
+      if (d.live) return baseLookup(d.live(), name);
+      if (d.table && has(d.table, name)) return d.table[name];
+    }
     return null;
   }
   const BASE_TABLE = {};

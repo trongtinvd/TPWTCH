@@ -188,6 +188,14 @@ const NodeCatalog = (function () {
     ),
     N('reveal', 'effect', 'action', 'Reveal', [S('what', 'set')], 'Reveals the cards to both players.'),
     N('shuffle', 'effect', 'action', 'Shuffle deck', [S('who', 'player')], 'Shuffles the player’s deck.'),
+    N(
+      'addMap',
+      'effect',
+      'action',
+      'Map a function',
+      [S('what', 'set'), L('name', 'str', 'power'), S('to', 'any'), E('until', ['endOfTurn', 'leaves', 'never'])],
+      'A status on each object or zone: the function "name" gives "to" for it ("previous value" = the value before). Newest wins.'
+    ),
     N('win', 'effect', 'action', 'Win the game', [S('who', 'player')], 'The player wins.'),
     // ---- Passive (only in passive spells). Buffs are their own semantic nodes: transforms touch them, never raw math
     N(
@@ -580,6 +588,7 @@ const NodeCatalog = (function () {
       [L('name', 'str', 'add'), L('to', 'str', 'subtract'), S('do', 'any')],
       'Runs "do" with the node "name" pointing to the node "to" (same signature). Newest map wins; "to" is looked up where the map is.'
     ),
+    N('prev', 'meta', 'any', 'previous value', [], 'Inside an addMap "to": the value before this map.'),
     N('fix', 'meta', 'num', 'read early', [S('value', 'num')], 'Reads the number when the spell is put on the stack.'),
     N('note', 'meta', 'action', 'note', [L('text', 'str')], 'A comment for the designer. Does nothing.'),
   ];
@@ -630,6 +639,9 @@ const NodeCatalog = (function () {
     return sig(a) === sig(b) ? '' : name + ' and ' + to + ' have different signatures';
   }
   const COMBINE_MAX = 31; // a JS 32-bit bitmask
+  // engine rules a map may change besides the nodes (js/engine/board.js); outside maps never remap Math, Flow or Meta nodes
+  const ENGINE_FNS = ['cardDest', 'zoneUsable', 'rowFor', 'mainLeft'];
+  const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)
   function check(node, slotType, path, out) {
     if (node == null) return (out.push({ path, level: 'empty', msg: 'empty ' + slotType + ' slot' }), out);
@@ -649,6 +661,13 @@ const NodeCatalog = (function () {
       });
     if (d.id === 'Combine' && node.length - 1 > COMBINE_MAX)
       out.push({ path, level: 'error', msg: 'Combine takes at most ' + COMBINE_MAX + ' steps' });
+    if (d.id === 'addMap' && typeof node[2] === 'string') {
+      const t = byId[node[2]];
+      if (!t && !ENGINE_FNS.includes(node[2]))
+        out.push({ path, level: 'error', msg: 'addMap: unknown function "' + node[2] + '"' });
+      else if (t && INSIDE_ONLY.includes(t.cat))
+        out.push({ path, level: 'error', msg: 'addMap: an outside map cannot remap ' + node[2] + ' (Math, Flow and Meta only inside map)' });
+    }
     if (d.id === 'map') {
       const why = mapProblem(node[1], node[2]);
       if (why) out.push({ path, level: 'error', msg: 'map: ' + why });

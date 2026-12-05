@@ -16,7 +16,12 @@ const Engine = (function () {
     ctx.ev = t => ev(ctx, t);
     return ctx;
   }
-  const makeCtx = ctx => bind(Object.assign({ dict: Dict.BASE, params: {}, state: null }, ctx, { ev: null }));
+  // no dict given: the game dictionary of the state (board passives and map statuses, js/engine/stats.js), else the base
+  const makeCtx = ctx => {
+    const c = Object.assign({ params: {}, state: null }, ctx, { ev: null });
+    if (!c.dict) c.dict = c.state && typeof Stats !== 'undefined' ? Stats.live(c.state) : Dict.BASE;
+    return bind(c);
+  };
   // the same run with another dictionary (a map node)
   const withDict = (ctx, dict) => bind(Object.assign({}, ctx, { dict }));
   const run = (tree, ctx) => ev(makeCtx(ctx), tree);

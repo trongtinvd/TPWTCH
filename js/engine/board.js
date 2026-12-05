@@ -40,7 +40,8 @@ const Board = (function () {
   const pileOf = (st, o, at) => (at === 'stack' ? st.stack : PILES.includes(at) ? st[at][o.owner] : null);
   // a rule a map can change: the current dictionary's meaning, values passed as they are (not cached: some rules act)
   const rule = (ctx, name, ...values) => Dict.need(ctx.dict || Dict.BASE, name)(ctx, values.map(v => ['$v', v]));
-  const baseCtx = (st, dict) => Engine.withDict({ state: st, params: {} }, dict || Dict.BASE);
+  const gameDict = st => (typeof Stats !== 'undefined' ? Stats.live(st) : Dict.BASE); // board passives and map statuses
+  const baseCtx = (st, dict) => Engine.withDict({ state: st, params: {} }, dict || gameDict(st));
 
   // take the object out of where it is now (no event)
   function lift(st, o) {
@@ -102,7 +103,7 @@ const Board = (function () {
   // move(what, to). A Summon: gy / exile only; hand and deck do nothing (owner ruling 2026-12-05: the move did not happen).
   // A card: any pile of its owner, or the stack; where it really goes is the cardDest rule. Already there = 0.
   function move(ctx, id, to, by, as) {
-    if (!ctx.ev) ctx = Engine.withDict(ctx, ctx.dict || Dict.BASE); // called from outside with a plain {state, controller}
+    if (!ctx.ev) ctx = Engine.withDict(ctx, ctx.dict || gameDict(ctx.state)); // called from outside with a plain {state, controller}
     const o = obj(ctx.state, id);
     if (!o || o.place.at === 'none') return 0;
     if (isSummon(o)) {
@@ -179,13 +180,23 @@ const Board = (function () {
     o.seq = st.seq;
     return o.id;
   }
+  // a status gets the next game clock seq (shared with events): maps fold in this order, newest wins
   function addStatus(st, id, s) {
-    st.objs[id].statuses.push(s);
+    st.objs[id].statuses.push(Object.assign({ seq: ++st.seq }, s));
     touch(st);
   }
   function addZoneStatus(st, key, s) {
-    st.zones[key].statuses.push(s);
+    st.zones[key].statuses.push(Object.assign({ seq: ++st.seq }, s));
     touch(st);
+  }
+  // statuses with until = when (endOfTurn) end on every object and zone; the number ended (the turn step calls it later)
+  function expire(st, when) {
+    let n = 0;
+    const cut = list => list.filter(s => (s.until === when ? (n++, false) : true));
+    for (const o of Object.values(st.objs)) o.statuses = cut(o.statuses);
+    for (const z of Object.values(st.zones)) z.statuses = cut(z.statuses);
+    if (n) touch(st);
+    return n;
   }
   // the grid the old rules used: rows top to bottom = P1 back, P1 front, P0 front, P0 back; adjacent = distance 1 (both players)
   const gridRow = z => (z.owner === 0 ? (z.row === 'front' ? 2 : 3) : z.row === 'front' ? 1 : 0);
@@ -218,6 +229,6 @@ const Board = (function () {
   });
   return {
     PILES, newState, zoneKey, isZone, obj, isCard, isSummon, onBoard, suppressed, placeName, rule,
-    place, move, summon, addCard, fromTop, addStatus, addZoneStatus, neighbours,
+    place, move, summon, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
   };
 })();
