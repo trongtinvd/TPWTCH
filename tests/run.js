@@ -53,6 +53,7 @@ const scripts = [
   'js/log/debuglog.js',
   'js/dev/node-catalog.js', // the dev Card Builder's catalog (pure data)
   ...listed(/<script src="(js\/engine\/[^"]+)">/g), // card engine v2 (Docs/ARCHITECTURE.md)
+  'js/game/engine-host.js', // the new-engine game host (no DOM)
   ...testFiles,
 ].map(f => (path.isAbsolute(f) ? f : path.join(root, f)));
 for (const f of scripts) vm.runInContext(fs.readFileSync(f, 'utf8'), sandbox, { filename: f });
