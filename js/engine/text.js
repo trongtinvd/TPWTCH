@@ -1,0 +1,496 @@
+// text.js - card text: plain English generated from a card's trees (Docs/CARD_DATA.md "Validation and text"; agreed 2026-12-06).
+// Node templates live in js/dev/node-catalog.js (TEXT); structural nodes (sets, flow, meta, players, sums) are written here.
+// Reads only the card data (and a pool for capsules / Lesser Summon names): works outside a game (deck editor, builder, log).
+// EngineText.expr(node, opts) -> one string; EngineText.spell(spell, card, opts) -> {kind, head, body, text};
+// EngineText.card(card, opts) -> {name, typeLine, spells, text}; opts: {pool: [cards], self: 'card'|'summon'|'both'}.
+const EngineText = (function () {
+  const MAX_CAPSULE = 6; // capsule nesting printed inline (the loader refuses real cycles; this guards drafts)
+  const up = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
+  const KEEP = /^(Lesser|HP|GY)\b/;
+  const low = s => (!s || KEEP.test(s) || /^[A-Z]{2}/.test(s) ? s : s[0].toLowerCase() + s.slice(1));
+  const art = s => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
+  const list = xs => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
+  const join = (...xs) => xs.filter(Boolean).join(' ');
+  const EMPTY = '…'; // an unfilled slot of a draft card
+
+  // ---- phrases: {t} plus, for sets, {sg, pl, noun, single, noEach}; players {you, poss}; numbers {lit, simple, op}; actions {sents}
+  const set = (noun, pre, post) => ({
+    sg: join(pre, noun[0], post),
+    pl: join(pre, noun[1], post),
+    noun: noun[0],
+    single: false,
+  });
+  const one = (sg, poss, noun) => ({ sg, pl: sg, single: true, poss: poss || sg + "'s", noun: noun || sg });
+  const num = (t, o) => Object.assign({ t }, o);
+  const PLAYER = {
+    me: { t: 'you', you: true, poss: 'your', single: true },
+    foe: { t: 'your foe', poss: "your foe's", single: true },
+    active: { t: 'the turn player', poss: "the turn player's", single: true },
+    nonActive: { t: 'the other player', poss: "the other player's", single: true },
+  };
+  const PILE = { hand: 'hand', deck: 'deck', gy: 'GY', exile: 'exile', extra: 'extra deck' };
+  const SELF = { card: 'this card', summon: 'this summon', both: 'this' };
+  const text = ph => (ph.sents ? ph.sents.map(low).join('; ') : ph.t != null ? ph.t : ph.single ? ph.sg : ph.pl);
+  const sents = ph => (ph.sents ? ph.sents : [up(text(ph))]);
+  const body = ss => (ss.length ? ss.map(low).join('; ') : 'do nothing');
+
+  // a phrase in a slot, by mode
+  function fmt(ph, mode, type) {
+    if (ph.sents) {
+      // an action read as a value (a map / mask in a number slot): its result
+      const s = ph.sents.map(low).join('; ');
+      if (mode === 's') return 's';
+      return type && type !== 'action' && type !== 'any' && mode !== 'bare' ? '(the result of: ' + s + ')' : s;
+    }
+    const isSet = ph.sg != null;
+    switch (mode) {
+      case 'each':
+        return !isSet ? text(ph) : ph.single || ph.noEach ? text(ph) : 'each ' + ph.sg;
+      case 'one':
+        return !isSet ? text(ph) : ph.single ? ph.sg : ph.noEach ? 'one of ' + ph.pl : 'one of the ' + ph.pl;
+      case 'pl':
+        return isSet ? ph.pl : text(ph);
+      case 'poss':
+        return ph.poss || (isSet && !ph.single ? ph.pl + "'" : text(ph) + "'s");
+      case 'in':
+      case 'to':
+        return mode + ' ' + (!isSet || ph.single ? text(ph) : art(ph.sg));
+      case 'among':
+        return ' among the ' + (isSet ? ph.pl : text(ph));
+      case 's':
+        return ph.lit === 1 || ph.lit === -1 ? '' : 's';
+      case 'signed':
+        return ph.lit != null ? (ph.lit < 0 ? '' : '+') + ph.lit : '+(' + text(ph) + ')';
+      case 'bare':
+        return text(ph);
+      case 'op':
+        return ph.op ? '(' + text(ph) + ')' : text(ph);
+    }
+    if (type === 'num' || mode === 'num' || (type === 'any' && ph.lit !== undefined))
+      return ph.lit != null || ph.simple ? text(ph) : '(' + text(ph) + ')';
+    return text(ph);
+  }
+
+  // ---- templates. Returns {t, plural, you, lead}; imp: an action (a "you" subject becomes an order); would: after "would"
+  function template(n, d, ctx, imp, would) {
+    let tpl = d.text,
+      words = tpl.words || {};
+    if (typeof tpl === 'object' && tpl.by) tpl = tpl.cases[n[1 + d.args.findIndex(a => a.n === tpl.by)]];
+    else if (typeof tpl === 'object') tpl = tpl.t;
+    let subj = null,
+      subjName = null;
+    const piece = (name, mode, alt) => {
+      const i = d.args.findIndex(a => a.n === name),
+        a = d.args[i];
+      if (!a) return '';
+      if (a.kind === 'enum') return (words[name] || {})[n[i + 1]] ?? n[i + 1];
+      if (a.kind === 'lit') return mode === 'name' ? cardName(ctx, n[i + 1]) : String(n[i + 1] ?? '');
+      if (a.rest) return body(n.slice(i + 1).flatMap(x => stmts([x], ctx)));
+      const val = n[i + 1];
+      if (val == null) return alt != null ? alt : EMPTY;
+      const ph = R(val, ctx),
+        s = fmt(ph, mode, a.t);
+      if (!subj) {
+        subj = ph;
+        subjName = name;
+        subj.form =
+          mode === 'each' || mode === 'one' ? 'single' : ph.you || (ph.sg != null && !ph.single) ? 'plural' : 'single';
+      }
+      return s;
+    };
+    let t = tpl.replace(/\{(\w+)(?::(\w+))?(?:\|([^}]*))?\}|\[([^\]]*)\]/g, (m, name, mode, alt, alts) => {
+      if (name) return piece(name, mode, alt);
+      const [a, b, w] = alts.split('|');
+      if (would) return 'would ' + (w || a);
+      return subj && subj.form === 'plural' ? a : b;
+    });
+    if (would && !/\[/.test(tpl)) t += ' would happen';
+    if (imp && subj && subj.you && tpl.startsWith('{' + subjName)) t = t.replace(/^you /, '');
+    return t;
+  }
+
+  const cardName = (ctx, id) => {
+    const c = ctx.pool && ctx.pool[id];
+    return c && c.name ? c.name : String(id);
+  };
+
+  // ---- an event: {lead, clause}
+  function event(n, ctx, would) {
+    const d = NodeCatalog.byId[n && n[0]];
+    if (!d || !d.text || !d.text.lead) return { lead: 'When', clause: EMPTY };
+    return { lead: d.text.lead, clause: template(n, d, ctx, false, would) };
+  }
+  // what "that object" means inside a trigger of this event
+  function eventObj(when, ctx) {
+    const d = NodeCatalog.byId[when && when[0]];
+    const i = d ? d.args.findIndex(a => a.n === 'what') : -1;
+    if (i < 0 || !when[i + 1]) return null;
+    const ph = R(when[i + 1], ctx);
+    return ph.single ? ph.sg : 'that ' + (ph.noun || 'object');
+  }
+
+  // statements -> sentences
+  const stmts = (list, ctx) => (list || []).flatMap(x => (x == null ? [] : sents(R(x, ctx))));
+
+  // ---- one node -> a phrase
+  function R(n, ctx) {
+    if (n == null) return num(EMPTY, { simple: true });
+    if (!Array.isArray(n)) return num(String(n), { simple: true });
+    const id = n[0],
+      f = CODE[id];
+    if (f) return f(n, ctx);
+    const d = NodeCatalog.byId[id];
+    if (!d || !d.text) return num(NodeCatalog.toText(n));
+    if (d.cat === 'event') {
+      const e = event(n, ctx);
+      return num(e.lead + ' ' + e.clause);
+    }
+    const t = template(n, d, ctx, d.ret === 'action' || d.ret === 'passive');
+    if (d.ret === 'action' || d.ret === 'passive') return { sents: [up(t)] };
+    return num(t, { op: !!d.text.op });
+  }
+
+  // structural nodes
+  const ops = (sep, o) => (n, ctx) =>
+    num(
+      n
+        .slice(1)
+        .map(x => fmt(R(x, ctx), 'op'))
+        .join(sep),
+      Object.assign({ op: true }, o)
+    );
+  const words = (sep, o) => (n, ctx) =>
+    num(
+      o +
+        n
+          .slice(1)
+          .map(x => fmt(R(x, ctx), 'bare'))
+          .join(', ')
+          .replace(/, ([^,]*)$/, sep + '$1')
+    );
+  const stat = label => (n, ctx) => {
+    const ph = R(n[1], ctx);
+    return num(ph.single || ph.sg == null ? fmt(ph, 'poss') + ' ' + label : 'the total ' + label + ' of ' + ph.pl);
+  };
+  const who = (n, ctx, i) => R(n[i], ctx);
+  const choice = c => (c === 'foe' ? "your foe's" : 'your');
+  const ofPlayer = (kind, at) =>
+    at === 'gy' || at === 'exile'
+      ? [null, 'in ' + (kind === 'me' ? 'your ' : kind === 'foe' ? "your foe's " : 'a ') + PILE[at]]
+      : null;
+  const CODE = {
+    value: n => num(String(n[1]), { lit: Number(n[1]), simple: true }),
+    string: n => num('"' + n[1] + '"', { simple: true }),
+    self: (n, ctx) => {
+      const s = SELF[ctx.self] || SELF.card;
+      return one(s, s + "'s", s.replace(/^this ?/, '') || 'object');
+    },
+    it: (n, ctx) => (ctx.itPh ? ctx.itPh : one('it', 'its', 'object')),
+    player: n => Object.assign({}, PLAYER[n[1]] || PLAYER.me),
+    owner: (n, ctx) => {
+      const p = fmt(R(n[1], ctx), 'poss');
+      return { t: p + ' owner', poss: p + " owner's", single: true };
+    },
+    controller: (n, ctx) => {
+      const p = fmt(R(n[1], ctx), 'poss');
+      return { t: p + ' controller', poss: p + " controller's", single: true };
+    },
+    eventAmount: () => num('that amount', { simple: true }),
+    prev: () => num('the previous value', { simple: true }),
+    eventObj: (n, ctx) =>
+      n[1] === 'source'
+        ? one('the source of that', 'its source', 'source')
+        : one(ctx.eventObj || 'that object', null, 'object'),
+    summons: n => {
+      const [, of, at, role] = n,
+        adj = { all: '', main: 'main', support: 'support', lesser: 'Lesser' }[role];
+      if (at === 'board')
+        return set(['summon', 'summons'], join(of === 'foe' ? 'foe' : '', adj), of === 'me' ? 'you control' : '');
+      if (at === 'any')
+        return set(['summon', 'summons'], join(of === 'foe' ? 'foe' : '', adj), of === 'me' ? 'of yours' : '');
+      return set(['summon', 'summons'], adj, ofPlayer(of, at)[1]);
+    },
+    cards: (n, ctx) => set(['card', 'cards'], '', 'in ' + fmt(who(n, ctx, 1), 'poss') + ' ' + PILE[n[2]]),
+    zones: n => {
+      const [, of, row, state] = n;
+      const side = of === 'me' ? 'on your side' : of === 'foe' ? "on your foe's side" : '';
+      return set(['zone', 'zones'], join(state === 'any' ? '' : state, row === 'any' ? '' : row), side);
+    },
+    stackObjects: n => {
+      const noun = { any: ['object', 'objects'], spell: ['spell', 'spells'], ability: ['ability', 'abilities'] }[
+        n[1]
+      ] || [n[1], n[1] + 's'];
+      return set(noun, '', 'on the stack');
+    },
+    target: (n, ctx) => {
+      const [, chooser, from, cnt, need] = n,
+        S = R(from, ctx),
+        N = R(cnt, ctx),
+        by = chooser === 'foe' ? ' (chosen by your foe)' : '',
+        upTo = need === 'optional' ? 'up to ' : '',
+        sg = 'target ' + (S.sg || text(S)) + by;
+      if (N.lit === 1) return Object.assign(one(upTo ? 'up to 1 ' + sg : sg, null, S.noun), { noEach: true });
+      return {
+        sg,
+        pl: upTo + fmt(N, 'num') + ' target ' + (S.pl || text(S)) + by,
+        noun: S.noun,
+        single: false,
+        noEach: true,
+      };
+    },
+    pick: (n, ctx) => {
+      const [, chooser, from, cnt] = n,
+        S = R(from, ctx),
+        N = R(cnt, ctx),
+        of = ' of ' + choice(chooser) + ' choice';
+      if (N.lit === 1) return Object.assign(one('1 ' + (S.sg || text(S)) + of, null, S.noun), { noEach: true });
+      return {
+        sg: (S.sg || text(S)) + of,
+        pl: fmt(N, 'num') + ' ' + (S.pl || text(S)) + of,
+        noun: S.noun,
+        single: false,
+        noEach: true,
+      };
+    },
+    filter: (n, ctx) => {
+      const S = R(n[1], ctx),
+        w = ' where ' + fmt(R(n[2], Object.assign({}, ctx, { itPh: null })), 'bare');
+      return Object.assign({}, S, { sg: (S.sg || text(S)) + w, pl: (S.pl || text(S)) + w });
+    },
+    adjacent: (n, ctx) => {
+      const w = fmt(R(n[1], ctx), 'each');
+      return {
+        sg: 'zone or summon adjacent to ' + w,
+        pl: 'zones and summons adjacent to ' + w,
+        noun: 'object',
+        single: false,
+      };
+    },
+    nth: (n, ctx) => {
+      const S = R(n[1], ctx);
+      return one('the ' + (S.sg || text(S)) + ' at position ' + fmt(R(n[2], ctx), 'num'), null, S.noun);
+    },
+    closestZone: (n, ctx) => {
+      const S = R(n[2], ctx),
+        w = ' closest to ' + fmt(R(n[1], ctx), 'each');
+      return { sg: (S.sg || text(S)) + w, pl: (S.pl || text(S)) + w, noun: S.noun, single: false };
+    },
+    power: stat('power'),
+    hp: stat('HP'),
+    stackHp: stat('stack HP'),
+    add: ops(' + '),
+    subtract: ops(' - '),
+    multiply: ops(' × '),
+    min: words(' and ', 'the lowest of '),
+    max: words(' and ', 'the highest of '),
+    and: (n, ctx) => num(list(n.slice(1).map(x => fmt(R(x, ctx), 'bare')))),
+    or: (n, ctx) =>
+      num(
+        n
+          .slice(1)
+          .map(x => fmt(R(x, ctx), 'bare'))
+          .join(' or ')
+      ),
+    fix: (n, ctx) => num(fmt(R(n[1], ctx), 'bare') + ' (read when cast)'),
+    // flow: sentences
+    Then: (n, ctx) => {
+      const out = [];
+      n.slice(1).forEach((x, i) => {
+        const isForce = Array.isArray(x) && x[0] === 'force',
+          ss = stmts([isForce ? x[1] : x], ctx);
+        if (!ss.length) return;
+        if (out.length) ss[0] = (isForce ? 'Then, in any case, ' : 'Then ') + low(ss[0]);
+        else if (isForce) ss[0] = 'In any case, ' + low(ss[0]);
+        out.push(...ss);
+      });
+      return { sents: out };
+    },
+    Combine: (n, ctx) => ({ sents: stmts(n.slice(1), ctx) }),
+    if: (n, ctx) => {
+      const out = ['If ' + fmt(R(n[1], ctx), 'bare') + ', ' + body(stmts([n[2]], ctx))];
+      const e = stmts([n[3]], ctx);
+      if (e.length) out.push('Otherwise, ' + body(e));
+      return { sents: out };
+    },
+    all: (n, ctx) => {
+      const S = R(n[1], ctx),
+        lead = S.sg == null ? 'For ' + text(S) : S.noEach ? 'For each of ' + text(S) : 'For each ' + S.sg;
+      return { sents: [lead + ': ' + body(stmts([n[2]], ctx))] };
+    },
+    any: (n, ctx) => {
+      const [, chooser, from, cnt, act] = n,
+        S = R(from, ctx),
+        N = R(cnt, ctx),
+        what = N.lit === 1 ? '1 ' + (S.sg || text(S)) : fmt(N, 'num') + ' ' + (S.pl || text(S)),
+        lead = chooser === 'foe' ? 'Your foe chooses ' : 'Choose ';
+      return { sents: [lead + what + (N.lit === 1 ? ': ' : '; for each: ') + body(stmts([act], ctx))] };
+    },
+    repeat: (n, ctx) => {
+      const N = R(n[1], ctx),
+        times = N.lit != null ? N.lit + ' time' + (N.lit === 1 ? '' : 's') : '(' + text(N) + ') times';
+      return { sents: ['Repeat ' + times + ': ' + body(stmts([n[2]], ctx))] };
+    },
+    force: (n, ctx) => {
+      const ss = stmts([n[1]], ctx);
+      if (ss.length) ss[0] = 'In any case, ' + low(ss[0]);
+      return { sents: ss };
+    },
+    note: () => ({ sents: [] }),
+    replacement: (n, ctx) => {
+      const e = event(n[1], ctx, true);
+      return { sents: ['If ' + e.clause + ', instead ' + body(stmts(n.slice(2), ctx))] };
+    },
+    // meta: parameters, fallback, capsules, maps
+    param: (n, ctx) => {
+      const name = n[1];
+      if (ctx.args && name in ctx.args) return ctx.args[name];
+      if (ctx.matIt === name) return one('it', 'its', 'material');
+      if (ctx.materials && ctx.materials.includes(name)) return one('material "' + name + '"', null, 'material');
+      const p = (ctx.params || []).find(x => x.name === name);
+      if (p && p.value != null) return R(p.value, Object.assign({}, ctx, { args: null }));
+      return Object.assign(one('the "' + name + '" parameter'), { empty: true });
+    },
+    fallback: (n, ctx) => {
+      const a = R(n[1], ctx);
+      return a.empty ? R(n[2], ctx) : a;
+    },
+    arg: (n, ctx) => num(n[1] + ' = ' + fmt(R(n[2], ctx), 'bare')),
+    capsule: (n, ctx) => {
+      const c = ctx.pool && ctx.pool[n[1]],
+        d = ctx.depth || 0;
+      if (!c || !c.defaultSpell || d >= MAX_CAPSULE) {
+        const args = n.slice(2).map(x => fmt(R(x, ctx), 'bare'));
+        return {
+          sents: ['Cast the spell of "' + cardName(ctx, n[1]) + '"' + (args.length ? ' with ' + list(args) : '')],
+        };
+      }
+      const args = {};
+      for (const a of n.slice(2)) if (Array.isArray(a) && a[0] === 'arg') args[a[1]] = R(a[2], ctx);
+      const inner = Object.assign({}, ctx, {
+        args,
+        params: c.defaultSpell.params,
+        depth: d + 1,
+        materials: null,
+        matIt: null,
+      });
+      return { sents: stmts(c.defaultSpell.effect, inner) };
+    },
+    map: (n, ctx) => {
+      const lab = id => (NodeCatalog.byId[id] ? id : cardName(ctx, id));
+      const D = R(n[3], ctx),
+        tail = ' (with ' + lab(n[1]) + ' read as ' + lab(n[2]) + ')';
+      if (D.sents)
+        return { sents: D.sents.length ? D.sents.slice(0, -1).concat(D.sents[D.sents.length - 1] + tail) : [] };
+      return num(fmt(D, 'bare') + tail);
+    },
+  };
+
+  // ---- options -> a render context
+  function context(opts, card, spell) {
+    const o = opts || {},
+      pool = {};
+    for (const c of o.pool || []) if (c && c.id) pool[c.id] = c;
+    const mats =
+      card && card.frame === 'extraDeckUnit' && card.summonRule
+        ? (card.summonRule.materials || []).map(m => m.name)
+        : null;
+    return {
+      pool,
+      self: o.self || (spell && spell.on) || 'card',
+      params: spell ? spell.params : null,
+      materials: mats,
+      depth: 0,
+    };
+  }
+
+  function expr(n, opts) {
+    const ph = R(n, context(opts));
+    return ph.sents ? ph.sents.join('. ') : text(ph);
+  }
+
+  // one spell -> {kind, head: [..], body, text}
+  const SUBJECT = /^(your foe|the |this |its? |each |one of |up to |target |\d|summons |foe |\(|…)/i; // not an order: "you may: .."
+  const WHERE = {
+    hand: 'in hand',
+    board: 'on the board',
+    support: 'beneath a main summon',
+    gy: 'in the GY',
+    exile: 'in exile',
+  };
+  function spell(s, card, opts) {
+    const ctx = context(opts, card, s),
+      head = [];
+    if (s.kind === 'rule') return rule(s, card, ctx);
+    const label = { activate: 'Activate', trigger: 'Trigger', passive: 'Passive' }[s.kind];
+    if (label) head.push(label);
+    if (s.name) head.push('"' + s.name + '"');
+    if (s.hp != null && s.kind !== 'default') head.push('HP ' + s.hp);
+    if (s.oncePerTurn) head.push('once per turn');
+    if (s.in && label) {
+      const def = NodeCatalog.whereFor(card ? card.frame : 'spell');
+      if (JSON.stringify(s.in) !== JSON.stringify(def.in)) head.push(s.in.map(p => WHERE[p] || p).join(' or '));
+    }
+    if (s.kind === 'trigger') ctx.eventObj = eventObj(s.when, ctx);
+    const eff = stmts(s.effect, ctx),
+      cost = stmts(s.cost, ctx);
+    let b;
+    if (s.kind === 'passive') b = eff.map(up).join('. ');
+    else {
+      const effTxt = eff.map((x, i) => (i ? x : low(x))).join('. ');
+      const main = (cost.length ? cost.map(low).join(', ') + '; ' : '') + (effTxt || 'do nothing');
+      if (s.kind === 'trigger') {
+        const e = s.when ? event(s.when, ctx) : { lead: 'When', clause: EMPTY };
+        b =
+          e.lead +
+          ' ' +
+          e.clause +
+          ', ' +
+          (s.cond ? 'if ' + fmt(R(s.cond, ctx), 'bare') + ', ' : '') +
+          (s.may ? (SUBJECT.test(main) ? 'you may: ' : 'you may ') : '') +
+          main;
+      } else {
+        b = (s.cond ? 'If ' + fmt(R(s.cond, ctx), 'bare') + ': ' : '') + main;
+        if (s.speed && s.speed !== 'Slow') b = s.speed + '. ' + up(b);
+      }
+    }
+    b = up(b) + (b ? '.' : '');
+    return { kind: s.kind, head, body: b, text: head.length ? head.join(', ') + ': ' + b : b };
+  }
+  function rule(s, card, ctx) {
+    const parts = [];
+    if (s.condition) parts.push('If ' + fmt(R(s.condition, ctx), 'bare'));
+    for (const m of s.materials || [])
+      parts.push(
+        'Material "' +
+          m.name +
+          '": ' +
+          (m.where ? fmt(R(m.where, Object.assign({}, ctx, { matIt: m.name })), 'bare') : 'any')
+      );
+    const b = parts.join('. ') + (parts.length ? '.' : '');
+    return { kind: 'rule', head: ['Summon rule'], body: b, text: 'Summon rule: ' + b };
+  }
+
+  function card(c, opts) {
+    const F = NodeCatalog,
+      label = (c.token ? 'Lesser ' : '') + (F.FRAME_LABELS[c.frame] || c.frame),
+      stats = [label + ((c.types || []).length ? ' — ' + c.types.join(', ') : '')];
+    if (!c.token) stats.push('Spell HP ' + (c.spellHp || 0));
+    if (F.POWER_FRAMES.includes(c.frame)) stats.push('Power ' + (c.summonPower || 0));
+    if (F.SUMMON_FRAMES.includes(c.frame)) stats.push('HP ' + (c.summonHp || 0));
+    const spells = [];
+    if (c.defaultSpell && (c.defaultSpell.effect || []).length) spells.push(spell(c.defaultSpell, c, opts));
+    if (c.frame === 'extraDeckUnit' && c.summonRule) spells.push(spell(c.summonRule, c, opts));
+    for (const l of ['activate', 'trigger', 'passive']) for (const s of c[l] || []) spells.push(spell(s, c, opts));
+    const typeLine = stats.join(' · ');
+    return {
+      name: c.name || c.id || '',
+      typeLine,
+      spells,
+      text: [c.name || c.id || '', typeLine].concat(spells.map(s => s.text)).join('\n'),
+    };
+  }
+
+  // catalog nodes with no text (a test keeps this empty)
+  const missing = () => NodeCatalog.NODES.filter(d => !d.text && !CODE[d.id]).map(d => d.id);
+  return { expr, spell, card, missing, CODE: Object.keys(CODE) };
+})();
