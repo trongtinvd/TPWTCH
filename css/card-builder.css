@@ -355,8 +355,11 @@ html.cb-on body {
 .cat-function {
   --c: var(--cb-function);
 }
-.cat-info {
-  --c: var(--cb-info);
+.cat-set {
+  --c: var(--cb-set);
+}
+.cat-value {
+  --c: var(--cb-value);
 }
 .cat-math {
   --c: var(--cb-math);

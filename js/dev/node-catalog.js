@@ -1,33 +1,38 @@
 // node-catalog.js - DEV ONLY: the node catalog of the Card Builder (js/dev/card-builder.js), plus the card data shape and its validator
-// (no THREE, no DOM: headless tested). A spell is a list of statements read top to bottom like code; every statement is an expression tree
-// in prefix order (Docs/CARD_DATA.md): ["damage", ["target", "me", ["summons", "foe", "all"], 1, "required"], ["number", 3], "normal"].
+// (no THREE, no DOM: headless tested). Agreed 2026-12-05 (project doc HANDOFF_summons_redesign.md): cards are one-use wands (frames)
+// holding spells; a spell is a list of statements read top to bottom; every statement is an expression tree in prefix order:
+// ["dealDamage", ["target", "me", ["summons", "foe", "board", "all"], ["value", 1], "required"], ["value", 3], "normal"].
+// Everything returns a number at run time (0 / empty set = falsy), but the validator keeps real types and rejects wrong ones.
 // The catalog is DATA: the node engine (not built yet) will get one handler per node id. Nothing here runs a card.
 const NodeCatalog = (function () {
-  // ---- value types. A slot of type T accepts a node whose return type is in ACCEPTS[T]
+  // ---- value types. A slot of type T accepts a node whose return type is in ACCEPTS[T]. 'any' = a spell parameter (its real type
+  // is known when the card loads)
   const ACCEPTS = {
-    action: ['action'],
-    summon: ['summon'],
+    action: ['action', 'num', 'any'], // a statement; a number works too (Then: a falsy step stops the chain)
+    num: ['num', 'any'],
+    str: ['str', 'any'],
+    obj: ['obj', 'player', 'any'], // one game object
+    set: ['set', 'obj', 'player', 'any'], // a set of game objects (summons, cards, zones, stack objects, players)
+    player: ['player', 'any'],
     passive: ['passive'],
     event: ['event'],
-    num: ['num'],
-    bool: ['bool'],
-    str: ['str'],
-    player: ['player'],
-    objs: ['objs', 'player'], // one or several game objects (summons, cards, zones, stack objects, players)
+    arg: ['arg'],
+    any: ['action', 'num', 'str', 'obj', 'set', 'player', 'any'],
   };
   const CATS = [
-    { id: 'summon', label: 'Summon', doc: 'Top level of a unit / enchantment summon spell.' },
-    { id: 'effect', label: 'Pure effect', doc: 'Change the game: draw, summon, damage, life, move cards, counters...' },
     {
-      id: 'passive',
-      label: 'Passive',
-      doc: 'Continuous effects. Only in the passive spells of a unit or enchantment.',
+      id: 'summon',
+      label: 'Summon',
+      doc: 'Make Summons (persistent) and Lesser Summons (vanish when they leave the board).',
     },
+    { id: 'effect', label: 'Effect', doc: 'Change the game: draw, damage, life, move, counters...' },
+    { id: 'passive', label: 'Passive', doc: 'Continuous effects. Only in passive spells.' },
     { id: 'event', label: 'Trigger event', doc: 'What a trigger spell waits for (its "when" slot).' },
-    { id: 'function', label: 'Function', doc: 'then, and, if, any, all: combine simple nodes into a complex effect.' },
-    { id: 'info', label: 'Target & info', doc: 'Get information from other game objects: targets, sets, attributes.' },
-    { id: 'math', label: 'Math', doc: 'Constants, arithmetic and logic on the gathered information.' },
-    { id: 'meta', label: 'Meta', doc: 'Capsule, force execute, read early, notes.' },
+    { id: 'function', label: 'Flow', doc: 'Then, Combine, if, all, any, repeat: combine simple spells.' },
+    { id: 'set', label: 'Sets & targets', doc: 'Targets, picks and sets of game objects.' },
+    { id: 'value', label: 'Values', doc: 'Read a number or a text from the game.' },
+    { id: 'math', label: 'Math', doc: 'Arithmetic and logic. Bad input (÷0, sqrt of negative, log of 0) gives 0.' },
+    { id: 'meta', label: 'Meta', doc: 'Capsule, parameters, force execute, read early, notes.' },
   ];
   // ---- argument shorthands. kind 'slot' = a child node of a type; 'enum' = an inline choice; 'lit' = an inline literal; rest = the
   // last argument repeats (a list of children)
@@ -37,34 +42,43 @@ const NodeCatalog = (function () {
   const R = (n, t) => ({ n, kind: 'slot', t, rest: true });
   const WHO = ['me', 'foe', 'any'],
     PILES = ['hand', 'deck', 'gy', 'exile', 'extra'],
-    MOVE_TO = ['gy', 'hand', 'deck-top', 'deck-bottom', 'exile'];
+    MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile'],
+    STATS = ['power', 'hp'];
   const NODES = [
-    // ---- Summon: the top level of a summon spell (the card itself becomes the summon)
+    // ---- Summon. The card is never the summon: these make a new Summon object
     N(
-      'summonUnit',
+      'SummonUnit',
       'summon',
-      'summon',
+      'action',
       'Summon unit',
-      [S('zone', 'objs')],
-      'Summon this card as the main summon of a zone you pick from the set (front row by default).'
+      [S('zone', 'set', { opt: true }), E('role', ['main', 'support'])],
+      'Summons this card’s unit in a zone picked from the set (empty = an empty front zone). Summon Unit / Extra Deck Unit frames only.'
     ),
     N(
-      'summonSupport',
+      'SummonEnchantment',
       'summon',
-      'summon',
-      'Summon as support',
-      [S('zone', 'objs')],
-      'Summon this card as a support summon on a zone that has a main summon.'
-    ),
-    N(
-      'summonEnchantment',
-      'summon',
-      'summon',
+      'action',
       'Summon enchantment',
-      [S('zone', 'objs')],
-      'Summon this card in a back row zone you pick from the set.'
+      [S('zone', 'set', { opt: true }), E('role', ['main', 'support'])],
+      'Summons this card’s enchantment in a zone picked from the set (empty = an empty back zone). Summon Enchantment frame only.'
     ),
-    // ---- Pure effects
+    N(
+      'SummonLesserUnit',
+      'summon',
+      'action',
+      'Summon lesser unit',
+      [L('cardId', 'str'), S('zone', 'set', { opt: true })],
+      'Creates the Lesser Summon of the token frame with this id (looked up like a capsule). Vanishes when it leaves the board.'
+    ),
+    N(
+      'SummonLesserEnchantment',
+      'summon',
+      'action',
+      'Summon lesser enchantment',
+      [L('cardId', 'str'), S('zone', 'set', { opt: true })],
+      'Creates the lesser enchantment of the token frame with this id, in the back row. Vanishes when it leaves the board.'
+    ),
+    // ---- Effects
     N('draw', 'effect', 'action', 'Draw', [S('who', 'player'), S('n', 'num')], 'The player draws n cards.'),
     N(
       'mill',
@@ -72,7 +86,7 @@ const NodeCatalog = (function () {
       'action',
       'Mill',
       [S('who', 'player'), S('n', 'num')],
-      'The top n cards of the player’s deck go to the GY.'
+      'The top n cards of the deck go to the GY.'
     ),
     N(
       'discard',
@@ -83,14 +97,21 @@ const NodeCatalog = (function () {
       'The player discards n cards of their choice.'
     ),
     N(
-      'damage',
+      'dealDamage',
       'effect',
       'action',
       'Deal damage',
-      [S('to', 'objs'), S('n', 'num'), E('mode', ['normal', 'nonLethal', 'temporary', 'combat'])],
+      [S('to', 'set'), S('n', 'num'), E('mode', ['normal', 'nonLethal', 'temporary', 'combat'])],
       'Deals n damage to each object.'
     ),
-    N('heal', 'effect', 'action', 'Heal', [S('to', 'objs'), S('n', 'num')], 'Removes n damage from each object.'),
+    N(
+      'removeDamage',
+      'effect',
+      'action',
+      'Remove damage',
+      [S('from', 'set'), S('n', 'num')],
+      'Removes n damage from each object.'
+    ),
     N('gainLife', 'effect', 'action', 'Gain life', [S('who', 'player'), S('n', 'num')], 'The player gains n life.'),
     N(
       'payLife',
@@ -98,38 +119,22 @@ const NodeCatalog = (function () {
       'action',
       'Pay life',
       [S('who', 'player'), S('n', 'num')],
-      'The player pays n life (a cost: the paid status).'
+      'The player pays n life. Paying to -1 loses the game.'
     ),
     N(
       'move',
       'effect',
       'action',
       'Move',
-      [S('what', 'objs'), E('to', MOVE_TO)],
-      'The only zone change. Destroy / bounce / spin / exile are words for it. A lesser summon that moves vanishes.'
-    ),
-    N(
-      'summon',
-      'effect',
-      'action',
-      'Summon card',
-      [S('what', 'objs'), S('zone', 'objs'), E('role', ['main', 'support'])],
-      'Summons the cards (from any pile) to a zone picked from the set.'
-    ),
-    N(
-      'summonLesser',
-      'effect',
-      'action',
-      'Summon lesser',
-      [L('name', 'str'), S('power', 'num'), S('hp', 'num'), S('zone', 'objs')],
-      'Creates a lesser summon (vanishes when it leaves the board).'
+      [S('what', 'set'), E('to', MOVE_TO)],
+      'The only zone change (destroy / bounce / spin / exile are words for it). A Summon sent to hand or deck stays: the move did not happen. A Lesser Summon that leaves the board vanishes.'
     ),
     N(
       'addCounter',
       'effect',
       'action',
       'Add counter',
-      [S('to', 'objs'), L('kind', 'str'), S('n', 'num')],
+      [S('to', 'set'), L('kind', 'str'), S('n', 'num')],
       'Puts n counters of a kind on each object.'
     ),
     N(
@@ -137,7 +142,7 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Remove counter',
-      [S('from', 'objs'), L('kind', 'str'), S('n', 'num')],
+      [S('from', 'set'), L('kind', 'str'), S('n', 'num')],
       'Removes up to n counters of a kind.'
     ),
     N(
@@ -145,7 +150,7 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Shield',
-      [S('what', 'objs'), E('color', ['blue', 'red']), E('until', ['endOfTurn', 'leaves', 'never'])],
+      [S('what', 'set'), E('color', ['blue', 'red']), E('until', ['endOfTurn', 'leaves', 'never'])],
       'Blue: unaffected by non-targeting effects. Red: untargetable.'
     ),
     N(
@@ -153,7 +158,7 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Hit stack object',
-      [S('what', 'objs'), S('n', 'num')],
+      [S('what', 'set'), S('n', 'num')],
       'Damages a stack object (HP 0 resolves, -1 countered). No effect on an Attack.'
     ),
     N(
@@ -161,10 +166,10 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Attack',
-      [S('attacker', 'objs'), S('target', 'objs')],
+      [S('attacker', 'set'), S('target', 'set')],
       'The summon attacks the target (an Attack stack object).'
     ),
-    N('cancelAttack', 'effect', 'action', 'Cancel attack', [S('what', 'objs')], 'Removes the Attack from the stack.'),
+    N('cancelAttack', 'effect', 'action', 'Cancel attack', [S('what', 'set')], 'Removes the Attack from the stack.'),
     N(
       'gainAP',
       'effect',
@@ -181,32 +186,32 @@ const NodeCatalog = (function () {
       [S('who', 'player'), S('n', 'num')],
       'The player spends n action points (a cost).'
     ),
-    N('reveal', 'effect', 'action', 'Reveal', [S('what', 'objs')], 'Reveals the cards to both players.'),
+    N('reveal', 'effect', 'action', 'Reveal', [S('what', 'set')], 'Reveals the cards to both players.'),
     N('shuffle', 'effect', 'action', 'Shuffle deck', [S('who', 'player')], 'Shuffles the player’s deck.'),
     N('win', 'effect', 'action', 'Win the game', [S('who', 'player')], 'The player wins.'),
-    // ---- Passive (only in passive spells)
+    // ---- Passive (only in passive spells). Buffs are their own semantic nodes: transforms touch them, never raw math
     N(
-      'statBoost',
+      'buff',
       'passive',
       'passive',
-      'Stat boost',
-      [S('what', 'objs'), S('power', 'num'), S('hp', 'num')],
-      'The objects get +power / +hp while this applies.'
+      'Buff',
+      [S('what', 'set'), E('stat', STATS), S('n', 'num')],
+      'The objects get +n to the stat while this applies (a wrapper on the printed value).'
     ),
     N(
-      'setStats',
+      'setBase',
       'passive',
       'passive',
-      'Set stats',
-      [S('what', 'objs'), S('power', 'num'), S('hp', 'num')],
-      'The objects have base power / hp equal to these.'
+      'Set stat',
+      [S('what', 'set'), E('stat', STATS), S('n', 'num')],
+      'The objects have the stat equal to n (later wrappers still apply).'
     ),
     N(
       'grantKeyword',
       'passive',
       'passive',
       'Grant keyword',
-      [S('what', 'objs'), E('keyword', ['Flash', 'Retaliate', 'Duplicate'])],
+      [S('what', 'set'), E('keyword', ['Flash', 'Retaliate', 'Duplicate'])],
       'The objects have the keyword.'
     ),
     N(
@@ -214,7 +219,7 @@ const NodeCatalog = (function () {
       'passive',
       'passive',
       'Disable spells',
-      [S('what', 'objs'), E('which', ['all', 'activated', 'trigger', 'passive'])],
+      [S('what', 'set'), E('which', ['all', 'activate', 'trigger', 'passive'])],
       'The objects’ spells of that kind do nothing (crossed out).'
     ),
     N(
@@ -222,7 +227,7 @@ const NodeCatalog = (function () {
       'passive',
       'passive',
       'Replace spell',
-      [S('what', 'objs'), L('spell', 'str'), R('with', 'action')],
+      [S('what', 'set'), L('spell', 'str'), R('with', 'action')],
       'The named spell of the objects does these statements instead.'
     ),
     N(
@@ -230,7 +235,7 @@ const NodeCatalog = (function () {
       'passive',
       'passive',
       'Extend spell',
-      [S('what', 'objs'), L('spell', 'str'), R('also', 'action')],
+      [S('what', 'set'), L('spell', 'str'), R('also', 'action')],
       'The named spell of the objects also does these statements after its own.'
     ),
     N(
@@ -245,90 +250,76 @@ const NodeCatalog = (function () {
       'rename',
       'passive',
       'passive',
-      'Replace name',
-      [S('what', 'objs'), L('name', 'str')],
+      'Rename',
+      [S('what', 'set'), L('name', 'str')],
       'The objects’ name is this name.'
     ),
-    N('cantAttack', 'passive', 'passive', 'Can’t attack', [S('what', 'objs')], 'The objects can’t attack.'),
+    N('cantAttack', 'passive', 'passive', 'Can’t attack', [S('what', 'set')], 'The objects can’t attack.'),
     N(
       'passiveShield',
       'passive',
       'passive',
       'Shielded',
-      [S('what', 'objs'), E('color', ['blue', 'red'])],
+      [S('what', 'set'), E('color', ['blue', 'red'])],
       'The objects have the shield while this applies.'
     ),
     // ---- Trigger events
-    N(
-      'onEnter',
-      'event',
-      'event',
-      'enters the board',
-      [S('what', 'objs')],
-      'When one of the objects enters the board.'
-    ),
-    N(
-      'onLeave',
-      'event',
-      'event',
-      'leaves the board',
-      [S('what', 'objs')],
-      'When one of the objects leaves the board.'
-    ),
-    N(
-      'onDies',
-      'event',
-      'event',
-      'dies',
-      [S('what', 'objs')],
-      'When one of the objects goes from the board to the GY.'
-    ),
-    N('onAttack', 'event', 'event', 'attacks', [S('what', 'objs')], 'When one of the objects attacks.'),
+    N('onEnter', 'event', 'event', 'enters the board', [S('what', 'set')], 'When one of the objects enters the board.'),
+    N('onLeave', 'event', 'event', 'leaves the board', [S('what', 'set')], 'When one of the objects leaves the board.'),
+    N('onDies', 'event', 'event', 'dies', [S('what', 'set')], 'When one of the objects goes from the board to the GY.'),
+    N('onAttack', 'event', 'event', 'attacks', [S('what', 'set')], 'When one of the objects attacks.'),
     N(
       'onDamaged',
       'event',
       'event',
       'is damaged',
-      [S('what', 'objs'), E('by', ['any', 'combat', 'effect'])],
+      [S('what', 'set'), E('by', ['any', 'combat', 'effect'])],
       'When one of the objects takes damage.'
     ),
     N('onTurnStart', 'event', 'event', 'turn starts', [S('whose', 'player')], 'At the start of the player’s turn.'),
     N('onTurnEnd', 'event', 'event', 'turn ends', [S('whose', 'player')], 'At the end of the player’s turn.'),
     N('onDraw', 'event', 'event', 'draws', [S('who', 'player')], 'When the player draws a card.'),
     N('onCast', 'event', 'event', 'casts a spell', [S('who', 'player')], 'When the player puts a spell on the stack.'),
-    // ---- Function
+    // ---- Flow
     N(
-      'then',
+      'Then',
       'function',
       'action',
-      'then',
+      'Then',
       [R('do', 'action')],
-      'Runs in order; each step only if the step before it happened.'
+      'Runs a; if truthy runs the next, and so on. Returns 1 if the last step ran truthy, else 0.'
     ),
-    N('and', 'function', 'action', 'and', [R('do', 'action')], 'Runs all of them at the same time.'),
+    N(
+      'Combine',
+      'function',
+      'action',
+      'Combine',
+      [R('do', 'action')],
+      'Runs all; returns a bitmask of the ones that succeeded (first = highest bit, max 31). Read it with bit / countBits.'
+    ),
     N(
       'if',
       'function',
       'action',
       'if',
-      [S('cond', 'bool'), S('do', 'action'), S('else', 'action', { opt: true })],
-      'Branch on a condition (read when it runs).'
-    ),
-    N(
-      'any',
-      'function',
-      'action',
-      'any',
-      [S('who', 'player'), S('from', 'objs'), S('n', 'num'), S('do', 'action')],
-      'The player picks n of the set; "do" runs on each pick ("it").'
+      [S('cond', 'num'), S('do', 'action'), S('else', 'action', { opt: true })],
+      'Branch on a number (non-zero = true), read when it runs.'
     ),
     N(
       'all',
       'function',
       'action',
       'all',
-      [S('in', 'objs'), S('do', 'action')],
+      [S('in', 'set'), S('do', 'action')],
       'Runs "do" once per object of the set ("it" = that object).'
+    ),
+    N(
+      'any',
+      'function',
+      'action',
+      'any',
+      [E('who', ['me', 'foe']), S('from', 'set'), S('n', 'num'), S('do', 'action')],
+      'all(pick(who, from, n), do).'
     ),
     N(
       'repeat',
@@ -338,12 +329,12 @@ const NodeCatalog = (function () {
       [S('times', 'num'), S('do', 'action')],
       'Runs "do" n times (values read again each time).'
     ),
-    // ---- Target & information gathering
-    N('self', 'info', 'objs', 'this card', [], 'The card or summon this spell is on.'),
-    N('it', 'info', 'objs', 'it', [], 'The current object of any / all / a filter.'),
+    // ---- Sets & targets
+    N('self', 'set', 'obj', 'self', [], 'The card or summon this spell is on.'),
+    N('it', 'set', 'obj', 'it', [], 'The current object of all / any / filter.'),
     N(
       'player',
-      'info',
+      'set',
       'player',
       'player',
       [E('who', ['me', 'foe', 'active', 'nonActive'])],
@@ -351,122 +342,192 @@ const NodeCatalog = (function () {
     ),
     N(
       'target',
-      'info',
-      'objs',
+      'set',
+      'set',
       'target',
-      [E('chooser', ['me', 'foe']), S('from', 'objs'), S('n', 'num'), E('need', ['required', 'optional'])],
-      'Chosen when put on the stack (Yu-Gi-Oh way), re-checked at resolution.'
+      [E('chooser', ['me', 'foe']), S('from', 'set'), S('n', 'num'), E('need', ['required', 'optional'])],
+      'Chosen when put on the stack (Yu-Gi-Oh way). One that became illegal fizzles; it is not asked again.'
     ),
     N(
-      'copyTarget',
-      'info',
-      'objs',
-      'copy target',
-      [L('index', 'num', 1)],
-      'The same objects as the spell’s nth target node (1 = first, top to bottom).'
+      'pick',
+      'set',
+      'set',
+      'pick',
+      [E('chooser', ['me', 'foe']), S('from', 'set'), S('n', 'num')],
+      'Chosen at resolution (the UI or bot answers).'
     ),
     N(
       'summons',
-      'info',
-      'objs',
+      'set',
+      'set',
       'summons',
-      [E('of', WHO), E('role', ['all', 'main', 'support', 'lesser'])],
-      'Summons on the board.'
+      [E('of', WHO), E('at', ['board', 'gy', 'exile', 'any']), E('role', ['all', 'main', 'support', 'lesser'])],
+      'Summons (never in hand or deck). Off the board they are suppressed.'
+    ),
+    N(
+      'cards',
+      'set',
+      'set',
+      'cards',
+      [S('whose', 'player'), E('pile', PILES)],
+      'The cards in a player’s pile. Never counts summons.'
     ),
     N(
       'zones',
-      'info',
-      'objs',
+      'set',
+      'set',
       'zones',
       [E('of', WHO), E('row', ['front', 'back', 'any']), E('state', ['empty', 'occupied', 'any'])],
       'Board zones.'
     ),
-    N('cards', 'info', 'objs', 'cards in', [S('whose', 'player'), E('pile', PILES)], 'The cards in a player’s pile.'),
     N(
       'stackObjects',
-      'info',
-      'objs',
+      'set',
+      'set',
       'stack objects',
       [E('kind', ['any', 'spell', 'ability', 'attack'])],
       'Objects on the stack.'
     ),
     N(
       'filter',
-      'info',
-      'objs',
+      'set',
+      'set',
       'filter',
-      [S('set', 'objs'), S('where', 'bool')],
-      'The objects of the set for which "where" is true ("it" = the object).'
+      [S('set', 'set'), S('where', 'num')],
+      'The objects of the set for which "where" is non-zero ("it" = the object).'
     ),
     N(
       'adjacent',
-      'info',
-      'objs',
+      'set',
+      'set',
       'adjacent to',
-      [S('what', 'objs')],
+      [S('what', 'set')],
       'Zones / summons next to the objects (both players).'
     ),
-    N('column', 'info', 'objs', 'column of', [S('what', 'objs')], 'Everything in the same column.'),
-    N(
-      'attr',
-      'info',
-      'num',
-      'attribute',
-      [S('of', 'objs'), E('attr', ['power', 'hp', 'maxHp', 'stackHp', 'counters', 'damage'])],
-      'Extract a number from one object (the sum for several).'
-    ),
-    N('lifeOf', 'info', 'num', 'life of', [S('who', 'player')], 'The player’s life.'),
-    N('nameOf', 'info', 'str', 'name of', [S('what', 'objs')], 'The object’s name.'),
-    N('owner', 'info', 'player', 'owner of', [S('what', 'objs')], 'The object’s owner.'),
-    N('controller', 'info', 'player', 'controller of', [S('what', 'objs')], 'The object’s controller.'),
-    N('count', 'info', 'num', 'count', [S('set', 'objs')], 'How many objects are in the set.'),
     N(
       'eventObj',
-      'info',
-      'objs',
+      'set',
+      'set',
       'event object',
       [E('part', ['subject', 'source'])],
       'In a trigger: the object of the event, or what caused it.'
     ),
+    // ---- Values
+    N('value', 'value', 'num', 'value', [L('n', 'num')], 'A constant number.'),
+    N('string', 'value', 'str', 'string', [L('text', 'str')], 'A constant text.'),
+    N('isUnit', 'value', 'num', 'is unit', [S('what', 'set')], '1 if every object is a unit summon, else 0.'),
+    N(
+      'isEnchantment',
+      'value',
+      'num',
+      'is enchantment',
+      [S('what', 'set')],
+      '1 if every object is an enchantment summon.'
+    ),
+    N('isSummon', 'value', 'num', 'is summon', [S('what', 'set')], '1 if every object is a Summon (not a card).'),
+    N('isLesser', 'value', 'num', 'is lesser', [S('what', 'set')], '1 if every object is a Lesser Summon.'),
+    N(
+      'isIn',
+      'value',
+      'num',
+      'is in',
+      [S('what', 'set'), E('place', ['board', 'hand', 'deck', 'gy', 'exile', 'extra', 'stack'])],
+      '1 if every object is there.'
+    ),
+    N('hasType', 'value', 'num', 'has type', [S('what', 'set'), L('type', 'str')], '1 if every object has the type.'),
+    N('row', 'value', 'num', 'row of', [S('what', 'obj')], 'Front 0, back 1.'),
+    N('column', 'value', 'num', 'column of', [S('what', 'obj')], 'Column 0-4, from its controller’s left.'),
+    N(
+      'history',
+      'value',
+      'num',
+      'history',
+      [
+        S('who', 'player'),
+        E('kind', [
+          'draws',
+          'casts',
+          'summons',
+          'deaths',
+          'damageDealt',
+          'damageTaken',
+          'lifeGained',
+          'lifePaid',
+          'mills',
+          'discards',
+          'attacks',
+        ]),
+        E('scope', ['game', 'turn']),
+      ],
+      'How many times it happened to the player this game / turn.'
+    ),
+    N('life', 'value', 'num', 'life of', [S('who', 'player')], 'The player’s life.'),
+    N('power', 'value', 'num', 'power of', [S('what', 'set')], 'Power (the sum for several), rounded down.'),
+    N('hp', 'value', 'num', 'HP of', [S('what', 'set')], 'Current HP (the sum for several).'),
+    N('stackHp', 'value', 'num', 'stack HP of', [S('what', 'set')], 'The stack HP of stack objects.'),
+    N('counters', 'value', 'num', 'counters on', [S('what', 'set'), L('kind', 'str')], 'Counters of a kind (the sum).'),
+    N('count', 'value', 'num', 'count', [S('set', 'set')], 'How many objects are in the set.'),
+    N('name', 'value', 'str', 'name of', [S('what', 'obj')], 'The object’s name (after rename wrappers).'),
+    N('owner', 'value', 'player', 'owner of', [S('what', 'obj')], 'The object’s owner.'),
+    N('controller', 'value', 'player', 'controller of', [S('what', 'obj')], 'The object’s controller.'),
     N(
       'eventAmount',
-      'info',
+      'value',
       'num',
       'event amount',
       [],
       'In a trigger: the event’s number (damage dealt, cards drawn...).'
     ),
     // ---- Math
-    N('number', 'math', 'num', 'number', [L('value', 'num')], 'A constant number.'),
-    N('string', 'math', 'str', 'string', [L('value', 'str')], 'A constant text.'),
-    N('bool', 'math', 'bool', 'true / false', [E('value', ['true', 'false'])], 'A constant condition.'),
     N('add', 'math', 'num', 'add', [R('n', 'num')], 'Sum.'),
-    N('sub', 'math', 'num', 'subtract', [S('a', 'num'), S('b', 'num')], 'a - b.'),
-    N('mul', 'math', 'num', 'multiply', [R('n', 'num')], 'Product.'),
-    N('div', 'math', 'num', 'divide', [S('a', 'num'), S('b', 'num')], 'a / b, rounded down.'),
+    N('subtract', 'math', 'num', 'subtract', [S('a', 'num'), S('b', 'num')], 'a - b.'),
+    N('multiply', 'math', 'num', 'multiply', [R('n', 'num')], 'Product.'),
+    N('divide', 'math', 'num', 'divide', [S('a', 'num'), S('b', 'num')], 'a / b, rounded down; ÷0 gives 0.'),
+    N('pow', 'math', 'num', 'pow', [S('a', 'num'), S('b', 'num')], 'a to the power b, rounded down.'),
+    N('sqrt', 'math', 'num', 'sqrt', [S('a', 'num')], 'Square root, rounded down; negative gives 0.'),
+    N(
+      'log',
+      'math',
+      'num',
+      'log',
+      [S('a', 'num'), S('base', 'num')],
+      'Logarithm, rounded down; a <= 0 or a bad base gives 0.'
+    ),
     N('min', 'math', 'num', 'min', [R('n', 'num')], 'The smallest.'),
     N('max', 'math', 'num', 'max', [R('n', 'num')], 'The largest.'),
+    N('equal', 'math', 'num', 'equal', [S('a', 'num'), S('b', 'num')], '1 if a = b, else 0.'),
+    N('greaterThan', 'math', 'num', 'greater than', [S('a', 'num'), S('b', 'num')], '1 if a > b, else 0.'),
+    N('lessThan', 'math', 'num', 'less than', [S('a', 'num'), S('b', 'num')], '1 if a < b, else 0.'),
+    N('and', 'math', 'num', 'and', [R('c', 'num')], '1 if every one is non-zero, else 0.'),
+    N('or', 'math', 'num', 'or', [R('c', 'num')], '1 if at least one is non-zero, else 0.'),
+    N('not', 'math', 'num', 'not', [S('c', 'num')], '1 if c is 0, else 0.'),
+    N('sameText', 'math', 'num', 'same text', [S('a', 'str'), S('b', 'str')], '1 if the texts are equal (card names).'),
     N(
-      'compare',
+      'bit',
       'math',
-      'bool',
-      'compare',
-      [S('a', 'num'), E('op', ['>', '>=', '=', '!=', '<', '<=']), S('b', 'num')],
-      'Compares two numbers.'
+      'num',
+      'bit',
+      [S('mask', 'action'), S('i', 'num')],
+      'Bit i of a Combine mask (0 = the last step of the Combine).'
     ),
-    N('sameText', 'math', 'bool', 'same text', [S('a', 'str'), S('b', 'str')], 'Two texts are equal (card names).'),
-    N('allOf', 'math', 'bool', 'and', [R('c', 'bool')], 'True if every condition is true.'),
-    N('anyOf', 'math', 'bool', 'or', [R('c', 'bool')], 'True if at least one condition is true.'),
-    N('not', 'math', 'bool', 'not', [S('c', 'bool')], 'The opposite.'),
-    N('isEmpty', 'math', 'bool', 'is empty', [S('set', 'objs')], 'The set has no object.'),
+    N('countBits', 'math', 'num', 'count bits', [S('mask', 'action')], 'How many steps of a Combine succeeded.'),
     // ---- Meta
     N(
       'capsule',
       'meta',
       'action',
       'capsule',
-      [L('label', 'str'), R('do', 'action')],
-      'Groups statements under a label (collapsible); runs them in order.'
+      [L('spellId', 'str'), R('args', 'arg')],
+      'Runs the default spell of the card with this id, with these parameters (Noita void egg). Inlined at load; cycles are refused.'
+    ),
+    N('arg', 'meta', 'arg', 'parameter =', [L('name', 'str'), S('value', 'any')], 'A parameter passed to a capsule.'),
+    N(
+      'param',
+      'meta',
+      'any',
+      'param',
+      [L('name', 'str')],
+      'A parameter of this spell (or a material slot of an extra deck unit).'
     ),
     N(
       'force',
@@ -474,16 +535,9 @@ const NodeCatalog = (function () {
       'action',
       'force execute',
       [S('do', 'action')],
-      'Runs even if an earlier "then" step did not happen or the targets became illegal.'
+      'Runs even if an earlier Then step did not happen or the targets became illegal.'
     ),
-    N(
-      'fix',
-      'meta',
-      'num',
-      'read early',
-      [S('value', 'num')],
-      'Reads the number when the spell is put on the stack, not at resolution.'
-    ),
+    N('fix', 'meta', 'num', 'read early', [S('value', 'num')], 'Reads the number when the spell is put on the stack.'),
     N('note', 'meta', 'action', 'note', [L('text', 'str')], 'A comment for the designer. Does nothing.'),
   ];
   function N(id, cat, ret, label, args, doc) {
@@ -511,6 +565,18 @@ const NodeCatalog = (function () {
       : d.args.length && d.args[d.args.length - 1].rest
         ? d.args[d.args.length - 1]
         : null;
+  // every child node (slots only) with its path, depth first
+  function walk(node, path, fn) {
+    if (!Array.isArray(node) || typeof node[0] !== 'string') return;
+    fn(node, path);
+    const d = byId[node[0]];
+    if (!d) return;
+    for (let i = 1; i < node.length; i++) {
+      const a = argAt(d, i);
+      if (a && a.kind === 'slot') walk(node[i], path.concat(i), fn);
+    }
+  }
+  const COMBINE_MAX = 31; // a JS 32-bit bitmask
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)
   function check(node, slotType, path, out) {
     if (node == null) return (out.push({ path, level: 'empty', msg: 'empty ' + slotType + ' slot' }), out);
@@ -528,6 +594,8 @@ const NodeCatalog = (function () {
         level: 'error',
         msg: d.id + ' takes ' + (hasRest ? 'at least ' : '') + fixed + ' argument(s), got ' + (node.length - 1),
       });
+    if (d.id === 'Combine' && node.length - 1 > COMBINE_MAX)
+      out.push({ path, level: 'error', msg: 'Combine takes at most ' + COMBINE_MAX + ' steps' });
     for (let i = 1; i < node.length; i++) {
       const a = argAt(d, i),
         v = node[i],
@@ -552,61 +620,210 @@ const NodeCatalog = (function () {
     }
     return out;
   }
-  // ---- the card. frame: spell | unit | enchantment. A spell (the card's own spell, a summon spell or an ability) is
-  // {name, kind, speed, hp, when, cond, cost:[statements], effect:[statements]}
-  const FRAMES = ['spell', 'unit', 'enchantment'];
-  const SPELL_KINDS = {
-    spell: { label: 'Spell', stmt: 'action', speeds: ['Slow', 'Quick'] }, // the card's own spell (Slow costs 1 AP)
-    summon: { label: 'Summon spell', stmt: 'summon', speeds: ['Slow', 'Quick'] },
-    activated: { label: 'Activate spell', stmt: 'action', speeds: ['Slow', 'Fast'] },
-    trigger: { label: 'Trigger spell', stmt: 'action', when: true },
-    passive: { label: 'Passive spell', stmt: 'passive', noStack: true },
+  // a condition reads the game, it never changes it: no action node anywhere inside
+  function checkPure(node, path, out) {
+    walk(node, path, (n, p) => {
+      const d = byId[n[0]];
+      if (d && d.ret === 'action')
+        out.push({ path: p, level: 'error', msg: 'a condition can’t change the game: ' + d.id });
+    });
+    return out;
+  }
+  // ---- the card. Frames are one-use wands: layout + semantic weight
+  const FRAMES = ['spell', 'summonEnchantment', 'summonUnit', 'extraDeckUnit'];
+  const FRAME_LABELS = {
+    spell: 'Spell',
+    summonEnchantment: 'Summon Enchantment',
+    summonUnit: 'Summon Unit',
+    extraDeckUnit: 'Extra Deck Unit',
   };
-  const LISTS = { activated: 'activate', trigger: 'trigger', passive: 'passive' }; // card field -> label
-  const newSpell = kind => {
-    const k = SPELL_KINDS[kind],
-      s = { name: '', kind };
+  const SUMMON_FRAMES = ['summonEnchantment', 'summonUnit', 'extraDeckUnit'],
+    POWER_FRAMES = ['summonUnit', 'extraDeckUnit'],
+    TOKEN_FRAMES = ['summonEnchantment', 'summonUnit'], // a token frame = a Lesser Summon, not deckable
+    LOCKED = { summonEnchantment: 'SummonEnchantment', summonUnit: 'SummonUnit' }, // the default spell is locked to this node
+    ON = ['card', 'summon', 'both'],
+    IN = ['hand', 'board', 'gy', 'exile'];
+  // where a frame's array spells live by default (summon frame: on the summon, on the board; spell frame: on the card, in hand)
+  const whereFor = frame =>
+    SUMMON_FRAMES.includes(frame) ? { on: 'summon', in: ['board'] } : { on: 'card', in: ['hand'] };
+  // a spell: {name, kind, speed, hp, oncePerTurn, when, may, cond, cost:[], params:[{name, value}], effect:[], on, in:[]}
+  const SPELL_KINDS = {
+    default: { label: 'Default spell', stmt: 'action', speeds: ['Slow', 'Quick'], params: true }, // runs when the card resolves
+    activate: {
+      label: 'Activate spell',
+      stmt: 'action',
+      speeds: ['Slow', 'Fast'],
+      hp: true,
+      once: true,
+      params: true,
+      where: true,
+    },
+    trigger: { label: 'Trigger spell', stmt: 'action', when: true, hp: true, may: true, params: true, where: true },
+    passive: { label: 'Passive spell', stmt: 'passive', noStack: true, where: true },
+    rule: { label: 'Summon rule', rule: true }, // extra deck unit: condition + one predicate per material slot
+  };
+  const LISTS = { activate: 'activate', trigger: 'trigger', passive: 'passive' }; // card field -> label
+  function newSpell(kind, frame) {
+    const k = SPELL_KINDS[kind];
+    if (k.rule) return { kind, condition: null, materials: [] };
+    const s = { name: '', kind };
     if (k.speeds) s.speed = k.speeds[0];
-    if (!k.noStack && kind !== 'spell' && kind !== 'summon') s.hp = 1; // the card's spell / summon spell use the card's spell HP
+    if (k.hp) s.hp = 1; // the default spell uses the card's spell HP
+    if (k.once) s.oncePerTurn = false;
     if (k.when) s.when = null;
+    if (k.may) s.may = false;
     if (!k.noStack) {
       s.cond = null;
       s.cost = [];
     }
+    if (k.params) s.params = [];
     s.effect = [];
+    if (k.where) Object.assign(s, whereFor(frame || 'spell'));
     return s;
-  };
+  }
+  const lockedEffect = f => (LOCKED[f] ? [[LOCKED[f], null, 'main']] : null);
+  const defaultEffect = f => lockedEffect(f) || (f === 'extraDeckUnit' ? [['SummonUnit', null, 'main']] : []);
   const emptyCard = () => ({
-    v: 1,
+    v: 2,
     frame: 'spell',
+    id: '', // hand-typed, unique: the capsule lookup key
     name: '',
-    art: { type: 'none', path: '' },
     types: [],
-    hp: 0, // the spell HP (stack HP of the card's spell / summon spell)
-    spell: newSpell('spell'),
-    power: 0,
-    unitHp: 1,
-    summon: Object.assign(newSpell('summon'), { effect: [['summonUnit', ['zones', 'me', 'front', 'empty']]] }),
-    activated: [],
+    art: '', // a .png or .glb path / link
+    spellHp: 0, // the stack HP of the default spell
+    summonHp: 1,
+    summonPower: 0,
+    token: false,
+    defaultSpell: newSpell('default'),
+    activate: [],
     trigger: [],
     passive: [],
+    summonRule: newSpell('rule'),
   });
-  function checkSpell(s, path, out) {
+  // change the frame: an untouched default spell and untouched spell places follow it; the locked default spell is reset
+  function setFrame(c, f) {
+    const was = c.frame,
+      d = c.defaultSpell,
+      now = JSON.stringify(d.effect);
+    if (LOCKED[f] || now === JSON.stringify(defaultEffect(was))) d.effect = defaultEffect(f);
+    const oldW = JSON.stringify(whereFor(was)),
+      newW = whereFor(f);
+    for (const l in LISTS)
+      for (const s of c[l] || [])
+        if (JSON.stringify({ on: s.on, in: s.in }) === oldW) Object.assign(s, JSON.parse(JSON.stringify(newW)));
+    c.frame = f;
+    return c;
+  }
+  const ID_RE = /^[A-Za-z_]\w*$/;
+  // the parameter names a spell can read with param(name)
+  function paramNames(c, s) {
+    const out = (s.params || []).map(p => p.name);
+    if (c && c.frame === 'extraDeckUnit' && (s.kind === 'default' || s.kind === 'rule'))
+      for (const m of (c.summonRule && c.summonRule.materials) || []) out.push(m.name);
+    return out;
+  }
+  function checkSpell(s, path, out, c) {
     const k = SPELL_KINDS[s && s.kind];
     if (!k) return (out.push({ path, level: 'error', msg: 'unknown spell kind ' + (s && s.kind) }), out);
+    const frame = (c && c.frame) || 'spell';
+    const names = paramNames(c, s),
+      refs = (node, p) =>
+        walk(node, p, (n, np) => {
+          if (n[0] === 'param' && typeof n[1] === 'string' && n[1] && !names.includes(n[1]))
+            out.push({ path: np, level: 'error', msg: 'unknown parameter "' + n[1] + '"' });
+        });
+    if (k.rule) {
+      if (s.condition != null) {
+        check(s.condition, 'num', path.concat('condition'), out);
+        checkPure(s.condition, path.concat('condition'), out);
+        refs(s.condition, path.concat('condition'));
+      }
+      if (!Array.isArray(s.materials)) {
+        out.push({ path: path.concat('materials'), level: 'error', msg: 'materials must be a list' });
+        return out;
+      }
+      const seen = new Set();
+      s.materials.forEach((m, i) => {
+        const p = path.concat('materials', i);
+        if (!m || typeof m.name !== 'string' || !ID_RE.test(m.name))
+          out.push({
+            path: p.concat('name'),
+            level: 'error',
+            msg: 'a material slot needs a name (letters, digits, _)',
+          });
+        else if (seen.has(m.name))
+          out.push({ path: p.concat('name'), level: 'error', msg: 'two material slots named ' + m.name });
+        else seen.add(m.name);
+        check(m && m.where, 'num', p.concat('where'), out);
+        if (m && m.where) {
+          checkPure(m.where, p.concat('where'), out);
+          refs(m.where, p.concat('where'));
+        }
+      });
+      return out;
+    }
     if (k.speeds && !k.speeds.includes(s.speed))
       out.push({ path: path.concat('speed'), level: 'error', msg: 'speed must be ' + k.speeds.join(' or ') });
-    if ('hp' in s && !(Number.isInteger(s.hp) && s.hp >= 0))
+    if (k.hp && !(Number.isInteger(s.hp) && s.hp >= 0))
       out.push({ path: path.concat('hp'), level: 'error', msg: 'HP must be a whole number >= 0' });
+    if (k.once && typeof s.oncePerTurn !== 'boolean')
+      out.push({ path: path.concat('oncePerTurn'), level: 'error', msg: 'once per turn must be true / false' });
+    if (k.may && typeof s.may !== 'boolean')
+      out.push({ path: path.concat('may'), level: 'error', msg: 'may must be true / false' });
     if (k.when) check(s.when, 'event', path.concat('when'), out);
-    if (!k.noStack && s.cond != null) check(s.cond, 'bool', path.concat('cond'), out);
+    if (!k.noStack && s.cond != null) {
+      check(s.cond, 'num', path.concat('cond'), out);
+      checkPure(s.cond, path.concat('cond'), out);
+    }
+    if (k.params) {
+      if (!Array.isArray(s.params))
+        out.push({ path: path.concat('params'), level: 'error', msg: 'params must be a list' });
+      else {
+        const seen = new Set();
+        s.params.forEach((p, i) => {
+          const pp = path.concat('params', i);
+          if (!p || typeof p.name !== 'string' || !ID_RE.test(p.name))
+            out.push({ path: pp.concat('name'), level: 'error', msg: 'a parameter needs a name (letters, digits, _)' });
+          else if (seen.has(p.name))
+            out.push({ path: pp.concat('name'), level: 'error', msg: 'two parameters named ' + p.name });
+          else seen.add(p.name);
+          check(p && p.value, 'any', pp.concat('value'), out);
+          if (p && p.value) refs(p.value, pp.concat('value'));
+        });
+      }
+    }
+    if (k.where) {
+      if (!ON.includes(s.on))
+        out.push({ path: path.concat('on'), level: 'error', msg: 'on must be ' + ON.join(' / ') });
+      else if (frame === 'spell' && s.on !== 'card')
+        out.push({ path: path.concat('on'), level: 'error', msg: 'a spell frame makes no summon: on must be card' });
+      if (!Array.isArray(s.in) || !s.in.length || s.in.some(z => !IN.includes(z)))
+        out.push({ path: path.concat('in'), level: 'error', msg: 'in must list some of ' + IN.join(' / ') });
+      else {
+        if (s.on === 'card' && s.in.includes('board'))
+          out.push({ path: path.concat('in'), level: 'error', msg: 'a card is never on the board (the summon is)' });
+        if (s.on === 'summon' && s.in.includes('hand'))
+          out.push({ path: path.concat('in'), level: 'error', msg: 'a summon is never in hand' });
+      }
+    }
+    if (s.cond != null) refs(s.cond, path.concat('cond'));
+    if (s.when != null) refs(s.when, path.concat('when'));
     for (const f of k.noStack ? ['effect'] : ['cost', 'effect']) {
       if (!Array.isArray(s[f])) {
         out.push({ path: path.concat(f), level: 'error', msg: f + ' must be a list' });
         continue;
       }
-      // the cost part holds actions (life, action points, picks); the effect part holds the kind's statements
-      s[f].forEach((n, i) => check(n, f === 'cost' ? 'action' : k.stmt, path.concat(f, i), out));
+      s[f].forEach((n, i) => {
+        check(n, f === 'cost' ? 'action' : k.stmt, path.concat(f, i), out);
+        refs(n, path.concat(f, i));
+        // the frame-bound summon nodes
+        walk(n, path.concat(f, i), (x, xp) => {
+          if (x[0] === 'SummonUnit' && !POWER_FRAMES.includes(frame))
+            out.push({ path: xp, level: 'error', msg: 'SummonUnit needs a Summon Unit or Extra Deck Unit frame' });
+          if (x[0] === 'SummonEnchantment' && frame !== 'summonEnchantment')
+            out.push({ path: xp, level: 'error', msg: 'SummonEnchantment needs a Summon Enchantment frame' });
+        });
+      });
     }
     if (!s.effect || !s.effect.length)
       out.push({ path: path.concat('effect'), level: 'empty', msg: 'the spell does nothing yet' });
@@ -614,8 +831,8 @@ const NodeCatalog = (function () {
   }
   // the spells a frame has, as [path, spell] (path = keys into the card)
   function spellsOf(c) {
-    if (c.frame === 'spell') return [[['spell'], c.spell]];
-    const out = [[['summon'], c.summon]];
+    const out = [[['defaultSpell'], c.defaultSpell]];
+    if (c.frame === 'extraDeckUnit') out.push([['summonRule'], c.summonRule]);
     for (const f in LISTS) (c[f] || []).forEach((s, i) => out.push([[f, i], s]));
     return out;
   }
@@ -624,47 +841,62 @@ const NodeCatalog = (function () {
     if (!c || typeof c !== 'object') return [{ path: [], level: 'error', msg: 'not a card object' }];
     if (!FRAMES.includes(c.frame))
       out.push({ path: ['frame'], level: 'error', msg: 'frame must be ' + FRAMES.join(' / ') });
+    if (typeof c.id !== 'string' || !c.id) out.push({ path: ['id'], level: 'empty', msg: 'no id' });
+    else if (!ID_RE.test(c.id))
+      out.push({ path: ['id'], level: 'error', msg: 'id: letters, digits and _ only, not starting with a digit' });
     if (typeof c.name !== 'string' || !c.name.trim()) out.push({ path: ['name'], level: 'empty', msg: 'no name' });
     if (!Array.isArray(c.types) || c.types.some(t => typeof t !== 'string'))
       out.push({ path: ['types'], level: 'error', msg: 'types must be a list of texts' });
-    if (!c.art || !['none', 'model', 'png'].includes(c.art.type))
-      out.push({ path: ['art'], level: 'error', msg: 'art type must be none / model / png' });
+    if (typeof c.art !== 'string' || (c.art && !/\.(png|glb|gltf|js)(\?.*)?$/i.test(c.art)))
+      out.push({ path: ['art'], level: 'error', msg: 'art must be a .png or .glb path (or empty)' });
     const whole = (k, min) => {
       if (!(Number.isInteger(c[k]) && c[k] >= min))
         out.push({ path: [k], level: 'error', msg: k + ' must be a whole number >= ' + min });
     };
-    whole('hp', 0);
-    if (c.frame !== 'spell') {
-      whole('power', 0);
-      whole('unitHp', 0);
-      for (const f in LISTS)
-        if (!Array.isArray(c[f])) out.push({ path: [f], level: 'error', msg: f + ' must be a list' });
+    whole('spellHp', 0);
+    if (SUMMON_FRAMES.includes(c.frame)) whole('summonHp', 0);
+    if (POWER_FRAMES.includes(c.frame)) whole('summonPower', 0);
+    if (TOKEN_FRAMES.includes(c.frame) && typeof c.token !== 'boolean')
+      out.push({ path: ['token'], level: 'error', msg: 'token must be true / false' });
+    for (const f in LISTS)
+      if (!Array.isArray(c[f])) out.push({ path: [f], level: 'error', msg: f + ' must be a list' });
+    if (!c.defaultSpell || c.defaultSpell.kind !== 'default')
+      out.push({ path: ['defaultSpell'], level: 'error', msg: 'the default spell is missing' });
+    if (LOCKED[c.frame] && c.defaultSpell) {
+      const e = c.defaultSpell.effect;
+      if (!(Array.isArray(e) && e.length === 1 && Array.isArray(e[0]) && e[0][0] === LOCKED[c.frame]))
+        out.push({
+          path: ['defaultSpell', 'effect'],
+          level: 'error',
+          msg: 'the default spell of this frame is locked to ' + LOCKED[c.frame],
+        });
     }
-    if (FRAMES.includes(c.frame)) for (const [p, s] of spellsOf(c)) checkSpell(s, p, out);
+    if (FRAMES.includes(c.frame))
+      for (const [p, s] of spellsOf(c)) if (s && (Array.isArray(s) || typeof s === 'object')) checkSpell(s, p, out, c);
     return out;
   }
   // the exported card: only what its frame uses
   function exportCard(c) {
-    const base = { v: 1, frame: c.frame, name: c.name, art: c.art, types: c.types, hp: c.hp };
-    if (c.frame === 'spell') return Object.assign(base, { spell: c.spell });
-    return Object.assign(base, {
-      power: c.power,
-      unitHp: c.unitHp,
-      summon: c.summon,
-      activated: c.activated,
+    const o = { v: 2, frame: c.frame, id: c.id, name: c.name, types: c.types, art: c.art, spellHp: c.spellHp };
+    if (SUMMON_FRAMES.includes(c.frame)) o.summonHp = c.summonHp;
+    if (POWER_FRAMES.includes(c.frame)) o.summonPower = c.summonPower;
+    if (TOKEN_FRAMES.includes(c.frame)) o.token = c.token;
+    if (c.frame === 'extraDeckUnit') o.summonRule = c.summonRule;
+    return Object.assign(o, {
+      defaultSpell: c.defaultSpell,
+      activate: c.activate,
       trigger: c.trigger,
       passive: c.passive,
     });
   }
-  // an imported card: missing fields get their defaults (so a spell card export opens as a unit too); validate it afterwards
+  // an imported card: missing fields get their defaults; validate it afterwards. v1 cards (the old frames) are refused
   function importCard(json) {
     const j = typeof json === 'string' ? JSON.parse(json) : json;
     if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('a card is a JSON object');
-    const c = Object.assign(emptyCard(), JSON.parse(JSON.stringify(j)));
-    if (j.frame !== 'spell' && !j.spell) c.spell = newSpell('spell');
-    return c;
+    if (j.v !== 2) throw new Error('old card format (v' + j.v + '): rebuild it on the new frames');
+    return Object.assign(emptyCard(), JSON.parse(JSON.stringify(j)));
   }
-  // text form for docs and logs: (damage (target me (summons foe all) (number 1) required) (number 3) normal)
+  // text form for docs and logs: (dealDamage (target me (summons foe board all) (value 1) required) (value 3) normal)
   const toText = n =>
     n == null
       ? '_'
@@ -683,12 +915,26 @@ const NodeCatalog = (function () {
     accepts,
     make,
     argAt,
+    walk,
     check,
+    checkPure,
+    COMBINE_MAX,
     FRAMES,
+    FRAME_LABELS,
+    SUMMON_FRAMES,
+    POWER_FRAMES,
+    TOKEN_FRAMES,
+    LOCKED,
+    ON,
+    IN,
+    whereFor,
     SPELL_KINDS,
     LISTS,
     newSpell,
+    defaultEffect,
     emptyCard,
+    setFrame,
+    paramNames,
     spellsOf,
     validateCard,
     checkSpell,

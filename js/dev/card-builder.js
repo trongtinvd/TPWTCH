@@ -1,7 +1,7 @@
 // card-builder.js - DEV ONLY: the Card Builder. A Vs Self game with empty decks runs on the left; the builder panel sits on the right
 // (phone: it slides over the game, the tab on its edge shows / hides it). Shown in the main menu only on a dev host (localhost,
-// 127.0.0.1, a file: page) or with ?dev in the address. Sections, top to bottom: 1 frame, 2 frame panel, 3 spell builder (opens when a
-// spell is selected), 4 nodes (by category), 5 actions. The card data and the node catalog are js/dev/node-catalog.js (pure, tested);
+// 127.0.0.1, a file: page) or with ?dev in the address. Sections, top to bottom: 1 frame (Spell / Summon Enchantment / Summon Unit /
+// Extra Deck Unit), 2 frame panel, 3 spell builder (opens when a spell is selected), 4 nodes (by category), 5 actions. The card data and the node catalog are js/dev/node-catalog.js (pure, tested);
 // this file is only the DOM. Nothing here runs a card: "Add to hand" waits for the node engine (Docs/CARD_DATA.md).
 const CardBuilder = (function () {
   const C = NodeCatalog,
@@ -10,7 +10,7 @@ const CardBuilder = (function () {
   let root = null,
     body = null,
     card = null,
-    sel = null, // the selected spell: its path in the card, ['spell'] | ['summon'] | ['activated', 0] | ...
+    sel = null, // the selected spell: its path in the card, ['defaultSpell'] | ['summonRule'] | ['activate', 0] | ...
     slot = null, // the selected slot of that spell: {path (inside the spell), type, append (a list's "+" row)}
     shown = false,
     fitOnly = true, // the node list shows only the nodes that fit the selected slot
@@ -59,8 +59,8 @@ const CardBuilder = (function () {
   }
   // the spells a frame shows, with their labels
   function spellItems() {
-    if (card.frame === 'spell') return [{ path: ['spell'], label: 'Spell' }];
-    const out = [{ path: ['summon'], label: 'Summon spell' }];
+    const out = [{ path: ['defaultSpell'], label: 'Default spell' }];
+    if (card.frame === 'extraDeckUnit') out.push({ path: ['summonRule'], label: 'Summon rule', rule: true });
     for (const f in C.LISTS)
       card[f].forEach((s, i) =>
         out.push({ path: [f, i], label: s.name || C.SPELL_KINDS[f].label + ' ' + (i + 1), list: f })
@@ -135,74 +135,73 @@ const CardBuilder = (function () {
     for (const f of C.FRAMES)
       row.appendChild(
         btn(
-          f[0].toUpperCase() + f.slice(1),
+          C.FRAME_LABELS[f],
           () => change(() => setFrame(f)),
           card.frame === f ? 'on' : '',
-          f + ' frame'
+          C.FRAME_LABELS[f] + ' frame'
         )
       );
     b.appendChild(row);
   }
   function setFrame(f) {
-    // an untouched summon spell follows the frame: units go to an empty front zone, enchantments to an empty back zone
-    const defUnit = JSON.stringify([['summonUnit', ['zones', 'me', 'front', 'empty']]]),
-      defEnch = JSON.stringify([['summonEnchantment', ['zones', 'me', 'back', 'empty']]]),
-      now = JSON.stringify(card.summon.effect);
-    if (f === 'enchantment' && now === defUnit) card.summon.effect = JSON.parse(defEnch);
-    if (f === 'unit' && now === defEnch) card.summon.effect = JSON.parse(defUnit);
-    card.frame = f;
+    // an untouched default spell and untouched spell places follow the frame; a locked default spell is reset (node-catalog.js)
+    C.setFrame(card, f);
     sel = null;
     slot = null;
   }
+  function checkbox(label, value, onSet, title) {
+    const w = el('label', 'cb-check');
+    const c = el('input');
+    c.type = 'checkbox';
+    c.checked = !!value;
+    c.addEventListener('change', () => change(() => onSet(c.checked)));
+    w.append(c, document.createTextNode(' ' + label));
+    if (title) w.title = title;
+    return w;
+  }
   // ---- 2. frame panel
   function framePanel(b) {
-    b.appendChild(
+    const top = el('div', 'cb-nums');
+    top.appendChild(
+      field(
+        'Id',
+        input('text', card.id, v => (card.id = v.trim()), { placeholder: 'fireBall (capsule key)' })
+      )
+    );
+    top.appendChild(
       field(
         'Name',
         input('text', card.name, v => (card.name = v), { placeholder: 'Card name' })
       )
     );
+    b.appendChild(top);
+    // the art: one path or link, a PNG or a GLB
     const art = el('div', 'cb-art');
-    art.appendChild(
-      field(
-        'Card art',
-        select(['none', 'model', 'png'], card.art.type, v => {
-          card.art = { type: v, path: v === card.art.type ? card.art.path : '' };
-        })
-      )
-    );
-    if (card.art.type !== 'none') {
-      const p = input('text', card.art.path, v => (card.art.path = v.trim()), {
-        placeholder: card.art.type === 'png' ? 'assets/cardArt/name.png' : 'assets/3dModels/cards/name.glb',
-      });
-      if (card.art.type === 'model') {
-        p.setAttribute('list', 'cbModels');
-        const dl = el('datalist');
-        dl.id = 'cbModels';
-        models.forEach(m => dl.appendChild(Object.assign(el('option'), { value: m })));
-        art.appendChild(dl);
-      }
-      art.appendChild(field(card.art.type === 'png' ? 'PNG path' : 'Model path', p));
-      if (card.art.type === 'png') {
-        const f = el('input');
-        f.type = 'file';
-        f.accept = 'image/png';
-        f.className = 'cb-file';
-        f.onchange = () => {
-          const file = f.files[0];
-          if (!file) return;
-          previewUrl = URL.createObjectURL(file);
-          change(() => (card.art.path = 'assets/cardArt/' + file.name));
-        };
-        art.appendChild(field('Pick a PNG', f));
-        if (card.art.path) {
-          const img = el('img', 'cb-art-img');
-          img.src = previewUrl || card.art.path;
-          img.alt = '';
-          img.onerror = () => (img.hidden = true);
-          art.appendChild(img);
-        }
-      }
+    const p = input('text', card.art, v => (card.art = v.trim()), {
+      placeholder: 'assets/cardArt/name.png or assets/3dModels/cards/name.glb',
+    });
+    p.setAttribute('list', 'cbModels');
+    const dl = el('datalist');
+    dl.id = 'cbModels';
+    models.forEach(m => dl.appendChild(Object.assign(el('option'), { value: m })));
+    art.append(dl, field('Art (PNG / GLB)', p));
+    const f = el('input');
+    f.type = 'file';
+    f.accept = 'image/png';
+    f.className = 'cb-file';
+    f.onchange = () => {
+      const file = f.files[0];
+      if (!file) return;
+      previewUrl = URL.createObjectURL(file);
+      change(() => (card.art = 'assets/cardArt/' + file.name));
+    };
+    art.appendChild(field('Pick a PNG', f));
+    if (/\.png(\?.*)?$/i.test(card.art)) {
+      const img = el('img', 'cb-art-img');
+      img.src = previewUrl || card.art;
+      img.alt = '';
+      img.onerror = () => (img.hidden = true);
+      art.appendChild(img);
     }
     b.appendChild(art);
     b.appendChild(
@@ -224,35 +223,46 @@ const CardBuilder = (function () {
     nums.appendChild(
       field(
         'Spell HP',
-        input('number', card.hp, v => (card.hp = Math.max(0, v)), { min: 0 })
+        input('number', card.spellHp, v => (card.spellHp = Math.max(0, v)), { min: 0 })
       )
     );
-    if (card.frame !== 'spell') {
+    if (C.SUMMON_FRAMES.includes(card.frame))
       nums.appendChild(
         field(
-          'Unit HP',
-          input('number', card.unitHp, v => (card.unitHp = Math.max(0, v)), { min: 0 })
+          'Summon HP',
+          input('number', card.summonHp, v => (card.summonHp = Math.max(0, v)), { min: 0 })
         )
       );
+    if (C.POWER_FRAMES.includes(card.frame))
       nums.appendChild(
         field(
-          'Unit power',
-          input('number', card.power, v => (card.power = Math.max(0, v)), { min: 0 })
+          'Summon power',
+          input('number', card.summonPower, v => (card.summonPower = Math.max(0, v)), { min: 0 })
         )
       );
-    }
     b.appendChild(nums);
+    if (C.TOKEN_FRAMES.includes(card.frame))
+      b.appendChild(
+        checkbox(
+          'Token (Lesser Summon, not deckable)',
+          card.token,
+          v => (card.token = v),
+          'Looked up by SummonLesserUnit / SummonLesserEnchantment with this id'
+        )
+      );
     // the spells: click one to edit it in section 3
     const items = spellItems();
     const group = (title, list) => {
       const g = el('div', 'cb-spells');
       g.appendChild(el('div', 'cb-spells-h', title));
-      items.filter(it => (it.list || null) === list).forEach(it => g.appendChild(spellItem(it)));
+      items
+        .filter(it => (it.list || null) === list && (list || !!it.rule === title.startsWith('Summon rule')))
+        .forEach(it => g.appendChild(spellItem(it)));
       if (list)
         g.appendChild(
           btn('+ Add ' + C.LISTS[list] + ' spell', () =>
             change(() => {
-              card[list].push(C.newSpell(list));
+              card[list].push(C.newSpell(list, card.frame));
               sel = [list, card[list].length - 1];
               slot = firstSlot();
             })
@@ -260,20 +270,31 @@ const CardBuilder = (function () {
         );
       b.appendChild(g);
     };
-    if (card.frame === 'spell') group('Spell', null);
-    else {
-      group('Summon spell', null);
-      group('Activate spells', 'activated');
-      group('Trigger spells', 'trigger');
-      group('Passive spells', 'passive');
-    }
+    group(C.LOCKED[card.frame] ? 'Default spell (locked to ' + C.LOCKED[card.frame] + ')' : 'Default spell', null);
+    if (card.frame === 'extraDeckUnit') group('Summon rule (condition, materials)', null);
+    group('Activate spells', 'activate');
+    group('Trigger spells', 'trigger');
+    group('Passive spells', 'passive');
   }
   function spellItem(it) {
     const s = getAt(card, it.path),
       row = el('div', 'cb-spell' + (samePath(sel, it.path) ? ' on' : '') + (errUnder(it.path) ? ' bad' : ''));
     row.appendChild(el('span', 'cb-spell-n', it.label));
-    const first = s.effect[0];
-    row.appendChild(el('span', 'cb-spell-s', first ? (C.byId[first[0]] ? C.byId[first[0]].label : first[0]) : 'empty'));
+    const first = it.rule ? s.condition : s.effect[0],
+      where = s.on ? ' · ' + s.on + ' in ' + (s.in || []).join('/') : '';
+    row.appendChild(
+      el(
+        'span',
+        'cb-spell-s',
+        (first
+          ? C.byId[first[0]]
+            ? C.byId[first[0]].label
+            : first[0]
+          : it.rule
+            ? s.materials.length + ' material(s)'
+            : 'empty') + where
+      )
+    );
     row.onclick = () => {
       sel = samePath(sel, it.path) ? null : it.path;
       slot = sel ? firstSlot() : null;
@@ -305,7 +326,8 @@ const CardBuilder = (function () {
     line = 0;
     const head = el('div', 'cb-shead');
     head.appendChild(el('b', null, k.label));
-    if (s.kind === 'activated' || s.kind === 'trigger' || s.kind === 'passive')
+    if (k.rule) return ruleSection(b, s, head);
+    if (k.where)
       head.appendChild(
         input('text', s.name, v => (s.name = v), { placeholder: 'Spell name', className: 'cb-in cb-sname' })
       );
@@ -316,30 +338,97 @@ const CardBuilder = (function () {
           select(k.speeds, s.speed, v => (s.speed = v))
         )
       );
-    if ('hp' in s)
+    if (k.hp)
       head.appendChild(
         field(
           'HP',
           input('number', s.hp, v => (s.hp = Math.max(0, v)), { min: 0 })
         )
       );
-    else if (!k.noStack) head.appendChild(el('span', 'cb-dim', 'HP ' + card.hp + ' (spell HP)'));
+    else if (!k.noStack) head.appendChild(el('span', 'cb-dim', 'HP ' + card.spellHp + ' (spell HP)'));
+    if (k.once) head.appendChild(checkbox('once per turn', s.oncePerTurn, v => (s.oncePerTurn = v)));
+    if (k.may) head.appendChild(checkbox('may (optional)', s.may, v => (s.may = v), 'Off = must'));
     b.appendChild(head);
+    if (k.where) {
+      // where the spell works: on the card, the summon or both, in these zones (Q58: only spells naming the current zone work)
+      const w = el('div', 'cb-shead');
+      w.appendChild(
+        field(
+          'On',
+          select(card.frame === 'spell' ? ['card'] : C.ON, s.on, v => (s.on = v))
+        )
+      );
+      w.appendChild(el('span', 'cb-dim', 'in:'));
+      for (const z of C.IN)
+        w.appendChild(checkbox(z, s.in.includes(z), v => (s.in = C.IN.filter(x => (x === z ? v : s.in.includes(x))))));
+      b.appendChild(w);
+    }
     const code = el('div', 'cb-code');
     if (k.when) part(code, 'when', () => rowsFor(code, s.when, ['when'], 'event', 0));
     if (!k.noStack) {
-      part(code, 'if', () => rowsFor(code, s.cond, ['cond'], 'bool', 0, { opt: true }));
+      part(code, 'if', () => rowsFor(code, s.cond, ['cond'], 'num', 0, { opt: true }));
       part(code, 'cost', () => listRows(code, s.cost, ['cost'], 'action', 0));
     }
-    part(code, k.noStack ? 'passive' : 'do', () => listRows(code, s.effect, ['effect'], k.stmt, 0));
+    if (k.params) part(code, 'params', () => namedRows(code, s.params, 'params', 'value', 'any', 'parameter'));
+    const locked = sel[0] === 'defaultSpell' && C.LOCKED[card.frame];
+    part(code, k.noStack ? 'passive' : locked ? 'do (locked)' : 'do', () =>
+      locked && s.effect.length === 1
+        ? rowsFor(code, s.effect[0], ['effect', 0], 'action', 0, { locked: true })
+        : listRows(code, s.effect, ['effect'], k.stmt, 0)
+    );
     b.appendChild(code);
     b.appendChild(
       el(
         'div',
         'cb-hint',
-        'Click a "+" slot (or a node to replace it), then a node below. Drag a node onto a slot works too. "if" stays empty = always.'
+        'Click a "+" slot (or a node to replace it), then a node below. Drag a node onto a slot works too. "if" stays empty = always. Read a parameter with "param".'
       )
     );
+  }
+  // the summon rule of an extra deck unit: a condition (checked when cast) and one predicate per material slot
+  function ruleSection(b, s, head) {
+    b.appendChild(head);
+    const code = el('div', 'cb-code');
+    part(code, 'condition', () => rowsFor(code, s.condition, ['condition'], 'num', 0, { opt: true }));
+    part(code, 'materials', () => namedRows(code, s.materials, 'materials', 'where', 'num', 'material slot'));
+    b.appendChild(code);
+    b.appendChild(
+      el(
+        'div',
+        'cb-hint',
+        'Conditions only read the game. Each material slot is a parameter of the default spell: param(a).'
+      )
+    );
+  }
+  // a list of {name, <field>: node}: the spell's parameters, the rule's material slots
+  function namedRows(code, list, at, fieldName, type, what) {
+    list.forEach((it, i) => {
+      const r = rowEl(0);
+      r.appendChild(
+        input('text', it.name, v => (it.name = v.trim()), {
+          placeholder: what + ' name',
+          className: 'cb-in cb-lit' + (errAt(sel.concat(at, i, 'name')) ? ' bad' : ''),
+        })
+      );
+      const tools = el('span', 'cb-tools');
+      tools.appendChild(btn('✕', () => change(() => (list.splice(i, 1), (slot = null))), 'cb-tool', 'Delete'));
+      r.appendChild(tools);
+      code.appendChild(r);
+      rowsFor(code, it[fieldName], [at, i, fieldName], type, 1, { label: fieldName });
+    });
+    const r = rowEl(0);
+    r.appendChild(
+      btn('+ ' + what, () =>
+        change(() => {
+          const names = list.map(x => x.name),
+            base = at === 'materials' ? 'abcdefghij' : null;
+          let n = base ? [...base].find(c => !names.includes(c)) || 'm' + list.length : 'p' + (list.length + 1);
+          list.push({ name: n, [fieldName]: null });
+          slot = { path: [at, list.length - 1, fieldName], type, append: false };
+        })
+      )
+    );
+    code.appendChild(r);
   }
   function part(code, label, fill) {
     code.appendChild(el('div', 'cb-part', label + ':'));
@@ -397,11 +486,12 @@ const CardBuilder = (function () {
         (errAt(sel.concat(path)) ? ' bad' : ''),
       d ? d.label : node[0] + ' ?'
     );
-    chip.title = d ? d.doc : 'unknown node';
-    chip.onclick = () => {
-      slot = { path, type, append: false };
-      render();
-    };
+    chip.title = d ? d.doc + (o.locked ? ' (locked by the frame)' : '') : 'unknown node';
+    if (!o.locked)
+      chip.onclick = () => {
+        slot = { path, type, append: false };
+        render();
+      };
     r.appendChild(chip);
     const sp = spell();
     if (d) {
@@ -451,7 +541,8 @@ const CardBuilder = (function () {
       tools.appendChild(btn('↑', () => change(() => moveNode(path, -1)), 'cb-tool', 'Move up'));
       tools.appendChild(btn('↓', () => change(() => moveNode(path, 1)), 'cb-tool', 'Move down'));
     }
-    tools.appendChild(btn('✕', () => change(() => removeNode(path, movable)), 'cb-tool', 'Delete'));
+    if (o.locked) tools.appendChild(el('span', 'cb-dim', '🔒'));
+    else tools.appendChild(btn('✕', () => change(() => removeNode(path, movable)), 'cb-tool', 'Delete'));
     r.appendChild(tools);
     code.appendChild(r);
     if (!d || (node[0] === 'capsule' && folded.has('cap:' + key(sel.concat(path))))) return;
@@ -544,11 +635,17 @@ const CardBuilder = (function () {
         visit(n[i], path.concat(i), a.t, a.opt);
       }
     };
+    if (k.rule) {
+      visit(sp.condition, ['condition'], 'num', true);
+      sp.materials.forEach((m, i) => visit(m.where, ['materials', i, 'where'], 'num'));
+      return out;
+    }
     if (k.when) visit(sp.when, ['when'], 'event');
     if (!k.noStack) {
-      visit(sp.cond, ['cond'], 'bool', true);
+      visit(sp.cond, ['cond'], 'num', true);
       sp.cost.forEach((n, i) => visit(n, ['cost', i], 'action'));
     }
+    if (k.params) sp.params.forEach((p, i) => visit(p.value, ['params', i, 'value'], 'any'));
     sp.effect.forEach((n, i) => visit(n, ['effect', i], k.stmt));
     return out;
   }
@@ -562,7 +659,9 @@ const CardBuilder = (function () {
     const s = spell();
     if (!s) return null;
     const k = kindOf(s);
+    if (k.rule) return s.condition == null ? { path: ['condition'], type: 'num', append: false } : null;
     if (k.when && s.when == null) return { path: ['when'], type: 'event', append: false };
+    if (sel[0] === 'defaultSpell' && C.LOCKED[card.frame]) return null;
     return { path: ['effect'], type: k.stmt, append: true };
   }
   // ---- 4. nodes
@@ -801,9 +900,7 @@ const CardBuilder = (function () {
     const scroll = body.scrollTop;
     body.textContent = '';
     body.appendChild(section('frame', '1. Card frame', frameSection));
-    body.appendChild(
-      section('panel', '2. ' + card.frame[0].toUpperCase() + card.frame.slice(1) + ' frame', framePanel)
-    );
+    body.appendChild(section('panel', '2. ' + C.FRAME_LABELS[card.frame] + ' frame', framePanel));
     body.appendChild(
       sel
         ? section('spell', '3. Spell builder', spellSection, { closed: false, cls: 'cb-builder' })

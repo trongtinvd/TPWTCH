@@ -1,13 +1,15 @@
-// card-builder.js - the dev Card Builder's data: the node catalog, the type checks and the card shape (js/dev/node-catalog.js)
+// card-builder.js - the dev Card Builder's data: the node catalog, the type checks and the card frames (js/dev/node-catalog.js)
 Tests.add('cardbuilder', () => {
   const { check, eq } = Tests.ctx;
   const C = NodeCatalog,
-    errs = list => list.filter(e => e.level === 'error').map(e => e.msg);
+    errs = list => list.filter(e => e.level === 'error').map(e => e.msg),
+    nErr = c => errs(C.validateCard(c)).length,
+    card = (frame, more) => Object.assign(C.setFrame(C.emptyCard(), frame), more || {});
   // ---- the catalog itself
   const ids = C.NODES.map(n => n.id);
   eq('cb: node ids are unique', ids.length, new Set(ids).size);
   const cats = C.CATS.map(c => c.id);
-  eq('cb: the categories', cats, ['summon', 'effect', 'passive', 'event', 'function', 'info', 'math', 'meta']);
+  eq('cb: the categories', cats, ['summon', 'effect', 'passive', 'event', 'function', 'set', 'value', 'math', 'meta']);
   for (const c of cats)
     check(
       'cb: category ' + c + ' has nodes',
@@ -27,87 +29,186 @@ Tests.add('cardbuilder', () => {
     if (errs(C.check(C.make(n.id), null, [], [])).length) bad.push(n.id + ': a new node is not valid');
   }
   eq('cb: every node is well formed and a new one validates', bad, []);
+  const retOf = cat => [...new Set(C.NODES.filter(n => n.cat === cat).map(n => n.ret))].sort();
   eq(
     'cb: categories return their kind',
-    [
-      C.NODES.filter(n => n.cat === 'summon').every(n => n.ret === 'summon'),
-      C.NODES.filter(n => n.cat === 'passive').every(n => n.ret === 'passive'),
-      C.NODES.filter(n => n.cat === 'event').every(n => n.ret === 'event'),
-      C.NODES.filter(n => ['effect', 'function'].includes(n.cat)).every(n => n.ret === 'action'),
-    ],
-    [true, true, true, true]
+    [retOf('summon'), retOf('effect'), retOf('function'), retOf('passive'), retOf('event'), retOf('math')],
+    [['action'], ['action'], ['action'], ['passive'], ['event'], ['num']]
   );
-  eq('cb: make fills enums, literals and empty slots', C.make('damage'), ['damage', null, null, 'normal']);
-  eq('cb: make starts a rest list empty', C.make('then'), ['then']);
-  eq('cb: copy target starts at the first target', C.make('copyTarget'), ['copyTarget', 1]);
+  eq('cb: sets and targets return objects', retOf('set'), ['obj', 'player', 'set']);
+  // the agreed node set (HANDOFF_summons_redesign.md, 2026-12-05)
+  const agreed = [
+    'SummonUnit',
+    'SummonEnchantment',
+    'SummonLesserUnit',
+    'SummonLesserEnchantment',
+    'draw',
+    'mill',
+    'gainLife',
+    'removeDamage',
+    'dealDamage',
+    'move',
+    'Then',
+    'Combine',
+    'and',
+    'greaterThan',
+    'lessThan',
+    'equal',
+    'bit',
+    'countBits',
+    'history',
+    'life',
+    'power',
+    'pow',
+    'sqrt',
+    'log',
+    'value',
+    'string',
+    'isUnit',
+    'isSummon',
+    'row',
+    'column',
+    'target',
+    'pick',
+    'summons',
+    'cards',
+    'zones',
+    'filter',
+    'count',
+    'it',
+    'self',
+    'capsule',
+    'param',
+    'buff',
+    'any',
+    'all',
+  ];
+  eq(
+    'cb: the agreed nodes exist',
+    agreed.filter(id => !C.byId[id]),
+    []
+  );
+  eq(
+    'cb: the old nodes are gone (one move, generic history, no booleans)',
+    ['toGY', 'toHand', 'exile', 'cardsDrawThisGame', 'bool', 'compare', 'power ', 'summonSupport', 'copyTarget'].filter(
+      id => C.byId[id]
+    ),
+    []
+  );
+  eq('cb: make fills enums, literals and empty slots', C.make('dealDamage'), ['dealDamage', null, null, 'normal']);
+  eq('cb: make starts a rest list empty', C.make('Then'), ['Then']);
+  eq('cb: a summon zone is optional', C.check(['SummonUnit', null, 'main'], 'action', [], []), []);
   // ---- type checks
   const ok = [
-    'damage',
-    ['target', 'me', ['summons', 'foe', 'all'], ['number', 1], 'required'],
-    ['add', ['number', 2], ['count', ['summons', 'foe', 'main']]],
+    'dealDamage',
+    ['target', 'me', ['summons', 'foe', 'board', 'all'], ['value', 1], 'required'],
+    ['add', ['value', 2], ['count', ['summons', 'foe', 'board', 'main']]],
     'normal',
   ];
   eq('cb: a typed tree validates', errs(C.check(ok, 'action', [], [])), []);
   eq(
-    'cb: a player fits an objects slot',
-    errs(C.check(['damage', ['player', 'foe'], ['number', 2], 'normal'], 'action', [], [])),
+    'cb: a player fits a set slot',
+    errs(C.check(['dealDamage', ['player', 'foe'], ['value', 2], 'normal'], 'action', [], [])),
     []
   );
+  eq(
+    'cb: a number fits a Then step (a falsy one stops the chain)',
+    errs(
+      C.check(
+        ['Then', ['greaterThan', ['life', ['player', 'me']], ['value', 5]], ['draw', ['player', 'me'], ['value', 1]]],
+        'action',
+        [],
+        []
+      )
+    ),
+    []
+  );
+  eq(
+    'cb: an action does not fit a number slot',
+    errs(C.check(['add', ['draw', ['player', 'me'], ['value', 1]]], 'num', [], [])),
+    ['draw returns action, the slot wants num']
+  );
+  eq(
+    'cb: a Combine mask is read with countBits',
+    errs(
+      C.check(
+        [
+          'equal',
+          [
+            'countBits',
+            ['Combine', ['draw', ['player', 'me'], ['value', 1]], ['mill', ['player', 'me'], ['value', 1]]],
+          ],
+          ['value', 2],
+        ],
+        'num',
+        [],
+        []
+      )
+    ),
+    []
+  );
+  const many = ['Combine'];
+  for (let i = 0; i < 32; i++) many.push(['value', 1]);
+  eq('cb: Combine takes at most 31 steps', errs(C.check(many, 'action', [], [])), ['Combine takes at most 31 steps']);
   eq(
     'cb: an empty slot is "empty", not an error',
     C.check(['draw', null, null], 'action', [], []).map(e => e.level),
     ['empty', 'empty']
   );
   eq('cb: unknown node', errs(C.check(['explode'], 'action', [], [])), ['unknown node "explode"']);
-  eq(
-    'cb: wrong slot type',
-    errs(C.check(['draw', ['player', 'me'], ['draw', null, null]], 'action', [], [])).length,
-    1
-  );
-  eq('cb: objects do not fit a player slot', errs(C.check(['draw', ['self'], ['number', 1]], 'action', [], [])), [
-    'self returns objs, the slot wants player',
+  eq('cb: objects do not fit a player slot', errs(C.check(['draw', ['self'], ['value', 1]], 'action', [], [])), [
+    'self returns obj, the slot wants player',
   ]);
+  eq(
+    'cb: a set does not fit a single-object slot',
+    errs(C.check(['row', ['summons', 'me', 'board', 'all']], 'num', [], [])),
+    ['summons returns set, the slot wants obj']
+  );
   check(
     'cb: too many arguments',
-    errs(C.check(['draw', ['player', 'me'], ['number', 1], 5], 'action', [], [])).length === 1
+    errs(C.check(['draw', ['player', 'me'], ['value', 1], 5], 'action', [], [])).length === 1
   );
   check('cb: too few arguments', errs(C.check(['draw', ['player', 'me']], 'action', [], [])).length === 1);
-  check('cb: bad enum', errs(C.check(['damage', ['self'], ['number', 1], 'huge'], 'action', [], [])).length === 1);
-  check('cb: bad literal', errs(C.check(['number', 'three'], 'num', [], [])).length === 1);
-  eq(
-    'cb: a rest list takes any count',
-    errs(C.check(['add', ['number', 1], ['number', 2], ['number', 3]], 'num', [], [])),
-    []
-  );
+  check('cb: bad enum', errs(C.check(['move', ['self'], 'nowhere'], 'action', [], [])).length === 1);
+  check('cb: bad literal', errs(C.check(['value', 'three'], 'num', [], [])).length === 1);
   eq(
     'cb: an optional slot may stay empty',
-    C.check(['if', ['bool', 'true'], ['draw', ['player', 'me'], ['number', 1]], null], 'action', [], []),
+    C.check(['if', ['value', 1], ['draw', ['player', 'me'], ['value', 1]], null], 'action', [], []),
     []
   );
   eq(
     'cb: an error has the path of the bad node',
-    C.check(['then', ['draw', ['self'], ['number', 1]]], 'action', ['effect', 0], [])[0].path,
+    C.check(['Then', ['draw', ['self'], ['value', 1]]], 'action', ['effect', 0], [])[0].path,
     ['effect', 0, 1, 1]
   );
+  eq(
+    'cb: a param fits any slot',
+    errs(C.check(['dealDamage', ['param', 't'], ['param', 'n'], 'normal'], 'action', [], [])),
+    []
+  );
+  eq(
+    'cb: a capsule takes named arguments',
+    errs(C.check(['capsule', 'fireBall', ['arg', 'target', ['self']]], 'action', [], [])),
+    []
+  );
+  eq(
+    'cb: a condition can not change the game',
+    errs(C.checkPure(['Then', ['draw', ['player', 'me'], ['value', 1]]], [], [])).length,
+    2
+  );
   // ---- spells: each kind takes its own statements
-  const sp = (kind, effect) => Object.assign(C.newSpell(kind), { effect });
-  const draw1 = ['draw', ['player', 'me'], ['number', 1]];
-  eq('cb: an effect in a spell', errs(C.checkSpell(sp('spell', [draw1]), [], [])), []);
+  const sp = (kind, effect, frame) => Object.assign(C.newSpell(kind, frame), { effect });
+  const draw1 = ['draw', ['player', 'me'], ['value', 1]];
+  eq('cb: an effect in a default spell', errs(C.checkSpell(sp('default', [draw1]), [], [])), []);
   eq(
-    'cb: a passive is refused in a spell',
-    errs(C.checkSpell(sp('activated', [['cantAttack', ['self']]]), [], [])).length,
+    'cb: a passive is refused in an activate spell',
+    errs(C.checkSpell(sp('activate', [['cantAttack', ['self']]]), [], [])).length,
     1
   );
-  eq(
-    'cb: a summon node is refused outside the summon spell',
-    errs(C.checkSpell(sp('spell', [['summonUnit', ['zones', 'me', 'front', 'empty']]]), [], [])).length,
-    1
-  );
-  eq('cb: an effect is refused in a summon spell', errs(C.checkSpell(sp('summon', [draw1]), [], [])).length, 1);
   eq('cb: an effect is refused in a passive spell', errs(C.checkSpell(sp('passive', [draw1]), [], [])).length, 1);
   eq(
-    'cb: a passive spell takes passives',
-    errs(C.checkSpell(sp('passive', [['statBoost', ['summons', 'me', 'all'], ['number', 1], ['number', 1]]]), [], [])),
+    'cb: a passive spell takes buffs',
+    errs(C.checkSpell(sp('passive', [['buff', ['summons', 'me', 'board', 'all'], 'power', ['value', 1]]]), [], [])),
     []
   );
   eq(
@@ -115,78 +216,261 @@ Tests.add('cardbuilder', () => {
     C.checkSpell(sp('trigger', [draw1]), [], []).map(e => e.msg),
     ['empty event slot']
   );
-  eq('cb: a passive spell has no stack parts', Object.keys(C.newSpell('passive')), ['name', 'kind', 'effect']);
-  eq(
-    'cb: an activate spell has its HP, Slow first',
-    [C.newSpell('activated').hp, C.newSpell('activated').speed],
-    [1, 'Slow']
-  );
-  check(
-    'cb: the speeds of the card spell are Slow / Quick',
-    C.checkSpell(Object.assign(sp('spell', [draw1]), { speed: 'Fast' }), [], []).length === 1
-  );
-  // ---- the card
-  for (const f of C.FRAMES) {
-    const c = Object.assign(C.emptyCard(), { frame: f });
-    eq('cb: an empty ' + f + ' card has no error', errs(C.validateCard(c)), []);
-  }
-  eq('cb: the empty unit summons itself to an empty front zone', C.emptyCard().summon.effect, [
-    ['summonUnit', ['zones', 'me', 'front', 'empty']],
+  eq('cb: a passive spell has no stack parts', Object.keys(C.newSpell('passive')), [
+    'name',
+    'kind',
+    'effect',
+    'on',
+    'in',
   ]);
-  const u = Object.assign(C.emptyCard(), { frame: 'unit', name: 'Wolf', types: ['Beast'], hp: 1, power: 3, unitHp: 3 });
-  u.trigger.push(Object.assign(C.newSpell('trigger'), { when: ['onEnter', ['self']], effect: [draw1] }));
+  eq(
+    'cb: an activate spell: HP 1, Slow, not once per turn, no params, lives on the card in hand',
+    (s => [s.hp, s.speed, s.oncePerTurn, s.params, s.on, s.in])(C.newSpell('activate')),
+    [1, 'Slow', false, [], 'card', ['hand']]
+  );
+  eq(
+    'cb: a summon frame spell lives on the summon, on the board',
+    (s => [s.on, s.in])(C.newSpell('trigger', 'summonUnit')),
+    ['summon', ['board']]
+  );
+  eq('cb: a trigger is must by default', C.newSpell('trigger').may, false);
+  check(
+    'cb: the speeds of the default spell are Slow / Quick',
+    errs(C.checkSpell(Object.assign(sp('default', [draw1]), { speed: 'Fast' }), [], [])).length === 1
+  );
+  eq(
+    'cb: a condition with an action is refused',
+    errs(C.checkSpell(Object.assign(sp('default', [draw1]), { cond: ['Then', draw1] }), [], [])),
+    [
+      'Then returns action, the slot wants num',
+      'a condition can’t change the game: Then',
+      'a condition can’t change the game: draw',
+    ]
+  );
+  // parameters
+  const fb = Object.assign(sp('default', [['dealDamage', ['param', 'target'], ['value', 3], 'normal']]), {
+    params: [{ name: 'target', value: ['target', 'me', ['summons', 'foe', 'board', 'all'], ['value', 1], 'required'] }],
+  });
+  eq('cb: a declared parameter is read with param', errs(C.checkSpell(fb, [], [])), []);
+  eq(
+    'cb: an unknown parameter is an error',
+    errs(C.checkSpell(Object.assign(sp('default', [['dealDamage', ['param', 'x'], ['value', 3], 'normal']])), [], [])),
+    ['unknown parameter "x"']
+  );
+  eq(
+    'cb: two parameters with one name',
+    errs(C.checkSpell(Object.assign({}, fb, { params: fb.params.concat(fb.params) }), [], [])),
+    ['two parameters named target']
+  );
+  // where a spell works
+  const at = (on, inZ, frame) =>
+    errs(C.checkSpell(Object.assign(sp('activate', [draw1], frame), { on, in: inZ }), [], [], { frame }));
+  eq('cb: Scheiren: on card, in hand', at('card', ['hand'], 'summonUnit'), []);
+  eq('cb: a GY spell on both', at('both', ['gy'], 'summonUnit'), []);
+  eq('cb: a card is never on the board', at('card', ['board'], 'summonUnit'), [
+    'a card is never on the board (the summon is)',
+  ]);
+  eq('cb: a summon is never in hand', at('summon', ['hand'], 'summonUnit'), ['a summon is never in hand']);
+  eq('cb: a spell frame makes no summon', at('summon', ['gy'], 'spell'), [
+    'a spell frame makes no summon: on must be card',
+  ]);
+  eq('cb: in must name zones', at('card', [], 'spell'), ['in must list some of hand / board / gy / exile']);
+  // ---- the frames
+  for (const f of C.FRAMES) eq('cb: an empty ' + f + ' card has no error', errs(C.validateCard(card(f))), []);
+  eq('cb: the frames', C.FRAMES, ['spell', 'summonEnchantment', 'summonUnit', 'extraDeckUnit']);
+  eq('cb: a spell card starts with an empty default spell', C.emptyCard().defaultSpell.effect, []);
+  eq('cb: the unit default spell is SummonUnit', card('summonUnit').defaultSpell.effect, [
+    ['SummonUnit', null, 'main'],
+  ]);
+  eq('cb: the enchantment default spell is SummonEnchantment', card('summonEnchantment').defaultSpell.effect, [
+    ['SummonEnchantment', null, 'main'],
+  ]);
+  eq(
+    'cb: the unit default spell is locked',
+    errs(C.validateCard(card('summonUnit', { defaultSpell: sp('default', [draw1]) }))),
+    ['the default spell of this frame is locked to SummonUnit']
+  );
+  eq(
+    'cb: the extra deck default spell is free (Then(Combine(..), SummonUnit()))',
+    nErr(
+      card('extraDeckUnit', {
+        defaultSpell: sp('default', [
+          [
+            'Then',
+            ['Combine', ['move', ['param', 'a'], 'exile'], ['move', ['param', 'b'], 'gy']],
+            ['SummonUnit', null, 'main'],
+          ],
+        ]),
+        summonRule: Object.assign(C.newSpell('rule'), {
+          materials: [
+            { name: 'a', where: ['and', ['isSummon', ['param', 'a']], ['isIn', ['param', 'a'], 'gy']] },
+            {
+              name: 'b',
+              where: ['and', ['isUnit', ['param', 'b']], ['greaterThan', ['power', ['param', 'b']], ['value', 5]]],
+            },
+          ],
+        }),
+      })
+    ),
+    0
+  );
+  eq(
+    'cb: SummonUnit needs a unit frame',
+    errs(C.validateCard(card('spell', { defaultSpell: sp('default', [['SummonUnit', null, 'main']]) }))),
+    ['SummonUnit needs a Summon Unit or Extra Deck Unit frame']
+  );
+  eq(
+    'cb: a lesser summon works from any frame',
+    nErr(card('spell', { defaultSpell: sp('default', [['SummonLesserUnit', 'acid', null]]) })),
+    0
+  );
+  eq(
+    'cb: a unit may summon itself from hand by an activate spell (Scheiren)',
+    nErr(
+      card('summonUnit', {
+        activate: [
+          Object.assign(
+            sp('activate', [['Then', ['SummonUnit', null, 'main'], ['mill', ['player', 'me'], ['value', 1]]]]),
+            { on: 'card', in: ['hand'] }
+          ),
+        ],
+      })
+    ),
+    0
+  );
+  eq(
+    'cb: the summon rule: condition must be pure, materials named',
+    errs(
+      C.validateCard(
+        card('extraDeckUnit', {
+          summonRule: { kind: 'rule', condition: draw1, materials: [{ name: '', where: ['value', 1] }] },
+        })
+      )
+    ),
+    [
+      'draw returns action, the slot wants num',
+      'a condition can’t change the game: draw',
+      'a material slot needs a name (letters, digits, _)',
+    ]
+  );
+  eq(
+    'cb: the condition reads history and life',
+    nErr(
+      card('extraDeckUnit', {
+        summonRule: {
+          kind: 'rule',
+          condition: [
+            'and',
+            ['greaterThan', ['history', ['player', 'me'], 'draws', 'game'], ['value', 7]],
+            ['lessThan', ['life', ['player', 'me']], ['value', 10]],
+          ],
+          materials: [],
+        },
+      })
+    ),
+    0
+  );
+  // frame changes
+  const u = card('summonUnit');
+  u.trigger.push(C.newSpell('trigger', 'summonUnit'));
+  C.setFrame(u, 'spell');
+  eq(
+    'cb: back to a spell frame: the untouched parts follow',
+    [u.defaultSpell.effect, u.trigger[0].on, u.trigger[0].in],
+    [[], 'card', ['hand']]
+  );
+  const s = card('spell', { defaultSpell: sp('default', [draw1]) });
+  C.setFrame(s, 'summonUnit');
+  eq('cb: to a locked frame: the default spell is reset', s.defaultSpell.effect, [['SummonUnit', null, 'main']]);
+  // ids, art, stats
+  eq(
+    'cb: no id is "empty"',
+    C.validateCard(C.emptyCard())
+      .filter(e => e.path[0] === 'id')
+      .map(e => e.level),
+    ['empty']
+  );
+  eq('cb: a bad id', errs(C.validateCard(card('spell', { id: '1 fire' }))), [
+    'id: letters, digits and _ only, not starting with a digit',
+  ]);
+  eq(
+    'cb: art is a png or glb path',
+    [
+      nErr(card('spell', { art: 'assets/cardArt/a.png' })),
+      nErr(card('spell', { art: 'a.glb' })),
+      nErr(card('spell', { art: 'a.jpg' })),
+    ],
+    [0, 0, 1]
+  );
+  eq('cb: a negative power is an error', nErr(card('summonUnit', { summonPower: -1 })), 1);
+  eq('cb: power is not checked on an enchantment', nErr(card('summonEnchantment', { summonPower: -1 })), 0);
+  // ---- export / import
+  const w = card('summonUnit', { id: 'wolf', name: 'Wolf', types: ['Beast'], spellHp: 1, summonPower: 3, summonHp: 3 });
+  w.trigger.push(Object.assign(C.newSpell('trigger', 'summonUnit'), { when: ['onEnter', ['self']], effect: [draw1] }));
   eq(
     'cb: the spells of a unit, with their paths',
-    C.spellsOf(u).map(x => x[0]),
-    [['summon'], ['trigger', 0]]
+    C.spellsOf(w).map(x => x[0]),
+    [['defaultSpell'], ['trigger', 0]]
   );
-  const ex = C.exportCard(u);
+  const ex = C.exportCard(w);
   eq('cb: a unit exports its unit parts only', Object.keys(ex), [
     'v',
     'frame',
+    'id',
     'name',
-    'art',
     'types',
-    'hp',
-    'power',
-    'unitHp',
-    'summon',
-    'activated',
+    'art',
+    'spellHp',
+    'summonHp',
+    'summonPower',
+    'token',
+    'defaultSpell',
+    'activate',
     'trigger',
     'passive',
   ]);
-  eq('cb: a spell card exports no unit parts', Object.keys(C.exportCard(C.emptyCard())), [
+  eq('cb: a spell card exports no summon parts', Object.keys(C.exportCard(C.emptyCard())), [
     'v',
     'frame',
+    'id',
     'name',
-    'art',
     'types',
-    'hp',
-    'spell',
+    'art',
+    'spellHp',
+    'defaultSpell',
+    'activate',
+    'trigger',
+    'passive',
   ]);
+  check(
+    'cb: an extra deck unit exports its summon rule, no token',
+    (k => k.includes('summonRule') && !k.includes('token'))(Object.keys(C.exportCard(card('extraDeckUnit'))))
+  );
   eq('cb: export then import gives the same card', C.exportCard(C.importCard(JSON.stringify(ex))), ex);
   eq('cb: the imported card is valid', errs(C.validateCard(C.importCard(ex))), []);
-  let threw = '';
-  try {
-    C.importCard('[1,2]');
-  } catch (e) {
-    threw = e.message;
-  }
-  eq('cb: importing a non-card fails loudly', threw, 'a card is a JSON object');
+  const threw = j => {
+    try {
+      C.importCard(j);
+    } catch (e) {
+      return e.message;
+    }
+    return '';
+  };
+  eq('cb: importing a non-card fails loudly', threw('[1,2]'), 'a card is a JSON object');
   eq(
-    'cb: a bad frame is an error',
-    errs(C.validateCard(Object.assign(C.emptyCard(), { frame: 'creature' }))).length,
-    1
+    'cb: an old (v1) card is refused',
+    threw('{"v":1,"frame":"unit"}'),
+    'old card format (v1): rebuild it on the new frames'
   );
-  eq(
-    'cb: a negative stat is an error',
-    errs(C.validateCard(Object.assign(C.emptyCard(), { frame: 'unit', power: -1 }))).length,
-    1
-  );
+  eq('cb: a bad frame is an error', nErr(Object.assign(C.emptyCard(), { frame: 'creature' })), 1);
   eq(
     'cb: an unknown node inside a spell is an error',
-    errs(C.validateCard(Object.assign(C.emptyCard(), { spell: sp('spell', [['nope']]) }))),
+    errs(C.validateCard(Object.assign(C.emptyCard(), { defaultSpell: sp('default', [['nope']]) }))),
     ['unknown node "nope"']
   );
-  eq('cb: text form', C.toText(['damage', ['self'], ['number', 3], 'normal']), '(damage (self) (number 3) normal)');
+  eq(
+    'cb: text form',
+    C.toText(['dealDamage', ['self'], ['value', 3], 'normal']),
+    '(dealDamage (self) (value 3) normal)'
+  );
 });
