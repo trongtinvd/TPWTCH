@@ -16,7 +16,7 @@ Replaces the creature / enchantment card types and tokens below (Glyphcast doc u
 - **Every card is a spell.** Creatures and enchantments are no longer card types: spells summon them.
 - **Summon** (replaces creatures / enchantments): a game object created by a spell, never a card (Q60). It is only ever on the board, in the GY or in exile (never hand or deck). Off the board it is a **suppressed summon**: no stats and no spells, except spells whose `in` names that zone (Q58). Moving a Summon to hand or deck does nothing: it stays, and the move counts as not happened (2026-12-05).
 - **Lesser Summon** (replaces tokens): exists only on the board; leaving the board makes it disappear.
-- **Several summons per zone:** one is the zone's **main summon**, the others are support / effects on that zone. When the main summon leaves the zone, all its support summons die (Q57): summons go to the GY, Lesser Summons vanish.
+- **Several summons per zone:** the top one is the zone's **main summon** and acts normally; the ones beneath are **supports** ("beneath" and "support" are the same thing). A support is suspended: no stats and no spells, except spells whose `in` lists `support`. When the main summon leaves the zone, all its supports die (Q57): summons go to the GY, Lesser Summons vanish. A card can replace that (Shieldguard: the support becomes the main instead).
 - **Card data:** effects are math-like expression trees (stored in prefix order). The node graph editor is a dev-only tool; there is no player card builder. Our rules stay: costs ("Condition: Cost; Effect"), modes / costs / targets settled when put on the stack, stack HP 0 resolves / -1 countered, players alive at 0.
 - Card data format: `CARD_DATA.md` (frames, spells, nodes; draft for review).
 

@@ -11,16 +11,17 @@ How cards are written in the Summons redesign (see `RULES.md`, Summons). Replace
 
 ## Frames
 
-| Frame                  | Fields (beyond the spell frame)                                                                 | Default spell                            |
-| ---------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| **Spell**              | `id`, `name`, `types`, `art`, `spellHp`, `defaultSpell`, `activate[]`, `trigger[]`, `passive[]` | anything                                 |
-| **Summon Enchantment** | + `summonHp`, `token`                                                                           | locked to `SummonEnchantment` (back row) |
-| **Summon Unit**        | + `summonHp`, `summonPower`, `token`                                                            | locked to `SummonUnit` (front row)       |
-| **Extra Deck Unit**    | + `summonHp`, `summonPower`, `summonRule {condition, materials}`                                | free (normally ends in `SummonUnit`)     |
+| Frame                  | Fields (beyond the spell frame)                                                                 | Default spell                              |
+| ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| **Spell**              | `id`, `name`, `types`, `art`, `spellHp`, `defaultSpell`, `activate[]`, `trigger[]`, `passive[]` | anything                                   |
+| **Summon Enchantment** | + `summonHp`, `token`                                                                           | starts with `SummonEnchantment` (back row) |
+| **Summon Unit**        | + `summonHp`, `summonPower`, `token`                                                            | starts with `SummonUnit` (front row)       |
+| **Extra Deck Unit**    | + `summonHp`, `summonPower`, `summonRule {condition, materials}`                                | free (normally ends in `SummonUnit`)       |
 
 - `id`: hand-typed, unique, letters/digits/`_`, not starting with a digit. It is the capsule and Lesser Summon lookup key.
 - `art`: a `.png` or `.glb` path or link (empty allowed).
 - **Printed fields are fixed values** (name, types, art, HPs, power) so the deck editor, search, singleton check and card text can read them outside a game. In-game changes come only from wrappers (statuses), e.g. `rename`, `buff`.
+- **Locked default spell**: on Summon Unit / Enchantment frames it must start with the frame's Summon node; more statements may follow (War Drum).
 - `defaultSpell` runs when the card resolves. "Normal summon" = the default spell of a summon frame. Other ways to summon (Scheiren's "summon herself, send, mill") are separate activate spells.
 - **Lesser Summons** = a Summon Unit / Enchantment frame with `token: true`: not deckable, only made by `SummonLesserUnit(cardId)` / `SummonLesserEnchantment(cardId)`, looked up like a capsule.
 - **Extra Deck Unit**: `summonRule.condition` is a pure number expression (e.g. `and(greaterThan(history(me, draws, game), 7), lessThan(life(me), 10))`). `summonRule.materials` = one slot per material `{name, where}`, `where` a predicate on that slot (so the UI highlights legal picks per slot), e.g. `a: and(isSummon(param(a)), isIn(param(a), gy))`, `b: and(isUnit(param(b)), isIn(param(b), board), greaterThan(power(param(b)), 5))`. Material names are parameters of the default spell: `Then(Combine(move(param(a), exile), move(param(b), gy)), SummonUnit(_, main))`.
@@ -39,14 +40,14 @@ Every spell has a structure; the builder shows only the fields of its kind.
   cost: [..],       // Cost; paid when put on the stack, kept if countered
   params: [{name, value}],   // real parameters, e.g. target = target(me, summons(foe, board, all), value(1), required)
   effect: [..],     // statements, read top to bottom
-  on: card|summon|both, in: [hand|board|gy|exile] }   // activate, trigger, passive
+  on: card|summon|both, in: [hand|board|support|gy|exile] }   // activate, trigger, passive
 ```
 
 - **Where a spell works**: a summon frame's spells are loaded onto the Summon, a spell frame's onto the card. Defaults: summon frame `on: summon, in: [board]`; spell frame `on: card, in: [hand]`. A spell frame's spells must be `on: card`; a card is never `in: board`; a summon is never `in: hand` (validator errors).
 - **Q58 suppression** = a spell works only while its object is in one of its `in` zones. A GY spell chooses `on` card, summon or both.
 - A card whose activate spell summons from hand **stays in hand** unless the spell also moves it (`move(self, gy)`). Allowed on purpose, no warning.
 - Passive spells hold only Passive nodes and never use the stack.
-- **Parameters and fallback.** A spell reads its parameters with `param(name)` (shorthand `#name`). A parameter that was not passed is empty (falsy), so a spell can fall back to another value: `fallback(a, b)` returns a if it is truthy, else b. Example: `dealDamage(fallback(#target, player(me)), 3)` reads "deal 3 damage to you" on its own card, and "deal 3 damage to the target" when a capsule passes `target`. The card text generator prints the fallback branch on the card and the passed value in a capsule. Notes: a passed target that became illegal still fizzles the spell first (it does not fall back to `me`); a number passed as 0 is falsy, so it falls back too.
+- **Parameters and fallback.** A spell reads its parameters with `param(name)` (shorthand `#name`). A parameter that was not passed is empty (falsy), so a spell can fall back to another value: `fallback(a, b)` returns a if it is truthy, else b. Example: `dealDamage(fallback(#target, player(me)), 3)` reads "deal 3 damage to you" on its own card, and "deal 3 damage to the target" when a capsule passes `target`. The card text generator prints the fallback branch on the card and the passed value in a capsule. Notes: a passed target that became illegal still fizzles the spell first (it does not fall back to `me`). A number passed as 0 is falsy, so it falls back too; that is fixed per card (the card passes what it needs, e.g. `setParam(..)` around the capsule), not by an engine rule.
 - **Condition** is checked once, when cast (the spell is put on the stack, so it does not count itself in hand). A resolution-time check is an `if` inside the effect.
 - **Targets, modes and costs** are settled when put on the stack (Yu-Gi-Oh way). A passed target that became illegal fizzles; it is not asked again. `pick` is chosen at resolution.
 - Pay life can kill you (paying to -1 loses). Stack HP 0 resolves, -1 countered; players alive at 0, lose at -1.
