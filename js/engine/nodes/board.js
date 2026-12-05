@@ -53,10 +53,35 @@
   R('SummonLesserUnit', lesser('summonUnit'));
   R('SummonLesserEnchantment', lesser('summonEnchantment'));
   // move: 1 if anything moved (summons and cards; the stack and the extra deck are not move targets of a card text)
-  const MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile'];
+  const MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'board'];
+  // to board: a Summon in a GY or exile comes back as a main summon of the spell's controller, in an empty usable zone of its row
+  // (rowFor) the controller picks; cards and summons already on the board do nothing (gap decision 4, owner 2026-12-05)
+  function revive(ctx, id) {
+    const st = ctx.state,
+      o = Board.obj(st, id),
+      p = ctx.controller;
+    if (!Board.isSummon(o) || (o.place.at !== 'gy' && o.place.at !== 'exile') || (p !== 0 && p !== 1)) return 0;
+    const row = Board.rule(ctx, 'rowFor', o.printed.kind),
+      options = Object.keys(st.zones).filter(k => {
+        const z = st.zones[k];
+        return z.owner === p && z.row === row && !z.main && Board.rule(ctx, 'zoneUsable', k);
+      });
+    if (!options.length) return 0;
+    const [zone] = choose(ctx, p, options, 1);
+    if (!options.includes(zone)) return 0;
+    o.controller = p;
+    if (!Board.place(ctx, id, zone, 'main', 'effect')) return 0;
+    o.seq = st.seq; // a passive's time = when it entered
+    return 1;
+  }
   R('move', (ctx, a) => {
     const to = ctx.ev(a[1]);
     if (!MOVE_TO.includes(to)) return 0;
+    if (to === 'board') {
+      let k = 0;
+      for (const id of Targets.touch(ctx, set(ctx, a[0]))) k += revive(ctx, id);
+      return k ? 1 : 0;
+    }
     let n = 0;
     for (const id of Targets.touch(ctx, set(ctx, a[0]))) n += Board.move(ctx, id, to, 'effect');
     return n ? 1 : 0;

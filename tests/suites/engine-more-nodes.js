@@ -116,4 +116,89 @@ Tests.add('engine-more-nodes', () => {
     20 + hand
   );
   eq('fix: outside the stack, read now', run(g, ['fix', num(7)]), 7);
+  // ---- action points: gainAP, spendAP (all or nothing)
+  const t = Board.newState(pool.cards, { stops: [none, none] });
+  for (const p of [0, 1]) for (let i = 0; i < 10; i++) Board.addCard(t, 'filler', p, 'deck');
+  Turn.begin(t);
+  const ap0 = Turn.ap(t, 0);
+  eq('gainAP: the player gains n', [run(t, ['gainAP', me, num(2)]), Turn.ap(t, 0) - ap0], [1, 2]);
+  eq('spendAP: spends n', [run(t, ['spendAP', me, num(2)]), Turn.ap(t, 0) - ap0], [1, 0]);
+  eq(
+    'spendAP: fewer than n = spends none, 0 (a cost not paid)',
+    [run(t, ['spendAP', me, num(ap0 + 1)]), Turn.ap(t, 0)],
+    [0, ap0]
+  );
+  eq('gainAP / spendAP: before the game begins = 0', run(st, ['gainAP', me, num(1)]), 0);
+
+  // ---- sayYes
+  eq(
+    'sayYes: the player answers',
+    [run(st, ['sayYes', me], 0, { choose: () => ['yes'] }), run(st, ['sayYes', me], 0, { choose: () => ['no'] })],
+    [1, 0]
+  );
+  eq(
+    'sayYes: the foe is asked when it names the foe',
+    run(st, ['sayYes', ['player', 'foe']], 0, { choose: (p, o) => (p === 1 ? ['yes'] : ['no']) }),
+    1
+  );
+
+  // ---- counters (a kind is any text, e.g. a card name)
+  eq(
+    'addCounter: n counters of a kind on each',
+    [
+      run(st, ['addCounter', ['$v', [b, b2]], ['string', 'Wolf'], num(2)]),
+      run(st, ['counters', ['$v', [b, b2]], ['string', 'Wolf']]),
+    ],
+    [1, 4]
+  );
+  eq(
+    'addCounter: the kind can be read from the game (a name)',
+    [
+      run(st, ['addCounter', ['$v', [b]], ['name', ['$v', [w]]], num(1)]),
+      run(st, ['counters', ['$v', [b]], ['string', 'Wolf']]),
+    ],
+    [1, 3]
+  );
+  eq(
+    'removeCounter: up to n; none left = the status goes',
+    [
+      run(st, ['removeCounter', ['$v', [b]], ['string', 'Wolf'], num(5)]),
+      run(st, ['counters', ['$v', [b]], ['string', 'Wolf']]),
+      st.objs[b].statuses.some(x => x.kind === 'counter'),
+    ],
+    [1, 0, false]
+  );
+  eq('removeCounter: none of that kind = 0', run(st, ['removeCounter', ['$v', [b]], ['string', 'Wolf'], num(1)]), 0);
+
+  // ---- hasWrapper
+  eq(
+    'hasWrapper: a summon dealt damage, one whose damage was denied, a player who has not paid',
+    [
+      run(st, ['hasWrapper', ['$v', [b2]], 'damage']),
+      run(st, ['hasWrapper', ['$v', [w]], 'damage']),
+      run(st, ['hasWrapper', me, 'paid']),
+    ],
+    [1, 0, 0]
+  );
+  run(st, ['payLife', me, num(1)]);
+  eq('hasWrapper: after paying life', run(st, ['hasWrapper', me, 'paid']), 1);
+
+  // ---- move to the board: a Summon in a GY / exile returns as a main summon of the spell's controller
+  Board.move({ state: st, controller: 1 }, b2, 'gy');
+  eq(
+    "move to board: from the GY into an empty zone of its row, under the spell's controller",
+    [
+      run(st, ['move', ['$v', [b2]], 'board'], 0),
+      st.objs[b2].place.at,
+      st.zones[st.objs[b2].place.zone].owner,
+      Board.ctl(st, b2),
+    ],
+    [1, 'board', 0, 0]
+  );
+  eq('move to board: fresh (no statuses kept)', st.objs[b2].statuses, []);
+  eq(
+    'move to board: one already on the board or a card = 0',
+    [run(st, ['move', ['$v', [w]], 'board']), run(st, ['move', ['cards', me, 'deck'], 'board'])],
+    [0, 0]
+  );
 });

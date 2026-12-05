@@ -52,6 +52,16 @@ const EngineCards = (function () {
   // the stack object right below this one (Bolt)
   const under = ['nth', ['stackObjects', 'any'], ['subtract', ['stackPos', self], n(1)]];
   const sameColumn = (x, y) => ['equal', ['column', x], ['column', y]];
+  // the summons of a set in this summon's column or an adjacent one (War Drum, Drummer)
+  const near = from => [
+    'filter',
+    from,
+    [
+      'and',
+      ['greaterThan', ['column', it], ['subtract', ['column', self], n(2)]],
+      ['lessThan', ['column', it], ['add', ['column', self], n(2)]],
+    ],
+  ];
 
   const CARDS = [
     // Heal: Quick. Gain 3 life.
@@ -275,6 +285,92 @@ const EngineCards = (function () {
           ],
         }
       ),
+    }),
+    // Ward (enchantment, HP 4): Fast, if you lost life (damage or paid life): put this summon into the GY; gain 3 life
+    ench('ward', 'Ward', 2, 4, {
+      activate: [
+        act({
+          name: 'Restore',
+          speed: 'Fast',
+          hp: 2,
+          cond: ['or', ['hasWrapper', me, 'damage'], ['hasWrapper', me, 'paid']],
+          cost: [['move', self, 'gy']],
+          effect: [['gainLife', me, n(3)]],
+        }),
+      ],
+    }),
+    // War Drum (enchantment, HP 0): foe summons in its column and the adjacent ones get -1/-1. Summons it, a Drummer (Lesser), then
+    // you may spend 1 action point: a unit summon from your GY returns to the board and attacks (owner P2: paid in the effect)
+    ench('wardrum', 'War Drum', 2, 0, {
+      defaultSpell: dflt('Slow', [
+        ['SummonEnchantment', null, 'main'],
+        ['SummonLesserUnit', 'drummer', null],
+        [
+          'Then',
+          ['sayYes', me],
+          ['spendAP', me, n(1)],
+          [
+            'all',
+            ['pick', 'me', ['filter', ['summons', 'me', 'gy', 'all'], ['isUnit', it]], n(1)],
+            ['Then', ['move', it, 'board'], ['attack', it]],
+          ],
+        ],
+      ]),
+      passive: [
+        pas({
+          name: 'Beat',
+          effect: [
+            ['buff', near(['summons', 'foe', 'board', 'main']), 'power', n(-1)],
+            ['buff', near(['summons', 'foe', 'board', 'main']), 'hp', n(-1)],
+          ],
+        }),
+      ],
+    }),
+    // Drummer (Lesser, 3/3): summons you control in its column and the adjacent ones get +1/+1
+    card('summonUnit', 'drummer', 'Drummer', {
+      token: true,
+      summonPower: 3,
+      summonHp: 3,
+      defaultSpell: dflt('Slow', [['SummonUnit', null, 'main']]),
+      passive: [
+        pas({
+          name: 'Rhythm',
+          effect: [
+            ['buff', near(['summons', 'me', 'board', 'main']), 'power', n(1)],
+            ['buff', near(['summons', 'me', 'board', 'main']), 'hp', n(1)],
+          ],
+        }),
+      ],
+    }),
+    // Heaven and Sun (enchantment, HP 5): enters (stack HP 7): exile 5 cards of your deck (your choice), a counter named after each
+    // on this summon. At the start of your turn: your foe picks one of those exiled cards (a counter with its name): it goes to
+    // your hand, its counter is removed. A counter removed = lost track; a card gone from exile = nothing
+    ench('heavensun', 'Heaven and Sun', 3, 5, {
+      trigger: [
+        trig({
+          name: 'Dawn',
+          hp: 7,
+          when: ['onEnter', self],
+          effect: [
+            [
+              'all',
+              ['pick', 'me', ['cards', me, 'deck'], n(5)],
+              ['Combine', ['move', it, 'exile'], ['addCounter', self, ['name', it], n(1)]],
+            ],
+          ],
+        }),
+        trig({
+          name: 'Noon',
+          when: ['onTurnStart', me],
+          effect: [
+            [
+              'all',
+              ['pick', 'foe', ['filter', ['cards', me, 'exile'], ['counters', self, ['name', it]]], n(1)],
+              ['Combine', ['move', it, 'hand'], ['removeCounter', self, ['name', it], n(1)]],
+            ],
+          ],
+        }),
+      ],
     }),
   ];
   // fresh copies (a test or a game may not change the pool)

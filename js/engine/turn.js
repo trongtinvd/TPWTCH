@@ -264,5 +264,5 @@ const Turn = (function () {
   }
   // more commands (stack.js: cast, activate, answer)
   const command = (name, def) => (CMD[name] = def);
-  return { STOPS, STOPS_DEFAULT, begin, act, why, ap, spendAP, raceOf, order, flow, openFor, added, afterResolve, command, resolver: null };
+  return { STOPS, STOPS_DEFAULT, begin, act, why, ap, spendAP, gainAP, raceOf, order, flow, openFor, added, afterResolve, command, resolver: null };
 })();

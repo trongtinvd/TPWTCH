@@ -42,7 +42,7 @@ const NodeCatalog = (function () {
   const R = (n, t) => ({ n, kind: 'slot', t, rest: true });
   const WHO = ['me', 'foe', 'any'],
     PILES = ['hand', 'deck', 'gy', 'exile', 'extra'],
-    MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile'],
+    MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'board'],
     STATS = ['power', 'hp'];
   const NODES = [
     // ---- Summon. The card is never the summon: these make a new Summon object
@@ -150,7 +150,7 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Add counter',
-      [S('to', 'set'), L('kind', 'str'), S('n', 'num')],
+      [S('to', 'set'), S('kind', 'str'), S('n', 'num')],
       'Puts n counters of a kind on each object.'
     ),
     N(
@@ -158,7 +158,7 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Remove counter',
-      [S('from', 'set'), L('kind', 'str'), S('n', 'num')],
+      [S('from', 'set'), S('kind', 'str'), S('n', 'num')],
       'Removes up to n counters of a kind.'
     ),
     N(
@@ -515,9 +515,18 @@ const NodeCatalog = (function () {
     N('hp', 'value', 'num', 'HP of', [S('what', 'set')], 'Current HP (the sum for several).'),
     N('stackPos', 'value', 'num', 'stack position', [S('what', 'set')], 'Position on the stack, bottom = 1; -1 if not on the stack.'),
     N('stackHp', 'value', 'num', 'stack HP of', [S('what', 'set')], 'The stack HP of stack objects.'),
-    N('counters', 'value', 'num', 'counters on', [S('what', 'set'), L('kind', 'str')], 'Counters of a kind (the sum).'),
+    N('counters', 'value', 'num', 'counters on', [S('what', 'set'), S('kind', 'str')], 'Counters of a kind (the sum).'),
     N('count', 'value', 'num', 'count', [S('set', 'set')], 'How many objects are in the set.'),
     N('name', 'value', 'str', 'name of', [S('what', 'obj')], 'The object’s name (after rename wrappers).'),
+    N('sayYes', 'value', 'num', 'says yes', [S('who', 'player')], 'The player answers yes (1) or no (0), when it is read.'),
+    N(
+      'hasWrapper',
+      'value',
+      'num',
+      'has wrapper',
+      [S('what', 'set'), E('kind', ['damage', 'paid', 'life', 'map', 'counter'])],
+      '1 if one of the objects or players holds a status of that kind (damage = was dealt damage, paid = paid life).'
+    ),
     N('owner', 'value', 'player', 'owner of', [S('what', 'obj')], 'The object’s owner.'),
     N('controller', 'value', 'player', 'controller of', [S('what', 'obj')], 'The object’s controller.'),
     N(
@@ -686,12 +695,15 @@ const NodeCatalog = (function () {
         deckTop: "Put {what:each} on top of [their|its] owner's deck",
         deckBottom: "Put {what:each} on the bottom of [their|its] owner's deck",
         exile: 'Exile {what:each}',
+        board: 'Return {what:each} to the board under your control',
       },
     },
     shift: 'Shift {what} to an adjacent zone{zone:among|}',
     gainControl: { t: '{who} [gain|gains] control of {what:each}{until}', words: { until: UNTIL } },
-    addCounter: 'Put {n} "{kind}" counter{n:s} on {to:each}',
-    removeCounter: 'Remove {n} "{kind}" counter{n:s} from {from:each}',
+    addCounter: 'Put {n} {kind} counter{n:s} on {to:each}',
+    removeCounter: 'Remove {n} {kind} counter{n:s} from {from:each}',
+    sayYes: '{who} [say|says] yes',
+    hasWrapper: { t: '{what} [have|has] {kind}', words: { kind: { damage: 'damage', paid: 'paid life', life: 'gained life', map: 'a map', counter: 'a counter' } } },
     hitStack: 'Reduce the stack HP of {what:each} by {n}',
     attack: 'Make {attacker:each} attack',
     cancelAttack: 'Cancel {what:each}',
@@ -762,7 +774,7 @@ const NodeCatalog = (function () {
     },
     life: '{who:poss} life',
     stackPos: '{what:poss} stack position',
-    counters: 'the number of "{kind}" counters on {what}',
+    counters: 'the number of {kind} counters on {what}',
     count: 'the number of {set:pl}',
     name: '{what:poss} name',
     divide: { t: '{a:op} ÷ {b:op}', op: true },

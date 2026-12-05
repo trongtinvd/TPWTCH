@@ -309,4 +309,91 @@ Tests.add('engine-pool', () => {
     [0, 0, 0, 0, 1]
   );
   check('Infinity Wall: no full column = cannot be cast', cast(st, 0, ids[0][0]) !== null);
+  // ---- Ward: Fast, if you lost life: sacrifice it; gain 3
+  [st] = game();
+  const ward = put(st, 'ward', 0, 'z0b0');
+  settle(st);
+  eq('Ward: no life lost = cannot', go(st, 0, 'activate', { obj: ward, i: 0 }), 'cond');
+  run(st, ['dealDamage', ['$v', 0], num(4), 'normal']);
+  eq(
+    'Ward: after damage: into the GY (cost), gain 3',
+    [go(st, 0, 'activate', { obj: ward, i: 0 }), at(st, ward), life(settle(st), 0)],
+    [null, 'gy', 19]
+  );
+  [st] = game();
+  const ward2 = put(st, 'ward', 0, 'z0b0');
+  settle(st);
+  run(st, ['payLife', ['$v', 0], num(1)]);
+  eq('Ward: paid life is lost life too (P6)', go(st, 0, 'activate', { obj: ward2, i: 0 }), null);
+
+  // ---- War Drum + Drummer
+  [st, ids] = game(['wardrum']);
+  const foeNear = put(st, 'shieldarmy', 1, 'z1f1'),
+    foeFar = put(st, 'archer', 1, 'z1f4');
+  settle(st);
+  const dead = put(st, 'archer', 0, 'z0f4');
+  settle(st);
+  Board.move({ state: st, controller: 0 }, dead, 'gy');
+  cast(st, 0, ids[0][0]);
+  settle(st, o => (o.includes('no') ? ['no'] : o.includes('z0b1') ? ['z0b1'] : o));
+  const [drum] = run(st, ['summons', ['player', 'me'], 'board', 'main']).filter(
+    x => st.objs[x].source.cardId === 'wardrum'
+  );
+  const drummer = mains(st, 0).find(x => st.objs[x].source.cardId === 'drummer');
+  eq(
+    'War Drum: in the back row, a Lesser Drummer in front; "no" = nothing more (no AP spent, the GY unit stays)',
+    [st.objs[drum].place.zone, st.objs[drummer].lesser, at(st, dead), Turn.ap(st, 0)],
+    ['z0b1', true, 'gy', 1]
+  );
+  eq(
+    'War Drum: foe summons in its column and the adjacent ones get -1/-1 (power can go below 0), the far one does not',
+    [power(st, foeNear), hp(st, foeNear), power(st, foeFar), hp(st, foeFar)],
+    [-1, 9, 3, 2]
+  );
+  const drz = st.objs[drummer].place.zone,
+    drCol = st.zones[drz].column;
+  eq(
+    'Drummer: your summons in its column and the adjacent ones get +1/+1 (itself too)',
+    [power(st, drummer), hp(st, drummer)],
+    [4, 4]
+  );
+  check('Drummer: placed in a front zone of yours', st.zones[drz].row === 'front' && drCol >= 0);
+  [st, ids] = game(['wardrum']);
+  const fallen = put(st, 'archer', 0, 'z0f4');
+  settle(st);
+  Board.move({ state: st, controller: 0 }, fallen, 'gy');
+  const foeLife = life(st, 1);
+  cast(st, 0, ids[0][0]);
+  settle(st, o => (o.includes('yes') ? ['yes'] : o));
+  eq(
+    'War Drum: "yes": 1 action point spent, the unit returns and attacks (no counter, outside combat)',
+    [Turn.ap(st, 0), st.objs[fallen].place.at, foeLife - life(st, 1) > 0],
+    [0, 'board', true]
+  );
+
+  // ---- Heaven and Sun: exile 5 with counters; each turn the foe gives one back
+  [st, ids] = game(['heavensun']);
+  const exiled = st.deck[0].slice(0, 5);
+  cast(st, 0, ids[0][0]);
+  settle(st);
+  const [hs] = mains(st, 0);
+  eq(
+    'Heaven and Sun: 5 deck cards exiled',
+    exiled.map(x => at(st, x)),
+    ['exile', 'exile', 'exile', 'exile', 'exile']
+  );
+  eq(
+    'Heaven and Sun: a counter per name (all fillers: 5 "filler")',
+    run(st, ['counters', ['$v', [hs]], ['string', 'filler']]),
+    5
+  );
+  go(st, 0, 'endTurn');
+  settle(st);
+  go(st, 1, 'endTurn');
+  settle(st);
+  eq(
+    'Heaven and Sun: your turn start: one returns to hand, its counter removed',
+    [exiled.filter(x => at(st, x) === 'hand').length, run(st, ['counters', ['$v', [hs]], ['string', 'filler']])],
+    [1, 4]
+  );
 });
