@@ -97,6 +97,17 @@ Tests.add('cardbuilder', () => {
   );
   eq('cb: make fills enums, literals and empty slots', C.make('dealDamage'), ['dealDamage', null, null, 'normal']);
   eq('cb: make starts a rest list empty', C.make('Then'), ['Then']);
+  eq(
+    'cb: onMove(what, from, to) covers shifts and support moves',
+    errs(C.check(['onMove', ['self'], 'main', 'support'], 'event', [], [])),
+    []
+  );
+  eq(
+    'cb: onMove refuses an unknown place',
+    errs(C.check(['onMove', ['self'], 'board', 'nowhere'], 'event', [], [])).length,
+    1
+  );
+  eq('cb: history counts moves', C.byId.history.args[1].opts.includes('moves'), true);
   eq('cb: a summon zone is optional', C.check(['SummonUnit', null, 'main'], 'action', [], []), []);
   // ---- type checks
   const ok = [

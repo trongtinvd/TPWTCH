@@ -280,6 +280,18 @@ const NodeCatalog = (function () {
     N('onTurnEnd', 'event', 'event', 'turn ends', [S('whose', 'player')], 'At the end of the player’s turn.'),
     N('onDraw', 'event', 'event', 'draws', [S('who', 'player')], 'When the player draws a card.'),
     N('onCast', 'event', 'event', 'casts a spell', [S('who', 'player')], 'When the player puts a spell on the stack.'),
+    N(
+      'onMove',
+      'event',
+      'event',
+      'moves',
+      [
+        S('what', 'set'),
+        E('from', ['any', 'board', 'main', 'support', 'hand', 'deck', 'extra', 'gy', 'exile', 'stack']),
+        E('to', ['any', 'board', 'main', 'support', 'hand', 'deck', 'extra', 'gy', 'exile', 'stack', 'vanish']),
+      ],
+      'When one of the objects changes place (shift and main ↔ support included). onEnter / onLeave / onDies are shorthands of it.'
+    ),
     // ---- Flow
     N(
       'Then',
@@ -436,7 +448,14 @@ const NodeCatalog = (function () {
     ),
     N('hasType', 'value', 'num', 'has type', [S('what', 'set'), L('type', 'str')], '1 if every object has the type.'),
     N('row', 'value', 'num', 'row of', [S('what', 'obj')], 'Front 0, back 1.'),
-    N('column', 'value', 'num', 'column of', [S('what', 'obj')], 'Column 0-4, from its controller’s left.'),
+    N(
+      'column',
+      'value',
+      'num',
+      'column of',
+      [S('what', 'obj')],
+      'Column 0-4: thumb, index, middle, ring, pinky (each player’s right hand). The same for both players: same column = facing.'
+    ),
     N(
       'history',
       'value',
@@ -456,6 +475,7 @@ const NodeCatalog = (function () {
           'mills',
           'discards',
           'attacks',
+          'moves',
         ]),
         E('scope', ['game', 'turn']),
       ],
