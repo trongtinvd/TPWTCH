@@ -34,7 +34,7 @@ Replaces the creature / enchantment card types and tokens below (Glyphcast doc u
 - **Main leaves:** all its supports die (Q57): summons to the GY, Lesser Summons vanish, unless an "instead" map changes it (Shieldguard: the top support becomes the main).
 - Leaving the board ends all statuses on the summon (as before).
 - **Control (owner 2026-12-05):** control is a pure `controller` map (`gainControl(what, player, until)`): newest wins, and a map older than it still reads the old controller (a stolen War Drum's own passive keeps hitting its old foe). A stolen summon **stays in its zone**. Control ends when the summon leaves the board, or at `until`. The owner never changes.
-- **Shift (owner 2026-12-05):** a main summon shifts with **its supports** (same order); nothing dies. Each one gets its own board → board onMove.
+- **Shift (owner 2026-12-05):** a main summon shifts with **its supports** (same order); nothing dies. A support cannot shift on its own (owner 2026-12-05). Each one gets its own board → board onMove.
 - **onMove(what, from, to)** fires on every place change: board ↔ board (shift), main ↔ support, to / from GY, exile, vanish, and card moves (hand, deck, extra, stack). Enter / leave / dies are shorthands of it. Each move records `by` (rule, effect, cost) (Q45).
 - **castFree** is a cast: it uses the stack (it can be answered) and counts as a cast; it only skips the cost and / or the condition.
 - **Yes / no questions** (`may` triggers, `sayYes`): asked when the spell is put on the stack → the player who plays it answers; asked at resolution → the controller answers.
