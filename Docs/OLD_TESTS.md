@@ -907,7 +907,7 @@ Old code: `git show 1b1a214:tests/suites/<file>`.
 - [ ] a zone bar taken to -1 by non-lethal damage holds; normal damage afterwards uses it up
 - [ ] a card under a cloud is targeted through its cloud (zone ref); a red-shielded card is not a target
 - [ ] the cloud passes the damage down to the card beneath
-- [ ] a target that became illegal fizzles the ability
+- [x] a target that became illegal fizzles the ability
 - [ ] an illegal pick is rejected
 - [ ] a registered HPKINDS entry is targetable and takes the damage
 

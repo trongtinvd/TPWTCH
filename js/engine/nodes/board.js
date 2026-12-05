@@ -10,6 +10,7 @@
   const who = (ctx, w) => (w === 'me' ? ctx.controller : w === 'foe' ? 1 - ctx.controller : null);
   // a player argument (a player node or a players set): the players 0 / 1 it names, in order, once each
   const playersOf = (ctx, x) => [...new Set(set(ctx, x))].filter(p => p === 0 || p === 1);
+  const touched = (ctx, x) => Targets.touch(ctx, playersOf(ctx, x)); // the players an action may touch (affects)
   // pick n of the options; the chooser is asked only when there is a real choice (ctx.choose: the UI, the bot or a test)
   const choose = (ctx, chooser, options, n) =>
     options.length <= n || !ctx.choose ? options.slice(0, n) : ctx.choose(chooser, options, n);
@@ -56,14 +57,14 @@
     const to = ctx.ev(a[1]);
     if (!MOVE_TO.includes(to)) return 0;
     let n = 0;
-    for (const id of set(ctx, a[0])) n += Board.move(ctx, id, to, 'effect');
+    for (const id of Targets.touch(ctx, set(ctx, a[0]))) n += Board.move(ctx, id, to, 'effect');
     return n ? 1 : 0;
   });
   // draw / mill: the top n cards of each player's deck, one move each (as: draw / mill); 1 if any card moved, fewer if the deck runs short
   const fromTop = (to, as) => (ctx, a) => {
     const n = Math.floor(Engine.num(ctx.ev(a[1])));
     let k = 0;
-    for (const p of playersOf(ctx, a[0])) k += Board.fromTop(ctx, p, n, to, as);
+    for (const p of touched(ctx, a[0])) k += Board.fromTop(ctx, p, n, to, as);
     return k ? 1 : 0;
   };
   R('draw', fromTop('hand', 'draw'));

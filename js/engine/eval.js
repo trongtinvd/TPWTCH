@@ -10,7 +10,14 @@ const Engine = (function () {
   function ev(ctx, tree) {
     if (tree == null) return null;
     if (!Array.isArray(tree)) return tree; // an inline enum / literal argument
-    return Dict.need(ctx.dict, tree[0])(ctx, tree.slice(1));
+    const f = Dict.need(ctx.dict, tree[0]),
+      outer = ctx.node;
+    ctx.node = tree; // the node being run (target looks up its declared choice by it)
+    try {
+      return f(ctx, tree.slice(1));
+    } finally {
+      ctx.node = outer;
+    }
   }
   function bind(ctx) {
     ctx.ev = t => ev(ctx, t);
@@ -24,6 +31,8 @@ const Engine = (function () {
   };
   // the same run with another dictionary (a map node)
   const withDict = (ctx, dict) => bind(Object.assign({}, ctx, { dict }));
+  // the same run with other fields (all / filter: it = the current object)
+  const withFields = (ctx, fields) => bind(Object.assign({}, ctx, fields));
   const run = (tree, ctx) => ev(makeCtx(ctx), tree);
   // a spell: its parameters in order (a later one may read an earlier one), then each statement top to bottom
   function runSpell(spell, ctx) {
@@ -62,6 +71,6 @@ const Engine = (function () {
       working.pop();
     }
   }
-  return { LIMITS, truthy, num, run, runSpell, call, value: ev, withDict };
+  return { LIMITS, truthy, num, run, runSpell, call, value: ev, withDict, withFields, ctx: makeCtx };
 })();
 Dict.register('$v', (ctx, a) => a[0]); // internal: a value passed by Engine.call

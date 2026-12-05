@@ -1,0 +1,141 @@
+// engine-targets.js - card engine v2, stage 6 (Targeting): self, it, filter, all, any, pick, target, legalTarget, affects, and
+// declaring targets when a spell is put on the stack (Docs/CARD_DATA.md "Sets & targets"; js/engine/targets.js).
+Tests.add('engine-targets', () => {
+  const { eq } = Tests.ctx;
+  const card = (id, frame, more) => {
+    const c = NodeCatalog.setFrame(NodeCatalog.emptyCard(), frame);
+    c.id = id;
+    c.name = id;
+    return Object.assign(c, more);
+  };
+  const pool = EngineLoader.load([
+    card('wolf', 'summonUnit', { summonPower: 3, summonHp: 2 }),
+    card('bear', 'summonUnit', { summonPower: 1, summonHp: 5 }),
+    card('fox', 'summonUnit', { summonPower: 2, summonHp: 1 }),
+  ]);
+  eq('targets fixture: loads', pool.errors, []);
+  const fresh = () => Board.newState(pool.cards);
+  const first = (w, o, n) => o.slice(0, n);
+  const opts = (st, p, id) => ({ state: st, controller: p, card: { cardId: id, owner: p }, choose: first });
+  const unit = (st, id, p, zone) => Engine.run(['SummonUnit', zone ? ['$v', [zone]] : null, 'main'], opts(st, p, id));
+  const run = (st, tree, p, extra) => Engine.run(tree, Object.assign({ state: st, controller: p || 0, choose: first }, extra));
+  const v = x => ['$v', x];
+  const foes = ['summons', 'foe', 'board', 'main'];
+  const tgt = (from, n, need) => ['target', 'me', from, ['value', n], need || 'required'];
+  const at = (st, id) => st.objs[id].place.at;
+  // a board: P0 wolf s1 (z0f0); P1 bear s2 (z1f0), fox s3 (z1f1)
+  function board() {
+    const st = fresh();
+    unit(st, 'wolf', 0, 'z0f0');
+    unit(st, 'bear', 1, 'z1f0');
+    unit(st, 'fox', 1, 'z1f1');
+    return st;
+  }
+
+  // ---- self, it, filter, all, any, pick
+  let st = board();
+  eq('self: the object the spell is on', run(st, ['self'], 0, { self: 's2' }), ['s2']);
+  eq('self: none = empty set', run(st, ['self']), []);
+  eq('filter: "it" is each object', run(st, ['filter', foes, ['greaterThan', ['power', ['it']], ['value', 1]]]), ['s3']);
+  eq('filter: empty set = empty', run(st, ['filter', ['zones', 'me', 'front', 'occupied'], ['value', 0]]), []);
+  eq('all: runs per object, 1 if any ran truthy', run(st, ['all', foes, ['dealDamage', ['it'], ['value', 1], 'normal']]), 1);
+  eq('all: each took 1 damage', [run(st, ['hp', v('s2')]), run(st, ['hp', v('s3')])], [4, 0]);
+  eq('all: empty set = 0', run(st, ['all', ['summons', 'me', 'gy', 'all'], ['note']]), 0);
+  st = board();
+  let asked = null;
+  eq(
+    'pick: chooser asked at resolution, real choice only',
+    run(st, ['pick', 'foe', foes, ['value', 1]], 0, { choose: (w, o, n) => ((asked = [w, o, n]), [o[1]]) }),
+    ['s3']
+  );
+  eq('pick: asks the named player (foe = 1)', asked, [1, ['s2', 's3'], 1]);
+  asked = null;
+  eq('pick: no real choice = no question', run(st, ['pick', 'me', foes, ['value', 2]], 0, { choose: () => (asked = 1) }), ['s2', 's3']);
+  eq('pick: nothing asked', asked, null);
+  eq('any: all(pick(..), do)', run(st, ['any', 'me', foes, ['value', 1], ['move', ['it'], 'gy']]), 1);
+  eq('any: the picked one moved', [at(st, 's2'), at(st, 's3')], ['gy', 'board']);
+
+  // ---- target: undeclared = chosen when reached (tests and stage 10 before the stack exists)
+  st = board();
+  eq('target undeclared: chosen now', run(st, tgt(foes, 1)), ['s2']);
+  eq('target: n = 0 = empty', run(st, tgt(foes, 0)), []);
+
+  // ---- declaring when put on the stack
+  const spell = (...effect) => ({ params: [], effect });
+  st = board();
+  let sp = spell(['dealDamage', tgt(foes, 1), ['value', 3], 'normal']);
+  let d = Targets.declare(sp, Object.assign(opts(st, 0, 'wolf'), { choose: (w, o) => [o[1]] }));
+  eq('declare: legal targets, chosen once', d && d.list.map(x => x.ids), [['s3']]);
+  let r = Engine.runSpell(sp, Object.assign(opts(st, 0, 'wolf'), { targets: d.targets, choose: () => ['s2'] }));
+  eq('resolve: the declared target is used, not asked again', [r.results, at(st, 's3'), run(st, ['hp', v('s2')])], [[1], 'board', 5]);
+  eq('resolve: the declared target took the damage', Damage.check(st), 1);
+  // a required target with no legal option: the spell cannot be put on the stack
+  st = fresh();
+  eq('declare: required with none = null', Targets.declare(sp, opts(st, 0, 'wolf')), null);
+  sp = spell(['Then', ['dealDamage', tgt(foes, 1, 'optional'), ['value', 3], 'normal'], ['draw', ['player', 'me'], ['value', 1]]]);
+  d = Targets.declare(sp, opts(st, 0, 'wolf'));
+  eq('declare: optional with none = declared empty', d && d.list.map(x => x.ids), [[]]);
+  // targets in params are declared too (CARD_DATA: params: target = target(..))
+  st = board();
+  sp = { params: [{ name: 'target', value: tgt(foes, 1) }], effect: [['dealDamage', ['param', 'target'], ['value', 1], 'normal']] };
+  d = Targets.declare(sp, Object.assign(opts(st, 0, 'wolf'), { choose: (w, o) => [o[1]] }));
+  r = Engine.runSpell(sp, Object.assign(opts(st, 0, 'wolf'), { targets: d.targets }));
+  eq('declare: a target in params', [r.params.target, run(st, ['hp', v('s3')])], [['s3'], 0]);
+  // targets in a branch that does not run are still declared (Yu-Gi-Oh: chosen when put on the stack)
+  sp = spell(['if', ['value', 0], ['move', tgt(foes, 1), 'gy'], 0]);
+  d = Targets.declare(sp, opts(st, 0, 'wolf'));
+  eq('declare: every branch', d.list.length, 1);
+
+  // ---- illegal at resolution (owner rulings 2026-12-05): checked again against "from" and legalTarget, per step
+  st = board();
+  sp = spell(
+    ['Then', ['dealDamage', tgt(foes, 2), ['value', 1], 'normal'], ['draw', ['player', 'me'], ['value', 1]], ['force', ['gainLife', ['player', 'me'], ['value', 2]]]]
+  );
+  const putOn = (s, x) => Targets.declare(s, opts(x, 0, 'wolf'));
+  d = putOn(sp, st);
+  eq('illegal: both declared', d.list[0].ids, ['s2', 's3']);
+  Engine.run(['move', v('s2'), 'gy'], { state: st, controller: 1 });
+  Engine.runSpell(sp, Object.assign(opts(st, 0, 'wolf'), { targets: d.targets }));
+  eq('illegal: one left = dropped, the other still hit', run(st, ['hp', v('s3')]), 0);
+  st = board();
+  st.deck[0] = [];
+  d = putOn(sp, st);
+  Engine.run(['move', ['$v', ['s2', 's3']], 'gy'], { state: st, controller: 1 });
+  r = Engine.runSpell(sp, Object.assign(opts(st, 0, 'wolf'), { targets: d.targets }));
+  eq('illegal: all gone = the step did nothing, Then stops, force runs', [r.results, Damage.life(st, 0)], [[0], 22]);
+  // still on the board but no longer matching "from" (control switched): illegal (full check, owner 2026-12-05)
+  st = board();
+  sp = spell(['move', tgt(foes, 1), 'gy']);
+  d = putOn(sp, st);
+  st.objs.s2.controller = 0;
+  st.ver++;
+  r = Engine.runSpell(sp, Object.assign(opts(st, 0, 'wolf'), { targets: d.targets }));
+  eq('illegal: control switched = no longer in "from", nothing moved', [r.results, at(st, 's2'), at(st, 's3')], [[0], 'board', 'board']);
+  // fallback with an illegal passed target is the card's problem: if(setParam(target(..)), capsule(..), 0) (owner 2026-12-05)
+  st = board();
+  sp = { params: [{ name: 't', value: tgt(foes, 1) }], effect: [['dealDamage', ['fallback', ['param', 't'], ['player', 'me']], ['value', 3], 'normal']] };
+  d = putOn(sp, st);
+  Engine.run(['move', v('s2'), 'gy'], { state: st, controller: 1 });
+  Engine.runSpell(sp, Object.assign(opts(st, 0, 'wolf'), { targets: d.targets }));
+  eq('fallback: an emptied target falls back (guard it with if)', Damage.life(st, 0), 17);
+
+  // ---- legalTarget(source, x) and affects(source, x): dictionary checks a map can change
+  const noFox = (name, off) => ({ name, fn: (c, a, prev) => (Engine.value(c, a[1]) === off ? 0 : prev(c, a)) });
+  st = board();
+  const dict = Dict.extend(Stats.live(st), noFox('legalTarget', 's3'));
+  eq('legalTarget: base = 1 for anything', run(st, ['legalTarget', v('s1'), v('s3')]), 1);
+  eq('legalTarget: a map removes an option', run(st, tgt(foes, 2), 0, { dict }), ['s2']);
+  eq('legalTarget: pick is not a target', run(st, ['pick', 'me', foes, ['value', 2]], 0, { dict }), ['s2', 's3']);
+  d = Targets.declare(spell(['move', tgt(['filter', foes, ['equal', ['power', ['it']], ['value', 2]]], 1), 'gy']), Object.assign(opts(st, 0, 'wolf'), { dict }));
+  eq('legalTarget: only an illegal option = cannot be put on the stack', d, null);
+  const dictA = Dict.extend(Stats.live(st), noFox('affects', 's3'));
+  eq('affects: dealDamage skips what it may not touch', run(st, ['dealDamage', foes, ['value', 1], 'normal'], 0, { dict: dictA }), 1);
+  eq('affects: fox untouched, bear hit', [run(st, ['hp', v('s3')]), run(st, ['hp', v('s2')])], [1, 4]);
+  eq('affects: only untouchable = did not happen', run(st, ['move', v('s3'), 'gy'], 0, { dict: dictA }), 0);
+  eq('affects: still on the board', at(st, 's3'), 'board');
+  eq('affects: a target it may not touch is still legal', run(st, tgt(foes, 2), 0, { dict: dictA }), ['s2', 's3']);
+  const dictP = Dict.extend(Stats.live(st), noFox('affects', 1));
+  eq('affects: players too', [run(st, ['gainLife', ['player', 'foe'], ['value', 3]], 0, { dict: dictP }), Damage.life(st, 1)], [0, 20]);
+  const fromWolf = Dict.extend(Stats.live(st), { name: 'affects', fn: (c, a, prev) => (Engine.value(c, a[0]) === 's1' ? 0 : prev(c, a)) });
+  eq('affects: source = self', run(st, ['dealDamage', v('s2'), ['value', 1], 'normal'], 0, { dict: fromWolf, self: 's1' }), 0);
+});

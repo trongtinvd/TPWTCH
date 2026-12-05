@@ -51,7 +51,7 @@ The interpreter for the card data in `CARD_DATA.md`. Spec = `CARD_DATA.md` + `RU
 | 3 | Cards | card objects, piles, stack pile, draw, mill |
 | 4 | Stats | game dictionary, power, HP, buff, setBase, addMap |
 | 5 | Damage and life | damage, current HP, life, pay life, death and loss check |
-| 6 | Targeting | `legalTarget`, `affects`, zone HP (shields: owner adds them later) |
+| 6 | Targeting | `legalTarget`, `affects`, self / it / filter / all / any / pick / target, `Targets.declare` (built, Patch39); zone HP waits on a ruling; shields: owner adds them later |
 | 7 | Triggers | `onMove` / `onDamaged` matching, the trigger queue |
 | 8 | Control and shift | `gainControl`, `shift`, `closestZone` |
 | 9 | Hand and randomness | discard, shuffle (seeded), `nth`, `stackPos` |

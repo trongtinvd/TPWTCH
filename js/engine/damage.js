@@ -10,7 +10,7 @@ const Damage = (function () {
     return Array.isArray(v) ? v : v == null || v === '' ? [] : [v];
   };
   const isPlayer = x => x === 0 || x === 1;
-  const playersOf = (ctx, x) => [...new Set(set(ctx, x))].filter(isPlayer);
+  const playersOf = (ctx, x) => Targets.touch(ctx, [...new Set(set(ctx, x))].filter(isPlayer));
   const amount = (list, kind) => list.reduce((s, x) => s + (x.kind === kind ? x.amount : 0), 0);
   // the statuses of a player or an object with HP (a main summon); null when it cannot take damage
   function holder(st, x) {
@@ -57,7 +57,7 @@ const Damage = (function () {
       flags = flagsOf(ctx.ev(a[2]));
     if (n <= 0) return 0;
     let k = 0;
-    for (const x of set(ctx, a[0])) {
+    for (const x of Targets.touch(ctx, set(ctx, a[0]))) {
       const h = holder(st, x);
       if (!h) continue;
       const s = { kind: 'damage', amount: n, orig: n, flags, source: ctx.self || null };
@@ -74,7 +74,7 @@ const Damage = (function () {
       n = Math.floor(Engine.num(ctx.ev(a[1])));
     if (n <= 0) return 0;
     let k = 0;
-    for (const x of set(ctx, a[0])) {
+    for (const x of Targets.touch(ctx, set(ctx, a[0]))) {
       const h = holder(st, x);
       if (!h) continue;
       let left = n;

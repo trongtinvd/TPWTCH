@@ -47,7 +47,7 @@ const Stats = (function () {
       until = ctx.ev(a[3]);
     if (typeof name !== 'string' || !name || name[0] === '$' || !UNTIL.includes(until)) return 0;
     let n = 0;
-    for (const x of set(ctx, a[0])) {
+    for (const x of Targets.touch(ctx, set(ctx, a[0]))) {
       const s = { kind: 'map', name, to: a[2], params: Object.assign({}, ctx.params), controller: ctx.controller, until };
       if (until === 'never') s.keep = true;
       if (Board.isZone(st, x)) Board.addZoneStatus(st, x, s);
