@@ -16,25 +16,31 @@ const Stack = (function () {
     st.ver++;
     return ev;
   }
-  // ---- snapshots: the state as JSON without the pool (the frozen card data is shared and never changes)
+  // ---- snapshots: the state as JSON without the pool (the frozen card data is shared and never changes) and without the event log
+  // (append-only: an undo only trims it back to its length). Keeping the log out keeps a snapshot's cost flat as the game grows.
   function snap(st) {
-    const pool = st.pool;
-    st.pool = null;
+    const pool = st.pool,
+      events = st.events;
+    st.pool = st.events = null;
     try {
-      return JSON.stringify(st);
+      return { json: JSON.stringify(st), n: events.length };
     } finally {
       st.pool = pool;
+      st.events = events;
     }
   }
   function restore(st, s) {
     const pool = st.pool,
+      events = st.events,
       ver = st.ver;
     for (const k of Object.keys(st)) delete st[k];
-    Object.assign(st, JSON.parse(s));
+    Object.assign(st, JSON.parse(s.json));
     st.pool = pool;
+    st.events = events;
+    events.length = s.n;
     st.ver = ver + 1; // never reuse a version: cached values of the undone attempt must not come back
   }
-  const copy = st => Object.assign(JSON.parse(snap(st)), { pool: st.pool });
+  const copy = st => Object.assign(JSON.parse(snap(st).json), { pool: st.pool, events: st.events.slice() });
   // answers in order; one missing = throw the need (who, options, n)
   // about (optional): what the choice is for, e.g. {kind: 'order', triggers} / {kind: 'may', trigger}
   function chooser(answers, fallback) {

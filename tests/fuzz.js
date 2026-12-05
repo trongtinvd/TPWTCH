@@ -288,13 +288,17 @@ const Fuzz = (function () {
     for (const p of [0, 1]) if (st.ap[p].some(x => x.spent && !x.spent.why)) bad.push('action point spent with no reason');
     return bad;
   }
-  const snap = st => {
-    const pool = st.pool;
+  // the state as JSON without the pool; the event log (append-only) only by its length, so the cost stays flat as the game grows
+  const snap = (st, full) => {
+    const pool = st.pool,
+      events = st.events;
     st.pool = null;
+    if (!full) st.events = events.length;
     try {
       return JSON.stringify(st);
     } finally {
       st.pool = pool;
+      st.events = events;
     }
   };
 
@@ -353,12 +357,12 @@ const Fuzz = (function () {
     }
     res.ended = !!st.result;
     // the state stays JSON, and the same commands give the same game (the rng lives in the state)
-    const end = snap(st);
+    const end = snap(st, true);
     if (JSON.stringify(JSON.parse(end)) !== end) return fail('state is not plain JSON');
     try {
       const again = setup();
       for (const m of res.cmds) Turn.act(again, m.p, m.cmd);
-      if (snap(again) !== end) return fail('replay differs (not deterministic)');
+      if (snap(again, true) !== end) return fail('replay differs (not deterministic)');
     } catch (e) {
       return fail('replay threw', String(e));
     }
