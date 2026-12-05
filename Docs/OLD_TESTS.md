@@ -77,36 +77,36 @@ Old code: `git show 1b1a214:tests/suites/<file>`.
 
 ### combat-damage
 
-- [ ] empty column: knight (ATK 4) deals 4 to the opponent and nothing to its controller
+- [x] empty column: knight (ATK 4) deals 4 to the opponent and nothing to its controller
 - [ ] attack bookkeeping: attacker recorded, declared in column 0, no stack objects, no damage counters
 - [ ] giant (ATK 6) destroys soldier (HP 3): it is in its owner’s GY, zone freed, counters cleared
-- [ ] excess damage 6-3 tramples to the player
+- [x] excess damage 6-3 tramples to the player
 - [ ] no counter-damage to the attacker; a card in another column is untouched
-- [ ] ATK == HP (3 vs 3): target survives at effective HP 0, no trample
-- [ ] ATK == HP+1 (4 vs 3): target dies (HP -1), exactly 1 tramples
-- [ ] front-to-back trample: soldier dies, the back knight takes only the remaining 3 as one combat instance from the giant
+- [x] ATK == HP (3 vs 3): target survives at effective HP 0, no trample
+- [x] ATK == HP+1 (4 vs 3): target dies (HP -1), exactly 1 tramples
+- [x] front-to-back trample: soldier dies, the back knight takes only the remaining 3 as one combat instance from the giant
 - [ ] a front card that absorbs everything (6 vs HP 6) shields the back card: no damage instance on it, player untouched
 - [ ] a pre-damaged target absorbs only its remaining HP: soldier (HP 3, 2 damage) absorbs 1, wolf tramples 2
 - [ ] a back-row card with an empty front row is hit: barrier (HP 2) dies, 6-2=4 tramples
-- [ ] a creature standing in a back-row zone can attack (current rule: attacks go down its own column)
-- [ ] back-row attacker with an empty column hits the player
+- [x] a creature standing in a back-row zone can attack (current rule: attacks go down its own column)
+- [x] back-row attacker with an empty column hits the player
 
 ### combat-rules
 
-- [ ] attack requires the attack phase
+- [x] attack requires the attack phase
 - [ ] a non-creature permanent cannot attack
 - [ ] a creature in hand cannot attack
-- [ ] the non-turn player’s creature cannot attack
-- [ ] a creature cannot attack twice in a turn
-- [ ] no attack while the stack is not empty
+- [x] the non-turn player’s creature cannot attack
+- [x] a creature cannot attack twice in a turn
+- [x] no attack while the stack is not empty
 - [ ] only the turn player can enter the battle phase
 - [ ] entering the battle phase uses the action point
-- [ ] leaving the battle phase goes back to the main phase: another combat needs another action point
+- [x] leaving the battle phase goes back to the main phase: another combat needs another action point
 - [ ] after another action point the battle phase is unavailable
 
 ### combat-response
 
-- [ ] attack declared: the Attack and Hummingbird’s trigger are TWO separate stack objects, damage is deferred
+- [x] attack declared: the Attack and Hummingbird’s trigger are TWO separate stack objects, damage is deferred
 - [ ] in response the Opponent’s Scout kills the attacker (HP 1) before damage
 - [ ] trigger resolved: shift choice for the Opponent
 - [ ] an attacker that left the field deals NO damage (the Attack resolves, nothing hit)
@@ -122,16 +122,16 @@ Old code: `git show 1b1a214:tests/suites/<file>`.
 
 ### attack-object
 
-- [ ] an Attack has no HP and keeps no snapshot of the attacker’s power
-- [ ] damage added to the Attack still lands after the attacker left (5), the attacker’s own power (3) does not
-- [ ] Bolt cannot hurt an Attack: damage against it does nothing, the Attack is still there with no HP
-- [ ] ...and then it resolves normally (3 damage)
-- [ ] a normal attack cannot be declared while the stack is not empty (a second attacker must wait)
+- [x] an Attack has no HP and keeps no snapshot of the attacker’s power
+- [x] damage added to the Attack still lands after the attacker left (5), the attacker’s own power (3) does not
+- [x] Bolt cannot hurt an Attack: damage against it does nothing, the Attack is still there with no HP
+- [x] ...and then it resolves normally (3 damage)
+- [x] a normal attack cannot be declared while the stack is not empty (a second attacker must wait)
 - [ ] Rage needs an Attack on the stack
 - [ ] Rage resolves above the Attack: its bonus becomes 4 and the Attack is still there
 - [ ] the Attack then deals the attacker’s power 3 + bonus 4 = 7
 - [ ] the defender may also boost the Attack (effect has whose:any): bonus 4
-- [ ] the bonus still lands after the attacker left the board; the attacker’s own power does not (guard HP 6 absorbs 4)
+- [x] the bonus still lands after the attacker left the board; the attacker’s own power does not (guard HP 6 absorbs 4)
 
 ### combat-sword
 
