@@ -275,19 +275,24 @@ const Stack = (function () {
       why: (st, p, cmd) => why(st, stepOf(t, p, cmd), cmd.answers || []),
       run: (st, p, cmd) => run(st, stepOf(t, p, cmd), cmd.answers || []),
     });
+  // an answer that makes a cast / activation fail is accepted: the step is undone (the state stays as before it, owner 2026-12-05,
+  // fuzz seed 7: a choice, then a cost that cannot be paid, left every answer refused and the game stuck)
+  const undoable = s => s.kind === 'cast' || s.kind === 'activate';
   Turn.command('answer', {
     why(st, p, cmd) {
       const c = st.choice;
       if (!c || c.player !== p) return 'choice';
       const s = copy(st);
       s.choice = null;
-      return run(s, c.step, c.answers.concat([cmd.ids || []]));
+      const r = run(s, c.step, c.answers.concat([cmd.ids || []]));
+      return r && undoable(c.step) ? null : r;
     },
     run(st, p, cmd) {
       const c = st.choice;
       st.choice = null;
       log(st, { type: 'answer', player: p, ids: cmd.ids || [] });
-      run(st, c.step, c.answers.concat([cmd.ids || []]));
+      const r = run(st, c.step, c.answers.concat([cmd.ids || []]));
+      if (r) log(st, { type: 'castFailed', player: c.step.p, kind: c.step.kind, card: c.step.cmd.card || c.step.cmd.obj, why: r });
       if (c.step.kind === 'resolve' && !st.choice) Turn.afterResolve(st);
     },
   });

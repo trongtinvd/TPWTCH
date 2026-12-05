@@ -125,6 +125,7 @@ const Board = (function () {
       if ((to !== 'gy' && to !== 'exile') || o.place.at === to) return 0;
       return moveTo(ctx, o, { at: to }, by || 'effect', as);
     }
+    if (!isCard(o)) return 0; // abilities, triggers and attacks on the stack have no card: nothing to move (fuzz seed 120)
     const d = rule(ctx, 'cardDest', id, to);
     if (!d || !(PILES.includes(d) || d === 'stack' || d === 'deckTop' || d === 'deckBottom')) return 0;
     const t = dest(d);

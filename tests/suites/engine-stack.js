@@ -32,6 +32,10 @@ Tests.add('engine-stack', () => {
     spell('aim', 'Quick', 0, [['dealDamage', ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'], num(5), 'normal']]),
     spell('pick', 'Quick', 0, [['move', ['pick', 'me', ['cards', me, 'hand'], num(1)], 'gy']]),
     spell('back', 'Quick', 0, [['move', ['self'], 'hand']]),
+    // fuzz seed 7: a choice first, then a cost that cannot be paid (discard 9)
+    spell('greedy', 'Quick', 0, [['dealDamage', ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'], num(1), 'normal']], {
+      cost: [['discard', me, num(9)]],
+    }),
     grunt,
   ];
   const pool = EngineLoader.load(cards);
@@ -202,4 +206,25 @@ Tests.add('engine-stack', () => {
   pass2(st);
   eq('window: still open after the resolve; priority back to the stage player', [st.turn.window, st.turn.priority, st.turn.passes, life(st, 0)], [{ kind: 'end', stage: 'foe' }, 1, 0, 19]);
   eq('window: passing closes it, the turn goes on', [go(st, 1, 'pass'), st.turn.window, st.turn.player], [null, null, 1]);
+
+  // ---- a cast that fails after its choice is undone (owner 2026-12-05, fuzz seed 7: every answer was refused, the game was stuck)
+  let greedy;
+  [st, [[greedy]]] = game(['greedy']);
+  unit(st, 1, 'z1f1');
+  unit(st, 1, 'z1f2');
+  eq('failed cast: waits for its target first', [cast(st, 0, greedy), st.choice && st.choice.player], [null, 0]);
+  from = st.events.length;
+  const gy0 = st.gy[0].length,
+    hand0 = st.hand[0].length;
+  eq('failed cast: the answer is accepted', go(st, 0, 'answer', { ids: [st.choice.options[0]] }), null);
+  eq('failed cast: undone (card in hand, nothing paid, no choice)', [st.choice, st.stack, at(st, greedy), st.gy[0].length - gy0, st.hand[0].length - hand0], [null, [], 'hand', 0, 0]);
+  eq('failed cast: logged with its reason', st.events.slice(from).filter(e => e.type === 'castFailed').map(e => [e.player, e.why]), [[0, 'cost']]);
+  eq('failed cast: the game goes on', [st.turn.priority, go(st, 0, 'endTurn')], [0, null]);
+
+  // ---- move only moves cards and summons: an ability on the stack has no card (fuzz seed 120: move threw)
+  [st] = game([]);
+  const gr = unit(st, 0, 'z0f1');
+  go(st, 0, 'activate', { obj: gr, i: 1 });
+  const ab = st.stack[0];
+  eq('move: an ability on the stack is not moved (0)', [Engine.run(['move', ['stackObjects', 'ability'], 'gy'], { state: st, controller: 0 }), st.stack, at(st, ab)], [0, [ab], 'stack']);
 });
