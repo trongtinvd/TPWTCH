@@ -418,7 +418,10 @@ const MenuUI = {
       ['Settings', () => settingsDialog()],
       // dev only (localhost, a file: page or ?dev): the Card Builder
       ...(typeof CardBuilder !== 'undefined' && CardBuilder.enabled()
-        ? [['Card Builder', () => CardBuilder.open()]]
+        ? [
+            ['Card Builder', () => CardBuilder.open()],
+            ['New Engine', () => EngineTable.open()], // the new-engine dev table (js/screens/engine-table.js)
+          ]
         : []),
     ].forEach(([t, f]) => {
       const b = mkBtn(t, f, 'mbtn');

@@ -13,9 +13,11 @@ const EngineHost = (function () {
     const host = {
       state: st, // read-only for tests and dev tools; the screen reads view()
       rep,
-      // a command from player p: null when done, else the reason (nothing changed, nothing recorded)
+      // a command from player p: null when done, else the reason (nothing changed, nothing recorded). Stub ids (a seat view's
+      // hidden cards) are turned back into real ids first, so the screen can send what its view shows
       send(p, cmd) {
         let why;
+        if (cmd && Array.isArray(cmd.ids)) cmd = Object.assign({}, cmd, { ids: cmd.ids.map(x => EngineView.real(st, p, x)) });
         try {
           why = Turn.act(st, p, cmd);
         } catch (e) {

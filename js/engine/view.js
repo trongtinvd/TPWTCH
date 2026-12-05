@@ -161,5 +161,11 @@ const EngineView = (function () {
     }
     return out;
   }
-  return { see, actions, visible };
+  // the real id behind an id seat may name (a stub of a hidden card, else the id itself): answers sent from a seat view
+  function real(st, seat, x) {
+    if (typeof x !== 'string' || x[0] !== 'h' || st.objs[x]) return x;
+    for (const o of Object.values(st.objs)) if (o.type === 'card' && !visible(o, seat, false) && stubOf(st, seat, o).id === x) return o.id;
+    return x;
+  }
+  return { see, actions, visible, real };
 })();

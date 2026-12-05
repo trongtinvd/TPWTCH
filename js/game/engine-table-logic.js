@@ -1,0 +1,109 @@
+// engine-table-logic.js - the dev table's pure part (no DOM, tested): labels for commands and choice options, legal commands
+// grouped by the object they belong to, the layout of a seat's board. The screen (js/screens/engine-table.js) only draws these.
+const EngineTableLogic = (function () {
+  const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+  const STEPS = {
+    start: 'Start',
+    draw: 'Draw',
+    main: 'Main',
+    combat: 'Combat',
+    combatEnded: 'Combat ended',
+    end: 'End',
+  };
+  // a name for an id: a hidden card (a stub, or a real id this seat cannot see: the log of the other seat's answers) says so
+  const nameOf = (v, id) =>
+    v.objs[id] ? v.objs[id].name || 'a hidden card' : /^c\d+$/.test(id) ? 'a hidden card' : id;
+  // a zone key as words: "your middle front" / "foe's index back"
+  function zoneName(v, key) {
+    const z = v.zones[key];
+    if (!z) return String(key);
+    return (z.owner === v.seat ? 'your ' : "foe's ") + FINGERS[z.column] + ' ' + z.row;
+  }
+  // a choice option as words: an object's name, a zone, a player, yes / no
+  function optionLabel(v, x) {
+    if (typeof x === 'number') return x === v.seat ? 'you' : 'foe';
+    if (v.objs[x]) return nameOf(v, x);
+    if (v.zones[x]) return zoneName(v, x);
+    return nameOf(v, String(x));
+  }
+  // a command as a button label
+  function label(v, cmd) {
+    switch (cmd.t) {
+      case 'pass':
+        return 'Pass';
+      case 'draw':
+        return 'Draw';
+      case 'combat':
+        return 'Combat';
+      case 'endCombat':
+        return 'End combat';
+      case 'endTurn':
+        return 'End turn';
+      case 'cast':
+        return 'Cast ' + nameOf(v, cmd.card);
+      case 'activate':
+        return 'Activate ' + nameOf(v, cmd.obj) + ' #' + (cmd.i + 1);
+      case 'attack':
+        return 'Attack with ' + nameOf(v, cmd.obj);
+      case 'answer':
+        return 'Answer: ' + ((cmd.ids || []).map(x => optionLabel(v, x)).join(', ') || 'nothing');
+      default:
+        return cmd.t;
+    }
+  }
+  // a button on its object: Cast / Activate #2 / Attack
+  const short = cmd =>
+    cmd.t === 'cast'
+      ? 'Cast'
+      : cmd.t === 'attack'
+        ? 'Attack'
+        : cmd.t === 'activate'
+          ? 'Activate #' + (cmd.i + 1)
+          : cmd.t;
+  // actions -> {general: [cmd], by: {objId: [cmd]}} (cast / activate / attack sit on their object)
+  function group(actions) {
+    const out = { general: [], by: {} };
+    for (const cmd of actions) {
+      const id = cmd.card || cmd.obj;
+      if (id) (out.by[id] = out.by[id] || []).push(cmd);
+      else out.general.push(cmd);
+    }
+    return out;
+  }
+  // a seat's board, top to bottom as that seat sees it: foe back, foe front, own front, own back; columns thumb..pinky for both
+  // (the presentation flips the foe's hand so facing zones line up, owner 2026-12-05)
+  function rows(v) {
+    const me = v.seat,
+      foe = 1 - me,
+      key = (o, row, c) => Object.values(v.zones).find(z => z.owner === o && z.row === row && z.column === c);
+    return [
+      [foe, 'back'],
+      [foe, 'front'],
+      [me, 'front'],
+      [me, 'back'],
+    ].map(([o, row]) => ({ owner: o, row, zones: [0, 1, 2, 3, 4].map(c => key(o, row, c)) }));
+  }
+  // one line about the turn
+  function turnLine(v) {
+    const t = v.turn,
+      who = p => (p === v.seat ? 'you' : 'foe');
+    if (v.result)
+      return (
+        'Game over: ' +
+        (v.result.winner == null ? 'draw' : who(v.result.winner) + ' won') +
+        (v.result.why ? ' (' + v.result.why + ')' : '')
+      );
+    return (
+      'Turn ' +
+      t.n +
+      ' (' +
+      who(t.player) +
+      ') · ' +
+      (STEPS[t.step] || t.step) +
+      ' · priority: ' +
+      who(t.priority) +
+      (t.window ? ' · window' : '')
+    );
+  }
+  return { FINGERS, zoneName, optionLabel, label, short, group, rows, turnLine };
+})();
