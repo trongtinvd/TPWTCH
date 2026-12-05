@@ -44,7 +44,7 @@ The interpreter for the card data in `CARD_DATA.md`. Spec = `CARD_DATA.md` + `RU
 
 **`ctx`** (one per run): `state`, `self` (the card or Summon the spell is on), `controller`, `params` (filled at stack time: targets, modes, costs), `dict` (the dictionary in force at this point), `event` (the event a trigger or map is working on), `log` (the chain for the log line).
 
-**Values at run time:** numbers; sets = arrays of object ids; one object = an id; players = 0 / 1. `Engine.truthy(v)`: 0, empty set and "no object" are falsy. Results are integers where `CARD_DATA.md` says so (stats rounded down).
+**Values at run time:** numbers; sets = arrays of object ids; one object = an id; players = 0 / 1. `Engine.truthy(v)`: 0, empty set and "no object" are falsy. Results are integers where `CARD_DATA.md` says so (division and stats round down: `-7 / 2 = -4`).
 
 **Dictionary and maps** (`CARD_DATA.md` "Engine functions and maps"):
 

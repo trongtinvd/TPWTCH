@@ -72,7 +72,7 @@ Text form printed by the builder and logs (`toText`): `(dealDamage (target me (s
 - One `move(set, zone)` replaces toGY / toHand / exile (the editor may show friendly aliases). Moving a Summon to hand or deck does nothing: it stays, and the move counts as not happened (a `Then` chain stops). A Lesser Summon that leaves the board vanishes.
 - `cards(..)` never counts summons; summons have their own set node `summons(..)`. Summons are only on the board, in the GY or in exile.
 - History is generic: `history(player, kind, game|turn)`.
-- Math: `pow` (not `power`, which is the stat); stat values are rounded down; bad input (÷0, sqrt of negative, log of 0) gives 0. Every node must handle any valid input (empty set, dead object, 0 or negative numbers, a target that left).
+- Math: `pow` (not `power`, which is the stat); division and stat values round down, toward minus infinity (`-7 / 2 = -4`, owner ruling 2026-12-05); bad input (÷0, sqrt of negative, log of 0) gives 0. Every node must handle any valid input (empty set, dead object, 0 or negative numbers, a target that left).
 
 **Expression-system rules**
 
