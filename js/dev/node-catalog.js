@@ -350,7 +350,7 @@ const NodeCatalog = (function () {
       'set',
       'target',
       [E('chooser', ['me', 'foe']), S('from', 'set'), S('n', 'num'), E('need', ['required', 'optional'])],
-      'Chosen when put on the stack (Yu-Gi-Oh way). One that became illegal fizzles; it is not asked again.'
+      'Chosen when put on the stack (Yu-Gi-Oh way). At resolution: those still in "from" and legal; never asked again.'
     ),
     N(
       'pick',

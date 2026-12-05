@@ -259,7 +259,8 @@ Answers to the numbered questions in `OPEN_QUESTIONS.md`. Where this section and
 
 ### Targeting
 
-- A legal target meets the requirement written on the card **and** is not blocked by an effect. **[proto: finders]**
+- A legal target meets the requirement written on the card (`from`) **and** `legalTarget(source, x)` (a map can block it). Checked when declared and again at resolution; illegal ones are dropped; the card's flow decides what still runs (no whole-spell fizzle). **[built 2026-12-05, engine stage 6]**
+- `affects(source, x)`: what an effect may touch; actions skip the rest (damage, life, move, draw / mill, addMap). **[built 2026-12-05]**
 - A resolving spell stays on the stack (resolving) until all its effects are done. It is a legal pick of its own effect only if the effect says so (`upTo(..., types, true)`: offered from the graveyard it is about to enter, and picking itself sends it to the hand instead). Ambush of the Night does not imply itself. **[proto]**
 - Effects that pick an Attack ask the player to choose which one when several match (`attackpick` choice: Rage's bonus, Cancel Attack). With one Attack nothing is asked. **[proto]**
 
