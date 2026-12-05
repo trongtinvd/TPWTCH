@@ -232,6 +232,18 @@ const Board = (function () {
     o.seq = st.seq;
     return o.id;
   }
+  // stage 10b: an activated ability as a stack object (ids a1..); it exists only on the stack and vanishes when it leaves
+  function addAbility(ctx, source, index, controller) {
+    const st = ctx.state,
+      o = { id: 'a' + (st.nextAbility = (st.nextAbility || 0) + 1), type: 'ability', owner: controller, controller, source, index, statuses: [], place: { at: 'none' } };
+    st.objs[o.id] = o;
+    moveTo(ctx, o, { at: 'stack' }, 'rule', 'activate');
+    return o.id;
+  }
+  const vanish = (ctx, id) => {
+    const o = obj(ctx.state, id);
+    return o && o.place.at !== 'none' ? moveTo(ctx, o, { at: 'none' }, 'rule') : 0;
+  };
   // a status gets the next game clock seq (shared with events): maps fold in this order, newest wins
   function addStatus(st, id, s) {
     st.objs[id].statuses.push(Object.assign({ seq: ++st.seq }, s));
@@ -330,6 +342,6 @@ const Board = (function () {
   return {
     random, shuffle, age, byAge,
     PILES, newState, zoneKey, isZone, obj, isCard, isSummon, onBoard, suppressed, placeName, rule,
-    place, move, moveAll, shiftPile, ctl, distance, summon, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
+    place, move, moveAll, addAbility, vanish, shiftPile, ctl, distance, summon, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
   };
 })();

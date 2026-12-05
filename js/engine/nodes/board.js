@@ -98,11 +98,12 @@
       o = Board.obj(ctx.state, x);
     return o && o.place.at === 'stack' ? Board.age(ctx.state, x) : -1;
   });
-  // stackObjects(kind): what is on the stack. Stage 9: spells (cards) only; abilities and attacks come with stage 10
+  // stackObjects(kind): what is on the stack (top first): spell = cards, ability = activated abilities (10b); attacks come with 10d
   R('stackObjects', (ctx, a) => {
     const kind = ctx.ev(a[0]),
-      st = ctx.state;
-    return kind === 'any' || kind === 'spell' ? st.stack.filter(id => Board.isCard(st.objs[id])) : [];
+      st = ctx.state,
+      kindOf = id => (Board.isCard(st.objs[id]) ? 'spell' : st.objs[id].type);
+    return st.stack.filter(id => kind === 'any' || kindOf(id) === kind);
   });
   R('mill', fromTop('gy', 'mill'));
   R('player', (ctx, a) => {
@@ -139,6 +140,8 @@
     if (!Board.PILES.includes(pile)) return [];
     return playersOf(ctx, a[0]).flatMap(p => st[pile][p].filter(id => Board.isCard(st.objs[id])));
   });
+  // count(set): how many objects (each once)
+  R('count', (ctx, a) => new Set(set(ctx, a[0])).size);
   R('zones', (ctx, a) => {
     const st = ctx.state,
       p = who(ctx, ctx.ev(a[0])),

@@ -42,23 +42,26 @@ const Targets = (function () {
   // ---- declare: every target node of the spell (params, condition, cost, effect; every branch), in tree order. Returns
   // {targets: Map(node -> ids), list: [{node, ids}]} for runSpell's ctx.targets, or null when a required target has no legal option
   // (the spell cannot be put on the stack). A "from" is read before any param is set (params are run at resolution).
+  // the target nodes of a spell, once each, in tree order (params, condition, cost, effect; every branch)
+  function nodesOf(spell) {
+    const nodes = [];
+    const walk = t => {
+      if (!Array.isArray(t)) return;
+      if (t[0] === 'target' && !nodes.includes(t)) nodes.push(t);
+      t.slice(1).forEach(walk);
+    };
+    for (const p of spell.params || []) walk(p.value);
+    for (const k of ['cond', 'when']) walk(spell[k]);
+    for (const k of ['cost', 'effect']) (spell[k] || []).forEach(walk);
+    return nodes;
+  }
   function declare(spell, opts) {
     const ctx = Object.assign({ params: {} }, opts);
     const c = Engine.ctx(ctx),
       targets = new Map(),
       list = [];
     c.targets = targets;
-    const nodes = [];
-    const walk = t => {
-      if (!Array.isArray(t)) return;
-      if (t[0] === 'target') nodes.push(t);
-      t.slice(1).forEach(walk);
-    };
-    for (const p of spell.params || []) walk(p.value);
-    for (const k of ['cond', 'when']) walk(spell[k]);
-    for (const k of ['cost', 'effect']) (spell[k] || []).forEach(walk);
-    for (const t of nodes) {
-      if (targets.has(t)) continue;
+    for (const t of nodesOf(spell)) {
       const from = legal(c, set(c, t[2])),
         n = Math.floor(Engine.num(c.ev(t[3])));
       if (t[4] !== 'optional' && n > 0 && !from.length) return null;
@@ -68,5 +71,5 @@ const Targets = (function () {
     }
     return { targets, list };
   }
-  return { declare, touch, choose };
+  return { declare, nodesOf, touch, choose };
 })();

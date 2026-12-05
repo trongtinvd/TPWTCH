@@ -113,6 +113,7 @@ const Triggers = (function () {
   R('onCast', (ctx, a) => {
     const e = evt(ctx),
       o = e.type === 'move' && e.to.at === 'stack' ? Board.obj(ctx.state, e.what) : null;
+    if (!Board.isCard(o)) return 0; // an activated ability is not a cast
     return o && set(ctx, a[0]).includes(Board.ctl(ctx, o.id)) ? 1 : 0;
   });
   // ---- reading the event

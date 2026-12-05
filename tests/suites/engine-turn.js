@@ -129,7 +129,10 @@ Tests.add('engine-turn', () => {
   Board.move({ state: st, controller: 0 }, c, 'stack');
   st.turn.priority = 1;
   const resolved = [];
-  Turn.resolver = s => (resolved.push(s.stack[0]), Board.move({ state: s, controller: 0 }, s.stack[0], 'gy'));
+  Turn.resolver = s => {
+    resolved.push(s.stack[0]);
+    Board.move({ state: s, controller: 0 }, s.stack[0], 'gy');
+  };
   eq('stack: commands need an empty stack', act(st, 0, 'endTurn'), 'priority');
   eq('stack: one pass gives priority to the other player', [act(st, 1, 'pass'), st.turn.priority, st.turn.passes, resolved], [null, 0, 1, []]);
   eq('stack: the second pass in a row resolves the top', [act(st, 0, 'pass'), resolved, st.stack, st.turn.passes], [null, [c], [], 0]);

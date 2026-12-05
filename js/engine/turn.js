@@ -129,7 +129,7 @@ const Turn = (function () {
   function flow(st) {
     const t = st.turn;
     for (let guard = 0; guard < 1000; guard++) {
-      if (t.window || st.stack.length) return;
+      if (t.window || st.stack.length || st.choice) return;
       if (openDue(st)) return;
       if (t.step === 'start') {
         step(st, 'draw');
@@ -168,6 +168,19 @@ const Turn = (function () {
     return st;
   }
 
+  // ---- the stack (js/engine/stack.js): an object added = its controller's opponent gets priority (owner 2026-12-05); after a
+  // resolve the turn player, or in an open window the player whose stage it is (the window stays open, owner 2026-12-05)
+  function added(st, p) {
+    st.turn.priority = other(p);
+    st.turn.passes = 0;
+  }
+  function afterResolve(st) {
+    const t = st.turn;
+    t.priority = t.window && t.window.stage === 'foe' ? other(t.player) : t.player;
+    t.passes = 0;
+    if (!st.stack.length && !t.window) due(st, 'stackEmpty');
+  }
+
   // ---- commands: why(st, p, cmd) = null when legal, else a reason; act does it (null) or changes nothing (the reason)
   // open game state for the turn player's own actions: no window, empty stack, their priority
   function openFor(st, p) {
@@ -187,9 +200,8 @@ const Turn = (function () {
           t.passes++;
           if (t.passes < 2) return (t.priority = other(p));
           t.passes = 0;
-          if (Turn.resolver) Turn.resolver(st); // stage 10b: resolve the top object
-          t.priority = t.player;
-          if (!st.stack.length && !t.window) due(st, 'stackEmpty');
+          (Turn.resolver || (typeof Stack !== 'undefined' ? Stack.resolve : () => {}))(st); // resolve the top object (stack.js)
+          if (!st.choice) afterResolve(st); // a pending choice: afterResolve runs once it is answered
           return;
         }
         // a window: foe stage -> turn stage when the turn player wants the same stop, else it closes
@@ -236,6 +248,7 @@ const Turn = (function () {
   };
   function why(st, p, cmd) {
     const c = cmd && CMD[cmd.t];
+    if (c && st.choice && cmd.t !== 'answer' && cmd.t !== 'setStop') return 'choice'; // a pending choice first
     return c ? c.why(st, p, cmd) : 'command';
   }
   function act(st, p, cmd) {
@@ -245,5 +258,7 @@ const Turn = (function () {
     flow(st);
     return null;
   }
-  return { STOPS, STOPS_DEFAULT, begin, act, why, ap, spendAP, raceOf, order, flow, resolver: null };
+  // more commands (stack.js: cast, activate, answer)
+  const command = (name, def) => (CMD[name] = def);
+  return { STOPS, STOPS_DEFAULT, begin, act, why, ap, spendAP, raceOf, order, flow, openFor, added, afterResolve, command, resolver: null };
 })();
