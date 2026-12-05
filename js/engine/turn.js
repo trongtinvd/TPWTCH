@@ -1,0 +1,249 @@
+// turn.js - card engine v2, stage 10a (Turn): turn steps, action points, priority and passes, stops (windows) and the turn order race
+// (Docs/RULES.md "Turn and action points", owner rulings 2026-12-05). The only writer of st.turn, st.ap, st.stops and st.race.
+// Steps: start -> draw -> main, then combat (optional, 1 action point, back to main) and end. A step that needs nobody runs on by
+// itself (flow). A window (stop) is due when a step begins and opens once the stack is empty, non-turn player first. No deferred
+// commands (owner 2026-12-05: the "main phase ended" stop is gone; combatStart and end cover it).
+const Turn = (function () {
+  const STOPS = ['turnStart', 'drawn', 'mainStart', 'combatStart', 'combatEnd', 'stackEmpty', 'end'];
+  const STOPS_DEFAULT = [0, 1].map(() => ({ opp: { stackEmpty: true, end: true }, own: {} }));
+  const RACE = ['distance', 'speed', 'acceleration'];
+  const other = p => 1 - p;
+  const clone = x => JSON.parse(JSON.stringify(x));
+  function log(st, ev) {
+    ev.seq = ++st.seq;
+    st.events.push(ev);
+    st.ver++;
+    return ev;
+  }
+  const emit = (st, ev) => Triggers.emit(st, ev); // events a trigger can see (turnStart, turnEnd, combatStart, combatEnd)
+
+  // ---- action points: {id, turn, spent: null | {why, turn}}; one at the start of your own turn, no cap, unspent ones stay
+  const ap = (st, p) => st.ap[p].filter(x => !x.spent).length;
+  function gainAP(st, p) {
+    const x = { id: 'ap' + (st.ap[0].length + st.ap[1].length + 1), turn: st.turn.n, spent: null };
+    st.ap[p].push(x);
+    log(st, { type: 'apGained', player: p, ap: x.id });
+  }
+  // spends the oldest unspent point; 0 if none (cards may spend one on any turn, e.g. War Drum)
+  function spendAP(st, p, why) {
+    const x = st.ap[p].find(y => !y.spent);
+    if (!x) return 0;
+    x.spent = { why, turn: st.turn.n };
+    log(st, { type: 'apSpent', player: p, ap: x.id, why });
+    return 1;
+  }
+
+  // ---- the race (cfg.race = [{distance, speed, acceleration}, ..] base values; null = turns alternate). A player's stat folds
+  // their `race` statuses in list order: {kind:'race', stat, amount} adds, {..., set} replaces
+  function raceStat(st, race, p, k) {
+    let v = race[p][k];
+    for (const s of st.players[p].statuses) if (s.kind === 'race' && s.stat === k) v = s.set != null ? s.set : v + (s.amount || 0);
+    return v;
+  }
+  const raceOf = (st, p) => (st.race ? Object.fromEntries(RACE.map(k => [k, raceStat(st, st.race, p, k)])) : null);
+  // farthest ahead takes the turn; ties: greater speed, greater acceleration, the player who did not have the last turn, then
+  // (only at the start, last = null) a seeded coin toss. The other player advances: distance += speed; speed += acceleration
+  function pick(st, race, last, out) {
+    let p = null;
+    for (const k of RACE) {
+      const a = raceStat(st, race, 0, k),
+        b = raceStat(st, race, 1, k);
+      if (a !== b) {
+        p = a > b ? 0 : 1;
+        break;
+      }
+    }
+    if (p == null && last != null) p = other(last);
+    else if (p == null) {
+      p = Board.random(st) < 0.5 ? 0 : 1;
+      if (out) log(st, { type: 'coinToss', winner: p });
+    }
+    const q = other(p),
+      sp = raceStat(st, race, q, 'speed');
+    race[q].distance += sp;
+    race[q].speed += raceStat(st, race, q, 'acceleration');
+    if (out) log(st, { type: 'raceAdvanced', player: q, by: sp, distance: raceStat(st, race, q, 'distance'), speed: raceStat(st, race, q, 'speed') });
+    return p;
+  }
+  const nextPlayer = (st, last) => (st.race ? pick(st, st.race, last, true) : last == null ? st.cfg.first : other(last));
+  // the next n turns, the current one first: a projection on a copy of the race (no state change)
+  function order(st, n) {
+    const out = [{ turn: st.turn.n, player: st.turn.player }],
+      race = st.race && clone(st.race);
+    for (let i = 1, p = st.turn.player; i < n; i++) out.push({ turn: st.turn.n + i, player: (p = race ? pick(st, race, p, false) : other(p)) });
+    return out;
+  }
+
+  // ---- steps and windows
+  function step(st, s) {
+    st.turn.step = s;
+    log(st, { type: 'step', step: s, player: st.turn.player });
+  }
+  const due = (st, kind) => (st.turn.due = kind);
+  function draw(st, p, n, as) {
+    const ctx = { state: st, controller: p };
+    for (let i = 0; i < n && st.deck[p].length; i++) Board.move(ctx, st.deck[p][0], 'hand', 'rule', as);
+  }
+  // opens the due window if a player wants it: the non-turn player's opp stop first, else the turn player's own stop
+  function openDue(st) {
+    const t = st.turn,
+      kind = t.due;
+    t.due = null;
+    if (!kind) return false;
+    const foe = other(t.player),
+      stage = st.stops[foe].opp[kind] ? 'foe' : st.stops[t.player].own[kind] ? 'turn' : null;
+    if (!stage) return false;
+    t.window = { kind, stage };
+    t.priority = stage === 'foe' ? foe : t.player;
+    t.passes = 0;
+    log(st, { type: 'window', kind, stage });
+    return true;
+  }
+  function closeWindow(st) {
+    const w = st.turn.window;
+    st.turn.window = null;
+    st.turn.priority = st.turn.player;
+    log(st, { type: 'windowClosed', kind: w.kind });
+  }
+  function startTurn(st, p) {
+    const t = st.turn;
+    Object.assign(t, { n: t.n + 1, player: p, combats: 0, ending: false, priority: p, passes: 0 });
+    step(st, 'start');
+    gainAP(st, p);
+    emit(st, { type: 'turnStart', player: p });
+    due(st, 'turnStart');
+  }
+  function enterEnd(st) {
+    step(st, 'end');
+    emit(st, { type: 'turnEnd', player: st.turn.player });
+    due(st, 'end');
+  }
+  function endCombat(st, ending) {
+    st.turn.ending = ending;
+    step(st, 'combatEnded');
+    emit(st, { type: 'combatEnd', player: st.turn.player });
+    due(st, 'combatEnd');
+  }
+  // runs steps that need nobody until a player must act. Waits while the stack has objects or a window is open
+  // (stage 10c: pending triggers go on the stack before a due window opens)
+  function flow(st) {
+    const t = st.turn;
+    for (let guard = 0; guard < 1000; guard++) {
+      if (t.window || st.stack.length) return;
+      if (openDue(st)) return;
+      if (t.step === 'start') {
+        step(st, 'draw');
+        draw(st, t.player, st.cfg.drawPhase, 'draw');
+        due(st, 'drawn');
+      } else if (t.step === 'draw') {
+        step(st, 'main');
+        due(st, 'mainStart');
+      } else if (t.step === 'combatEnded') {
+        if (t.ending) enterEnd(st);
+        else {
+          step(st, 'main');
+          due(st, 'mainStart');
+        }
+      } else if (t.step === 'end') {
+        Board.expire(st, 'endOfTurn');
+        startTurn(st, nextPlayer(st, t.player));
+      } else {
+        t.priority = t.player; // main or combat: the turn player acts
+        return;
+      }
+    }
+    throw new Error('Turn.flow: no player to act after 1000 steps');
+  }
+
+  // ---- begin: the defaults, opening hands (moved as deal: not drawn), the first player, turn 1
+  function begin(st) {
+    const c = (st.cfg = Object.assign({ hand: 5, drawPhase: 1, drawAction: 2, first: 0, race: null }, st.cfg));
+    st.stops = clone(c.stops || STOPS_DEFAULT);
+    st.race = c.race ? clone(c.race) : null;
+    st.ap = [[], []];
+    st.turn = { n: 0, player: null, step: null, combats: 0, ending: false, window: null, due: null, priority: null, passes: 0 };
+    for (const p of [0, 1]) draw(st, p, c.hand, 'deal');
+    startTurn(st, nextPlayer(st, null));
+    flow(st);
+    return st;
+  }
+
+  // ---- commands: why(st, p, cmd) = null when legal, else a reason; act does it (null) or changes nothing (the reason)
+  // open game state for the turn player's own actions: no window, empty stack, their priority
+  function openFor(st, p) {
+    const t = st.turn;
+    if (p !== t.player) return 'turn';
+    if (t.window) return 'open';
+    if (st.stack.length || t.priority !== p) return 'priority';
+    return null;
+  }
+  const CMD = {
+    pass: {
+      why: (st, p) => (p === st.turn.priority && (st.turn.window || st.stack.length) ? null : 'priority'),
+      run(st, p) {
+        const t = st.turn;
+        log(st, { type: 'pass', player: p });
+        if (st.stack.length) {
+          t.passes++;
+          if (t.passes < 2) return (t.priority = other(p));
+          t.passes = 0;
+          if (Turn.resolver) Turn.resolver(st); // stage 10b: resolve the top object
+          t.priority = t.player;
+          if (!st.stack.length && !t.window) due(st, 'stackEmpty');
+          return;
+        }
+        // a window: foe stage -> turn stage when the turn player wants the same stop, else it closes
+        if (t.window.stage === 'foe' && st.stops[t.player].own[t.window.kind]) {
+          t.window.stage = 'turn';
+          t.priority = t.player;
+          log(st, { type: 'window', kind: t.window.kind, stage: 'turn' });
+        } else closeWindow(st);
+      },
+    },
+    draw: {
+      why: (st, p) => openFor(st, p) || (st.turn.step !== 'main' ? 'step' : ap(st, p) ? null : 'ap'),
+      run(st, p) {
+        spendAP(st, p, 'draw');
+        draw(st, p, st.cfg.drawAction, 'draw');
+      },
+    },
+    combat: {
+      why: (st, p) => openFor(st, p) || (st.turn.step !== 'main' ? 'step' : ap(st, p) ? null : 'ap'),
+      run(st, p) {
+        spendAP(st, p, 'combat');
+        st.turn.combats++;
+        step(st, 'combat');
+        emit(st, { type: 'combatStart', player: p });
+        due(st, 'combatStart');
+      },
+    },
+    endCombat: {
+      why: (st, p) => openFor(st, p) || (st.turn.step === 'combat' ? null : 'step'),
+      run: st => endCombat(st, false),
+    },
+    endTurn: {
+      why: (st, p) => openFor(st, p) || (st.turn.step === 'main' || st.turn.step === 'combat' ? null : 'step'),
+      run: st => (st.turn.step === 'combat' ? endCombat(st, true) : enterEnd(st)),
+    },
+    // a player's own stop, any time: role opp (as the non-turn player) / own (as the turn player)
+    setStop: {
+      why: (st, p, c) => (STOPS.includes(c.kind) && (c.role === 'opp' || c.role === 'own') ? null : 'stop'),
+      run(st, p, c) {
+        st.stops[p][c.role][c.kind] = !!c.on;
+        st.ver++;
+      },
+    },
+  };
+  function why(st, p, cmd) {
+    const c = cmd && CMD[cmd.t];
+    return c ? c.why(st, p, cmd) : 'command';
+  }
+  function act(st, p, cmd) {
+    const w = why(st, p, cmd);
+    if (w) return w;
+    CMD[cmd.t].run(st, p, cmd);
+    flow(st);
+    return null;
+  }
+  return { STOPS, STOPS_DEFAULT, begin, act, why, ap, spendAP, raceOf, order, flow, resolver: null };
+})();
