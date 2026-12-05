@@ -167,16 +167,15 @@ const Fuzz = (function () {
     }
     // the loader inlines capsules (a cycle or the limit refuses the card): drop refused cards until it loads clean
     const limits = { bytes: 1 << 20, ms: 500 };
-    let res = EngineLoader.load(cards, { limits });
+    let source = cards,
+      res = EngineLoader.load(source, { limits });
     for (let k = 0; k < 10 && res.errors.length; k++) {
       const bad = new Set(res.errors.map(e => e.split(':')[0]));
       stats.refused += bad.size;
-      res = EngineLoader.load(
-        cards.filter(c => !bad.has(c.id)),
-        { limits }
-      );
+      source = source.filter(c => !bad.has(c.id));
+      res = EngineLoader.load(source, { limits });
     }
-    return { cards: res.cards, errors: res.errors, stats };
+    return { cards: res.cards, source, limits, errors: res.errors, stats }; // source: the cards as written (a replay loads them again)
   }
 
   // ---- the commands a player could send now (Turn.why decides which are legal)
@@ -308,9 +307,14 @@ const Fuzz = (function () {
       r = rng(seed),
       pl = pool(r, o.cards),
       res = { seed, ok: true, ended: false, steps: 0, cmds: [], problem: null, refused: pl.stats.refused };
-    let st;
+    let st, rep;
+    // res.replay (not enumerable, built on first read): the game as a replay (js/engine/replay.js), a failed game up to the command
+    // that failed. Played and sealed when read, so a run that exports nothing pays nothing.
+    let sealed = null;
+    Object.defineProperty(res, 'replay', { enumerable: false, get: () => sealed || (rep ? (sealed = Replay.seal(rep, { loaded: pl.cards })) : null) });
     const fail = (why, detail) => {
       Object.defineProperty(res, 'state', { value: st, enumerable: false }); // the state at the failure (for a closer look)
+      if (rep) rep.meta.problem = why + (detail ? ': ' + detail : '');
       return Object.assign(res, { ok: false, problem: why + (detail ? ': ' + detail : '') });
     };
     if (pl.errors.length) return fail('pool did not load', pl.errors.slice(0, 3).join('; '));
@@ -318,12 +322,9 @@ const Fuzz = (function () {
     if (!deckIds.length) return fail('no deck cards');
     const none = { opp: {}, own: {} },
       cfg = { seed, stops: r.chance(0.5) ? [none, none] : undefined, strikeBack: r.chance(0.3) };
-    const setup = () => {
-      const st = Board.newState(pl.cards, Object.assign({}, cfg));
-      for (const p of [0, 1]) for (let i = 0; i < o.deck; i++) Board.addCard(st, deckIds[(i * 7 + p * 3 + seed) % deckIds.length], p, 'deck');
-      Turn.begin(st);
-      return st;
-    };
+    const decks = [0, 1].map(p => Array.from({ length: o.deck }, (_, i) => deckIds[(i * 7 + p * 3 + seed) % deckIds.length]));
+    rep = Replay.make({ cards: pl.source, limits: pl.limits, cfg, decks, cmds: res.cmds, meta: { kind: 'fuzz', seed, opts: o } });
+    const setup = () => Replay.setup(rep, pl.cards);
     try {
       st = setup();
     } catch (e) {
@@ -360,19 +361,21 @@ const Fuzz = (function () {
     const end = snap(st, true);
     if (JSON.stringify(JSON.parse(end)) !== end) return fail('state is not plain JSON');
     try {
-      const again = setup();
-      for (const m of res.cmds) Turn.act(again, m.p, m.cmd);
-      if (snap(again, true) !== end) return fail('replay differs (not deterministic)');
+      const again = Replay.play(rep, { loaded: pl.cards });
+      if (again.problem) return fail('replay refused command ' + again.problem.step, again.problem.why);
+      if (snap(again.state, true) !== end) return fail('replay differs (not deterministic)');
     } catch (e) {
       return fail('replay threw', String(e));
     }
     return res;
   }
   // several games from seed on: {games, failed: [res], ended, steps, refused}
-  function run(n, seed, opts) {
+  // each (optional): called with every game's result (e.g. to export g.replay)
+  function run(n, seed, opts, each) {
     const out = { games: n, failed: [], ended: 0, steps: 0, refused: 0 };
     for (let i = 0; i < n; i++) {
       const g = game(seed + i, opts);
+      if (each) each(g);
       out.steps += g.steps;
       out.refused += g.refused;
       if (g.ended) out.ended++;

@@ -1,0 +1,89 @@
+// replay.js - card engine v2: a game as data. A replay holds everything needed to play the game again without the code that made it
+// (the fuzz harness, a bot, the UI): the source cards (loaded again through the loader), the load limits, the game config (the seed
+// lives here: the rng is in the state), each player's deck list (added bottom first) and the commands in order. The hash of the state
+// at the end checks that the same commands still give the same game (an engine change that alters it shows as a mismatch).
+// Plain JSON: write it to a file, read it back, play it in Node (node tests/run.js --replay=file.json) or, later, the replay viewer.
+const Replay = (function () {
+  const FORMAT = 'tpwtch-replay',
+    VERSION = 1;
+  // FNV-1a 32-bit over the state as JSON (without the pool: the frozen card data), as 8 hex digits
+  function hash(st) {
+    const pool = st.pool;
+    st.pool = null;
+    let s;
+    try {
+      s = JSON.stringify(st);
+    } finally {
+      st.pool = pool;
+    }
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+  // o: {cards: source cards, cfg, decks: [[ids], [ids]], cmds: [{p, cmd}], limits?, meta?}
+  const make = o => ({
+    format: FORMAT,
+    version: VERSION,
+    meta: o.meta || {},
+    limits: o.limits || null,
+    cfg: o.cfg || {},
+    decks: o.decks,
+    cards: o.cards,
+    cmds: o.cmds || [],
+  });
+  function bad(rep) {
+    if (!rep || rep.format !== FORMAT) return 'not a replay (format ' + (rep && rep.format) + ')';
+    if (rep.version !== VERSION) return 'replay version ' + rep.version + ', this engine reads ' + VERSION;
+    if (!Array.isArray(rep.cards) || !Array.isArray(rep.decks) || !Array.isArray(rep.cmds)) return 'replay without cards, decks or cmds';
+    return null;
+  }
+  const load = rep => EngineLoader.load(rep.cards, rep.limits ? { limits: rep.limits } : undefined);
+  // the state before the first command. loaded: the loaded cards when the caller has them already (skips the loader)
+  function setup(rep, loaded) {
+    const why = bad(rep);
+    if (why) throw new Error(why);
+    if (!loaded) {
+      const res = load(rep);
+      if (res.errors.length) throw new Error('replay cards did not load: ' + res.errors.slice(0, 3).join('; '));
+      loaded = res.cards;
+    }
+    const st = Board.newState(loaded, JSON.parse(JSON.stringify(rep.cfg)));
+    rep.decks.forEach((ids, p) => ids.forEach(id => Board.addCard(st, id, p, 'deck')));
+    Turn.begin(st);
+    return st;
+  }
+  // play the commands (all, or the first opts.upTo): {state, steps, problem: null | {step, cmd, why}}. Stops at the first command
+  // refused or throwing (a fuzz failure replays up to the command that failed).
+  function play(rep, opts) {
+    const st = setup(rep, opts && opts.loaded),
+      n = Math.min(rep.cmds.length, opts && opts.upTo != null ? opts.upTo : Infinity);
+    for (let i = 0; i < n; i++) {
+      const m = rep.cmds[i];
+      let why;
+      try {
+        why = Turn.act(st, m.p, m.cmd);
+      } catch (e) {
+        why = 'threw: ' + ((e && e.message) || e);
+      }
+      if (why) return { state: st, steps: i, problem: { step: i, cmd: m, why } };
+    }
+    return { state: st, steps: n, problem: null };
+  }
+  // play it and record the end on the replay (hash of the state, commands played, the first problem, the result); returns the replay
+  function seal(rep, opts) {
+    const r = play(rep, opts);
+    rep.end = { steps: r.steps, hash: hash(r.state), problem: r.problem, result: r.state.result || null };
+    return rep;
+  }
+  // play it again and compare with rep.end: null when it matches, else the reason
+  function check(rep) {
+    if (!rep.end) return 'replay has no end to compare';
+    const r = play(rep),
+      was = rep.end.problem;
+    if (!!r.problem !== !!was || (was && r.problem.step !== was.step))
+      return r.problem ? 'command ' + r.problem.step + ' ' + JSON.stringify(r.problem.cmd) + ': ' + r.problem.why : 'recorded problem at command ' + was.step + ' is gone';
+    const h = hash(r.state);
+    return h === rep.end.hash ? null : 'end state differs (hash ' + h + ', recorded ' + rep.end.hash + ')';
+  }
+  return { FORMAT, VERSION, hash, make, bad, load, setup, play, seal, check };
+})();

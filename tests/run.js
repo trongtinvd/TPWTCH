@@ -4,6 +4,8 @@
 //   --list  print the suite names and exit
 //   --record-golden  re-record tests/golden/replays.json (after an intended rules or bot change; review the diff)
 //   --fuzz=N [--seed=S]  run N fuzz games from seed S (default 1) instead of the few in every run (only the engine-fuzz suite)
+//   --export=DIR  with --fuzz: write each game as a replay file DIR/fuzz-seed<S>.json (a failed game up to the command that failed)
+//   --replay=FILE  play a replay file again (js/engine/replay.js) and check it ends the same; no suites run
 //   a file path: load that file (after the harness) instead of the suites listed in index.html
 const vm = require('vm');
 const fs = require('fs');
@@ -19,7 +21,7 @@ const opt = a => {
 };
 const only = opt('--only');
 const skip = new Set(); // the value of --only / --fuzz / --seed is not a file
-for (const a of ['--only', '--fuzz', '--seed'])
+for (const a of ['--only', '--fuzz', '--seed', '--export', '--replay'])
   if (flag(a) && !args.find(x => x.startsWith(a + '='))) skip.add(args[args.indexOf(a) + 1]);
 const testFile = args.find(a => !a.startsWith('--') && !skip.has(a));
 
@@ -87,7 +89,34 @@ if (sandbox.GOLDEN_RECORD) {
   );
   process.exit(0);
 }
+if (flag('--replay')) {
+  const file = opt('--replay');
+  sandbox.REPLAY = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const r = JSON.parse(
+    vm.runInContext(
+      `(() => { const bad = Replay.bad(REPLAY); if (bad) return JSON.stringify({ why: bad });
+         const t = Date.now(), why = Replay.check(REPLAY); return JSON.stringify({ why, ms: Date.now() - t, end: REPLAY.end, meta: REPLAY.meta }); })()`,
+      sandbox
+    )
+  );
+  const e = r.end || {};
+  console.log(
+    (r.why ? 'MISMATCH ' + file + ': ' + r.why : 'replay ok: ' + file + ', ' + e.steps + ' commands in ' + r.ms + ' ms, end ' + e.hash) +
+      (e.result ? '\nresult: ' + JSON.stringify(e.result) : '') +
+      (r.meta && r.meta.problem ? '\nrecorded problem: ' + r.meta.problem : '')
+  );
+  process.exit(r.why ? 1 : 0);
+}
 if (flag('--fuzz')) sandbox.FUZZ = { games: +opt('--fuzz') || 100, seed: +opt('--seed') || 1 };
+if (flag('--export')) {
+  if (!sandbox.FUZZ) throw new Error('--export needs --fuzz=N');
+  const dir = opt('--export');
+  fs.mkdirSync(dir, { recursive: true });
+  // replay files are written outside the vm (the vm has no fs)
+  sandbox.FUZZ.each = g => {
+    if (g.replay) fs.writeFileSync(path.join(dir, 'fuzz-seed' + g.seed + '.json'), JSON.stringify(g.replay) + '\n');
+  };
+}
 sandbox.TEST_FILTER = only || (flag('--fuzz') ? 'engine-fuzz' : '');
 const out = JSON.parse(vm.runInContext('JSON.stringify(selfTest(TEST_FILTER))', sandbox));
 console.log(flag('--json') ? JSON.stringify(out) : out.filter(str => !str.startsWith('PASS')).join('\n'));
