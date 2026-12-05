@@ -57,6 +57,10 @@ The interpreter for the card data in `CARD_DATA.md`. Spec = `CARD_DATA.md` + `RU
 | 9 | Hand and randomness | discard, shuffle (seeded), `nth`, `stackPos` (built, Patch48) |
 | 10 | Turn and stack | turns, priority, stack resolution, `hitStack`, expiry |
 
+**Stage 10 plan (owner 2026-12-05):** new `js/engine/turn.js` and `js/engine/stack.js`, tests first; the old `js/sim` (turn.js, priority.js transition tables, RULES.md stack/turn rules) is only a reference until the UI moves over. Sub-stages: 10a turn steps, action points, priority / passes, stops; 10b cast / activate, stack, resolve, stack HP (`hitStack`), death check; 10c triggers onto the stack and their order; 10d attacks and combat.
+
+**Choices mid-spell (owner 2026-12-05, option A, replay with answers):** when a step needs an answer it does not have, the engine restores the state from before that step and records a pending choice; when the answer comes, the step runs again from that snapshot with every answer so far. Nodes stay synchronous (`ctx.choose` reads the answer list); the seeded generator lives in the state, so a rerun is exact.
+
 **Contract of a node implementation:** `impl(ctx, args)` where `args` are the raw subtrees and `ctx.ev(arg)` evaluates one. Arguments are evaluated only when the node asks (Then, Combine, if, and, or, fallback need that; plain nodes evaluate all, left to right). A node never throws on game input: empty set, dead object, a target that left, 0 or negative numbers give a defined result (bad math = 0). Unknown nodes cannot reach the engine (the loader rejects them).
 
 **`ctx`** (one per run): `state`, `self` (the card or Summon the spell is on), `controller`, `params` (filled at stack time: targets, modes, costs), `dict` (the dictionary in force at this point), `event` (the event a trigger or map is working on), `log` (the chain for the log line).
