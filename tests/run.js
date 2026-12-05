@@ -52,6 +52,7 @@ const scripts = [
   'js/game/bot-match.js',
   'js/log/debuglog.js',
   'js/dev/node-catalog.js', // the dev Card Builder's catalog (pure data)
+  'js/content/engine-cards.js', // the old cards rebuilt on the new engine
   ...listed(/<script src="(js\/engine\/[^"]+)">/g), // card engine v2 (Docs/ARCHITECTURE.md)
   'js/game/engine-host.js', // the new-engine game host (no DOM)
   'js/game/engine-table-logic.js', // the new-engine dev table's pure part

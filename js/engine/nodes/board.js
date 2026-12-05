@@ -44,10 +44,11 @@
     const id = own(ctx, ['summonEnchantment']);
     return id ? summonInto(ctx, id, set(ctx, a[0]), a[1] || 'main', false) : 0;
   });
+  // a token frame, or a non-token card of the same frame (a Lesser copy of it: P4, owner 2026-12-05)
   const lesser = frame => (ctx, a) => {
     const id = ctx.ev(a[0]),
       c = ctx.state.pool[id];
-    return c && c.token && c.frame === frame ? summonInto(ctx, id, set(ctx, a[1]), 'main', true) : 0;
+    return c && c.frame === frame ? summonInto(ctx, id, set(ctx, a[1]), 'main', true) : 0;
   };
   R('SummonLesserUnit', lesser('summonUnit'));
   R('SummonLesserEnchantment', lesser('summonEnchantment'));

@@ -84,7 +84,11 @@ Tests.add('engine-board', () => {
     b = run(st, ['SummonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW),
     lv = run(st, ['SummonLesserUnit', 'vine', null], 0);
   eq('lesser: SummonLesserUnit makes a lesser unit in the front row', [st.objs[lv].lesser, st.objs[lv].place.zone, st.objs[lv].source.cardId], [true, 'z0f1', 'vine']);
-  eq('lesser: a token id that is not a token frame fails', run(st, ['SummonLesserUnit', 'wolf', null], 0), 0);
+  {
+    const s2 = fresh(),
+      lw = run(s2, ['SummonLesserUnit', 'wolf', null], 0);
+    eq('lesser: a non-token Summon Unit card makes a Lesser copy of it (P4, owner 2026-12-05)', [s2.objs[lw].lesser, s2.objs[lw].source.cardId], [true, 'wolf']);
+  }
   eq('lesser: an unknown id fails', run(st, ['SummonLesserUnit', 'nope', null], 0), 0);
   run(st, ['SummonUnit', ['$v', ['z0f1']], 'support'], 0, ctxW);
   st.events.length = 0;

@@ -1,0 +1,209 @@
+// engine-pool.js - the old cards rebuilt on the new engine (js/content/engine-cards.js, Docs/CARD_REVIEW.md): each card played
+// through real commands (cast, activate, attack, answer) in a begun game.
+Tests.add('engine-pool', () => {
+  const { eq, check } = Tests.ctx;
+  const num = x => ['value', x];
+  const filler = Object.assign(NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'spell'), {
+    id: 'filler',
+    name: 'filler',
+    spellHp: 1,
+  });
+  filler.defaultSpell.effect = [['draw', ['player', 'me'], num(1)]];
+  const pool = EngineLoader.load(EngineCards.all().concat([filler]));
+  eq('pool: every card loads', pool.errors, []);
+  eq('pool: ids are unique', new Set(EngineCards.ids()).size, EngineCards.ids().length);
+  const all = Object.values(pool.cards);
+  check(
+    'pool: every card has its text',
+    EngineCards.ids().every(id => EngineText.card(pool.cards[id], { pool: all }).text.length > 0)
+  );
+
+  const none = { opp: {}, own: {} };
+  // a begun game: decks of fillers, no stops; hands hold only the cards given (the opening hand goes to the GY)
+  const game = (hand0, hand1) => {
+    const st = Board.newState(pool.cards, { stops: [none, none] });
+    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
+    Turn.begin(st);
+    for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
+    const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
+    return [st, ids];
+  };
+  const go = (st, p, t, more) => Turn.act(st, p, Object.assign({ t }, more));
+  // answer every pending choice (pick: options -> ids, default the first ones), then both players pass until the stack is empty
+  const settle = (st, pick) => {
+    for (let i = 0; i < 50 && (st.choice || st.stack.length); i++) {
+      if (st.choice)
+        go(st, st.choice.player, 'answer', { ids: (pick || (o => o))(st.choice.options).slice(0, st.choice.n) });
+      else go(st, st.turn.priority, 'pass');
+    }
+    return st;
+  };
+  const cast = (st, p, id) => go(st, p, 'cast', { card: id });
+  const run = (st, n, p) => Engine.run(n, { state: st, controller: p || 0 });
+  const life = (st, p) => run(st, ['life', ['$v', p]]);
+  const hp = (st, id) => run(st, ['hp', ['$v', id]]);
+  const power = (st, id) => run(st, ['power', ['$v', id]]);
+  const at = (st, id) => Board.placeName(st.objs[id].place);
+  const mains = (st, p) => run(st, ['summons', ['player', p ? 'foe' : 'me'], 'board', 'main']);
+  // a summon of a pool card put by the rules (no stack), in a zone
+  const put = (st, cardId, p, zone) => {
+    const s = Board.summon(Engine.ctx({ state: st, controller: p }), cardId, p, p, zone, 'main');
+    Turn.flow(st);
+    return s;
+  };
+
+  // ---- Heal: Quick. Gain 3 life.
+  let [st, ids] = game(['heal']);
+  eq(
+    'Heal: cast, both pass: you gain 3',
+    [cast(st, 0, ids[0][0]), life(settle(st), 0), at(st, ids[0][0])],
+    [null, 23, 'gy']
+  );
+
+  // ---- Zap: Quick, spell HP 0 (still resolves). 1 damage to the foe.
+  [st, ids] = game(['zap']);
+  eq('Zap: Quick, spell HP 0 resolves: the foe takes 1', [cast(st, 0, ids[0][0]), life(settle(st), 1)], [null, 19]);
+
+  // ---- Archer 3/2: Slow, front row: pay 1 life; 2 damage to the foe
+  [st, ids] = game(['archer']);
+  cast(st, 0, ids[0][0]);
+  settle(st);
+  const [archer] = mains(st, 0);
+  eq(
+    'Archer: the card resolves into a 3/2 main summon in a front zone; the card goes to the GY',
+    [power(st, archer), hp(st, archer), st.zones[st.objs[archer].place.zone].row, at(st, ids[0][0])],
+    [3, 2, 'front', 'gy']
+  );
+  eq(
+    'Archer: Volley pays 1 life on the stack, the foe takes 2',
+    [go(st, 0, 'activate', { obj: archer, i: 0 }), life(st, 0), life(settle(st), 1)],
+    [null, 19, 18]
+  );
+  [st] = game();
+  const backArcher = put(st, 'archer', 0, 'z0f0');
+  Board.place(st, backArcher, 'z0b0', 'main');
+  check('Archer: not from the back row (cond)', go(st, 0, 'activate', { obj: backArcher, i: 0 }) !== null);
+
+  // ---- Throwing Bandages: Quick. Remove 7 damage from target main summon.
+  [st, ids] = game(['bandages']);
+  const hurt = put(st, 'shieldarmy', 1, 'z1f0');
+  settle(st);
+  run(st, ['dealDamage', ['$v', [hurt]], num(9), 'normal']);
+  eq(
+    'Bandages: 7 of the 9 damage removed from the target',
+    [hp(st, hurt), cast(st, 0, ids[0][0]), hp(settle(st), hurt)],
+    [1, null, 8]
+  );
+  [st, ids] = game(['bandages']);
+  check('Bandages: no main summon on the board = no target, cannot be cast', cast(st, 0, ids[0][0]) !== null);
+
+  // ---- Charm (enchantment, HP 5): Slow: exile your oldest GY card; draw 1
+  [st, ids] = game(['charm']);
+  st.gy[0].slice().forEach(id => Board.move({ state: st, controller: 0 }, id, 'exile'));
+  cast(st, 0, ids[0][0]);
+  settle(st);
+  const [charm] = mains(st, 0);
+  eq(
+    'Charm: an enchantment summon in a back zone, HP 5',
+    [st.zones[st.objs[charm].place.zone].row, hp(st, charm)],
+    ['back', 5]
+  );
+  const oldest = st.gy[0][0],
+    hand0 = st.hand[0].length;
+  eq(
+    'Charm: Recall exiles the oldest GY card (the cost) and draws 1',
+    [go(st, 0, 'activate', { obj: charm, i: 0 }), at(st, oldest), settle(st).hand[0].length - hand0],
+    [null, 'exile', 1]
+  );
+  st.gy[0].slice().forEach(id => Board.move({ state: st, controller: 0 }, id, 'exile'));
+  eq(
+    'Charm: an empty GY cannot pay the cost (refused)',
+    [go(st, 0, 'activate', { obj: charm, i: 0 }), st.stack],
+    ['cost', []]
+  );
+
+  // ---- Bolt: Quick, only with something below it: 3 damage to the stack object right below it
+  [st, ids] = game(['filler'], ['bolt', 'bolt']);
+  go(st, 0, 'pass');
+  check('Bolt: nothing below it on the stack = cannot be cast (cond)', cast(st, 1, ids[1][0]) !== null);
+  [st, ids] = game(['filler'], ['bolt']);
+  const h0 = st.hand[0].length;
+  eq(
+    'Bolt: 3 damage to the spell below (HP 1 -> -2): countered, it does nothing',
+    [cast(st, 0, ids[0][0]), cast(st, 1, ids[1][0]), settle(st).hand[0].length - h0, at(st, ids[0][0])],
+    [null, null, -1, 'gy']
+  );
+
+  // ---- Red Hummingbird 2/1
+  [st, ids] = game(['hummingbird']);
+  let hand = st.hand[0].length;
+  cast(st, 0, ids[0][0]);
+  settle(st);
+  const [bird] = mains(st, 0);
+  eq('Hummingbird: enters, draws 1 (trigger)', st.hand[0].length - hand, 0); // -1 cast, +1 drawn
+  const from = st.objs[bird].place.zone;
+  go(st, 0, 'combat');
+  go(st, 0, 'attack', { obj: bird });
+  settle(st, o => (o.includes('yes') ? ['yes'] : o));
+  check('Hummingbird: when it attacks you may shift it to an adjacent zone', st.objs[bird].place.zone !== from);
+  [st] = game();
+  const bird2 = put(st, 'hummingbird', 0, 'z0f2');
+  settle(st);
+  const foeUnit = put(st, 'shieldarmy', 1, 'z1f0');
+  settle(st);
+  go(st, 0, 'endTurn');
+  settle(st);
+  const before = st.objs[bird2].place.zone;
+  go(st, 1, 'combat');
+  go(st, 1, 'attack', { obj: foeUnit });
+  settle(st, o => (o.includes('yes') ? ['yes'] : o));
+  check('Hummingbird: also when a foe summon attacks', st.objs[bird2].place.zone !== before);
+  [st] = game();
+  const bird3 = put(st, 'hummingbird', 0, 'z0f2');
+  settle(st);
+  Board.move({ state: st, controller: 0 }, bird3, 'gy');
+  const l0 = life(st, 0);
+  eq(
+    'Hummingbird: in the GY (the summon), Fast: exile it; gain 3',
+    [go(st, 0, 'activate', { obj: bird3, i: 0 }), at(st, bird3), life(settle(st), 0) - l0],
+    [null, 'exile', 3]
+  );
+
+  // ---- Black Hawk 1/0: at the start of your combat: double its power 5 times, until end of turn
+  [st] = game();
+  const hawk = put(st, 'blackhawk', 0, 'z0f1');
+  eq('Black Hawk: alive at 0 HP', [st.objs[hawk].place.at, hp(st, hawk)], ['board', 0]);
+  go(st, 0, 'combat');
+  eq('Black Hawk: combat start: power 1 x 2^5 = 32', power(settle(st), hawk), 32);
+  go(st, 0, 'attack', { obj: hawk });
+  eq('Black Hawk: the attack hits for 32', life(settle(st), 1), -12);
+  [st] = game();
+  const hawk2 = put(st, 'blackhawk', 0, 'z0f1');
+  go(st, 0, 'combat');
+  settle(st);
+  go(st, 0, 'endTurn');
+  eq('Black Hawk: back to 1 at end of turn', power(settle(st), hawk2), 1);
+
+  // ---- Shield Army 0/10: enters: 2 Lesser copies (not again from the copies)
+  [st, ids] = game(['shieldarmy']);
+  cast(st, 0, ids[0][0]);
+  settle(st);
+  const army = mains(st, 0);
+  eq(
+    'Shield Army: three on the board, two of them Lesser copies; the copies do not copy again',
+    [army.length, army.filter(s => st.objs[s].lesser).length],
+    [3, 2]
+  );
+  eq(
+    'Shield Army: the copies are 0/10 Shield Armies',
+    army.map(s => [st.objs[s].source.cardId, power(st, s), hp(st, s)]),
+    [
+      ['shieldarmy', 0, 10],
+      ['shieldarmy', 0, 10],
+      ['shieldarmy', 0, 10],
+    ]
+  );
+  const copy = army.find(s => st.objs[s].lesser);
+  Board.move({ state: st, controller: 0 }, copy, 'gy');
+  eq('Shield Army: a copy leaving the board vanishes', [at(st, copy), mains(st, 0).length], ['none', 2]);
+});

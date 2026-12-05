@@ -44,6 +44,31 @@ Still open (can wait for the card):
 - **P6** Ward: does paying life count as lost life? **Yes** (owner ruling 2026-12-05): paid life is lost life.
 - Not reviewed: Widow Maker, Vanguard, Zapping Ground.
 
+## Built (Patch69, `js/content/engine-cards.js`, suite `engine-pool`)
+
+Built: Heal, Zap, Archer, Throwing Bandages, Charm, Bolt, Red Hummingbird, Black Hawk, Shield Army. Claude's choices to confirm: summon cards keep spell HP 0 (old permanents never used the stack); Hummingbird's "this or a foe summon attacks" is two triggers (no set union yet) and its GY ability has no "you lost life" condition (the sketch dropped it); Bolt's "something below it" is a cast condition; Shield Army's copies use `SummonLesserUnit('shieldarmy')` (P4 built: a non-token card of the same frame makes a Lesser copy).
+
+Waiting for a node or a fix:
+
+| Needs | Cards |
+| ----- | ----- |
+| a set union (summons + players / stack objects) | Superbolt, Quick Intuition |
+| `players(who)` | GrainFall |
+| `name` | Bolt Master |
+| `fix` (read when put on the stack) | Scout: the sketch reads `column(self)` after the cost moved it to the GY (always 0); `fix(column(self))` |
+| the outer `it` inside a nested `filter` | Infinity Wall (full column), The Vine (zone not holding a Vine; also a back-row `rowFor` map for the Lesser Vine) |
+| `hasWrapper` | Ward |
+| `spendAP`, `sayYes`, `move` to the board | War Drum |
+| `phasesOf` | Deep Sea Shark |
+| named counters | Heaven and Sun |
+| `choose`, `castFree` | Creeping Parasite, Ambush of the Night, Double Summon, Underworld / Depth Sea Fusion |
+| `replacement` | Shieldguard |
+| a `spellsOf` map | Avatar of Rabies |
+| `visibleTo`, `resolveTarget` | King Eye |
+| `extraDeckRule`, look / declare name | Biology Cultivator, L4: The Librarian |
+| spend an attack counter | Vanguard |
+| later (secrets, shields, not reviewed) | Widow Maker, Zapping Ground, Secret Twin, Unexpected Betrayal, Spirit of the Sand |
+
 ## Cards
 
 | Card                 | Decision     | New system sketch                                                                                                                                                                                                                                                                                                               |

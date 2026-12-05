@@ -23,7 +23,7 @@ How cards are written in the Summons redesign (see `RULES.md`, Summons). Replace
 - **Printed fields are fixed values** (name, types, art, HPs, power) so the deck editor, search, singleton check and card text can read them outside a game. In-game changes come only from wrappers (statuses), e.g. `rename`, `buff`.
 - **Locked default spell**: on Summon Unit / Enchantment frames it must start with the frame's Summon node; more statements may follow (War Drum).
 - `defaultSpell` runs when the card resolves. "Normal summon" = the default spell of a summon frame. Other ways to summon (Scheiren's "summon herself, send, mill") are separate activate spells.
-- **Lesser Summons** = a Summon Unit / Enchantment frame with `token: true`: not deckable, only made by `SummonLesserUnit(cardId)` / `SummonLesserEnchantment(cardId)`, looked up like a capsule.
+- **Lesser Summons** = a Summon Unit / Enchantment frame with `token: true`: not deckable, only made by `SummonLesserUnit(cardId)` / `SummonLesserEnchantment(cardId)`, looked up like a capsule. A non-token card of the same frame works too: a Lesser copy of it (P4, built Patch69).
 - **Extra Deck Unit**: `summonRule.condition` is a pure number expression (e.g. `and(greaterThan(history(me, draws, game), 7), lessThan(life(me), 10))`). `summonRule.materials` = one slot per material `{name, where}`, `where` a predicate on that slot (so the UI highlights legal picks per slot), e.g. `a: and(isSummon(param(a)), isIn(param(a), gy))`, `b: and(isUnit(param(b)), isIn(param(b), board), greaterThan(power(param(b)), 5))`. Material names are parameters of the default spell: `Then(Combine(move(param(a), exile), move(param(b), gy)), SummonUnit(_, main))`.
 
 ## Spells
