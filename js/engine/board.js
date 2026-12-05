@@ -197,7 +197,7 @@ const Board = (function () {
   };
   // ---- base meanings of the rules
   const R = Dict.register;
-  // where a card sent to a pile really goes (Claude's choice 2026-12-05, to confirm): an extra deck unit sent to hand or deck goes to
+  // where a card sent to a pile really goes (owner ruling 2026-12-05): an extra deck unit sent to hand or deck goes to
   // the extra deck instead (Yu-Gi-Oh way); a card never goes to the extra deck unless it is an extra deck unit (0 = no move)
   R('cardDest', (ctx, a) => {
     const o = obj(ctx.state, ctx.ev(a[0])),
