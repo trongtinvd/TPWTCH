@@ -98,7 +98,7 @@
       o = Board.obj(ctx.state, x);
     return o && o.place.at === 'stack' ? Board.age(ctx.state, x) : -1;
   });
-  // stackObjects(kind): what is on the stack (top first): spell = cards, ability = activated abilities (10b); attacks come with 10d
+  // stackObjects(kind): what is on the stack (top first): spell = cards, ability = activated abilities (10b), trigger (10c); attacks 10d
   R('stackObjects', (ctx, a) => {
     const kind = ctx.ev(a[0]),
       st = ctx.state,

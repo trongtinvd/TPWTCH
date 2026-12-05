@@ -36,11 +36,12 @@ const Stack = (function () {
   }
   const copy = st => Object.assign(JSON.parse(snap(st)), { pool: st.pool });
   // answers in order; one missing = throw the need (who, options, n)
+  // about (optional): what the choice is for, e.g. {kind: 'order', triggers} / {kind: 'may', trigger}
   function chooser(answers, fallback) {
     let i = 0;
-    return (w, options, n) => {
+    return (w, options, n, about) => {
       if (i < answers.length) return answers[i++];
-      throw { need: { player: w == null ? fallback : w, options: options.slice(), n } };
+      throw { need: Object.assign({ player: w == null ? fallback : w, options: options.slice(), n }, about ? { about } : {}) };
     };
   }
   // run a step on st; a reason (string) or a need restores st. Returns null, a reason, or {need}
@@ -68,6 +69,7 @@ const Stack = (function () {
   }
   function spellOf(st, o) {
     if (Board.isCard(o)) return cardOf(st, o).defaultSpell;
+    if (o.type === 'trigger') return Triggers.spellOf(st, { self: o.source, index: o.index });
     const src = st.objs[o.source];
     return activates(st, src)[o.index].sp;
   }
@@ -76,6 +78,7 @@ const Stack = (function () {
     const self = Board.isCard(o) ? o : st.objs[o.source],
       ctx = { state: st, controller: o.controller, self: self.id, choose };
     if (Board.isCard(self)) ctx.card = { cardId: self.cardId, owner: self.owner };
+    if (o.stackObj && o.stackObj.event) ctx.event = o.stackObj.event; // a trigger reads the event it matched
     return ctx;
   }
   const targetsOf = (sp, decl) => new Map(Targets.nodesOf(sp).map((t, i) => [t, (decl && decl[i]) || []]));
@@ -155,10 +158,55 @@ const Stack = (function () {
     ctx.targets = targetsOf(sp, decl);
     for (const t of sp.cost || []) if (!Engine.truthy(Engine.run(t, ctx))) return 'cost';
     o.stackObj = { decl };
+    if (ctx.event) o.stackObj.event = ctx.event;
     log(st, { type, what: o.id, player: p });
     check(st);
-    Turn.added(st, p);
+    if (type !== 'trigger') Turn.added(st, p); // a trigger: the player who would get priority keeps it (Turn.flow)
     return null;
+  }
+  // ---- triggers (stage 10c, owner 2026-12-05): the pending ones go on the stack whenever a player would get priority. The turn
+  // player's go on first, then the other player's (they resolve first); a player with two or more orders them (answer = resolve
+  // order, first resolves first; missing ones follow in pending order). Each one: may (yes / no by its controller), then like an
+  // activate: cond once, targets, costs; a failure drops that trigger only (its own partial costs undone)
+  function putTrigger(st, t, choose) {
+    const sp = Triggers.spellOf(st, t),
+      src = st.objs[t.self],
+      about = { self: t.self, index: t.index };
+    if (sp.may) {
+      const a = choose(t.controller, ['yes', 'no'], 1, { kind: 'may', trigger: about });
+      if (!a || a[0] !== 'yes') return log(st, Object.assign({ type: 'triggerFailed', why: 'may' }, about));
+    }
+    const s = snap(st),
+      ctx = { state: st, controller: t.controller, self: t.self, event: t.event, choose };
+    if (Board.isCard(src)) ctx.card = { cardId: src.cardId, owner: src.owner };
+    const id = Board.addAbility(Engine.ctx({ state: st, controller: t.controller }), t.self, t.index, t.controller, 'trigger'),
+      r = onto(st, t.controller, st.objs[id], sp, ctx, 'trigger');
+    if (!r) return;
+    restore(st, s);
+    log(st, Object.assign({ type: 'triggerFailed', why: r }, about));
+  }
+  function putTriggers(st, choose) {
+    const list = Triggers.take(st),
+      tp = st.turn.player;
+    for (const p of [tp, 1 - tp]) {
+      const g = list.filter(t => t.controller === p);
+      let order = g;
+      if (g.length > 1) {
+        const opts = g.map((_, i) => 't' + i),
+          ans = choose(p, opts, g.length, { kind: 'order', triggers: g.map(t => ({ self: t.self, index: t.index })) }) || [],
+          picked = [...new Set(ans)].filter(x => opts.includes(x));
+        order = picked.concat(opts.filter(x => !picked.includes(x))).map(x => g[+x.slice(1)]);
+      }
+      for (const t of order.slice().reverse()) putTrigger(st, t, choose); // the last to resolve goes on first
+    }
+    st.turn.passes = 0;
+    return null;
+  }
+  // called by Turn.flow before a player gets priority: true when it waits for a choice
+  function triggers(st) {
+    if (!st.pending || !st.pending.length || st.choice) return !!st.choice;
+    run(st, { kind: 'triggers', p: st.turn.player }, []);
+    return !!st.choice;
   }
   // ---- activate: an activate spell of a summon (main, on the board) or a card (in its "in" places), by its controller
   function activate(st, p, cmd, choose) {
@@ -197,6 +245,7 @@ const Stack = (function () {
     cast: (st, s, choose) => cast(st, s.p, s.cmd, choose),
     activate: (st, s, choose) => activate(st, s.p, s.cmd, choose),
     resolve: (st, s, choose) => resolveTop(st, choose),
+    triggers: (st, s, choose) => putTriggers(st, choose),
   };
   // run a step with answers; a need records st.choice (the state is as before the step). Returns null or a reason
   function run(st, s, answers) {
@@ -237,5 +286,5 @@ const Stack = (function () {
       if (c.step.kind === 'resolve' && !st.choice) Turn.afterResolve(st);
     },
   });
-  return { resolve, check, spellOf, baseHp };
+  return { resolve, check, spellOf, baseHp, triggers };
 })();

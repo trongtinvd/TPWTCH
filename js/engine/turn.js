@@ -124,12 +124,14 @@ const Turn = (function () {
     emit(st, { type: 'combatEnd', player: st.turn.player });
     due(st, 'combatEnd');
   }
-  // runs steps that need nobody until a player must act. Waits while the stack has objects or a window is open
-  // (stage 10c: pending triggers go on the stack before a due window opens)
+  // runs steps that need nobody until a player must act. Waits while the stack has objects or a window is open. Pending triggers
+  // go on the stack first, every time (a player would get priority, owner 2026-12-05; Stack.triggers may wait for a choice)
+  const putTriggers = st => typeof Stack !== 'undefined' && Stack.triggers(st);
   function flow(st) {
-    const t = st.turn;
     for (let guard = 0; guard < 1000; guard++) {
-      if (t.window || st.stack.length || st.choice) return;
+      if (st.choice || putTriggers(st)) return;
+      const t = st.turn; // (read after the triggers: a choice step restores the state object by object)
+      if (t.window || st.stack.length) return;
       if (openDue(st)) return;
       if (t.step === 'start') {
         step(st, 'draw');
@@ -178,7 +180,7 @@ const Turn = (function () {
     const t = st.turn;
     t.priority = t.window && t.window.stage === 'foe' ? other(t.player) : t.player;
     t.passes = 0;
-    if (!st.stack.length && !t.window) due(st, 'stackEmpty');
+    if (!st.stack.length && !t.window && !(st.pending && st.pending.length)) due(st, 'stackEmpty');
   }
 
   // ---- commands: why(st, p, cmd) = null when legal, else a reason; act does it (null) or changes nothing (the reason)

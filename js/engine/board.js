@@ -233,11 +233,13 @@ const Board = (function () {
     return o.id;
   }
   // stage 10b: an activated ability as a stack object (ids a1..); it exists only on the stack and vanishes when it leaves
-  function addAbility(ctx, source, index, controller) {
+  // an activated ability (type ability) or a trigger (type trigger, stage 10c) as a stack object a1, a2 ...
+  function addAbility(ctx, source, index, controller, type) {
     const st = ctx.state,
-      o = { id: 'a' + (st.nextAbility = (st.nextAbility || 0) + 1), type: 'ability', owner: controller, controller, source, index, statuses: [], place: { at: 'none' } };
+      t = type || 'ability',
+      o = { id: 'a' + (st.nextAbility = (st.nextAbility || 0) + 1), type: t, owner: controller, controller, source, index, statuses: [], place: { at: 'none' } };
     st.objs[o.id] = o;
-    moveTo(ctx, o, { at: 'stack' }, 'rule', 'activate');
+    moveTo(ctx, o, { at: 'stack' }, 'rule', t === 'trigger' ? 'trigger' : 'activate');
     return o.id;
   }
   const vanish = (ctx, id) => {

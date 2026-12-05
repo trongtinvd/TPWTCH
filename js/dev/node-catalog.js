@@ -407,7 +407,7 @@ const NodeCatalog = (function () {
       'set',
       'set',
       'stack objects',
-      [E('kind', ['any', 'spell', 'ability', 'attack'])],
+      [E('kind', ['any', 'spell', 'ability', 'trigger', 'attack'])],
       'Objects on the stack.'
     ),
     N(
