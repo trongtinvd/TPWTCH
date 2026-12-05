@@ -1,0 +1,113 @@
+// engine-match.js - the main menu's games on the new engine (no DOM): a game from two decks and the start dialog's settings
+// (Vs Self / Vs Bot / Bot vs Bot), the bots playing (the random bot: EngineHost.randomStep), a host at any step of a replay (the
+// replay viewer, Take over) and the saved replays (the newest MAX, through Store). Screens: js/screens/engine-table.js,
+// js/screens/engine-menu.js.
+const EngineMatch = (function () {
+  // o: {mode: 'self' | 'bot' | 'botbot', seed, decks: [deck, deck] ({name?, cards, extra}), names?, shuffle?,
+  //     cfg?: {life, hand, drawPhase, drawAction, strikeBack}, date?}
+  function create(o) {
+    const pl = EngineDecks.pool(),
+      seed = o.seed != null ? o.seed : 1,
+      r = o.shuffle ? Fuzz.rng(seed * 31 + 7) : null;
+    const decks = o.decks.map(d => EngineDecks.listFor(d, r));
+    const c = o.cfg || {},
+      cfg = { seed };
+    for (const k of ['life', 'hand', 'drawPhase', 'drawAction']) if (c[k] != null) cfg[k] = c[k];
+    if (c.strikeBack) cfg.strikeBack = true;
+    return EngineHost.create({
+      cards: pl.source,
+      loaded: pl.cards,
+      decks,
+      cfg,
+      meta: {
+        kind: o.mode || 'self',
+        seed,
+        names: o.names || ['Player 1', 'Player 2'],
+        decks: o.decks.map(d => d.name || ''),
+        date: o.date || 0,
+      },
+    });
+  }
+  // the waiting bot plays one random legal command: true when sent
+  const step = (host, rng) => {
+    const p = host.waitingFor();
+    return p != null && !!host.randomStep(p, rng);
+  };
+  // both seats random bots until the game ends, max commands or nobody can act: {steps, done, stuck}
+  function runBots(host, rng, max) {
+    let stuck = false;
+    while (host.waitingFor() != null && host.rep.cmds.length < (max || 4000))
+      if (!step(host, rng)) {
+        stuck = true;
+        break;
+      }
+    return { steps: host.rep.cmds.length, done: host.waitingFor() == null, stuck };
+  }
+  // a live host at step k of a replay (the first k commands sent again): the viewer steps it, Take over plays on from it
+  function at(rep, k) {
+    const h = EngineHost.create({
+      cards: rep.cards,
+      limits: rep.limits,
+      decks: rep.decks,
+      cfg: rep.cfg,
+      meta: rep.meta,
+    });
+    const n = Math.min(k, rep.cmds.length);
+    for (let i = 0; i < n; i++) {
+      const why = h.send(rep.cmds[i].p, rep.cmds[i].cmd);
+      if (why) throw new Error('replay command ' + i + ' refused: ' + why);
+    }
+    return h;
+  }
+  // ---- saved replays: one entry per replay (tpw_erp_<id>, plain JSON) and a small list entry (tpw_erpm_<id>)
+  const store = (function () {
+    const MAX = 10,
+      PD = 'tpw_erp_',
+      PM = 'tpw_erpm_';
+    function list() {
+      const out = [];
+      for (const k of Store.keys(PM))
+        try {
+          out.push(JSON.parse(Store.get(k)));
+        } catch (e) {}
+      return out.sort((a, b) => b.date - a.date || (b.id < a.id ? -1 : 1));
+    }
+    function remove(id) {
+      Store.del(PD + id);
+      Store.del(PM + id);
+    }
+    // a sealed replay (host.replay()): saved and the oldest dropped past MAX; the list entry, or null (no commands, storage full)
+    function save(rep) {
+      if (!rep || !rep.cmds || !rep.cmds.length) return null;
+      const m = rep.meta || {},
+        date = m.date || 0,
+        id = date.toString(36) + '-' + (Replay.hash ? (rep.end && rep.end.hash) || '0' : '0');
+      const entry = {
+        id,
+        date,
+        kind: m.kind || 'self',
+        names: m.names || [],
+        decks: m.decks || [],
+        seed: m.seed,
+        cmds: rep.cmds.length,
+        result: rep.end ? rep.end.result : null,
+      };
+      if (!Store.set(PD + id, JSON.stringify(rep))) return null;
+      Store.set(PM + id, JSON.stringify(entry));
+      list()
+        .slice(MAX)
+        .forEach(e => remove(e.id));
+      return entry;
+    }
+    function load(id) {
+      try {
+        return JSON.parse(Store.get(PD + id));
+      } catch (e) {
+        return null;
+      }
+    }
+    const clear = () => list().forEach(e => remove(e.id));
+    return { MAX, list, save, load, remove, clear };
+  })();
+  return { create, step, runBots, at, store };
+})();

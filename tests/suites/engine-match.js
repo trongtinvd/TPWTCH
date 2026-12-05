@@ -1,0 +1,105 @@
+// engine-match.js - js/content/engine-decks.js (the new cards as a deck pool: editor entries, built-in decks, deck checks, deck
+// lists for a game) and js/game/engine-match.js (the menu's games on the new engine: Vs Self / Vs Bot / Bot vs Bot / replays).
+Tests.add('engine-match', () => {
+  const { check, eq } = Tests.ctx;
+  const D = EngineDecks,
+    M = EngineMatch;
+  // ---- the pool
+  const defs = D.defs(),
+    ids = defs.map(d => d.id);
+  eq(
+    'decks: every built card is in the pool, tokens are not',
+    ids.length,
+    EngineCards.ids().filter(id => !D.pool().cards[id].token).length
+  );
+  check('decks: no token in the pool (Drummer)', !ids.includes('drummer'));
+  const archer = D.byId('archer'),
+    zap = D.byId('zap'),
+    charm = D.byId('charm');
+  eq('decks: a unit entry', [archer.type, archer.atk, archer.hp, archer.timing], ['creature', 3, 2, 'Slow']);
+  eq('decks: a spell entry', [zap.type, zap.hp, zap.timing], ['spell', 0, 'Quick']);
+  eq('decks: an enchantment entry', [charm.type, charm.hp], ['enchantment', 5]);
+  check(
+    'decks: every entry has card text',
+    defs.every(d => typeof d.text === 'string' && d.text.length > 0)
+  );
+  // ---- built-in decks and checks
+  const full = D.builtins()[0];
+  eq(
+    'decks: Full Pool holds the whole pool',
+    [full.name, full.builtin, full.cards.length],
+    ['Full Pool', true, ids.length]
+  );
+  eq('decks: Full Pool is a legal deck', D.problem(full.cards, full.extra), null);
+  check('decks: too small', /at least/.test(D.problem(ids.slice(0, 3), [])));
+  check('decks: singleton', /singleton/.test(D.problem(ids.slice(0, 10).concat(ids[0]), [])));
+  check('decks: unknown card', /Unknown/.test(D.problem(ids.slice(0, 10).concat('nope'), [])));
+  check('decks: a token cannot be put in a deck', /Unknown/.test(D.problem(ids.slice(0, 10).concat('drummer'), [])));
+  check('decks: only extra deck units in the extra deck', /extra deck/.test(D.problem(ids.slice(0, 10), ['zap'])));
+  // ---- deck lists for a game: in editor order (position 1 = the top: a draw takes deck[0])
+  const deck = { cards: ['zap', 'heal', 'archer'], extra: [] };
+  eq('decks: unshuffled list keeps the editor order', D.listFor(deck, null), ['zap', 'heal', 'archer']);
+  const a = D.listFor({ cards: ids, extra: [] }, Fuzz.rng(5)),
+    b = D.listFor({ cards: ids, extra: [] }, Fuzz.rng(5));
+  eq('decks: a shuffle keeps the cards', a.slice().sort(), ids.slice().sort());
+  eq('decks: same seed, same shuffle', a, b);
+  check('decks: a shuffle changes the order', a.join() !== ids.join());
+  // ---- a game from two decks
+  const g = M.create({
+    mode: 'bot',
+    seed: 3,
+    decks: [full, deck],
+    names: ['Ann', 'Bob'],
+    shuffle: false,
+    cfg: { life: 15, hand: 2 },
+  });
+  eq('match: settings reach the game', [g.state.cfg.life, g.state.cfg.hand, g.state.cfg.seed], [15, 2, 3]);
+  const foe = 1 - g.state.turn.player; // the turn player has drawn in its draw phase too
+  eq('match: opening hand of the player not on turn', g.state.hand[foe].length, 2);
+  eq(
+    'match: top of the deck drawn first (Zap, Heal)',
+    g.state.hand[1].slice(0, 2).map(id => g.state.objs[id].cardId),
+    ['zap', 'heal']
+  );
+  eq('match: meta keeps mode and names', [g.rep.meta.kind, g.rep.meta.names], ['bot', ['Ann', 'Bob']]);
+  eq('match: life', g.view(0).players[0].life, 15);
+  eq('match: strike back off by default', !!g.state.cfg.strikeBack, false);
+  // ---- bots play a whole game; the replay plays again to the same end
+  const bb = M.create({ mode: 'botbot', seed: 7, decks: [full, full], shuffle: true });
+  const run = M.runBots(bb, Fuzz.rng(7), 4000);
+  check('match: bot vs bot ends or hits the cap, never stuck', !run.stuck);
+  eq('match: commands recorded', bb.rep.cmds.length, run.steps);
+  const rep = bb.replay();
+  eq('match: bot game replays to the same end', Replay.check(JSON.parse(JSON.stringify(rep))), null);
+  eq(
+    'match: same seed, same bot game',
+    M.runBots(M.create({ mode: 'botbot', seed: 7, decks: [full, full], shuffle: true }), Fuzz.rng(7), 4000).steps,
+    run.steps
+  );
+  // ---- replay viewer: a host at any step of a replay
+  const k = Math.min(25, rep.cmds.length),
+    at = M.at(rep, k);
+  eq('match: host at step k has k commands', at.rep.cmds.length, k);
+  eq(
+    'match: same state as playing k commands',
+    Replay.hash(at.state),
+    Replay.hash(Replay.play(rep, { upTo: k }).state)
+  );
+  eq('match: at keeps the meta', at.rep.meta.kind, 'botbot');
+  // ---- replay store: newest kept, oldest dropped, read back whole
+  M.store.clear();
+  for (let i = 0; i < M.store.MAX + 2; i++)
+    M.store.save(Object.assign({}, rep, { meta: Object.assign({}, rep.meta, { date: 1000 + i }) }));
+  const list = M.store.list();
+  eq('store: keeps the newest MAX', list.length, M.store.MAX);
+  eq('store: newest first', list[0].date, 1000 + M.store.MAX + 1);
+  eq('store: reads a replay back', Replay.check(M.store.load(list[0].id)), null);
+  M.store.remove(list[0].id);
+  eq('store: remove', M.store.list().length, M.store.MAX - 1);
+  M.store.clear();
+  eq(
+    'store: an empty game is not saved',
+    M.store.save(M.create({ mode: 'self', seed: 1, decks: [full, full] }).replay()),
+    null
+  );
+});

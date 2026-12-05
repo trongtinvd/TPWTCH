@@ -1,6 +1,6 @@
 // replay.js - card engine v2: a game as data. A replay holds everything needed to play the game again without the code that made it
 // (the fuzz harness, a bot, the UI): the source cards (loaded again through the loader), the load limits, the game config (the seed
-// lives here: the rng is in the state), each player's deck list (added bottom first) and the commands in order. The hash of the state
+// lives here: the rng is in the state), each player's deck list (in add order: deck[0] is drawn first) and the commands in order. The hash of the state
 // at the end checks that the same commands still give the same game (an engine change that alters it shows as a mismatch).
 // Plain JSON: write it to a file, read it back, play it in Node (node tests/run.js --replay=file.json) or, later, the replay viewer.
 const Replay = (function () {
@@ -48,7 +48,10 @@ const Replay = (function () {
       loaded = res.cards;
     }
     const st = Board.newState(loaded, JSON.parse(JSON.stringify(rep.cfg)));
-    rep.decks.forEach((ids, p) => ids.forEach(id => Board.addCard(st, id, p, 'deck')));
+    // an Extra Deck Unit goes to the extra deck, everything else to the deck (bottom first)
+    rep.decks.forEach((ids, p) =>
+      ids.forEach(id => Board.addCard(st, id, p, st.pool[id] && st.pool[id].frame === 'extraDeckUnit' ? 'extra' : 'deck'))
+    );
     Turn.begin(st);
     return st;
   }

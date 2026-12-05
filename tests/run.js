@@ -53,9 +53,11 @@ const scripts = [
   'js/log/debuglog.js',
   'js/dev/node-catalog.js', // the dev Card Builder's catalog (pure data)
   'js/content/engine-cards.js', // the old cards rebuilt on the new engine
+  'js/content/engine-decks.js', // the new cards as a deck pool
   ...listed(/<script src="(js\/engine\/[^"]+)">/g), // card engine v2 (Docs/ARCHITECTURE.md)
   'js/game/engine-host.js', // the new-engine game host (no DOM)
   'js/game/engine-table-logic.js', // the new-engine dev table's pure part
+  'js/game/engine-match.js', // the menu's games on the new engine
   ...testFiles,
 ].map(f => (path.isAbsolute(f) ? f : path.join(root, f)));
 for (const f of scripts) vm.runInContext(fs.readFileSync(f, 'utf8'), sandbox, { filename: f });
