@@ -503,7 +503,7 @@ Tests.add('cardbuilder', () => {
     C.toText(['dealDamage', ['self'], ['value', 3], 'normal']),
     '(dealDamage (self) (value 3) normal)'
   );
-  // ---- map / fallback / variadic subtract (2026-12-05, engine step 1)
+  // ---- map / fallback / variadic subtract (2026-12-05, engine stage 1, Core)
   const errOf = n => errs(C.check(n, 'num', [], []));
   eq('cb: subtract is variadic', errOf(['subtract', ['value', 9], ['value', 2], ['value', 3]]), []);
   eq('cb: fallback takes two of any type', errOf(['fallback', ['param', 'x'], ['value', 1]]), []);

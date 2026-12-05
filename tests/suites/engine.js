@@ -1,4 +1,4 @@
-// engine.js - card engine v2, step 1: the interpreter core (js/engine/). Spec: Docs/CARD_DATA.md, Docs/ARCHITECTURE.md "Card engine v2".
+// engine.js - card engine v2, stage 1 (Core): the interpreter core (js/engine/). Spec: Docs/CARD_DATA.md, Docs/ARCHITECTURE.md "Card engine v2".
 // No game state yet: math / logic / values, Then / Combine / if / repeat, param / fallback, maps and the dictionary, Engine.call
 // (cache, self-reading). The loader: tests/suites/engine-loader.js.
 Tests.add('engine-math', () => {

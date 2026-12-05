@@ -1,4 +1,4 @@
-// engine-board.js - card engine v2, step 2: zones, Summon objects, places, onMove (Docs/RULES.md "Board model", js/engine/board.js)
+// engine-board.js - card engine v2, stage 2 (Board): zones, Summon objects, places, onMove (Docs/RULES.md "Board model", js/engine/board.js)
 // and the board nodes (js/engine/nodes/board.js), on v2 fixture cards (plain Summon frames).
 Tests.add('engine-board', () => {
   const { eq, check } = Tests.ctx;

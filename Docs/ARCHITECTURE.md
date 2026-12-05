@@ -38,7 +38,23 @@ The interpreter for the card data in `CARD_DATA.md`. Spec = `CARD_DATA.md` + `RU
 | `js/engine/eval.js` | `Engine.run(tree, ctx)`: walks one prefix tree, looks each node up in the dictionary, returns its value. |
 | `js/engine/dict.js` | The base dictionary (node id -> implementation) and the map chain (below). |
 | `js/engine/nodes/*.js` | Implementations by category: `math`, `logic`, `flow` (Then, Combine, if), `meta` (param, fallback, map), `values`, `sets`, `actions`, `passives`, `events`. Each file registers into the base dictionary. |
-| `js/engine/board.js` | Step 2 (built): zone and Summon objects, places, the one place change `moveTo` (one `move` event each: what, from, to, by, seq), suppression; rules `zoneUsable`, `rowFor`, `mainLeft` as dictionary functions. Board nodes (Summon*, `move`, `summons`, `zones`, `adjacent`, board values) in `nodes/board.js`. Cards (hand, deck, stack) not yet. |
+| `js/engine/stats.js` | Stage 4, Stats (built): the live game dictionary (board passives and map statuses, newest wins), `power`, `hp`, `buff`, `setBase`, `addMap`, `prev`. |
+| `js/engine/board.js` | Stage 2, Board (built): zone and Summon objects, places, the one place change `moveTo` (one `move` event each: what, from, to, by, seq), suppression; rules `zoneUsable`, `rowFor`, `mainLeft` as dictionary functions. Board nodes (Summon*, `move`, `summons`, `zones`, `adjacent`, board values) in `nodes/board.js`. Cards (stage 3): card objects, piles, draw, mill. |
+
+**Build stages** (one patch each, named by what they add; renamed 2026-12-05 from "step 1 / 2a / 2b part 1 / 2b part 2a"):
+
+| # | Stage | Holds |
+| - | ----- | ----- |
+| 1 | Core | interpreter, values, dictionary, maps, loader |
+| 2 | Board | zones, Summon objects, `moveTo`, board nodes |
+| 3 | Cards | card objects, piles, stack pile, draw, mill |
+| 4 | Stats | game dictionary, power, HP, buff, setBase, addMap |
+| 5 | Damage and life | damage, current HP, life, pay life, death and loss check |
+| 6 | Shields and targeting | shield statuses, `legalTarget`, `affects`, zone HP |
+| 7 | Triggers | `onMove` / `onDamaged` matching, the trigger queue |
+| 8 | Control and shift | `gainControl`, `shift`, `closestZone` |
+| 9 | Hand and randomness | discard, shuffle (seeded), `nth`, `stackPos` |
+| 10 | Turn and stack | turns, priority, stack resolution, `hitStack`, expiry |
 
 **Contract of a node implementation:** `impl(ctx, args)` where `args` are the raw subtrees and `ctx.ev(arg)` evaluates one. Arguments are evaluated only when the node asks (Then, Combine, if, and, or, fallback need that; plain nodes evaluate all, left to right). A node never throws on game input: empty set, dead object, a target that left, 0 or negative numbers give a defined result (bad math = 0). Unknown nodes cannot reach the engine (the loader rejects them).
 

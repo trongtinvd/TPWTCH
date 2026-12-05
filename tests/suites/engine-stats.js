@@ -1,4 +1,4 @@
-// engine-stats.js - card engine v2, step 2b part 2: the game dictionary (board passives and map statuses, newest wins), stats
+// engine-stats.js - card engine v2, stage 4 (Stats): the game dictionary (board passives and map statuses, newest wins), stats
 // (power, hp), buff / setBase, addMap / prev, status expiry (Docs/CARD_DATA.md "Engine functions and maps", js/engine/stats.js).
 Tests.add('engine-stats', () => {
   const { eq, check } = Tests.ctx;
