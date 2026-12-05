@@ -434,11 +434,11 @@ Old code: `git show 1b1a214:tests/suites/<file>`.
 
 ### statuses-player
 
-- [ ] player list: damage then life, in order; life total is the fold (20 -8 +3 = 15)
+- [x] player list: damage then life, in order; life total is the fold (20 -8 +3 = 15)
 - [ ] Archer: life paid is a status on the player and the opponent’s damage is too
 - [ ] Spirit of the Sand: red shield statuses + a cannot-gain-life rule status on the player; healing now does nothing
 - [ ] ...no life status is added while the cannot-gain-life status is active
-- [ ] removing a damage status from a player restores the life it took (fold ignores removed statuses)
+- [x] removing a damage status from a player restores the life it took (fold ignores removed statuses)
 
 ### statuses-vault
 
@@ -474,16 +474,16 @@ Old code: `git show 1b1a214:tests/suites/<file>`.
 - [ ] passing in the window ends the turn and resets per-turn state
 - [ ] the new turn player can take a action point
 - [ ] EndTurn with a non-empty stack is rejected
-- [ ] life can go above the starting value (no cap): 20 + 3 = 23
+- [x] life can go above the starting value (no cap): 20 + 3 = 23
 - [ ] life can go below zero: 5 - 20 = -15
 
 ### victory
 
-- [ ] life 0 is still alive: no result
+- [x] life 0 is still alive: no result
 - [ ] life -1 loses: the other player wins by life, and a GameDecided event says so
 - [ ] the first decision stands: the result does not change when the other player also drops
 - [ ] after the decision the game can go on (continue): commands are still accepted
-- [ ] both players at -1 or less at once: a draw
+- [x] both players at -1 or less at once: a draw
 - [ ] Surrender: an unknown player is rejected
 - [ ] Surrender: the other player wins
 - [ ] a decided game cannot be surrendered again

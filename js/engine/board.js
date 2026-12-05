@@ -7,7 +7,8 @@ const Board = (function () {
   // piles per player (top first for the deck, oldest first for the others); the stack is shared, top first
   const PILES = ['hand', 'deck', 'extra', 'gy', 'exile'];
   // pool = the loader's frozen cards (id -> card): the printed values of summons and the token frames of Lesser Summons
-  function newState(pool) {
+  // cfg: {life} (the starting life, 20 by default)
+  function newState(pool, cfg) {
     const zones = {};
     for (const owner of [0, 1])
       for (const row of ROWS)
@@ -23,6 +24,9 @@ const Board = (function () {
             spells: [], // spells granted to the zone by other spells
           };
     const st = { ver: 0, seq: 0, nextId: 1, nextCard: 1, pool: pool || {}, zones, objs: {}, stack: [], events: [] };
+    st.cfg = Object.assign({ life: 20 }, cfg);
+    st.players = [{ statuses: [] }, { statuses: [] }]; // life, damage and paid statuses (js/engine/damage.js)
+    st.result = null; // {winner: 0 / 1 / null (draw), why}, set once
     for (const p of PILES) st[p] = [[], []];
     return st;
   }
@@ -189,12 +193,13 @@ const Board = (function () {
     st.zones[key].statuses.push(Object.assign({ seq: ++st.seq }, s));
     touch(st);
   }
-  // statuses with until = when (endOfTurn) end on every object and zone; the number ended (the turn step calls it later)
+  // statuses with until = when (endOfTurn) end on every object, zone and player; the number ended (the turn step calls it later)
   function expire(st, when) {
     let n = 0;
     const cut = list => list.filter(s => (s.until === when ? (n++, false) : true));
     for (const o of Object.values(st.objs)) o.statuses = cut(o.statuses);
     for (const z of Object.values(st.zones)) z.statuses = cut(z.statuses);
+    if (st.players) for (const pl of st.players) pl.statuses = cut(pl.statuses);
     if (n) touch(st);
     return n;
   }

@@ -1,0 +1,134 @@
+// damage.js - card engine v2, stage 5 (Damage and life): damage statuses, current HP, life, pay life, death and the loss check
+// (Docs/RULES.md "HP and damage", "Life", "Victory"). Damage is a status {kind: damage, amount, orig, flags, source} on a main summon
+// or a player; life = start + gained - damage - paid. Deaths and losses are checked by Damage.check (state-based), not by the nodes.
+const Damage = (function () {
+  const R = Dict.register;
+  const FLAGS = ['nonLethal', 'temporary', 'combat'];
+  const HP_KINDS = ['damage', 'life', 'paid'];
+  const set = (ctx, x) => {
+    const v = ctx.ev(x);
+    return Array.isArray(v) ? v : v == null || v === '' ? [] : [v];
+  };
+  const isPlayer = x => x === 0 || x === 1;
+  const playersOf = (ctx, x) => [...new Set(set(ctx, x))].filter(isPlayer);
+  const amount = (list, kind) => list.reduce((s, x) => s + (x.kind === kind ? x.amount : 0), 0);
+  // the statuses of a player or an object with HP (a main summon); null when it cannot take damage
+  function holder(st, x) {
+    if (isPlayer(x)) return st.players[x];
+    return Stats.hasStat(st, x, 'hp') ? st.objs[x] : null;
+  }
+  function add(st, h, s) {
+    h.statuses.push(Object.assign({ seq: ++st.seq }, s));
+    st.ver++;
+  }
+  // non-lethal holds while the newest status that changes HP is non-lethal damage (RULES "Non-lethal and temporary damage")
+  function held(h) {
+    let top = null;
+    for (const s of h.statuses)
+      if (HP_KINDS.includes(s.kind) || (s.kind === 'map' && s.name === 'hp')) if (!top || s.seq > top.seq) top = s;
+    return !!top && top.kind === 'damage' && top.flags.includes('nonLethal');
+  }
+  const life = (st, p) =>
+    st.cfg.life +
+    amount(st.players[p].statuses, 'life') -
+    amount(st.players[p].statuses, 'damage') -
+    amount(st.players[p].statuses, 'paid');
+  // a mode: one flag name ('normal' = none) or a list of flags (any mix)
+  const flagsOf = m => (Array.isArray(m) ? m : [m]).filter(f => FLAGS.includes(f));
+  const event = (st, e) => st.events.push(Object.assign(e, { seq: ++st.seq }));
+
+  // ---- values
+  R('hp', (ctx, a) =>
+    set(ctx, a[0]).reduce((s, id) => {
+      const h = holder(ctx.state, id);
+      return h && !isPlayer(id)
+        ? s + Dict.need(ctx.dict, 'maxHp')(ctx, [['$v', id]]) - amount(h.statuses, 'damage')
+        : s;
+    }, 0)
+  );
+  R('life', (ctx, a) => {
+    const p = playersOf(ctx, a[0])[0];
+    return p === undefined ? 0 : life(ctx.state, p);
+  });
+  // ---- actions: 1 if anything happened
+  R('dealDamage', (ctx, a) => {
+    const st = ctx.state,
+      n = Math.floor(Engine.num(ctx.ev(a[1]))),
+      flags = flagsOf(ctx.ev(a[2]));
+    if (n <= 0) return 0;
+    let k = 0;
+    for (const x of set(ctx, a[0])) {
+      const h = holder(st, x);
+      if (!h) continue;
+      const s = { kind: 'damage', amount: n, orig: n, flags, source: ctx.self || null };
+      if (flags.includes('temporary')) s.until = 'endOfTurn';
+      add(st, h, s);
+      event(st, { type: 'damage', what: x, n, source: ctx.self || null, flags });
+      k++;
+    }
+    return k ? 1 : 0;
+  });
+  // removes n damage from each, the newest damage first; a partly removed one keeps its orig
+  R('removeDamage', (ctx, a) => {
+    const st = ctx.state,
+      n = Math.floor(Engine.num(ctx.ev(a[1])));
+    if (n <= 0) return 0;
+    let k = 0;
+    for (const x of set(ctx, a[0])) {
+      const h = holder(st, x);
+      if (!h) continue;
+      let left = n;
+      for (let i = h.statuses.length - 1; i >= 0 && left > 0; i--) {
+        const s = h.statuses[i];
+        if (s.kind !== 'damage') continue;
+        const cut = Math.min(left, s.amount);
+        s.amount -= cut;
+        left -= cut;
+        if (!s.amount) h.statuses.splice(i, 1);
+      }
+      if (left < n) {
+        st.ver++;
+        event(st, { type: 'healed', what: x, n: n - left, source: ctx.self || null });
+        k++;
+      }
+    }
+    return k ? 1 : 0;
+  });
+  // gain / pay life: a status on each player named (pay can go below 0: P6, paid life is lost life)
+  const lifeAction = kind => (ctx, a) => {
+    const st = ctx.state,
+      n = Math.floor(Engine.num(ctx.ev(a[1])));
+    if (n <= 0) return 0;
+    const ps = playersOf(ctx, a[0]);
+    for (const p of ps) {
+      add(st, st.players[p], { kind, amount: n, source: ctx.self || null });
+      event(st, { type: kind, what: p, n, source: ctx.self || null });
+    }
+    return ps.length ? 1 : 0;
+  };
+  R('gainLife', lifeAction('life'));
+  R('payLife', lifeAction('paid'));
+
+  // ---- the state-based check: main summons at HP -1 or less die together (to the GY, Lesser Summons vanish), again until none
+  // dies; then a player at life -1 or less loses (both = a draw). The result is set once. Returns how many died.
+  function check(st) {
+    let died = 0;
+    for (;;) {
+      const dying = Object.values(st.zones)
+        .map(z => z.main)
+        .filter(id => id && Engine.run(['hp', ['$v', id]], { state: st }) <= -1 && !held(st.objs[id]));
+      if (!dying.length) break;
+      for (const id of dying) {
+        const o = st.objs[id];
+        if (o.place.at === 'board')
+          died += Board.move({ state: st, controller: o.controller }, id, 'gy', 'rule', 'dies');
+      }
+    }
+    if (!st.result) {
+      const lost = [0, 1].filter(p => life(st, p) <= -1 && !held(st.players[p]));
+      if (lost.length) st.result = { winner: lost.length === 2 ? null : 1 - lost[0], why: 'life' };
+    }
+    return died;
+  }
+  return { FLAGS, check, life };
+})();

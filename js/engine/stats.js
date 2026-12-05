@@ -5,6 +5,8 @@
 const Stats = (function () {
   const R = Dict.register;
   const STATS = ['power', 'hp'];
+  // the dictionary name a stat change maps: HP changes map maxHp; current hp = maxHp - damage (js/engine/damage.js)
+  const mapName = stat => (stat === 'hp' ? 'maxHp' : stat);
   const set = (ctx, x) => {
     const v = ctx.ev(x);
     return Array.isArray(v) ? v : v == null || v === '' ? [] : [v];
@@ -24,16 +26,16 @@ const Stats = (function () {
       return s + (h.includes(id) && hasStat(c.state, id, stat) ? Math.floor(Engine.num(f(before, id))) : before);
     }, 0);
   };
-  // ---- base stats (the sum for a set). hp = printed hp (damage comes later)
+  // ---- base stats (the sum for a set). maxHp = printed hp; hp (current) is in damage.js
   const base = stat => (ctx, a) =>
     set(ctx, a[0]).reduce((s, id) => s + (hasStat(ctx.state, id, stat) ? ctx.state.objs[id].printed[stat] || 0 : 0), 0);
   R('power', base('power'));
-  R('hp', base('hp'));
+  R('maxHp', base('hp'));
   // ---- passive nodes: in a passive spell they return a map entry {map, fn}; the game dictionary adds it
   const statPassive = f => (ctx, a) => {
     const stat = ctx.ev(a[1]);
     if (!STATS.includes(stat)) return 0;
-    return { map: stat, fn: perObject(stat, () => set(ctx, a[0]), prevV => f(prevV, Engine.num(ctx.ev(a[2])))) };
+    return { map: mapName(stat), fn: perObject(stat, () => set(ctx, a[0]), prevV => f(prevV, Engine.num(ctx.ev(a[2])))) };
   };
   R('buff', statPassive((p, n) => p + n));
   R('setBase', statPassive((p, n) => n));
@@ -59,7 +61,7 @@ const Stats = (function () {
   // a map status as a dictionary entry, declared in dict d
   function statusEntry(st, holder, s, d) {
     const to = v => Engine.run(s.to, { state: st, dict: d, controller: s.controller, params: s.params, prevValue: v });
-    if (STATS.includes(s.name)) return { map: s.name, fn: perObject(s.name, () => [holder], to) };
+    if (STATS.includes(s.name)) return { map: mapName(s.name), fn: perObject(s.name, () => [holder], to) };
     return {
       map: s.name,
       fn: (c, args, prev) => {
@@ -118,5 +120,5 @@ const Stats = (function () {
     if (!lives.has(st)) lives.set(st, Object.freeze({ live: () => dict(st), parent: null }));
     return lives.get(st);
   }
-  return { STATS, dict, live, hasStat };
+  return { STATS, mapName, dict, live, hasStat };
 })();

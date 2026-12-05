@@ -38,7 +38,8 @@ The interpreter for the card data in `CARD_DATA.md`. Spec = `CARD_DATA.md` + `RU
 | `js/engine/eval.js` | `Engine.run(tree, ctx)`: walks one prefix tree, looks each node up in the dictionary, returns its value. |
 | `js/engine/dict.js` | The base dictionary (node id -> implementation) and the map chain (below). |
 | `js/engine/nodes/*.js` | Implementations by category: `math`, `logic`, `flow` (Then, Combine, if), `meta` (param, fallback, map), `values`, `sets`, `actions`, `passives`, `events`. Each file registers into the base dictionary. |
-| `js/engine/stats.js` | Stage 4, Stats (built): the live game dictionary (board passives and map statuses, newest wins), `power`, `hp`, `buff`, `setBase`, `addMap`, `prev`. |
+| `js/engine/stats.js` | Stage 4, Stats (built): the live game dictionary (board passives and map statuses, newest wins), `power`, `maxHp` (HP changes map it), `buff`, `setBase`, `addMap`, `prev`. |
+| `js/engine/damage.js` | Stage 5, Damage and life (built): damage statuses, current `hp` = `maxHp` - damage, `life`, `dealDamage`, `removeDamage`, `gainLife`, `payLife`, the state-based death and loss check `Damage.check`. |
 | `js/engine/board.js` | Stage 2, Board (built): zone and Summon objects, places, the one place change `moveTo` (one `move` event each: what, from, to, by, seq), suppression; rules `zoneUsable`, `rowFor`, `mainLeft` as dictionary functions. Board nodes (Summon*, `move`, `summons`, `zones`, `adjacent`, board values) in `nodes/board.js`. Cards (stage 3): card objects, piles, draw, mill. |
 
 **Build stages** (one patch each, named by what they add; renamed 2026-12-05 from "step 1 / 2a / 2b part 1 / 2b part 2a"):
