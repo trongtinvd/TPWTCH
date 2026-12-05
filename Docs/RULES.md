@@ -242,7 +242,8 @@ Power, Defense, HP, Initial Distance, Speed, Acceleration.
 ## Zones and columns
 
 A zone is an object (see "Board model"): owner, row, column, main summon, ordered supports, zone statuses, granted spells. Columns are fingers (thumb..pinky, 0-4) and face the same finger.
-Zone statuses: `unusable` (nothing can be summoned or moved there), `cloud` (King Eye), zone HP. Zone HP is **disabled by default**; it exists only after an effect gives a zone HP, and several such effects share **one** HP bar (Q10). Zone HP is separate from summon HP and not hit by regular combat; at <= 0 the zone's summons are exiled (Lesser vanish) and the zone becomes unusable (Q10).
+Zone statuses: `unusable` (nothing can be summoned or moved there), `cloud` (King Eye), zone HP. Zone HP is **disabled by default**; it exists only after an effect gives a zone HP, and several such effects share **one** HP bar (Q10). Zone HP is separate from summon HP.
+**Ruled 2026-12-05 (owner), built stage 6:** a zone's bar = its `maxHp`, base 0 (no bar); `buff` / `setBase` / `addMap` `hp` on a zone change that one bar, `dealDamage` / `removeDamage` act on it (a zone with `maxHp` <= 0 takes no damage). **Running out does nothing by itself**: what happens depends entirely on the effect that gave the bar (a trigger or condition reading the zone's `hp`). Attacks do not hit zone HP by default. Damage to the zone never touches its summons; the bar stays when the summons leave. (Replaces the old "at <= 0 exiled and unusable".)
 **[old system, game code]** `state.zones[key] = {key, statuses[]}` holds `unusable`, `cloud`, `zonehp` / `zonedmg`; effects `GiveZoneHp`, `DamageZone` (tests only).
 
 ## Rulings 2026-11-22 (decided; **[not built]** unless marked **[proto]**)
@@ -254,7 +255,7 @@ Answers to the numbered questions in `OPEN_QUESTIONS.md`. Where this section and
 - Words like destroy, bounce, spin (to the deck) and exile are only shorthand for what a card does; they are **not keywords**. The game only cares about **from which zone to which zone, how and why**. A card leaving the board goes to its **owner's** zone X.
 - A card sent from the field to the graveyard is a single kind of move (the event `PermanentDestroyed` is only its name): it records `from`, `to` and `by` (`rule`: lethal damage, a zone that is gone; `effect`; `cost`), and a rule-sent card is sent exactly like an effect-sent one (Q45). **[proto]**
 - Leaving the board ends **all** statuses on the card unless the card text says otherwise (also for card life statuses on bounce). **[proto]**
-- Zone HP is disabled until an effect gives a zone HP; effects share one HP bar. **[proto]**
+- Zone HP is disabled until an effect gives a zone HP; effects share one HP bar. **[proto]** (Running out: no rule, see "Zones and columns", 2026-12-05.)
 - An effect may create a creature in a zone that is normally illegal for it **only if the card text says so** (The Vine: any usable zone, back row included).
 
 ### Targeting

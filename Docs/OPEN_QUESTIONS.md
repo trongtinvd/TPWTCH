@@ -45,7 +45,7 @@ These rulings differ from the prototype (or need new code). Each needs tests fir
 - [x] 4. What an unusable column prevents: **kept** as built.
 - [x] 5. What "cannot discern" hides: **kept** as built (a cloud hides the card, so its statuses too).
 - [x] 9. A damage counter is **one instance** (one `damage` status).
-- [x] 10. Zone HP: **disabled by default** until an effect gives a zone HP; one shared HP bar for all such effects.
+- [x] 10. Zone HP: **disabled by default** until an effect gives a zone HP; one shared HP bar for all such effects. Running out does nothing by itself (the giving effect decides); attacks do not hit it (owner 2026-12-05).
 - [x] 14. Legal target = meets the requirement in the card text **and** is not blocked by an effect such as red shield.
 - [x] 15. Tokens: **kept** (ability tokens on the stack, creature tokens on the board).
 - [x] 16. Effects may create creatures in a normally illegal zone **if the card text says so** (The Vine's text updated).
