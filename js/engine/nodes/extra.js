@@ -34,7 +34,7 @@
   R('sayYes', (ctx, a) => {
     const p = players(ctx, a[0])[0];
     if (p == null) return 0;
-    const [ans] = Targets.choose(ctx, p, ['yes', 'no'], 1);
+    const [ans] = Targets.choose(ctx, p, ['yes', 'no'], 1, { kind: 'sayYes' });
     return ans === 'yes' ? 1 : 0;
   });
   // ---- counters: a status {kind: counter, name, amount} per object (summons on the board, players, cards); it ends like any status

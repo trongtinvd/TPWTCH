@@ -33,6 +33,7 @@ Tests.add('engine-more-nodes', () => {
     b = unit(st, 'bear', 1, 'z1f0'),
     b2 = unit(st, 'bear', 1, 'z1f3');
   const foes = ['summons', 'foe', 'board', 'main'];
+  const at2 = (g, id) => g.objs[id].place.at;
 
   // ---- union, players
   eq(
@@ -199,6 +200,61 @@ Tests.add('engine-more-nodes', () => {
   eq(
     'move to board: one already on the board or a card = 0',
     [run(st, ['move', ['$v', [w]], 'board']), run(st, ['move', ['cards', me, 'deck'], 'board'])],
+    [0, 0]
+  );
+  // ---- choose / mode outside the stack: asked now; a mode whose cond is 0 is not offered
+  const asked = [];
+  const pickSecond = (p, o) => (asked.push(o), [o[o.length - 1]]);
+  eq(
+    'choose: the chosen mode runs (asked now outside the stack)',
+    [
+      run(
+        st,
+        [
+          'choose',
+          'me',
+          ['mode', num(1), ['gainLife', me, num(1)]],
+          ['mode', num(0), ['gainLife', me, num(5)]],
+          ['gainLife', me, num(2)],
+        ],
+        0,
+        { choose: pickSecond }
+      ),
+      asked[0],
+    ],
+    [1, ['mode1', 'mode3']]
+  );
+  eq('mode: on its own, just its statement', run(st, ['mode', num(0), ['value', 7]]), 7);
+  eq('choose: no mode offered = 0', run(st, ['choose', 'me', ['mode', num(0), ['gainLife', me, num(1)]]]), 0);
+
+  // ---- isFrame, castFree
+  const g2 = Board.newState(pool.cards, { stops: [none, none] });
+  for (const p of [0, 1]) for (let i = 0; i < 10; i++) Board.addCard(g2, 'filler', p, 'deck');
+  Turn.begin(g2);
+  const fl = Board.addCard(g2, 'filler', 1, 'gy'),
+    wc = Board.addCard(g2, 'wolf', 1, 'gy');
+  eq(
+    'isFrame: a card of that frame',
+    [
+      run(g2, ['isFrame', ['$v', [wc]], 'summonUnit']),
+      run(g2, ['isFrame', ['$v', [fl]], 'summonUnit']),
+      run(g2, ['isFrame', ['$v', [w]], 'summonUnit']),
+    ],
+    [1, 0, 0]
+  );
+  eq(
+    'castFree: cast by its owner from its GY, on top of the stack, a free cast event',
+    [
+      run(g2, ['castFree', ['$v', [wc]], 'both'], 0),
+      at2(g2, wc),
+      g2.objs[wc].controller,
+      g2.events.some(e => e.type === 'cast' && e.what === wc && e.free),
+    ],
+    [1, 'stack', 1, true]
+  );
+  eq(
+    'castFree: a card on the stack already / a summon = 0',
+    [run(g2, ['castFree', ['$v', [wc]], 'both']), run(g2, ['castFree', ['$v', [w]], 'both'])],
     [0, 0]
   );
 });

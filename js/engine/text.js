@@ -337,6 +337,11 @@ const EngineText = (function () {
         lead = chooser === 'foe' ? 'Your foe chooses ' : 'Choose ';
       return { sents: [lead + what + (N.lit === 1 ? ': ' : '; for each: ') + body(stmts([act], ctx))] };
     },
+    choose: (n, ctx) => {
+      const who = n[1] === 'foe' ? 'Your foe chooses one' : 'Choose one';
+      return { sents: [who + ' — ' + n.slice(2).map(m => body(stmts([m], ctx))).join(' • ')] };
+    },
+    mode: (n, ctx) => ({ sents: [fmt(R(n[1], ctx), 'bare') + ': ' + body(stmts([n[2]], ctx))] }),
     repeat: (n, ctx) => {
       const N = R(n[1], ctx),
         times = N.lit != null ? N.lit + ' time' + (N.lit === 1 ? '' : 's') : '(' + text(N) + ') times';

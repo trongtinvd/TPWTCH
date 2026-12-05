@@ -44,7 +44,7 @@ Tests.add('engine-pool', () => {
   const hp = (st, id) => run(st, ['hp', ['$v', id]]);
   const power = (st, id) => run(st, ['power', ['$v', id]]);
   const at = (st, id) => Board.placeName(st.objs[id].place);
-  const mains = (st, p) => run(st, ['summons', ['player', p ? 'foe' : 'me'], 'board', 'main']);
+  const mains = (st, p) => run(st, ['summons', 'me', 'board', 'main'], p);
   // a summon of a pool card put by the rules (no stack), in a zone
   const put = (st, cardId, p, zone) => {
     const s = Board.summon(Engine.ctx({ state: st, controller: p }), cardId, p, p, zone, 'main');
@@ -395,5 +395,85 @@ Tests.add('engine-pool', () => {
     'Heaven and Sun: your turn start: one returns to hand, its counter removed',
     [exiled.filter(x => at(st, x) === 'hand').length, run(st, ['counters', ['$v', [hs]], ['string', 'filler']])],
     [1, 4]
+  );
+  // ---- Creeping Parasite: modes unlocked by the foe's unit count, chosen when the trigger goes on the stack
+  const parasiteGame = foeUnits => {
+    const [g, gi] = game(['parasite']);
+    const units = foeUnits.map((cid, i) => put(g, cid, 1, 'z1f' + i));
+    settle(g);
+    cast(g, 0, gi[0][0]);
+    return [g, units];
+  };
+  // resolve the cast, stop when the mode choice comes
+  const toMode = g => {
+    for (
+      let i = 0;
+      i < 20 && !(g.choice && g.choice.about && g.choice.about.kind === 'mode') && (g.choice || g.stack.length);
+      i++
+    ) {
+      if (g.choice) go(g, g.choice.player, 'answer', { ids: g.choice.options.slice(0, g.choice.n) });
+      else go(g, g.turn.priority, 'pass');
+    }
+    return g.choice;
+  };
+  let [pg, pu] = parasiteGame(['archer']);
+  eq('Parasite: 1 foe unit = modes 0+ and 1+ offered', toMode(pg).options, ['mode1', 'mode2']);
+  [pg, pu] = parasiteGame(['archer', 'archer', 'blackhawk']);
+  const ch = toMode(pg);
+  eq('Parasite: 3 foe units = modes up to 3+', ch.options, ['mode1', 'mode2', 'mode3', 'mode4']);
+  go(pg, 0, 'answer', { ids: ['mode3'] });
+  settle(pg);
+  eq(
+    'Parasite: 2+ takes control of the target foe unit (it stays in its zone)',
+    [Board.ctl(pg, pu[0]), pg.objs[pu[0]].place.zone],
+    [0, 'z1f0']
+  );
+  [pg, pu] = parasiteGame(['archer', 'archer', 'blackhawk']);
+  const ph = Board.addCard(pg, 'heal', 0, 'hand');
+  toMode(pg);
+  go(pg, 0, 'answer', { ids: ['mode4'] });
+  const lifeBefore = life(pg, 0);
+  settle(pg);
+  eq(
+    'Parasite: 3+ casts a card from your hand for free (on the stack, then it resolves)',
+    [at(pg, ph), life(pg, 0) - lifeBefore],
+    ['gy', 3]
+  );
+  check(
+    'Parasite: the free cast is logged as a cast (free)',
+    pg.events.some(e => e.type === 'cast' && e.what === ph && e.free)
+  );
+
+  // ---- Double Summon: pay 3; cast 2 summon cards from your hand for free
+  [st, ids] = game(['doublesummon', 'archer', 'charm', 'heal']);
+  eq('Double Summon: pays 3 on the stack', [cast(st, 0, ids[0][0]), life(st, 0)], [null, 17]);
+  settle(st);
+  eq(
+    'Double Summon: Archer and Charm are summoned, Heal (a spell) stays in hand',
+    [
+      mains(st, 0)
+        .map(x => st.objs[x].source.cardId)
+        .sort(),
+      at(st, ids[0][3]),
+    ],
+    [['archer', 'charm'], 'hand']
+  );
+
+  // ---- Ambush of the Night
+  [st, ids] = game(['ambush', 'archer']);
+  const myGy = st.gy[0].slice(0, 2),
+    foeGy = Board.addCard(st, 'charm', 1, 'gy'),
+    foeHand = st.hand[1].length;
+  cast(st, 0, ids[0][0]);
+  settle(st);
+  eq(
+    'Ambush: you draw 2 and return 2 GY cards; your Archer is cast for free',
+    [myGy.map(x => at(st, x)), mains(st, 0).map(x => st.objs[x].source.cardId)],
+    [['hand', 'hand'], ['archer']]
+  );
+  eq(
+    'Ambush: your foe casts Charm from their GY for free and draws 2 (+2 returned from their GY)',
+    [mains(st, 1).map(x => st.objs[x].source.cardId), at(st, foeGy), st.hand[1].length - foeHand],
+    [['charm'], 'gy', 4]
   );
 });

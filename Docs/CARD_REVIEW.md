@@ -44,15 +44,17 @@ Still open (can wait for the card):
 - **P6** Ward: does paying life count as lost life? **Yes** (owner ruling 2026-12-05): paid life is lost life.
 - Not reviewed: Widow Maker, Vanguard, Zapping Ground.
 
-## Built (Patch69-71, `js/content/engine-cards.js`, suites `engine-pool`, `engine-more-nodes`)
+## Built (Patch69-72, `js/content/engine-cards.js`, suites `engine-pool`, `engine-more-nodes`)
 
-Built: Heal, Zap, Archer, Throwing Bandages, Charm, Bolt, Red Hummingbird, Black Hawk, Shield Army (Patch69); Superbolt, GrainFall, Quick Intuition, Bolt Master, Scout, Infinity Wall (Patch70); Ward, War Drum (+ Drummer), Heaven and Sun (Patch71). Spell HP not given by the old card (the summon cards) = a fixed random 0-3 (owner 2026-12-06).
+Built: Heal, Zap, Archer, Throwing Bandages, Charm, Bolt, Red Hummingbird, Black Hawk, Shield Army (Patch69); Superbolt, GrainFall, Quick Intuition, Bolt Master, Scout, Infinity Wall (Patch70); Ward, War Drum (+ Drummer), Heaven and Sun (Patch71); Creeping Parasite, Ambush of the Night, Double Summon (Patch72). Spell HP not given by the old card (the summon cards) = a fixed random 0-3 (owner 2026-12-06).
 
 Patch70 nodes: `union(set ..)`, `players(me/foe/any)`, `outer()` (the `it` of the filter / all / any around this one), `name(what)`, `fix` (read when put on the stack, stored on the stack object), engine function `damageTo(what, n)` (how much damage it takes; dealDamage, combat and hitStack ask it; Quick Intuition maps it to 0). Validator: a player slot takes a set of players; a number slot takes a player (players are 0 / 1, so `equal(controller(it), player(foe))` works).
 
 Patch71 nodes (`js/engine/nodes/extra.js`): `gainAP` / `spendAP(who, n)` (all or nothing: fewer than n = spends none, 0), `sayYes(who)`, `addCounter` / `removeCounter` / `counters` (the kind is a text slot now, so a card name can be read: `name(it)`), `hasWrapper(what, damage/paid/life/map/counter)`, `move(what, board)` (a Summon in a GY / exile returns as a main summon of the spell's controller, in an empty zone of its row it picks).
 
-Claude's choices to confirm: summon cards' spell HP above; Hummingbird's GY ability has no "you lost life" condition (the sketch dropped it); Bolt's "something below it" is a cast condition; Shield Army's copies use `SummonLesserUnit('shieldarmy')` (P4 built); Scout uses `fix(column(self))` (the sketch read the column after the cost moved Scout away); Infinity Wall's target is a front zone of yours whose column is full (all 4 zones occupied), it exiles every summon in the column (supports too); Quick Intuition's "damage denied" is the `damageTo` map (stack damage too); GrainFall / Superbolt let you target yourself; Ward's "you lost life" = you hold damage or paid life (gaining it back does not undo it); War Drum's extra cost is `Then(sayYes(me), spendAP(me, 1), ..)` (no if: a num slot refuses actions); Heaven and Sun's foe picks among your exiled cards whose name has a counter on it (all fillers share one name in tests).
+Patch72 nodes: `choose(chooser, mode ..)` + `mode(cond, do)` (Flow; the mode is picked when the spell is put on the stack among those whose cond is truthy then, stored as `stackObj.modes`; only the chosen mode's targets are asked), `castFree(cards, none/cost/cond/both)` (Effect; each card cast by its owner from where it is, on top of the stack, a `cast` event with `free`), `isFrame(what, frame)` (Value). Stack: one `settle` step (cond, modes, targets, fix, costs) for cast, activate, triggers and castFree.
+
+Claude's choices to confirm: summon cards' spell HP above; Hummingbird's GY ability has no "you lost life" condition (the sketch dropped it); Bolt's "something below it" is a cast condition; Shield Army's copies use `SummonLesserUnit('shieldarmy')` (P4 built); Scout uses `fix(column(self))` (the sketch read the column after the cost moved Scout away); Infinity Wall's target is a front zone of yours whose column is full (all 4 zones occupied), it exiles every summon in the column (supports too); Quick Intuition's "damage denied" is the `damageTo` map (stack damage too); GrainFall / Superbolt let you target yourself; Ward's "you lost life" = you hold damage or paid life (gaining it back does not undo it); War Drum's extra cost is `Then(sayYes(me), spendAP(me, 1), ..)` (no if: a num slot refuses actions); Heaven and Sun's foe picks among your exiled cards whose name has a counter on it (all fillers share one name in tests); castFree is settled before the card moves (a failing cond / target / cost leaves it where it was; costs paid before the failing one stay paid) and does not move priority; the caster of a free cast is the card's owner (Ambush's foe half casts the foe's cards); Ambush's "up to 2" picks 2 when there are 2; Parasite's modes count foe units (main unit summons), 3+ casts any card from your hand ignoring its condition.
 
 Waiting for a node or a fix:
 
@@ -60,11 +62,11 @@ Waiting for a node or a fix:
 | ----- | ----- |
 | summoning into any zone (back row, the foe's side) | The Vine |
 | `phasesOf` (design question: "skip the foe's next combat" needs a status lasting into their turn; "after your first combat" needs a combat count) | Deep Sea Shark |
-| `choose`, `castFree` | Creeping Parasite, Ambush of the Night, Double Summon, Underworld / Depth Sea Fusion |
+| `extraDeckRule` (read / check an extra deck card's summon rule and materials) | Underworld / Depth Sea Fusion, Biology Cultivator |
 | `replacement` | Shieldguard |
 | a `spellsOf` map | Avatar of Rabies |
 | `visibleTo`, `resolveTarget` | King Eye |
-| `extraDeckRule`, look / declare name | Biology Cultivator, L4: The Librarian |
+| look / declare name (not designed) | L4: The Librarian |
 | spend an attack counter | Vanguard |
 | later (secrets, shields, not reviewed) | Widow Maker, Zapping Ground, Secret Twin, Unexpected Betrayal, Spirit of the Sand |
 

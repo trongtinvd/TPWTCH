@@ -203,6 +203,8 @@
   R('isSummon', every((st, o) => Board.isSummon(o)));
   R('isLesser', every((st, o) => Board.isSummon(o) && o.lesser));
   R('isUnit', every((st, o) => Board.isSummon(o) && o.printed.kind === 'unit'));
+  // isFrame(what, frame): every object is a card of that frame (spell, summonUnit, summonEnchantment, extraDeckUnit)
+  R('isFrame', every((st, o, x, ctx, a) => Board.isCard(o) && o.printed.frame === ctx.ev(a[1])));
   R('isEnchantment', every((st, o) => Board.isSummon(o) && o.printed.kind === 'enchantment'));
   R('isIn', every((st, o, x, ctx, a) => !!o && o.place.at === ctx.ev(a[1])));
   const zoneOf = (ctx, a) => {

@@ -354,6 +354,31 @@ const NodeCatalog = (function () {
     // ---- Sets & targets
     N('self', 'set', 'obj', 'self', [], 'The card or summon this spell is on.'),
     N('it', 'set', 'obj', 'it', [], 'The current object of all / any / filter.'),
+    N(
+      'isFrame',
+      'value',
+      'num',
+      'is a card of frame',
+      [S('what', 'set'), E('frame', ['spell', 'summonUnit', 'summonEnchantment', 'extraDeckUnit'])],
+      '1 if every object is a card of that frame.'
+    ),
+    N(
+      'choose',
+      'function',
+      'action',
+      'choose a mode',
+      [E('chooser', ['me', 'foe']), R('modes', 'action')],
+      'The chooser picks one mode when the spell is put on the stack; only that mode runs (and only its targets are asked).'
+    ),
+    N('mode', 'function', 'action', 'mode', [S('cond', 'num'), S('do', 'action')], 'A mode of choose, offered only when cond is non-zero when the spell is put on the stack.'),
+    N(
+      'castFree',
+      'effect',
+      'action',
+      'cast free',
+      [S('cards', 'set'), E('ignore', ['none', 'cost', 'cond', 'both'])],
+      'Each card is cast by its owner from where it is, on top of the stack (it can be answered), ignoring its cost and / or condition.'
+    ),
     N('outer', 'set', 'obj', 'outer it', [], 'The current object of the all / any / filter around this one (its "it").'),
     N('union', 'set', 'set', 'union', [R('sets', 'set')], 'Every object of the sets, each once.'),
     N('players', 'set', 'set', 'players', [E('who', ['me', 'foe', 'any'])], 'The players as a set (any = you and your foe).'),
@@ -703,6 +728,14 @@ const NodeCatalog = (function () {
     addCounter: 'Put {n} {kind} counter{n:s} on {to:each}',
     removeCounter: 'Remove {n} {kind} counter{n:s} from {from:each}',
     sayYes: '{who} [say|says] yes',
+    castFree: {
+      t: 'Cast {cards:each} for free{ignore}',
+      words: { ignore: { none: '', cost: ', ignoring its cost', cond: ', ignoring its condition', both: ', ignoring its cost and condition' } },
+    },
+    isFrame: {
+      t: '{what} [are|is] a {frame} card',
+      words: { frame: { spell: 'spell', summonUnit: 'Summon Unit', summonEnchantment: 'Summon Enchantment', extraDeckUnit: 'Extra Deck Unit' } },
+    },
     hasWrapper: { t: '{what} [have|has] {kind}', words: { kind: { damage: 'damage', paid: 'paid life', life: 'gained life', map: 'a map', counter: 'a counter' } } },
     hitStack: 'Reduce the stack HP of {what:each} by {n}',
     attack: 'Make {attacker:each} attack',

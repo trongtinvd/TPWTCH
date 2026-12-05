@@ -52,6 +52,18 @@ const EngineCards = (function () {
   // the stack object right below this one (Bolt)
   const under = ['nth', ['stackObjects', 'any'], ['subtract', ['stackPos', self], n(1)]];
   const sameColumn = (x, y) => ['equal', ['column', x], ['column', y]];
+  // at least k foe units (Creeping Parasite's modes)
+  const foeUnits = k => [
+    'greaterThan',
+    ['count', ['filter', ['summons', 'foe', 'board', 'main'], ['isUnit', it]]],
+    n(k - 1),
+  ];
+  // the Summon Unit / Enchantment cards of a set
+  const summonCards = from => [
+    'filter',
+    from,
+    ['or', ['isFrame', it, 'summonUnit'], ['isFrame', it, 'summonEnchantment']],
+  ];
   // the summons of a set in this summon's column or an adjacent one (War Drum, Drummer)
   const near = from => [
     'filter',
@@ -372,6 +384,78 @@ const EngineCards = (function () {
         }),
       ],
     }),
+    // Creeping Parasite 0/0: enters: choose one mode, unlocked by how many foe units there are (k+ = at least k):
+    // 0+ a card of your choice from the foe's hand to their GY; 1+ 4 damage to any target; 2+ take control of target foe unit;
+    // 3+ cast a card from your hand for free (its condition ignored); 4+ draw one per foe unit; 5+ every summon to the GY
+    unit('parasite', 'Creeping Parasite', 0, 0, 0, {
+      trigger: [
+        trig({
+          name: 'Infest',
+          when: ['onEnter', self],
+          effect: [
+            [
+              'choose',
+              'me',
+              ['mode', foeUnits(0), ['move', ['pick', 'me', ['cards', foe, 'hand'], n(1)], 'gy']],
+              [
+                'mode',
+                foeUnits(1),
+                [
+                  'dealDamage',
+                  [
+                    'target',
+                    'me',
+                    ['union', ['summons', 'any', 'board', 'main'], ['players', 'any']],
+                    n(1),
+                    'required',
+                  ],
+                  n(4),
+                  'normal',
+                ],
+              ],
+              [
+                'mode',
+                foeUnits(2),
+                [
+                  'gainControl',
+                  ['target', 'me', ['filter', ['summons', 'foe', 'board', 'main'], ['isUnit', it]], n(1), 'required'],
+                  me,
+                  'leaves',
+                ],
+              ],
+              ['mode', foeUnits(3), ['castFree', ['pick', 'me', ['cards', me, 'hand'], n(1)], 'cond']],
+              [
+                'mode',
+                foeUnits(4),
+                ['draw', me, ['count', ['filter', ['summons', 'foe', 'board', 'main'], ['isUnit', it]]]],
+              ],
+              ['mode', foeUnits(5), ['move', ['summons', 'any', 'board', 'all'], 'gy']],
+            ],
+          ],
+        }),
+      ],
+    }),
+    // Ambush of the Night: Slow, spell HP 0. You draw 2, return 2 GY cards to hand, cast 2 summon cards from your hand for free.
+    // Then your foe returns 2 GY cards to hand, casts 2 summon cards from their GY for free, draws 2 ("up to 2" = 2 when there are)
+    sp('ambush', 'Ambush of the Night', 'Slow', 0, [
+      ['draw', me, n(2)],
+      ['move', ['pick', 'me', ['cards', me, 'gy'], n(2)], 'hand'],
+      ['castFree', ['pick', 'me', summonCards(['cards', me, 'hand']), n(2)], 'both'],
+      ['move', ['pick', 'foe', ['cards', foe, 'gy'], n(2)], 'hand'],
+      ['castFree', ['pick', 'foe', summonCards(['cards', foe, 'gy']), n(2)], 'both'],
+      ['draw', foe, n(2)],
+    ]),
+    // Double Summon: Slow. Pay 3 life; cast 2 summon cards from your hand for free
+    sp(
+      'doublesummon',
+      'Double Summon',
+      'Slow',
+      1,
+      [['castFree', ['pick', 'me', summonCards(['cards', me, 'hand']), n(2)], 'both']],
+      {
+        cost: [['payLife', me, n(3)]],
+      }
+    ),
   ];
   // fresh copies (a test or a game may not change the pool)
   const all = () => CARDS.map(c => NodeCatalog.importCard(c));

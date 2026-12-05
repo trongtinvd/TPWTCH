@@ -87,7 +87,7 @@ const Stack = (function () {
     if (o.stackObj && o.stackObj.event) ctx.event = o.stackObj.event; // a trigger reads the event it matched
     return ctx;
   }
-  const targetsOf = (sp, decl) => new Map(Targets.nodesOf(sp).map((t, i) => [t, (decl && decl[i]) || []]));
+  const targetsOf = (sp, decl, modes) => new Map(Targets.nodesOf(sp, modes).map((t, i) => [t, (decl && decl[i]) || []]));
   // fix nodes of a spell (cond, cost, effect, params), in tree order: read once when it is put on the stack (after the targets,
   // before the costs), stored as numbers in stackObj.fixed; ctx.fixed maps each node to its number at resolution (Patch70)
   function fixNodes(sp) {
@@ -174,24 +174,60 @@ const Stack = (function () {
     if (!Board.move(ctx, o.id, 'stack', 'rule', 'cast') || o.place.at !== 'stack') return 'card';
     return onto(st, p, o, sp, ctx, 'cast');
   }
-  // condition (once, the object already on the stack), targets, costs; then the checks, the event and priority
-  function onto(st, p, o, sp, ctx, type) {
-    if (sp.cond != null && !Engine.truthy(Engine.run(sp.cond, ctx))) return 'cond';
+  // settle a spell for the stack: condition (once), modes, targets, fixed numbers, costs. A stackObj, or a reason.
+  // skip: {cond, cost} (castFree's ignore)
+  function settle(sp, ctx, skip) {
+    if (!(skip && skip.cond) && sp.cond != null && !Engine.truthy(Engine.run(sp.cond, ctx))) return 'cond';
+    const m = Targets.modes(sp, ctx);
+    if (!m) return 'mode';
+    ctx.modes = m.modes;
     const d = Targets.declare(sp, ctx);
     if (!d) return 'target';
-    const decl = Targets.nodesOf(sp).map(t => d.targets.get(t) || []);
-    ctx.targets = targetsOf(sp, decl);
+    const decl = Targets.nodesOf(sp, m.modes).map(t => d.targets.get(t) || []);
+    ctx.targets = targetsOf(sp, decl, m.modes);
     const fixed = fixNodes(sp).map(t => Engine.num(Engine.run(t[1], ctx)));
     ctx.fixed = fixedOf(sp, fixed);
-    for (const t of sp.cost || []) if (!Engine.truthy(Engine.run(t, ctx))) return 'cost';
-    o.stackObj = { decl };
-    if (fixed.length) o.stackObj.fixed = fixed;
-    if (ctx.event) o.stackObj.event = ctx.event;
+    if (!(skip && skip.cost)) for (const t of sp.cost || []) if (!Engine.truthy(Engine.run(t, ctx))) return 'cost';
+    const so = { decl };
+    if (fixed.length) so.fixed = fixed;
+    if (m.list.length) so.modes = m.list;
+    if (ctx.event) so.event = ctx.event;
+    return so;
+  }
+  // condition (once, the object already on the stack), modes, targets, costs; then the checks, the event and priority
+  function onto(st, p, o, sp, ctx, type) {
+    const so = settle(sp, ctx);
+    if (typeof so === 'string') return so;
+    o.stackObj = so;
     log(st, { type, what: o.id, player: p });
     check(st);
     if (type !== 'trigger') Turn.added(st, p); // a trigger: the player who would get priority keeps it (Turn.flow)
     return null;
   }
+  // castFree(cards, ignore): each card is cast by its owner from where it is (no timing, no action point), its condition and / or
+  // costs ignored; it goes on top of the stack and counts as a cast (owner P7). Settled before the card moves (a resolving spell
+  // cannot be undone mid-way): a card whose cond / mode / target / cost fails stays where it was (costs paid before the failing
+  // one stay paid). Priority is not moved: after the resolving spell the turn player gets it as usual. 1 if any card was cast
+  const IGNORE = { none: {}, cost: { cost: true }, cond: { cond: true }, both: { cost: true, cond: true } };
+  R('castFree', (ctx, a) => {
+    const st = ctx.state,
+      skip = IGNORE[ctx.ev(a[1])] || {};
+    let k = 0;
+    for (const id of Targets.touch(ctx, set(ctx, a[0]))) {
+      const o = Board.obj(st, id),
+        c = o && Board.isCard(o) && cardOf(st, o);
+      if (!c || o.place.at === 'stack' || o.place.at === 'none') continue;
+      const p = o.owner,
+        cx = { state: st, controller: p, self: id, card: { cardId: o.cardId, owner: o.owner }, choose: ctx.choose },
+        so = settle(c.defaultSpell, cx, skip);
+      if (typeof so === 'string') continue;
+      if (!Board.move(cx, id, 'stack', 'effect', 'cast') || o.place.at !== 'stack') continue;
+      o.stackObj = so;
+      log(st, { type: 'cast', what: id, player: p, free: true });
+      k = 1;
+    }
+    return k;
+  });
   // ---- triggers (stage 10c, owner 2026-12-05): the pending ones go on the stack whenever a player would get priority. The turn
   // player's go on first, then the other player's (they resolve first); a player with two or more orders them (answer = resolve
   // order, first resolves first; missing ones follow in pending order). Each one: may (yes / no by its controller), then like an
@@ -262,7 +298,9 @@ const Stack = (function () {
     else {
       const sp = spellOf(st, o),
         ctx = runCtx(st, o, choose);
-      ctx.targets = targetsOf(sp, o.stackObj && o.stackObj.decl);
+      const m = Targets.modes(sp, ctx, (o.stackObj && o.stackObj.modes) || []);
+      ctx.modes = m ? m.modes : new Map();
+      ctx.targets = targetsOf(sp, o.stackObj && o.stackObj.decl, ctx.modes);
       ctx.fixed = fixedOf(sp, o.stackObj && o.stackObj.fixed);
       Engine.runSpell(sp, ctx);
     }
