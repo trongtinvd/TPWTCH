@@ -210,6 +210,7 @@ Enter the combat phase (an action point). Then the turn player's creatures attac
 ## HP and damage
 
 Permanents die at **HP <= -1** (damage > HP). Damage = `damage` statuses (amount, source, type, turn). Types: combat, effect, retaliate. A card may remove chosen instances (Bandages: the controller picks instances; a partly removed one keeps `orig`).
+**Ruled 2026-12-05 (owner), built stage 5:** death is checked after the whole spell resolves (`Damage.check`), never in the middle of it: a spell that deals damage then counts summons still counts the one about to die.
 **[proto]** Death is checked by `recalc` after every command, from the folded values: a card at -1 HP inside an aura's columns lives, and dies when it leaves them.
 
 ### Non-lethal and temporary damage [proto]
