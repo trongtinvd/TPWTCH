@@ -25,19 +25,58 @@ Simulation never touches Node3D, meshes, animations, cameras, VFX. It takes **Co
 - **Click-based choices:** a pending `state.choice` without `labels` is answered by clicking; with `labels` the picker lists the options.
 - **Determinism:** `mulberry32(seed)`; seeds from the game number. The only other generator is the bot's own seeded `botRng` (its choices, never the game's).
 
-## Core systems
+## Card engine v2 (Summons redesign) [not built, proposed 2026-12-05, owner review pending]
+
+The interpreter for the card data in `CARD_DATA.md`. Spec = `CARD_DATA.md` + `RULES.md` "Board model"; `js/dev/node-catalog.js` wins if they differ. The old `js/sim/` keeps running the old cards (`backup/`) untested until v2 covers a whole game; then it is removed. The sections below marked **[old sim]** describe that old code.
+
+**Files** (plain scripts in one global scope like `js/sim/`, listed in `index.html`; `tests/run.js` must also load `js/engine/`):
+
+| File | Holds |
+| ---- | ----- |
+| `js/dev/node-catalog.js` | Node signatures only (id, category, argument and return types, text template) and the validator. No game logic. Stays the one list of nodes. |
+| `js/engine/loader.js` | Load a card pool: validate every card, unique ids, Lesser Summon ids point to token frames, inline every capsule with its args (cycle check, size / time cap). Output: frozen flat cards. Never mutated afterwards. |
+| `js/engine/eval.js` | `Engine.run(tree, ctx)`: walks one prefix tree, looks each node up in the dictionary, returns its value. |
+| `js/engine/dict.js` | The base dictionary (node id -> implementation) and the map chain (below). |
+| `js/engine/nodes/*.js` | Implementations by category: `math`, `logic`, `flow` (Then, Combine, if), `meta` (param, fallback, map), `values`, `sets`, `actions`, `passives`, `events`. Each file registers into the base dictionary. |
+| `js/engine/board.js` | Step 2: zone and Summon objects, places, onMove (RULES.md "Board model"). |
+
+**Contract of a node implementation:** `impl(ctx, args)` where `args` are the raw subtrees and `ctx.ev(arg)` evaluates one. Arguments are evaluated only when the node asks (Then, Combine, if, and, or, fallback need that; plain nodes evaluate all, left to right). A node never throws on game input: empty set, dead object, a target that left, 0 or negative numbers give a defined result (bad math = 0). Unknown nodes cannot reach the engine (the loader rejects them).
+
+**`ctx`** (one per run): `state`, `self` (the card or Summon the spell is on), `controller`, `params` (filled at stack time: targets, modes, costs), `dict` (the dictionary in force at this point), `event` (the event a trigger or map is working on), `log` (the chain for the log line).
+
+**Values at run time:** numbers; sets = arrays of object ids; one object = an id; players = 0 / 1. `Engine.truthy(v)`: 0, empty set and "no object" are falsy. Results are integers where `CARD_DATA.md` says so (stats rounded down).
+
+**Dictionary and maps** (`CARD_DATA.md` "Engine functions and maps"):
+
+- A dictionary is a chain of map entries `{name, to, declaredIn, source, seq}` over the base dictionary. Lookup walks newest to oldest; the first entry for the name wins and gets `prev` = the same name looked up in the rest of the chain (rule 1, newest outside).
+- `to` is resolved in `declaredIn`, the dictionary where the map was declared (rule 2, no self-loops). A capsule target is already inlined, so it is just a tree run with that dictionary.
+- Chain order, oldest first: base -> board passives -> statuses on the object -> wrappers on the spell -> inline `map(..)`. Within one level: `seq` (when it entered).
+- Engine checks (`power`, `legalTarget`, `zoneUsable`, ...) are dictionary entries too. Combat, targeting, the UI and the bot call `Engine.call(name, args, state)`, never a field directly.
+- **Once per event:** an event carries the set of map ids that changed it; a map already in it is skipped (rule 3).
+- **Two steps** (rule 5): first fold each object's spell list (`spellsOf`) reading printed values; then only the surviving passives add their value maps.
+- **Self-reading:** a call already in progress (same name + args) returns the base value (rule 7).
+- **Cache:** results keyed by name + args, cleared when `state.ver` changes; every state write bumps `state.ver` (rule 8).
+- **Granted passives** live inside the dictionary of the map that granted them (rule 6).
+
+**Limits** (owner ruling 2026-12-05): capsule inlining and nested grants stop at **200 MB or 10 s, whichever comes first**. Size = the inlined tree measured as JSON length; time = a deadline checked while nesting. Inlining past the limit = load error; nested grants past it stop nesting and log a warning.
+
+**Log:** each call can add a step to `ctx.log`, giving `power(Wolf): 3 -> +1 War Drum -> x2 Black Hawk = 8` and `add->subtract(3, 3) = 0`.
+
+**Tests first** (`tests/suites/engine-*.js`, in this order): math / logic / values; Then / Combine and bit helpers; param / fallback; capsule inlining, cycles and the limit; dictionary and maps (rules 1-9). Then board rules on v2 fixture cards (plain Summon frames), ticking `Docs/OLD_TESTS.md`; then the fuzz harness. A test checks that every catalog node has an implementation and every implementation a catalog node.
+
+## Core systems [old sim]
 
 GameState, PlayerState, BoardState, CardInstance, PermanentInstance, StackObject, CharacterState, EquipmentState; Turn, Combat, Stack, Effect, Trigger, Damage, Zone systems.
 **[proto]** One `state` object: `cards` (iid -> instance), `piles` per player, `slots`, `stack`, `players[p].statuses`, `life` (cache), priority, `respond` (response window), `choice`, `unusable`. Logic is plain functions in `Sim`.
 
-## Cards
+## Cards [old sim]
 
 - **CardDefinition** (immutable). **[proto]** Deep-frozen; factories receive `Fx`.
 - **CardInstance** (mutable): zone, owner, slot and **`statuses[]`**. **[proto]** `{iid, def, owner, loc, slot, statuses[], logs[]}`; nothing else is stored on an instance (no `damage[]`, `life[]`, `counters`, `atk`, `xform`, `revealed`, `vault`, `extraPaid`).
 - Primitives (design): `DealDamage, Destroy, Exile, Move, Summon, Draw, ModifyStat, ModifyRule, AddAbility, RemoveAbility, CreateTrigger, CreateDelayedEffect, CreateChoice, WaitForInput`. **[proto]** see `effects.md`.
 - Effect kinds: one-shot, triggered, continuous, rule/restriction. **[proto]** One-shot and triggered effects; continuous effects are **statuses** (shield, nogain, skipCombat, mod, atkMul...).
 
-## Statuses (the modifier layer) [proto]
+## Statuses (the modifier layer) [proto] [old sim]
 
 **One ordered list per card and per player replaces the ad-hoc fields.** This is the first implementation of the modifier registry:
 
@@ -54,11 +93,11 @@ GameState, PlayerState, BoardState, CardInstance, PermanentInstance, StackObject
 
 `logs[]` sits next to `statuses[]` on every card and player: statuses = current state, logs = the whole history (deck position, zone changes with their reason taken from the rule events of the command, status applied / removed). Zone changes are detected by `syncLogs` (end of every `recalc`, so also at the end of every command) and labelled from the events; a move with no matching event is logged as "moved". Status add/remove hook into `addStatus` / `removeStatus` (status stamped with `own`). State grows: see Q43/Q44.
 
-## Effective-state queries
+## Effective-state queries [old sim]
 
 GameState is truth; queries apply statuses: `CanEnterZone, GetEffectiveStat, GetEffectiveDistance, GetEffectiveAbilities, GetVisibleInformation, CanDealDamage, CanTarget, CanMove, CanAttack`. **[proto]** Reason-string checks (`canPlay`, `canActivate`, `canAttack`) plus folds: `hpOf`, `atkOf`, `abDef` (ability layer), `has(card,'red'|'blue')`, `hasSt(o, kind)`, `isRevealed`, `cloudMap`. `canAttack` reads the `attacked` status.
 
-## Abilities
+## Abilities [old sim]
 
 Layered: original, granted, disabled/removed, effective. Never delete; compute the effective set. **[proto]** `abDef(card)`: the newest active `ability` status decides; it is linked to the damage status that caused it, so removing that damage ends it.
 
@@ -92,7 +131,7 @@ The deferred `then` command (a Combat / End turn press waiting for "main phase e
 
 **[proto]** The stack holds spells, abilities and **Attacks** (`kind:'attack'`, no HP, no snapshot; they read the attacker when they resolve). Triggers of an attack sit above it as their own objects; the defender has priority first. Response windows remain only for _enter_ and _end_. `s.pending` and the attack window no longer exist.
 
-## Targeting
+## Targeting [old sim]
 
 Categories: Card, Permanent, Creature, Zone, Column, Player, Stack Object, Damage Instance. **[proto]** Finders: `opposingFront`, `attacker`, zone targets, column targets, player targets, list picks. Damage instances are `damage` statuses, so "target a damage instance" (Bandages) is picking from the status list. Red-shielded cards are filtered from all of them.
 
