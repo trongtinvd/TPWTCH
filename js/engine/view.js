@@ -1,0 +1,165 @@
+// view.js - card engine v2: what one seat may see, as plain JSON (the new-engine UI draws this, never the state). Hidden cards
+// (the other hand and extra deck, every deck) are stubs {id: 'h..', hidden: true, owner, place}: a stub id is a hash of the seed,
+// the seat and the real id (stable while the card stays hidden, says nothing about which card it is). Decks are counts only.
+// A pending choice is shown in full only to its chooser. opts.all: everything visible (Vs self, dev tools).
+// actions(st, p): the commands p could send now (Turn.why), for highlights; a pending choice is answered by the UI itself.
+const EngineView = (function () {
+  const clone = x => (x == null ? x : JSON.parse(JSON.stringify(x)));
+  function fnv(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+  // a hidden card's place: no deck end, nothing else
+  const stubOf = (st, seat, o) => ({ id: 'h' + fnv(st.cfg.seed + ':' + seat + ':' + o.id), type: 'card', hidden: true, owner: o.owner, place: { at: o.place.at } });
+  // can seat see this object? Board, stack, GY, exile: yes. Hand, extra: the owner. Deck: nobody (counts only)
+  function visible(o, seat, all) {
+    if (all) return true;
+    const at = o.place.at;
+    if (at === 'deck') return false;
+    if (at === 'hand' || at === 'extra') return o.owner === seat;
+    return true;
+  }
+  // card text, once per pool card (the pool is frozen)
+  const texts = new WeakMap();
+  function textOf(st, cardId) {
+    const c = st.pool[cardId];
+    if (!c || typeof EngineText === 'undefined') return null;
+    if (!texts.has(c)) {
+      let t;
+      try {
+        t = EngineText.card(c, { pool: Object.values(st.pool) }).text;
+      } catch (e) {
+        t = '(no text: ' + ((e && e.message) || e) + ')';
+      }
+      texts.set(c, t);
+    }
+    return texts.get(c);
+  }
+  const run = (st, node) => {
+    try {
+      return Engine.run(node, { state: st });
+    } catch (e) {
+      return null;
+    }
+  };
+  const statusesOf = o => clone(o.statuses || []);
+  // the declared targets of a stack object, with hidden ids as stubs
+  const targetsOf = (st, seat, all, o) => (o.stackObj && o.stackObj.decl ? o.stackObj.decl.map(ids => ids.map(x => ref(st, seat, all, x))) : []);
+  // an id as this seat may name it: a hidden object's stub id, anything else as it is
+  function ref(st, seat, all, x) {
+    const o = typeof x === 'string' ? st.objs[x] : null;
+    return o && o.type === 'card' && !visible(o, seat, all) ? stubOf(st, seat, o).id : x;
+  }
+  function objView(st, seat, all, o) {
+    const place = clone(o.place),
+      ctl = Board.ctl(st, o.id);
+    if (o.type === 'card') {
+      if (!visible(o, seat, all)) return stubOf(st, seat, o);
+      const c = st.pool[o.cardId] || {},
+        v = { id: o.id, type: 'card', owner: o.owner, controller: ctl, cardId: o.cardId, name: o.printed.name, frame: o.printed.frame };
+      Object.assign(v, { types: o.printed.types.slice(), art: o.printed.art, place, statuses: statusesOf(o), text: textOf(st, o.cardId) });
+      v.spellHp = c.spellHp || 0;
+      if (o.place.at === 'stack') Object.assign(v, { stackHp: run(st, ['stackHp', ['$v', o.id]]), targets: targetsOf(st, seat, all, o) });
+      return v;
+    }
+    if (o.type === 'summon') {
+      const main = o.place.at === 'board' && o.place.role === 'main',
+        v = { id: o.id, type: 'summon', owner: o.owner, controller: ctl, cardId: o.source.cardId, name: o.printed.name, kind: o.printed.kind };
+      Object.assign(v, { types: o.printed.types.slice(), art: o.printed.art, lesser: o.lesser, place, statuses: statusesOf(o) });
+      v.printed = { power: o.printed.power, hp: o.printed.hp };
+      v.suppressed = !main; // no stats (Q58)
+      v.power = main && o.printed.kind === 'unit' ? run(st, ['power', ['$v', o.id]]) : null;
+      v.hp = main ? run(st, ['hp', ['$v', o.id]]) : null;
+      v.text = textOf(st, o.source.cardId);
+      return v;
+    }
+    // stack objects: ability / trigger / attack (their source is on the board, in a public pile, or a card its owner sees)
+    const src = st.objs[o.source],
+      sv = src ? ref(st, seat, all, src.id) : null,
+      shown = src && (src.type !== 'card' || visible(src, seat, all)),
+      v = { id: o.id, type: o.type, owner: o.owner, controller: o.controller, source: sv, index: o.index, place };
+    v.name = shown ? src.printed.name : 'Hidden card';
+    if (o.type === 'attack') return Object.assign(v, { zone: o.stackObj ? o.stackObj.zone : null });
+    let text = null;
+    if (shown) {
+      try {
+        const sp = Stack.spellOf(st, o),
+          cardId = src.type === 'summon' ? src.source.cardId : src.cardId;
+        text = EngineText.spell(sp, st.pool[cardId]).text;
+      } catch (e) {
+        text = null;
+      }
+    }
+    return Object.assign(v, { text, stackHp: run(st, ['stackHp', ['$v', o.id]]), targets: targetsOf(st, seat, all, o) });
+  }
+  const PILES = ['hand', 'extra', 'gy', 'exile'];
+  function see(st, seat, opts) {
+    const all = !!(opts && opts.all),
+      objs = {},
+      add = id => {
+        const o = st.objs[id];
+        if (!o) return id;
+        const v = objView(st, seat, all, o);
+        objs[v.id] = v;
+        return v.id;
+      };
+    const piles = {};
+    for (const k of PILES) piles[k] = [0, 1].map(p => st[k][p].map(add));
+    if (all) piles.deck = [0, 1].map(p => st.deck[p].map(add));
+    const zones = {};
+    for (const z of Object.values(st.zones))
+      zones[z.key] = {
+        key: z.key,
+        owner: z.owner,
+        row: z.row,
+        column: z.column,
+        main: z.main ? add(z.main) : null,
+        supports: z.supports.map(add),
+        statuses: clone(z.statuses),
+        spells: z.spells.length,
+      };
+    const stack = st.stack.map(add),
+      t = st.turn || {};
+    const view = {
+      seat,
+      ver: st.ver,
+      turn: { n: t.n, player: t.player, step: t.step, priority: t.priority, window: clone(t.window || null), combats: t.combats || 0 },
+      result: clone(st.result),
+      players: [0, 1].map(p => ({
+        life: Damage.life(st, p),
+        ap: st.ap ? Turn.ap(st, p) : 0,
+        counts: { hand: st.hand[p].length, deck: st.deck[p].length, extra: st.extra[p].length, gy: st.gy[p].length, exile: st.exile[p].length },
+        stops: all || p === seat ? clone(st.stops ? st.stops[p] : null) : null,
+        statuses: clone(st.players[p].statuses),
+      })),
+      piles,
+      zones,
+      stack,
+      objs,
+      choice: null,
+    };
+    const c = st.choice;
+    if (c && (all || c.player === seat))
+      view.choice = { player: c.player, n: c.n, options: c.options.map(x => ref(st, seat, all, x)), about: clone(c.about || null) };
+    else if (c) view.choice = { player: c.player, waiting: true };
+    return view;
+  }
+  // ---- the commands p could send now (legal by Turn.why). A pending choice: none here (answers come from the UI)
+  function actions(st, p) {
+    const out = [],
+      ok = cmd => !Turn.why(st, p, cmd) && out.push(cmd);
+    if (st.result || st.choice) return out;
+    for (const t of ['pass', 'draw', 'combat', 'endCombat', 'endTurn']) ok({ t });
+    for (const id of st.hand[p]) ok({ t: 'cast', card: id });
+    for (const o of Object.values(st.objs)) {
+      if ((o.type !== 'card' && o.type !== 'summon') || o.place.at === 'none' || o.place.at === 'deck') continue;
+      if (o.type === 'card' && o.owner !== p) continue;
+      const list = o.type === 'summon' ? o.spells.activate || [] : (st.pool[o.cardId] || {}).activate || [];
+      for (let i = 0; i < list.length; i++) ok({ t: 'activate', obj: o.id, i });
+      if (o.type === 'summon' && o.place.at === 'board') ok({ t: 'attack', obj: o.id });
+    }
+    return out;
+  }
+  return { see, actions, visible };
+})();
