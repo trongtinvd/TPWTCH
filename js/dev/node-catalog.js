@@ -642,7 +642,7 @@ const NodeCatalog = (function () {
     TOKEN_FRAMES = ['summonEnchantment', 'summonUnit'], // a token frame = a Lesser Summon, not deckable
     LOCKED = { summonEnchantment: 'SummonEnchantment', summonUnit: 'SummonUnit' }, // the default spell is locked to this node
     ON = ['card', 'summon', 'both'],
-    IN = ['hand', 'board', 'gy', 'exile'];
+    IN = ['hand', 'board', 'support', 'gy', 'exile']; // support = under a zone's main summon (suspended there)
   // where a frame's array spells live by default (summon frame: on the summon, on the board; spell frame: on the card, in hand)
   const whereFor = frame =>
     SUMMON_FRAMES.includes(frame) ? { on: 'summon', in: ['board'] } : { on: 'card', in: ['hand'] };
@@ -800,7 +800,7 @@ const NodeCatalog = (function () {
       if (!Array.isArray(s.in) || !s.in.length || s.in.some(z => !IN.includes(z)))
         out.push({ path: path.concat('in'), level: 'error', msg: 'in must list some of ' + IN.join(' / ') });
       else {
-        if (s.on === 'card' && s.in.includes('board'))
+        if (s.on === 'card' && (s.in.includes('board') || s.in.includes('support')))
           out.push({ path: path.concat('in'), level: 'error', msg: 'a card is never on the board (the summon is)' });
         if (s.on === 'summon' && s.in.includes('hand'))
           out.push({ path: path.concat('in'), level: 'error', msg: 'a summon is never in hand' });
@@ -864,11 +864,11 @@ const NodeCatalog = (function () {
       out.push({ path: ['defaultSpell'], level: 'error', msg: 'the default spell is missing' });
     if (LOCKED[c.frame] && c.defaultSpell) {
       const e = c.defaultSpell.effect;
-      if (!(Array.isArray(e) && e.length === 1 && Array.isArray(e[0]) && e[0][0] === LOCKED[c.frame]))
+      if (!(Array.isArray(e) && e.length >= 1 && Array.isArray(e[0]) && e[0][0] === LOCKED[c.frame]))
         out.push({
           path: ['defaultSpell', 'effect'],
           level: 'error',
-          msg: 'the default spell of this frame is locked to ' + LOCKED[c.frame],
+          msg: 'the default spell of this frame starts with ' + LOCKED[c.frame] + ' (more statements may follow)',
         });
     }
     if (FRAMES.includes(c.frame))

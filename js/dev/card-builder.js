@@ -371,10 +371,8 @@ const CardBuilder = (function () {
     }
     if (k.params) part(code, 'params', () => namedRows(code, s.params, 'params', 'value', 'any', 'parameter'));
     const locked = sel[0] === 'defaultSpell' && C.LOCKED[card.frame];
-    part(code, k.noStack ? 'passive' : locked ? 'do (locked)' : 'do', () =>
-      locked && s.effect.length === 1
-        ? rowsFor(code, s.effect[0], ['effect', 0], 'action', 0, { locked: true })
-        : listRows(code, s.effect, ['effect'], k.stmt, 0)
+    part(code, k.noStack ? 'passive' : locked ? 'do (starts locked)' : 'do', () =>
+      listRows(code, s.effect, ['effect'], k.stmt, 0, locked && s.effect.length && s.effect[0][0] === locked)
     );
     b.appendChild(code);
     b.appendChild(
@@ -469,8 +467,11 @@ const CardBuilder = (function () {
     r.appendChild(b);
     code.appendChild(r);
   }
-  function listRows(code, list, path, type, depth) {
-    list.forEach((n, i) => rowsFor(code, n, path.concat(i), type, depth, { inList: true }));
+  // lockFirst: the first statement is the frame's locked Summon node (no edit, move or delete); more may follow
+  function listRows(code, list, path, type, depth, lockFirst) {
+    list.forEach((n, i) =>
+      rowsFor(code, n, path.concat(i), type, depth, lockFirst && i === 0 ? { locked: true } : { inList: true })
+    );
     slotRow(code, path, type, depth, null, true);
   }
   function rowsFor(code, node, path, type, depth, o = {}) {
@@ -564,7 +565,12 @@ const CardBuilder = (function () {
       list = getAt(sp, path.slice(0, -1)),
       i = path[path.length - 1],
       j = i + dir,
-      min = Array.isArray(list) && typeof list[0] === 'string' ? firstRest(list) : 0; // a node's rest part starts after its fixed args
+      min =
+        Array.isArray(list) && typeof list[0] === 'string'
+          ? firstRest(list) // a node's rest part starts after its fixed args
+          : path.length === 2 && path[0] === 'effect' && sel[0] === 'defaultSpell' && C.LOCKED[card.frame]
+            ? 1 // nothing moves above the locked Summon node
+            : 0;
     if (j < min || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]];
     if (slot && samePath(slot.path, path)) slot.path = path.slice(0, -1).concat(j);
@@ -661,7 +667,6 @@ const CardBuilder = (function () {
     const k = kindOf(s);
     if (k.rule) return s.condition == null ? { path: ['condition'], type: 'num', append: false } : null;
     if (k.when && s.when == null) return { path: ['when'], type: 'event', append: false };
-    if (sel[0] === 'defaultSpell' && C.LOCKED[card.frame]) return null;
     return { path: ['effect'], type: k.stmt, append: true };
   }
   // ---- 4. nodes

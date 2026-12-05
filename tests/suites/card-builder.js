@@ -274,7 +274,7 @@ Tests.add('cardbuilder', () => {
   eq('cb: a spell frame makes no summon', at('summon', ['gy'], 'spell'), [
     'a spell frame makes no summon: on must be card',
   ]);
-  eq('cb: in must name zones', at('card', [], 'spell'), ['in must list some of hand / board / gy / exile']);
+  eq('cb: in must name zones', at('card', [], 'spell'), ['in must list some of hand / board / support / gy / exile']);
   // ---- the frames
   for (const f of C.FRAMES) eq('cb: an empty ' + f + ' card has no error', errs(C.validateCard(card(f))), []);
   eq('cb: the frames', C.FRAMES, ['spell', 'summonEnchantment', 'summonUnit', 'extraDeckUnit']);
@@ -286,9 +286,28 @@ Tests.add('cardbuilder', () => {
     ['SummonEnchantment', null, 'main'],
   ]);
   eq(
-    'cb: the unit default spell is locked',
+    'cb: the unit default spell starts with SummonUnit',
     errs(C.validateCard(card('summonUnit', { defaultSpell: sp('default', [draw1]) }))),
-    ['the default spell of this frame is locked to SummonUnit']
+    ['the default spell of this frame starts with SummonUnit (more statements may follow)']
+  );
+  eq(
+    'cb: a card is never a support (only summons are)',
+    errs(
+      C.validateCard(
+        card('spell', { activate: [Object.assign(sp('activate', [draw1]), { on: 'card', in: ['support'] })] })
+      )
+    ),
+    ['a card is never on the board (the summon is)']
+  );
+  eq(
+    'cb: statements may follow the locked SummonUnit (War Drum style)',
+    errs(C.validateCard(card('summonUnit', { defaultSpell: sp('default', [['SummonUnit', null, 'main'], draw1]) }))),
+    []
+  );
+  eq(
+    'cb: the locked node must come first',
+    errs(C.validateCard(card('summonUnit', { defaultSpell: sp('default', [draw1, ['SummonUnit', null, 'main']]) }))),
+    ['the default spell of this frame starts with SummonUnit (more statements may follow)']
   );
   eq(
     'cb: the extra deck default spell is free (Then(Combine(..), SummonUnit()))',
