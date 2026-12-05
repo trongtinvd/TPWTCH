@@ -4,10 +4,10 @@ Tags: **[proto]** = how the three.js prototype behaves today (where it differs f
 
 ## Board
 
-- 5 columns x 4 zones (Opp Back, Opp Front, Player Front, Player Back) = 20 permanent zones.
-- Each player: Deck, Extra Deck, Hand, Graveyard (GY), Exile. Shared **Stack** for non-permanents, abilities and Attacks.
-- **Creatures go in the front row, enchantments (any non-creature permanent) in the back row, unless a card says otherwise.** Occupied destination: move fails.
-- **[proto]** Extra Deck and Exile exist only as board zones. Zones are not yet first-class objects (see "Zones and columns"). Tokens (The Vine, Drummer) and effects like Creeping Parasite put creatures into any free zone the effect names, subject to "unusable".
+- 2 players x 2 rows (front, back) x 5 columns = 20 zones; zones, columns and what a zone holds: "Board model" below.
+- Each player: Deck, Extra Deck, Hand, Graveyard (GY), Exile. Shared **Stack** for spells, abilities and Attacks.
+- Units go to the front row, enchantments to the back row, unless a map says otherwise. A zone with a main summon can still take **supports** (role support); only role main fails on an occupied zone.
+- **[old system, game code on backup/ cards]** Creatures, enchantments and tokens are cards; one card per zone (occupied destination: move fails); slots are a map `owner|row|col -> card id`; Extra Deck and Exile exist only as board zones.
 
 ## Summons (card-system redesign 2026-12-04) [not built]
 
@@ -36,16 +36,19 @@ Replaces the creature / enchantment card types and tokens below (Glyphcast doc u
 
 ## Card types
 
-**Superseded by "Summons" above (kept until the redesign is built).**
+Every card is a spell; the frame is its data layout (full spec: `CARD_DATA.md` "Frames").
 
-| Type                   | Enters    | Notes                                                            |
-| ---------------------- | --------- | ---------------------------------------------------------------- |
-| Creature               | Front row | ATK, HP, abilities. Only creatures attack.                       |
-| Non-creature permanent | Back row  | HP, no ATK. (`enchantment` in code.)                             |
-| Quick                  | Stack     | Whenever timing allows; repeatable per turn if requirements met. |
-| Slow                   | Stack     | Only in an open game state.                                      |
+| Frame              | Default spell                              | Makes                                   |
+| ------------------ | ------------------------------------------ | --------------------------------------- |
+| Spell              | any                                        | nothing by itself                       |
+| Summon Unit        | starts with `SummonUnit`                   | a Summon with power and HP, front row   |
+| Summon Enchantment | starts with `SummonEnchantment`            | a Summon with HP, no power, back row    |
+| Extra Deck Unit    | free (normally ends in `SummonUnit`); `summonRule` = condition + materials | a Summon from the extra deck |
+| token (`token: true` on a summon frame) | only via `SummonLesserUnit` / `SummonLesserEnchantment` | a Lesser Summon, not deckable |
 
-Permanents enter immediately (not via stack); their _enter triggers_ use the stack. No universal mana; cards define own costs/restrictions.
+A card resolves, runs its default spell, then goes to the GY (one-use wand). Speed (Slow / Fast), cost and condition are per spell. No universal mana.
+
+**[old system, game code]** Creature / non-creature permanent / Quick / Slow card types; permanents entered without the stack.
 
 ## Statuses (one ordered list per card and per player) [proto]
 
@@ -235,11 +238,11 @@ Power, Defense, HP, Initial Distance, Speed, Acceleration.
 
 `Original` -> `Base` (persistent) -> `Current` (temporary + equipment). **[proto]** The statuses list replaces the ad-hoc fields: printed stats, then every status in order. Persistence across zones is the `keep` flag. The Base/Current split (equipment) still has to be built on top.
 
-## Zones and columns [partly built]
+## Zones and columns
 
-First-class objects: occupancy, usability, restrictions, optional integrity HP, effects, ownership. Column: `IsUsable, IsFullyOccupied, ExileEverything, GetZones`. Zone integrity: separate from permanent HP, unaffected by regular combat; at <= 0 exile contents and mark unusable (Q10).
-Zone HP is **disabled by default**; it exists only after an effect gives a zone HP, and several such effects share **one** HP bar (decided 2026-11-22, Q10).
-**[proto]** Slots are a map `owner|row|col -> card id`; `state.zones[key] = {key, statuses[]}` holds the zone's statuses: `unusable`, `cloud`, `zonehp` / `zonedmg`. Zone HP (Q10) is built as a status bar; no card gives it yet (effects `GiveZoneHp`, `DamageZone`, tests only).
+A zone is an object (see "Board model"): owner, row, column, main summon, ordered supports, zone statuses, granted spells. Columns are fingers (thumb..pinky, 0-4) and face the same finger.
+Zone statuses: `unusable` (nothing can be summoned or moved there), `cloud` (King Eye), zone HP. Zone HP is **disabled by default**; it exists only after an effect gives a zone HP, and several such effects share **one** HP bar (Q10). Zone HP is separate from summon HP and not hit by regular combat; at <= 0 the zone's summons are exiled (Lesser vanish) and the zone becomes unusable (Q10).
+**[old system, game code]** `state.zones[key] = {key, statuses[]}` holds `unusable`, `cloud`, `zonehp` / `zonedmg`; effects `GiveZoneHp`, `DamageZone` (tests only).
 
 ## Rulings 2026-11-22 (decided; **[not built]** unless marked **[proto]**)
 
