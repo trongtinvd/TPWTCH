@@ -1,9 +1,11 @@
-// board.js - card engine v2, step 2: zones, Summon objects, places and onMove (Docs/RULES.md "Board model"). The only writer of
-// places: every place change goes through moveTo and records one move event. Rules a card may change (zoneUsable, rowFor, mainLeft,
+// board.js - card engine v2, step 2: zones, Summon objects, card objects, piles, places and onMove (Docs/RULES.md "Board model").
+// The only writer of places: every place change (summons and cards) goes through moveTo and records one move event. Rules a card may change (zoneUsable, rowFor, mainLeft,
 // adjacent) are dictionary functions, asked through rule(); the base meanings are registered here.
 const Board = (function () {
   const ROWS = ['front', 'back'];
   const zoneKey = (owner, row, column) => 'z' + owner + row[0] + column;
+  // piles per player (top first for the deck, oldest first for the others); the stack is shared, top first
+  const PILES = ['hand', 'deck', 'extra', 'gy', 'exile'];
   // pool = the loader's frozen cards (id -> card): the printed values of summons and the token frames of Lesser Summons
   function newState(pool) {
     const zones = {};
@@ -20,7 +22,9 @@ const Board = (function () {
             statuses: [],
             spells: [], // spells granted to the zone by other spells
           };
-    return { ver: 0, seq: 0, nextId: 1, pool: pool || {}, zones, objs: {}, gy: [[], []], exile: [[], []], events: [] };
+    const st = { ver: 0, seq: 0, nextId: 1, nextCard: 1, pool: pool || {}, zones, objs: {}, stack: [], events: [] };
+    for (const p of PILES) st[p] = [[], []];
+    return st;
   }
   const touch = st => st.ver++;
   const isZone = (st, x) => typeof x === 'string' && !!st.zones[x];
@@ -30,7 +34,10 @@ const Board = (function () {
     const o = obj(st, id);
     return !o || o.place.at !== 'board' || o.place.role !== 'main';
   };
-  const placeName = pl => (pl.at === 'board' ? pl.zone + ' ' + pl.role : pl.at);
+  const isCard = o => !!o && o.type === 'card';
+  const isSummon = o => !!o && o.type === 'summon';
+  const placeName = pl => (pl.at === 'board' ? pl.zone + ' ' + pl.role : pl.end ? pl.at + ' ' + pl.end : pl.at);
+  const pileOf = (st, o, at) => (at === 'stack' ? st.stack : PILES.includes(at) ? st[at][o.owner] : null);
   // a rule a map can change: the current dictionary's meaning, values passed as they are (not cached: some rules act)
   const rule = (ctx, name, ...values) => Dict.need(ctx.dict || Dict.BASE, name)(ctx, values.map(v => ['$v', v]));
   const baseCtx = (st, dict) => Engine.withDict({ state: st, params: {} }, dict || Dict.BASE);
@@ -42,24 +49,38 @@ const Board = (function () {
       const z = st.zones[pl.zone];
       if (pl.role === 'main') z.main = null;
       else z.supports = z.supports.filter(x => x !== o.id);
-    } else if (pl.at === 'gy' || pl.at === 'exile') st[pl.at][o.owner] = st[pl.at][o.owner].filter(x => x !== o.id);
+    } else {
+      const pile = pileOf(st, o, pl.at);
+      const i = pile ? pile.indexOf(o.id) : -1;
+      if (i >= 0) pile.splice(i, 1);
+    }
   }
-  // the one place change. to: {at: board, zone, role} | {at: gy} | {at: exile} | {at: none} (vanished). by: rule / effect / cost
-  function moveTo(ctx, o, to, by) {
+  // put the object into a pile: the deck by its end (top = first), the stack on top, the others at the end (newest last)
+  function drop(st, o, to) {
+    const pile = pileOf(st, o, to.at);
+    if (to.at === 'stack' || (to.at === 'deck' && to.end !== 'bottom')) pile.unshift(o.id);
+    else pile.push(o.id);
+  }
+  // the one place change. to: {at: board, zone, role} | {at: gy / exile / hand / extra / stack} | {at: deck, end: top / bottom} |
+  // {at: none} (vanished). by: rule / effect / cost / setup. as: what the move was (draw, mill, cast), kept on the event
+  function moveTo(ctx, o, to, by, as) {
     const st = ctx.state,
       from = o.place,
       wasMain = from.at === 'board' && from.role === 'main';
     if (o.lesser && to.at !== 'board') to = { at: 'none' }; // a Lesser Summon only exists on the board
     lift(st, o);
     if (from.at === 'board' && to.at !== 'board') o.statuses = []; // leaving the board ends every status
+    if (isCard(o)) o.statuses = o.statuses.filter(s => s.keep); // a card's status lives in its place, unless it keeps (RULES Statuses)
     if (to.at === 'board') {
       const z = st.zones[to.zone];
       if (to.role === 'main') z.main = o.id;
       else z.supports.unshift(o.id);
-    } else if (to.at === 'gy' || to.at === 'exile') st[to.at][o.owner].push(o.id);
-    o.place = to;
+    } else if (to.at !== 'none') drop(st, o, to);
+    o.place = to.at === 'deck' ? { at: 'deck' } : to;
     touch(st);
-    st.events.push({ type: 'move', what: o.id, from, to, by, seq: ++st.seq });
+    const ev = { type: 'move', what: o.id, from, to, by, seq: ++st.seq };
+    if (as) ev.as = as;
+    st.events.push(ev);
     if (wasMain && !(to.at === 'board' && to.zone === from.zone)) rule(ctx, 'mainLeft', from.zone);
     return 1;
   }
@@ -76,12 +97,52 @@ const Board = (function () {
     if (!o || o.place.at === 'none' || !canStand(ctx, o, zone, role)) return 0;
     return moveTo(ctx, o, { at: 'board', zone, role }, by || 'effect');
   }
-  // move(what, to): gy / exile; hand and deck do nothing to a Summon (owner ruling 2026-12-05: the move did not happen)
-  function move(ctx, id, to, by) {
+  // a move destination by name: gy, exile, hand, extra, stack, deckTop, deckBottom
+  const dest = to => (to === 'deckTop' ? { at: 'deck', end: 'top' } : to === 'deckBottom' ? { at: 'deck', end: 'bottom' } : { at: to });
+  // move(what, to). A Summon: gy / exile only; hand and deck do nothing (owner ruling 2026-12-05: the move did not happen).
+  // A card: any pile of its owner, or the stack; where it really goes is the cardDest rule. Already there = 0.
+  function move(ctx, id, to, by, as) {
+    if (!ctx.ev) ctx = Engine.withDict(ctx, ctx.dict || Dict.BASE); // called from outside with a plain {state, controller}
     const o = obj(ctx.state, id);
-    if (!o || o.place.at === 'none' || (to !== 'gy' && to !== 'exile')) return 0;
-    if (o.place.at === to) return 0;
-    return moveTo(ctx, o, { at: to }, by || 'effect');
+    if (!o || o.place.at === 'none') return 0;
+    if (isSummon(o)) {
+      if ((to !== 'gy' && to !== 'exile') || o.place.at === to) return 0;
+      return moveTo(ctx, o, { at: to }, by || 'effect', as);
+    }
+    const d = rule(ctx, 'cardDest', id, to);
+    if (!d || !(PILES.includes(d) || d === 'stack' || d === 'deckTop' || d === 'deckBottom')) return 0;
+    const t = dest(d);
+    if (o.place.at === t.at) return 0;
+    if (t.at === 'stack') o.controller = ctx.controller == null ? o.owner : ctx.controller;
+    else o.controller = o.owner;
+    return moveTo(ctx, o, t, by || 'effect', as);
+  }
+  // a card object of a pool card, put in a pile at game setup (no event). Refused (null): unknown, a token (not deckable),
+  // an extra deck unit outside the extra deck, or any other frame in it
+  function addCard(st, cardId, owner, pile) {
+    const c = st.pool[cardId];
+    if (!c || c.token || !PILES.includes(pile) || (pile === 'extra') !== (c.frame === 'extraDeckUnit')) return null;
+    const o = {
+      id: 'c' + st.nextCard++,
+      type: 'card',
+      owner,
+      controller: owner,
+      cardId,
+      printed: { name: c.name, types: c.types || [], art: c.art || '', frame: c.frame },
+      statuses: [],
+      place: { at: pile },
+    };
+    st.objs[o.id] = o;
+    st[pile][owner].push(o.id);
+    touch(st);
+    return o.id;
+  }
+  // the top n deck cards of a player go to a pile, one move each (draw: hand, mill: gy). The number moved
+  function fromTop(ctx, p, n, to, as) {
+    const st = ctx.state;
+    let k = 0;
+    for (let i = 0; i < n && st.deck[p] && st.deck[p].length; i++) k += move(ctx, st.deck[p][0], to, 'effect', as);
+    return k;
   }
   // a new Summon object from a pool card; enters with one move from nowhere. null if the zone cannot take it
   function summon(ctx, cardId, owner, controller, zone, role, lesser) {
@@ -91,6 +152,7 @@ const Board = (function () {
     const kind = c.frame === 'summonEnchantment' ? 'enchantment' : 'unit',
       o = {
         id: 's' + st.nextId,
+        type: 'summon',
         owner,
         controller,
         source: { cardId },
@@ -135,6 +197,15 @@ const Board = (function () {
   };
   // ---- base meanings of the rules
   const R = Dict.register;
+  // where a card sent to a pile really goes (Claude's choice 2026-12-05, to confirm): an extra deck unit sent to hand or deck goes to
+  // the extra deck instead (Yu-Gi-Oh way); a card never goes to the extra deck unless it is an extra deck unit (0 = no move)
+  R('cardDest', (ctx, a) => {
+    const o = obj(ctx.state, ctx.ev(a[0])),
+      to = ctx.ev(a[1]),
+      extra = o && o.printed.frame === 'extraDeckUnit';
+    if (to === 'extra') return extra ? 'extra' : 0;
+    return extra && (to === 'hand' || to === 'deckTop' || to === 'deckBottom') ? 'extra' : to;
+  });
   R('zoneUsable', (ctx, a) => !ctx.state.zones[ctx.ev(a[0])].statuses.some(s => s.kind === 'unusable'));
   R('rowFor', (ctx, a) => (ctx.ev(a[0]) === 'enchantment' ? 'back' : 'front'));
   // the zone's main left (Q57): its supports die, top first (summons to the GY, Lesser Summons vanish)
@@ -145,5 +216,8 @@ const Board = (function () {
     for (const id of z.supports.slice()) n += moveTo(ctx, st.objs[id], { at: 'gy' }, 'rule');
     return n;
   });
-  return { newState, zoneKey, isZone, obj, onBoard, suppressed, placeName, rule, place, move, summon, addStatus, addZoneStatus, neighbours };
+  return {
+    PILES, newState, zoneKey, isZone, obj, isCard, isSummon, onBoard, suppressed, placeName, rule,
+    place, move, summon, addCard, fromTop, addStatus, addZoneStatus, neighbours,
+  };
 })();

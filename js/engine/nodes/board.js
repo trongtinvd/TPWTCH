@@ -1,5 +1,6 @@
-// board.js (nodes) - card engine v2: Summon nodes, move, board sets (summons, zones, adjacent) and board values (Docs/CARD_DATA.md
-// "Nodes"). Places change only through Board (js/engine/board.js). Sets are arrays of ids: zones 'z0f2', summons 's1'.
+// board.js (nodes) - card engine v2: Summon nodes, move, draw, mill, sets (summons, cards, zones, adjacent, player) and board values
+// (Docs/CARD_DATA.md "Nodes"). Places change only through Board (js/engine/board.js). Sets are arrays of ids: zones 'z0f2',
+// summons 's1', cards 'c1'; players are 0 / 1.
 (function () {
   const R = Dict.register;
   const set = (ctx, x) => {
@@ -7,6 +8,8 @@
     return Array.isArray(v) ? v : v == null || v === '' ? [] : [v];
   };
   const who = (ctx, w) => (w === 'me' ? ctx.controller : w === 'foe' ? 1 - ctx.controller : null);
+  // a player argument (a player node or a players set): the players 0 / 1 it names, in order, once each
+  const playersOf = (ctx, x) => [...new Set(set(ctx, x))].filter(p => p === 0 || p === 1);
   // pick n of the options; the chooser is asked only when there is a real choice (ctx.choose: the UI, the bot or a test)
   const choose = (ctx, chooser, options, n) =>
     options.length <= n || !ctx.choose ? options.slice(0, n) : ctx.choose(chooser, options, n);
@@ -47,12 +50,29 @@
   };
   R('SummonLesserUnit', lesser('summonUnit'));
   R('SummonLesserEnchantment', lesser('summonEnchantment'));
-  // move: 1 if anything moved. Cards (hand, deck, stack) come with the card zones (later step)
+  // move: 1 if anything moved (summons and cards; the stack and the extra deck are not move targets of a card text)
+  const MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile'];
   R('move', (ctx, a) => {
     const to = ctx.ev(a[1]);
+    if (!MOVE_TO.includes(to)) return 0;
     let n = 0;
     for (const id of set(ctx, a[0])) n += Board.move(ctx, id, to, 'effect');
     return n ? 1 : 0;
+  });
+  // draw / mill: the top n cards of each player's deck, one move each (as: draw / mill); 1 if any card moved, fewer if the deck runs short
+  const fromTop = (to, as) => (ctx, a) => {
+    const n = Math.floor(Engine.num(ctx.ev(a[1])));
+    let k = 0;
+    for (const p of playersOf(ctx, a[0])) k += Board.fromTop(ctx, p, n, to, as);
+    return k ? 1 : 0;
+  };
+  R('draw', fromTop('hand', 'draw'));
+  R('mill', fromTop('gy', 'mill'));
+  R('player', (ctx, a) => {
+    const w = ctx.ev(a[0]),
+      t = ctx.state && ctx.state.turn; // active / nonActive need the turn (later step): null until then
+    if (w === 'active' || w === 'nonActive') return t ? (w === 'active' ? t.player : 1 - t.player) : null;
+    return who(ctx, w);
   });
   // ---- sets
   const zonesInOrder = st => Object.keys(st.zones); // P0 front 0-4, P0 back, P1 front, P1 back
@@ -69,10 +89,18 @@
     const off = [0, 1].flatMap(o => st.gy[o].concat(st.exile[o]));
     return (at === 'board' ? board : at === 'any' ? board.concat(off) : [0, 1].flatMap(o => st[at][o])).filter(id => {
       const o = st.objs[id];
+      if (!Board.isSummon(o)) return false; // the GY and exile hold cards too
       if (p != null && (Board.onBoard(o) ? o.controller : o.owner) !== p) return false;
       if (role === 'main' || role === 'support') return Board.onBoard(o) && o.place.role === role;
       return role === 'lesser' ? o.lesser : true;
     });
+  });
+  // the cards in the players' pile (hand, deck top first, gy, exile, extra); never summons
+  R('cards', (ctx, a) => {
+    const st = ctx.state,
+      pile = ctx.ev(a[1]);
+    if (!Board.PILES.includes(pile)) return [];
+    return playersOf(ctx, a[0]).flatMap(p => st[pile][p].filter(id => Board.isCard(st.objs[id])));
   });
   R('zones', (ctx, a) => {
     const st = ctx.state,
@@ -101,10 +129,10 @@
     const xs = set(ctx, a[0]);
     return xs.length && xs.every(x => test(ctx.state, Board.obj(ctx.state, x), x, ctx, a)) ? 1 : 0;
   };
-  R('isSummon', every((st, o) => !!o));
-  R('isLesser', every((st, o) => !!o && o.lesser));
-  R('isUnit', every((st, o) => !!o && o.printed.kind === 'unit'));
-  R('isEnchantment', every((st, o) => !!o && o.printed.kind === 'enchantment'));
+  R('isSummon', every((st, o) => Board.isSummon(o)));
+  R('isLesser', every((st, o) => Board.isSummon(o) && o.lesser));
+  R('isUnit', every((st, o) => Board.isSummon(o) && o.printed.kind === 'unit'));
+  R('isEnchantment', every((st, o) => Board.isSummon(o) && o.printed.kind === 'enchantment'));
   R('isIn', every((st, o, x, ctx, a) => !!o && o.place.at === ctx.ev(a[1])));
   const zoneOf = (ctx, a) => {
     const st = ctx.state,

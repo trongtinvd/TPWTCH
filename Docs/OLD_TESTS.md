@@ -26,10 +26,10 @@ Old code: `git show 1b1a214:tests/suites/<file>`.
 
 ### draw
 
-- [ ] Draw adds the top two deck cards to the hand, in order
+- [x] Draw adds the top two deck cards to the hand, in order (v2: engine-cards)
 - [ ] Draw: deck shrinks by exactly 2, drawn cards are in hand, action point used
 - [ ] a second action point in the same turn is rejected
-- [ ] with one card left, Draw takes just that card
+- [x] with one card left, Draw takes just that card (v2: engine-cards)
 - [ ] Draw with an empty deck is rejected
 - [ ] Draw is rejected while the stack is not empty
 - [ ] Draw is rejected during the battle phase
@@ -293,7 +293,7 @@ Old code: `git show 1b1a214:tests/suites/<file>`.
 - [ ] Superbolt on a permanent destroys it and leaves players’ life alone
 - [ ] GrainFall needs a player target
 - [ ] GrainFall: the top ten cards go to the GY (newest first), the rest stay in order; the caster’s deck is untouched
-- [ ] GrainFall with fewer than 10 cards mills what exists, no error
+- [x] GrainFall with fewer than 10 cards mills what exists, no error (v2: engine-cards)
 - [ ] GrainFall may target its own caster
 
 ### black-hawk
