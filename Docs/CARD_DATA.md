@@ -92,8 +92,8 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 | `power`, `hp`, `name`, `hasType`, `stackHp`      | stat and text changes                                |
 | `apCost(spell)`, `speedOf(spell)`                | cost changes, Flash                                  |
 | `canAttack`, `mustAttack`                        | can't attack / must attack                           |
-| `legalTarget(source, x)`, `resolveTarget`        | red shield, taunt, King Eye clouds passing effects   |
-| `affects(source, x)`                             | blue shield                                          |
+| `legalTarget(source, x)`, `resolveTarget`        | taunt, King Eye clouds passing effects               |
+| `affects(source, x)`                             | what an effect may touch                             |
 | `zoneUsable(zone)`, `rowFor(summon)`, `adjacent` | unusable column, back-row units, Widow adjacency     |
 | `spellsOf(x)`, `spellWorks(spell, zone)`         | lose / gain / copy spells, Q58 suppression           |
 | `phasesOf(turn)`, `drawCount(p)`, `handLimit(p)` | skip or extra combat, extra draws                    |
@@ -126,7 +126,7 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 - **[built, Patch34]** `addMap(what, name, to, until: endOfTurn|leaves|never)` (Effect): a one-shot status that maps a function for those objects (or players / zones). `to` is an expression read where the map is; `prev` (Meta) inside it is the value before the map, so Black Hawk = `addMap(x, power, multiply(prev, 2), endOfTurn)`. `never` keeps the status when a card changes place. Covers "until end of turn" changes: Black Hawk's ×2, Quick Intuition's damage denied, Spirit's "you can't gain life", Infinity Wall's unusable column.
 - `fallback(a, b)` (Meta): a if truthy, else b.
 - Decided 2026-12-05 from the card review (details in `CARD_REVIEW.md`): `nth(pile or set, n)` (Sets; card / summon at a position of deck, GY, exile, hand, extra deck or stack), `stackPos(what)` (Values), `shift(what, zone)` (Effect: to an adjacent empty zone), `closestZone(from, set)` (Sets), `players(who)` (Sets), events `onCombatStart`, `onCombatEnd`, `dealDamage` with flags (temporary, nonLethal, combat, ...: any mix), `gainControl(what, player)` (Effect, a `controller` map), `castFree(cards, ignore: cost/cond/both)` (Effect), `sayYes(player)` (Value: the player answers yes 1 / no 0), `hasWrapper(what, kind)` (Value: e.g. life wrapped by damage or lost life), named counters (a counter can hold a text, e.g. a card name), `move` to the board (summons from the GY / exile back to a zone), `extraDeckRule(card)` reads an extra deck card's condition / materials.
-- The current Passive nodes (`buff`, `setBase`, `disableSpells`, `grantKeyword`, `replaceSpell`, `extendSpell`, `replacement`, `rename`, `cantAttack`, `passiveShield`) stay as friendly names; each is a map on one of the functions above.
+- The current Passive nodes (`buff`, `setBase`, `disableSpells`, `grantKeyword`, `replaceSpell`, `extendSpell`, `replacement`, `rename`, `cantAttack`) stay as friendly names; each is a map on one of the functions above.
 
 **Open:** a forced endless trigger loop nobody can stop (today only the 200 MB log cap ends it; MTG calls it a draw).
 
@@ -163,7 +163,6 @@ Enum choices are written `a/b`.
 | `move(what: set, to: gy/hand/deckTop/deckBottom/exile)`                | action  | The only zone change (destroy / bounce / spin / exile are words for it). A Summon sent to hand or deck stays: the move did not happen. A Lesser Summon that leaves the board vanishes. |
 | `addCounter(to: set, kind: "str", n: num)`                             | action  | Puts n counters of a kind on each object.                                                                                                                                              |
 | `removeCounter(from: set, kind: "str", n: num)`                        | action  | Removes up to n counters of a kind.                                                                                                                                                    |
-| `shield(what: set, color: blue/red, until: endOfTurn/leaves/never)`    | action  | Blue: unaffected by non-targeting effects. Red: untargetable.                                                                                                                          |
 | `hitStack(what: set, n: num)`                                          | action  | Damages a stack object (HP 0 resolves, -1 countered). No effect on an Attack.                                                                                                          |
 | `attack(attacker: set, target: set)`                                   | action  | The summon attacks the target (an Attack stack object).                                                                                                                                |
 | `cancelAttack(what: set)`                                              | action  | Removes the Attack from the stack.                                                                                                                                                     |
@@ -186,7 +185,6 @@ Enum choices are written `a/b`.
 | `replacement(if: event, instead: action ..)`                    | passive | If the event would happen, these statements happen instead.                         |
 | `rename(what: set, name: "str")`                                | passive | The objects’ name is this name.                                                     |
 | `cantAttack(what: set)`                                         | passive | The objects can’t attack.                                                           |
-| `passiveShield(what: set, color: blue/red)`                     | passive | The objects have the shield while this applies.                                     |
 
 **Trigger event** (What a trigger spell waits for (its "when" slot))
 

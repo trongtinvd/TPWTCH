@@ -75,7 +75,6 @@ Everything that changes a card or a player after it was printed/started is a **s
 | `paid` {amount}                       | player                           | Life paid as a cost.                                                                                                                                                                        |
 | `mod` {atk, hp}                       | card                             | Additive modifier. Aura ones carry `aura` + source and end when out of range.                                                                                                               |
 | `atkMul` {n}                          | card                             | Multiplies ATK at its place in the list (Black Hawk: five x2).                                                                                                                              |
-| `shield` {color}                      | card                             | `red` = cannot be targeted; `blue` = unaffected by non-targeting spells/abilities.                                                                                                          |
 | `ability` {to, link}                  | card                             | Ability layer (Avatar). The newest active one decides; `link` = the damage status that caused it.                                                                                           |
 | `nodamage`                            | card                             | Damage denied; expires at end of turn.                                                                                                                                                      |
 | `attacked`                            | card                             | Record: it attacked this phase; expires at end of turn or at a new combat phase.                                                                                                            |
@@ -102,7 +101,7 @@ King Eye clouds are `cloud` statuses on the zones, kept equal to the board (a pa
 
 - Each player has an **extra deck**: extra deck creatures (purple cards, `extra:true`, still `type:'creature'`). They are never drawn; they enter only through effects (the Fusion cards), into a front-row zone. Zones: board zone "Extra Deck" (click: list), pile `piles[p].extra`, `loc:'extra'`.
 - An extra deck creature has two fields, **`materials`** and **`conditions`**. They do nothing by themselves; effects read them. `materials`: `[{type:'creature'|'enchantment'|'any', n, same?:['atk','hp']}]` (`same`: the n cards share at least one of those stats; current values). `conditions`: `[{op}]` naming an `EXCOND` entry: `LostLife` (a player has lost life at some point, removed damage still counts), `BothDrewMoreThan` (n: each player drew more than n cards since the game started; the opening hand does not count).
-- **Fusion effect** (`fusion({from, pay, summon, pick, cond})`): reveal an extra deck creature (`pick`: `conditions` = conditions met and materials available, `fusable` = materials available, `any`), choose its materials among the `from` zones (`board`, `hand`, `deck`, `gy`; a blue-shielded card cannot be used; a choice with one option is made by itself), pay them (`pay`: `gy`, `exile`, `hand`), and if `summon`, summon it (the controller picks the zone). `cond`: `must` (conditions must be met), `ignoreHB` (ignored when every material comes from hand or field), `none`. The materials are spent even if the conditions end up unmet. A revealed card gets a `revealed` status (to the opponent) while it stays in the extra deck.
+- **Fusion effect** (`fusion({from, pay, summon, pick, cond})`): reveal an extra deck creature (`pick`: `conditions` = conditions met and materials available, `fusable` = materials available, `any`), choose its materials among the `from` zones (`board`, `hand`, `deck`, `gy`; a choice with one option is made by itself), pay them (`pay`: `gy`, `exile`, `hand`), and if `summon`, summon it (the controller picks the zone). `cond`: `must` (conditions must be met), `ignoreHB` (ignored when every material comes from hand or field), `none`. The materials are spent even if the conditions end up unmet. A revealed card gets a `revealed` status (to the opponent) while it stays in the extra deck.
 - The materials used are remembered on the summoned creature (`mats`, kept for good) whichever card summoned it.
 - **Temporary control** (L4: The Librarian plays the opponent's top card): the card keeps its `owner`; a `controller` field names who controls it (`Sim.ctl(c)` = controller, else owner; Q56). Control decides the side (zones), who may attack or activate, whose turn triggers, who pays, whose foe is hit. When the card leaves the board or the stack, control ends (`release`) and it goes to its OWNER's graveyard / hand / exile. The L4 player pays a spell's costs (`def.cost`; one they cannot pay: it cannot be played). Spells are played without a target: one whose target is optional (Quick Intuition) resolves normally; one that must target can be played but fizzles when it resolves (its other requirements still apply; "a legal target exists" is skipped). [decided 2026-11-25]
 
@@ -218,20 +217,17 @@ Permanents die at **HP <= -1** (damage > HP). Damage = `damage` statuses (amount
 - **Non-lethal**: the newest live status that changes HP (damage, life, HP modifier, zone HP / zone damage) decides. While it is non-lethal damage, HP at or below the death line does not kill (a card, a zone bar). Any HP status entered afterwards (normal damage, +HP, -HP) takes over and can kill; a newer non-lethal damage keeps holding.
 - On the stack non-lethal changes nothing: stack HP <= -1 still counters the spell or ability.
 - **Temporary**: the damage status expires at the end of the turn (`expires:'turnEnd'`).
-- **Non-player HP targets** (`hp.js` registry `HPKINDS`): board cards with HP, zones with an HP bar (a black cloud counts and passes the effect down to the card beneath, else to the zone bar, else fizzles), spells and abilities on the stack (not Attacks). Never a player; red shields excluded. A new kind of HP thing is one registry entry.
+- **Non-player HP targets** (`hp.js` registry `HPKINDS`): board cards with HP, zones with an HP bar (a black cloud counts and passes the effect down to the card beneath, else to the zone bar, else fizzles), spells and abilities on the stack (not Attacks). Never a player. A new kind of HP thing is one registry entry.
 
 ### Life [proto]
 
 Gaining life adds a `life` status to a player (or +HP to a target card). Life total = 20 + life - damage - paid; uncapped both ways.
 Paying life is losing life (P6, 2026-12-05): anything that checks lost life (Ward) counts paid life too.
 
-## Shields and other card statuses [proto]
+## Other card statuses [proto]
 
-- **Red shield:** cannot be targeted (zone targets, Scout, Avatar's choice, Parasite lists). A red card under a cloud still makes the cloud targetable; the effect fizzles if it lands on it.
-- **Blue shield:** unaffected by spells and abilities that do not target it (The Vine, Infinity Wall, destroy-all, non-targeted damage, Retaliate). Attacks still hit it.
-- Shields are statuses; they go when the card leaves the board. A blue card on a zone that becomes unusable is NOT exiled by Infinity Wall (an effect cannot touch it), but its zone is gone, so the **rules** (not an effect) send it to the GY: blue does not protect it, and its statuses are removed with the reason "its zone became unusable".
 - **Revealed:** Creeping Parasite's 0 mode adds a `revealed` status (to the Parasite's controller) to each card in the opponent's hand. It lives in the hand: it is removed (greyed) when the card leaves it.
-- **Clouds hide counts and picks [proto]:** a creature under an enemy cloud counts as none when an effect counts the foe's creatures (Creeping Parasite's modes and its draw count): next to a King Eye the foe sees one creature, King Eye. A zone under a cloud is a legal pick (Parasite: 4 damage, return to hand): every such zone is offered, empty or not, and a card under a cloud is never offered by itself. If the picked zone is empty, or holds a red-shielded card, the effect fizzles and nothing is revealed.
+- **Clouds hide counts and picks [proto]:** a creature under an enemy cloud counts as none when an effect counts the foe's creatures (Creeping Parasite's modes and its draw count): next to a King Eye the foe sees one creature, King Eye. A zone under a cloud is a legal pick (Parasite: 4 damage, return to hand): every such zone is offered, empty or not, and a card under a cloud is never offered by itself. If the picked zone is empty, the effect fizzles and nothing is revealed.
 - **Auras (War Drum -1/-1 on foes, Drummer +1/+1 on own):** while the source is on the board each card in range (its column and the adjacent ones) holds a `mod` status. Leaving the range, or the source leaving, removes it; coming back adds a new one.
 
 ## Player stats [not built]
@@ -261,10 +257,9 @@ Answers to the numbered questions in `OPEN_QUESTIONS.md`. Where this section and
 - Zone HP is disabled until an effect gives a zone HP; effects share one HP bar. **[proto]**
 - An effect may create a creature in a zone that is normally illegal for it **only if the card text says so** (The Vine: any usable zone, back row included).
 
-### Targeting and shields
+### Targeting
 
-- A legal target meets the requirement written on the card **and** is not blocked by an effect such as red shield. **[proto: finders]**
-- Blue shield protects only against spells and abilities, never against attacks or rules. **[proto]**
+- A legal target meets the requirement written on the card **and** is not blocked by an effect. **[proto: finders]**
 - A resolving spell stays on the stack (resolving) until all its effects are done. It is a legal pick of its own effect only if the effect says so (`upTo(..., types, true)`: offered from the graveyard it is about to enter, and picking itself sends it to the hand instead). Ambush of the Night does not imply itself. **[proto]**
 - Effects that pick an Attack ask the player to choose which one when several match (`attackpick` choice: Rage's bonus, Cancel Attack). With one Attack nothing is asked. **[proto]**
 

@@ -146,14 +146,6 @@ const NodeCatalog = (function () {
       'Removes up to n counters of a kind.'
     ),
     N(
-      'shield',
-      'effect',
-      'action',
-      'Shield',
-      [S('what', 'set'), E('color', ['blue', 'red']), E('until', ['endOfTurn', 'leaves', 'never'])],
-      'Blue: unaffected by non-targeting effects. Red: untargetable.'
-    ),
-    N(
       'hitStack',
       'effect',
       'action',
@@ -263,14 +255,6 @@ const NodeCatalog = (function () {
       'The objects’ name is this name.'
     ),
     N('cantAttack', 'passive', 'passive', 'Can’t attack', [S('what', 'set')], 'The objects can’t attack.'),
-    N(
-      'passiveShield',
-      'passive',
-      'passive',
-      'Shielded',
-      [S('what', 'set'), E('color', ['blue', 'red'])],
-      'The objects have the shield while this applies.'
-    ),
     // ---- Trigger events
     N('onEnter', 'event', 'event', 'enters the board', [S('what', 'set')], 'When one of the objects enters the board.'),
     N('onLeave', 'event', 'event', 'leaves the board', [S('what', 'set')], 'When one of the objects leaves the board.'),
