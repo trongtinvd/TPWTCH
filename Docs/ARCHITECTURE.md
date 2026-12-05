@@ -58,7 +58,7 @@ The interpreter for the card data in `CARD_DATA.md`. Spec = `CARD_DATA.md` + `RU
 - **Cache:** results keyed by name + args, cleared when `state.ver` changes; every state write bumps `state.ver` (rule 8).
 - **Granted passives** live inside the dictionary of the map that granted them (rule 6).
 
-**Limits** (owner ruling 2026-12-05): capsule inlining and nested grants stop at **200 MB or 10 s, whichever comes first**. Size = the inlined tree measured as JSON length; time = a deadline checked while nesting. Inlining past the limit = load error; nested grants past it stop nesting and log a warning.
+**Limits** (owner ruling 2026-12-05): capsule inlining and nested grants stop at **200 MB or 10 s, whichever comes first**. Size = the inlined tree measured as JSON length; time = a deadline checked while nesting. Inlining past the limit = load error; nested grants past it stop nesting and log a warning. Both values are configurable (owner ruling 2026-12-05: 10 s is generous; raise it if a real card needs more). While a game action takes long, the screen shows a "Resolving..." message (owner ruling 2026-12-05); the page can only draw it if the engine runs off the main thread (a Web Worker). **Replays** (proposed): when the time limit stops nesting, the replay record stores the depth reached, and a replay uses that depth instead of the clock, so a faster or slower computer replays the same game.
 
 **Log:** each call can add a step to `ctx.log`, giving `power(Wolf): 3 -> +1 War Drum -> x2 Black Hawk = 8` and `add->subtract(3, 3) = 0`.
 
