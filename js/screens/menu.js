@@ -323,41 +323,12 @@ function startDialog(mode) {
       'When an attack hits a creature, that creature deals damage equal to its power to the attacking creature (combat damage, it never tramples).';
     kw.append(kb, document.createTextNode(' Defender strike back'));
     box.appendChild(kw);
-    // game option "Turn order race": the avatars' Distance / Speed / Acceleration decide who takes each turn (off = turns alternate)
-    const rw = mkEl('label', 'mcheck'),
-      rb = mkEl('input');
-    rb.type = 'checkbox';
-    rb.checked = MenuUI.last.race !== false;
-    rw.title = "On: the avatars' Distance / Speed / Acceleration decide who takes each turn. Off: the turns alternate.";
-    rw.append(rb, document.createTextNode(' Turn order race (distance / speed / acceleration)'));
-    box.appendChild(rw);
-    let sb = null; // Vs Bot: what the bot does when the game ends
-    if (mode === 'bot') {
-      const bw = mkEl('label', 'mfield');
-      bw.appendChild(mkEl('span')).textContent = 'When the game ends, the bot';
-      sb = mkEl('select', 'dctl');
-      for (const [v, t] of [
-        ['random', 'Chooses at random'],
-        ['rematch', 'Asks for a rematch'],
-        ['continue', 'Asks to continue'],
-        ['end', 'Ends (leaves)'],
-      ]) {
-        const o = mkEl('option');
-        o.value = v;
-        o.textContent = t;
-        sb.appendChild(o);
-      }
-      sb.value = MenuUI.last.botEnd || 'random';
-      bw.appendChild(sb);
-      box.appendChild(bw);
-    }
     // every change is kept at once (localStorage, through Settings), not only when Start is pressed
     const save = () => {
       MenuUI.last = {
         p1: s1.value,
         p2: s2.value,
         shuffle: cb.checked,
-        botEnd: sb ? sb.value : MenuUI.last.botEnd,
         name1: n1.value.trim() || 'Player',
         name2: n2 ? n2.value.trim() || 'Player 2' : MenuUI.last.name2,
         startHand: int(gh, 5, 0, 40),
@@ -365,7 +336,6 @@ function startDialog(mode) {
         drawAction: int(ga, 2, 0, 10),
         life: int(gl, 20, 0, 999),
         strikeBack: kb.checked,
-        race: rb.checked,
       };
       Settings.set('lastGame', MenuUI.last);
     };
@@ -377,9 +347,7 @@ function startDialog(mode) {
         () => {
           save();
           close();
-          // Start opens the character selection scene; its Confirm starts the duel with these settings and the avatars
-          if (typeof CharacterSelect !== 'undefined') CharacterSelect.open(Object.assign({ mode }, MenuUI.last));
-          else MenuUI.play(Object.assign({ mode }, MenuUI.last));
+          EngineMenu.play(mode, MenuUI.last); // the new engine (js/screens/engine-menu.js)
         },
         'c-go'
       ),
@@ -392,7 +360,7 @@ const MenuUI = {
   away: true, // true while the main menu or the deck editor is on screen: the game underneath is paused (no bot, no auto-pass)
   root: null,
   last: Object.assign(
-    { p1: BUILTIN_DECKS[0].name, p2: BUILTIN_DECKS[1].name, shuffle: true, botEnd: 'random' },
+    { p1: 'Full Pool', p2: 'Full Pool', shuffle: true, botEnd: 'random' },
     Settings.get('lastGame') || {}
   ),
   build() {
@@ -406,7 +374,7 @@ const MenuUI = {
     [
       ['Vs Self', () => startDialog('self')],
       ['Vs Bot', () => startDialog('bot')],
-      ['Bot vs Bot', () => BotMatchUI.open()],
+      ['Bot vs Bot', () => EngineMenu.botDialog()],
       [
         'Edit Decks',
         () => {
@@ -414,13 +382,13 @@ const MenuUI = {
           DeckEditor.open();
         },
       ],
-      ['Replays', () => Replays.open()],
+      ['Replays', () => EngineMenu.replays()],
       ['Settings', () => settingsDialog()],
       // dev only (localhost, a file: page or ?dev): the Card Builder
       ...(typeof CardBuilder !== 'undefined' && CardBuilder.enabled()
         ? [
             ['Card Builder', () => CardBuilder.open()],
-            ['New Engine', () => EngineTable.open()], // the new-engine dev table (js/screens/engine-table.js)
+            ['New Engine', () => EngineTable.open({ mode: 'bot' })], // the new-engine dev table (js/screens/engine-table.js)
           ]
         : []),
     ].forEach(([t, f]) => {

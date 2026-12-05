@@ -1,0 +1,239 @@
+// engine-menu.js - the main menu's games on the new engine (EngineMatch, js/game/engine-match.js): Vs Self / Vs Bot from the start
+// dialog (menu.js), the Bot vs Bot panel (played headless in slices, then opened in the replay viewer) and the saved replays list
+// (play, export, delete, open a replay file). Everything is shown on the new-engine table (js/screens/engine-table.js).
+const EngineMenu = (function () {
+  const deckOf = name => DeckStore.find(name) || builtinDecks()[0];
+  const cfgOf = c => ({
+    life: c.life,
+    hand: c.startHand,
+    drawPhase: c.drawPhase,
+    drawAction: c.drawAction,
+    strikeBack: !!c.strikeBack,
+  });
+  const newSeed = () => (Date.now() % 1000000007) + 1;
+  // Vs Self / Vs Bot with the start dialog's settings (MenuUI.last)
+  function play(mode, c) {
+    const make = () =>
+      EngineMatch.create({
+        mode,
+        seed: newSeed(),
+        date: Date.now(),
+        decks: [deckOf(c.p1), deckOf(c.p2)],
+        names: [c.name1 || 'Player', mode === 'bot' ? 'Bot' : c.name2 || 'Player 2'],
+        shuffle: c.shuffle !== false,
+        cfg: cfgOf(c),
+      });
+    MenuUI.away = false;
+    EngineTable.open({ mode, host: make(), remake: make });
+  }
+  const field = (box, label, el) => {
+    const w = mkEl('label', 'mfield');
+    w.appendChild(mkEl('span')).textContent = label;
+    w.appendChild(el);
+    box.appendChild(w);
+    return el;
+  };
+  const check = (box, label, on) => {
+    const w = mkEl('label', 'mcheck'),
+      b = mkEl('input');
+    b.type = 'checkbox';
+    b.checked = !!on;
+    w.append(b, document.createTextNode(' ' + label));
+    box.appendChild(w);
+    return b;
+  };
+  const input = (type, v) => {
+    const i = mkEl('input', 'dctl');
+    i.type = type;
+    i.value = v;
+    return i;
+  };
+  function deckSelect(v) {
+    const s = mkEl('select', 'dctl');
+    DeckStore.list().forEach(d => {
+      const o = mkEl('option');
+      o.value = d.name;
+      o.textContent = d.name + ' (' + d.cards.length + ')';
+      s.appendChild(o);
+    });
+    s.value = DeckStore.find(v) ? v : builtinDecks()[0].name;
+    return s;
+  }
+  // ---- Bot vs Bot: random bots on both seats
+  function botDialog() {
+    const L = Object.assign(
+      {
+        p1: 'Full Pool',
+        p2: 'Full Pool',
+        seed: '',
+        skip: false,
+        shuffle: true,
+        life: 20,
+        strikeBack: false,
+        max: 3000,
+      },
+      Settings.get('lastEngineBotMatch') || {}
+    );
+    modal((box, close, cancel) => {
+      box.appendChild(mkEl('h2')).textContent = 'Bot vs Bot';
+      box.appendChild(mkEl('p', 'mmsg')).textContent =
+        'Two random bots play on the new engine, then the game opens in the replay viewer.';
+      const s1 = field(box, 'Bot 1 deck', deckSelect(L.p1)),
+        s2 = field(box, 'Bot 2 deck', deckSelect(L.p2)),
+        sd = field(box, 'Seed (empty = random)', input('number', L.seed)),
+        lf = field(box, 'Starting HP', input('number', L.life)),
+        mx = field(box, 'Stop after this many commands', input('number', L.max)),
+        sh = check(box, 'Shuffle the decks at the start', L.shuffle),
+        sb = check(box, 'Defender strike back', L.strikeBack),
+        sk = check(box, 'Skip presentation (open the replay at the end)', L.skip),
+        msg = mkEl('p', 'mmsg'),
+        row = mkEl('div', 'mrow');
+      box.appendChild(msg);
+      let running = false;
+      const go = () => {
+        if (running) return;
+        const c = {
+          p1: s1.value,
+          p2: s2.value,
+          seed: sd.value,
+          life: Math.max(0, Math.floor(+lf.value) || 20),
+          max: Math.max(10, Math.floor(+mx.value) || 3000),
+          shuffle: sh.checked,
+          strikeBack: sb.checked,
+          skip: sk.checked,
+        };
+        Settings.set('lastEngineBotMatch', c);
+        const seed = c.seed !== '' && isFinite(+c.seed) ? Math.floor(+c.seed) : newSeed();
+        const host = EngineMatch.create({
+          mode: 'botbot',
+          seed,
+          date: Date.now(),
+          decks: [deckOf(c.p1), deckOf(c.p2)],
+          names: ['Bot 1', 'Bot 2'],
+          shuffle: c.shuffle,
+          cfg: { life: c.life, strikeBack: c.strikeBack },
+        });
+        const rng = Fuzz.rng(seed * 7919 + 1);
+        running = true;
+        // played in slices so the page stays responsive; the progress shows in the dialog
+        const slice = () => {
+          const t = Date.now();
+          let stuck = false;
+          while (host.waitingFor() != null && host.rep.cmds.length < c.max && Date.now() - t < 40)
+            if (!EngineMatch.step(host, rng)) {
+              stuck = true;
+              break;
+            }
+          msg.textContent = 'Playing… ' + host.rep.cmds.length + ' commands, turn ' + host.state.turn.n;
+          if (!stuck && host.waitingFor() != null && host.rep.cmds.length < c.max) return void setTimeout(slice, 0);
+          const rep = host.replay();
+          rep.meta = Object.assign({}, rep.meta, {
+            note: host.state.result ? '' : stuck ? 'stuck' : 'stopped at ' + c.max + ' commands',
+          });
+          EngineMatch.store.save(rep);
+          close();
+          MenuUI.away = false;
+          EngineTable.open({ mode: 'watch', rep, at: c.skip ? rep.cmds.length : 0 });
+        };
+        slice();
+      };
+      row.append(
+        mkBtn('Start', go, 'c-go'),
+        mkBtn('Cancel', () => ((running = false), cancel()), 'c-pass')
+      );
+      box.appendChild(row);
+    });
+  }
+  // ---- saved replays
+  const KINDS = { bot: 'Vs Bot', self: 'Vs Self', botbot: 'Bot vs Bot', over: 'Take over' };
+  function resultText(e) {
+    if (!e.result) return 'unfinished';
+    if (e.result.winner == null) return 'draw';
+    return (e.names[e.result.winner] || 'Player ' + (e.result.winner + 1)) + ' won';
+  }
+  function watch(rep, close) {
+    const why = Replay.bad(rep);
+    if (why) return why;
+    close();
+    MenuUI.away = false;
+    EngineTable.open({ mode: 'watch', rep, at: 0 });
+    return null;
+  }
+  function replays() {
+    modal((box, close, cancel) => {
+      box.appendChild(mkEl('h2')).textContent = 'Replays';
+      const listEl = box.appendChild(mkEl('div', 'erp-list')),
+        msg = box.appendChild(mkEl('p', 'mmsg'));
+      const fill = () => {
+        listEl.textContent = '';
+        const all = EngineMatch.store.list();
+        if (!all.length)
+          listEl.appendChild(mkEl('p', 'mmsg')).textContent =
+            'No saved replays yet: finished or left games are saved here (the newest ' + EngineMatch.store.MAX + ').';
+        for (const e of all) {
+          const r = mkEl('div', 'mrow erp-row'),
+            t = mkEl('span', 'erp-txt');
+          t.textContent =
+            (KINDS[e.kind] || e.kind) +
+            ' · ' +
+            (e.names || []).join(' vs ') +
+            ' · ' +
+            resultText(e) +
+            ' · ' +
+            e.cmds +
+            ' commands' +
+            (e.date ? ' · ' + new Date(e.date).toLocaleString() : '');
+          r.append(
+            t,
+            mkBtn(
+              'Play',
+              () => {
+                const rep = EngineMatch.store.load(e.id);
+                msg.textContent = rep ? watch(rep, close) || '' : 'This replay could not be read.';
+              },
+              'c-go'
+            ),
+            mkBtn('Export', () => {
+              const rep = EngineMatch.store.load(e.id);
+              if (rep)
+                saveFile(
+                  'tpwtch-' + e.kind + '-seed' + e.seed + '-' + e.cmds + '.json',
+                  JSON.stringify(rep),
+                  'application/json'
+                );
+            }),
+            mkBtn('Delete', () => (EngineMatch.store.remove(e.id), fill()), 'c-atk')
+          );
+          listEl.appendChild(r);
+        }
+      };
+      fill();
+      const file = mkEl('input');
+      file.type = 'file';
+      file.accept = '.json,application/json';
+      file.hidden = true;
+      file.onchange = () => {
+        const f = file.files && file.files[0];
+        if (!f) return;
+        f.text().then(txt => {
+          let rep = null;
+          try {
+            rep = JSON.parse(txt);
+          } catch (e) {
+            msg.textContent = 'Not a JSON file.';
+            return;
+          }
+          msg.textContent = watch(rep, close) || '';
+        });
+      };
+      const row = mkEl('div', 'mrow');
+      row.append(
+        file,
+        mkBtn('Open a replay file…', () => file.click()),
+        mkBtn('Close', cancel, 'c-pass')
+      );
+      box.appendChild(row);
+    });
+  }
+  return { play, botDialog, replays };
+})();
