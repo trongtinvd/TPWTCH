@@ -456,6 +456,28 @@ const EngineCards = (function () {
         cost: [['payLife', me, n(3)]],
       }
     ),
+    // Deep Sea Shark 6/4. Enters: you may pay 3 life: your foe's next combat button does nothing but end this (a map on their
+    // enterCombat that removes itself: the action point is spent, no combat; owner 2026-12-06). After your first combat ends: you
+    // may have your foe draw 5 (cost): enter a second combat now
+    unit('shark', 'Deep Sea Shark', 2, 6, 4, {
+      trigger: [
+        trig({
+          name: 'Dread of the Deep',
+          when: ['onEnter', self],
+          may: true,
+          cost: [['payLife', me, n(3)]],
+          effect: [['addMap', foe, 'enterCombat', ['unmap'], 'never']],
+        }),
+        trig({
+          name: 'Feeding Frenzy',
+          when: ['onCombatEnd', me],
+          may: true,
+          cond: ['equal', ['combats', me], n(1)],
+          cost: [['draw', foe, n(5)]],
+          effect: [['enterCombat', me]],
+        }),
+      ],
+    }),
   ];
   // fresh copies (a test or a game may not change the pool)
   const all = () => CARDS.map(c => NodeCatalog.importCard(c));

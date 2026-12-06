@@ -84,7 +84,8 @@ const EngineText = (function () {
         a = d.args[i];
       if (!a) return '';
       if (a.kind === 'enum') return (words[name] || {})[n[i + 1]] ?? n[i + 1];
-      if (a.kind === 'lit') return mode === 'name' ? cardName(ctx, n[i + 1]) : String(n[i + 1] ?? '');
+      if (a.kind === 'lit')
+        return mode === 'name' ? cardName(ctx, n[i + 1]) : (words[name] || {})[n[i + 1]] ?? String(n[i + 1] ?? '');
       if (a.rest) return body(n.slice(i + 1).flatMap(x => stmts([x], ctx)));
       const val = n[i + 1];
       if (val == null) return alt != null ? alt : EMPTY;
@@ -209,6 +210,7 @@ const EngineText = (function () {
     },
     eventAmount: () => num('that amount', { simple: true }),
     prev: () => num('the previous value', { simple: true }),
+    unmap: () => ({ t: 'nothing, once', single: true }),
     eventObj: (n, ctx) =>
       n[1] === 'source'
         ? one('the source of that', 'its source', 'source')

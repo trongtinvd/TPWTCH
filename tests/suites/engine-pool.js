@@ -476,4 +476,67 @@ Tests.add('engine-pool', () => {
     [mains(st, 1).map(x => st.objs[x].source.cardId), at(st, foeGy), st.hand[1].length - foeHand],
     [['charm'], 'gy', 4]
   );
+
+  // ---- Deep Sea Shark 6/4: enters: may pay 3: the foe's next combat button only ends the map; after your first combat: may
+  // have the foe draw 5: enter a second combat now (owner 2026-12-06)
+  const yes = o => (o.includes('yes') ? ['yes'] : o),
+    no = o => (o.includes('no') ? ['no'] : o);
+  const maps = (st, p) => st.players[p].statuses.filter(x => x.kind === 'map').length;
+  [st, ids] = game(['shark']);
+  cast(st, 0, ids[0][0]);
+  settle(st, yes);
+  eq('Shark: "yes": pays 3, a map on the foe', [life(st, 0), maps(st, 1)], [17, 1]);
+  go(st, 0, 'endTurn');
+  settle(st);
+  const ap1 = Turn.ap(st, 1);
+  eq(
+    'Shark: the foe presses combat: the point is spent, no combat, the map is gone',
+    [st.turn.player, go(st, 1, 'combat'), st.turn.step, Turn.ap(st, 1), maps(st, 1)],
+    [1, null, 'main', ap1 - 1, 0]
+  );
+  run(st, ['gainAP', ['player', 'me'], num(1)], 1);
+  eq('Shark: the next combat works', [go(st, 1, 'combat'), st.turn.step], [null, 'combat']);
+  go(st, 1, 'endTurn');
+  settle(st);
+  const deck1 = st.deck[1].length;
+  eq('Shark: your combat', [st.turn.player, go(st, 0, 'combat'), go(st, 0, 'endCombat')], [0, null, null]);
+  settle(st, yes);
+  eq(
+    'Shark: after your first combat, "yes": the foe draws 5, a second combat starts at once (no point spent)',
+    [st.deck[1].length, st.turn.step, st.turn.combats],
+    [deck1 - 5, 'combat', 2]
+  );
+  go(st, 0, 'endCombat');
+  settle(st, yes);
+  eq(
+    'Shark: after the second combat: no trigger, back to main',
+    [st.deck[1].length, st.turn.step],
+    [deck1 - 5, 'main']
+  );
+  [st, ids] = game(['shark']);
+  cast(st, 0, ids[0][0]);
+  settle(st, no);
+  eq('Shark: "no": no life paid, no map', [life(st, 0), maps(st, 1)], [20, 0]);
+  go(st, 0, 'combat');
+  go(st, 0, 'endCombat');
+  settle(st, no);
+  eq('Shark: "no" after combat: no draw, main', [st.deck[1].length, st.turn.step], [7, 'main']);
+  // ---- maps on players; a map that never reads prev replaces the call (lazy prev); combatCost (owner 2026-12-06)
+  [st, ids] = game([]);
+  run(st, ['addMap', ['player', 'foe'], 'gainLife', num(0), 'endOfTurn'], 0);
+  run(st, ['gainLife', ['player', 'foe'], num(3)], 0);
+  eq('maps: on a player; "to" without prev replaces the call (no life gained)', life(st, 1), 20);
+  run(st, ['addMap', ['player', 'me'], 'gainLife', ['prev'], 'endOfTurn'], 0);
+  run(st, ['gainLife', ['player', 'me'], num(3)], 0);
+  eq('maps: "to" = prev runs the older meaning', life(st, 0), 23);
+  run(st, ['spendAP', ['player', 'me'], num(Turn.ap(st, 0))], 0);
+  eq('combatCost: no point, no combat', go(st, 0, 'combat'), 'ap');
+  run(st, ['addMap', ['player', 'me'], 'combatCost', num(0), 'endOfTurn'], 0);
+  eq('combatCost: mapped to 0: combat with no point', [go(st, 0, 'combat'), st.turn.step], [null, 'combat']);
+  eq(
+    'combats: 1 on your turn, 0 for the foe',
+    [run(st, ['combats', ['player', 'me']], 0), run(st, ['combats', ['player', 'me']], 1)],
+    [1, 0]
+  );
+  eq('enterCombat: not in the foe turn', run(st, ['enterCombat', ['player', 'me']], 1), 0);
 });

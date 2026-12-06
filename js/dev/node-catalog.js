@@ -194,6 +194,14 @@ const NodeCatalog = (function () {
       [S('who', 'player'), S('n', 'num')],
       'The player spends n action points (a cost).'
     ),
+    N(
+      'enterCombat',
+      'effect',
+      'action',
+      'Enter combat',
+      [S('who', 'player')],
+      'The player enters a combat now, no action point (only in their own turn, from main or right after a combat).'
+    ),
     N('reveal', 'effect', 'action', 'Reveal', [S('what', 'set')], 'Reveals the cards to both players.'),
     N('shuffle', 'effect', 'action', 'Shuffle deck', [S('who', 'player')], 'Shuffles the player’s deck.'),
     N(
@@ -543,6 +551,7 @@ const NodeCatalog = (function () {
     N('counters', 'value', 'num', 'counters on', [S('what', 'set'), S('kind', 'str')], 'Counters of a kind (the sum).'),
     N('count', 'value', 'num', 'count', [S('set', 'set')], 'How many objects are in the set.'),
     N('name', 'value', 'str', 'name of', [S('what', 'obj')], 'The object’s name (after rename wrappers).'),
+    N('combats', 'value', 'num', 'combats', [S('who', 'player')], 'How many combats the player entered this turn.'),
     N('sayYes', 'value', 'num', 'says yes', [S('who', 'player')], 'The player answers yes (1) or no (0), when it is read.'),
     N(
       'hasWrapper',
@@ -645,6 +654,7 @@ const NodeCatalog = (function () {
       'Runs "do" with the node "name" pointing to the node "to" (same signature). Newest map wins; "to" is looked up where the map is.'
     ),
     N('prev', 'meta', 'any', 'previous value', [], 'Inside an addMap "to": the value before this map.'),
+    N('unmap', 'meta', 'action', 'end this map', [], 'Inside an addMap "to": removes that map (it ends itself).'),
     N('fix', 'meta', 'num', 'read early', [S('value', 'num')], 'Reads the number when the spell is put on the stack.'),
     N('note', 'meta', 'action', 'note', [L('text', 'str')], 'A comment for the designer. Does nothing.'),
   ];
@@ -742,11 +752,15 @@ const NodeCatalog = (function () {
     cancelAttack: 'Cancel {what:each}',
     gainAP: '{who} [gain|gains] {n} action point{n:s}',
     spendAP: '{who} [spend|spends] {n} action point{n:s}',
+    enterCombat: '{who} [enter|enters] a combat',
     reveal: 'Reveal {what:each}',
     shuffle: '{who} [shuffle your|shuffles their] deck',
     addMap: {
       t: '{until}the {name} of {what:each} becomes {to:bare}',
-      words: { until: { endOfTurn: 'Until end of turn, ', leaves: '', never: '' } },
+      words: {
+        until: { endOfTurn: 'Until end of turn, ', leaves: '', never: '' },
+        name: { enterCombat: 'combat entry', combatCost: 'combat cost (in action points)' },
+      },
     },
     win: '{who} [win|wins] the game',
     buff: { t: '{what} [get|gets] {n:signed} {stat}', words: { stat: STAT } },
@@ -808,6 +822,7 @@ const NodeCatalog = (function () {
     life: '{who:poss} life',
     stackPos: '{what:poss} stack position',
     counters: 'the number of {kind} counters on {what}',
+    combats: 'the number of combats {who} entered this turn',
     count: 'the number of {set:pl}',
     name: '{what:poss} name',
     divide: { t: '{a:op} ÷ {b:op}', op: true },
@@ -867,7 +882,7 @@ const NodeCatalog = (function () {
   }
   const COMBINE_MAX = 31; // a JS 32-bit bitmask
   // engine rules a map may change besides the nodes (js/engine/board.js); outside maps never remap Math, Flow or Meta nodes
-  const ENGINE_FNS = ['cardDest', 'zoneUsable', 'rowFor', 'mainLeft', 'damageTo'];
+  const ENGINE_FNS = ['cardDest', 'zoneUsable', 'rowFor', 'mainLeft', 'damageTo', 'combatCost'];
   const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)
   function check(node, slotType, path, out) {

@@ -193,6 +193,33 @@ const Turn = (function () {
     if (st.stack.length || t.priority !== p) return 'priority';
     return null;
   }
+  // ---- combat rules (owner 2026-12-06): combatCost(player) = the action points the combat button costs (default 1);
+  // enterCombat(player) = the player's turn enters a combat now, no cost (the button after paying, or an effect: Deep Sea Shark).
+  // Only in that player's own turn, from main or right after a combat ended; 1 if a combat started
+  const combatCost = (st, p) =>
+    Math.max(0, Math.floor(Engine.num(Engine.call({ state: st, controller: p }, 'combatCost', [p]))));
+  Dict.register('combatCost', () => 1);
+  Dict.register('enterCombat', (ctx, a) => {
+    const st = ctx.state,
+      v = ctx.ev(a[0]),
+      p = Array.isArray(v) ? v[0] : v,
+      t = st && st.turn;
+    if (!t || t.player !== p || (t.step !== 'main' && t.step !== 'combatEnded')) return 0;
+    t.ending = false;
+    t.combats++;
+    step(st, 'combat');
+    if (typeof Combat !== 'undefined') Combat.start(st, p); // attack counters (combat.js)
+    emit(st, { type: 'combatStart', player: p });
+    due(st, 'combatStart');
+    return 1;
+  });
+  // combats(player): how many combats the player entered this turn (0 when it is not their turn)
+  Dict.register('combats', (ctx, a) => {
+    const t = ctx.state && ctx.state.turn,
+      v = ctx.ev(a[0]),
+      p = Array.isArray(v) ? v[0] : v;
+    return t && t.player === p ? t.combats : 0;
+  });
   const CMD = {
     pass: {
       why: (st, p) => (p === st.turn.priority && (st.turn.window || st.stack.length) ? null : 'priority'),
@@ -222,15 +249,15 @@ const Turn = (function () {
         draw(st, p, st.cfg.drawAction, 'draw');
       },
     },
+    // the combat button: pay combatCost action points, then enterCombat (both rules a map can change; Deep Sea Shark maps the
+    // foe's enterCombat to end the map itself: the points are spent, no combat, owner 2026-12-06)
     combat: {
-      why: (st, p) => openFor(st, p) || (st.turn.step !== 'main' ? 'step' : ap(st, p) ? null : 'ap'),
+      why: (st, p) =>
+        openFor(st, p) || (st.turn.step !== 'main' ? 'step' : ap(st, p) >= combatCost(st, p) ? null : 'ap'),
       run(st, p) {
-        spendAP(st, p, 'combat');
-        st.turn.combats++;
-        step(st, 'combat');
-        if (typeof Combat !== 'undefined') Combat.start(st, p); // attack counters (combat.js)
-        emit(st, { type: 'combatStart', player: p });
-        due(st, 'combatStart');
+        for (let i = combatCost(st, p); i > 0; i--) spendAP(st, p, 'combat');
+        const ctx = Engine.ctx({ state: st, controller: p });
+        Dict.need(ctx.dict, 'enterCombat')(ctx, [['$v', p]]);
       },
     },
     endCombat: {

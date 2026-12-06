@@ -44,6 +44,8 @@ const Stats = (function () {
   };
   R('buff', statPassive((p, n) => p + n));
   R('setBase', statPassive((p, n) => n));
+  const holderOf = (st, x) =>
+    x === 0 || x === 1 ? st.players && st.players[x] : Board.isZone(st, x) ? st.zones[x] : Board.obj(st, x);
   // ---- addMap(what, name, to, until): a map status on each object / zone. "to" is an expression; prev = the value before it
   const UNTIL = ['endOfTurn', 'leaves', 'never'];
   R('addMap', (ctx, a) => {
@@ -56,13 +58,30 @@ const Stats = (function () {
       const s = { kind: 'map', name, to: a[2], params: Object.assign({}, ctx.params), controller: ctx.controller, until };
       if (until === 'never') s.keep = true;
       if (Board.isZone(st, x)) Board.addZoneStatus(st, x, s);
-      else if (Board.obj(st, x) && Board.obj(st, x).place.at !== 'none') Board.addStatus(st, x, s);
+      else if ((x === 0 || x === 1) && st.players) {
+        st.players[x].statuses.push(Object.assign({ seq: ++st.seq }, s)); // a map on a player (Deep Sea Shark: enterCombat)
+        st.ver++;
+      } else if (Board.obj(st, x) && Board.obj(st, x).place.at !== 'none') Board.addStatus(st, x, s);
       else continue;
       n++;
     }
     return n ? 1 : 0;
   });
-  R('prev', ctx => (ctx.prevValue === undefined ? null : ctx.prevValue));
+  // prev = the older meaning, worked out only when the map reads it: a map that never reads prev replaces the call (a rule map
+  // like Deep Sea Shark's skips the combat, owner 2026-12-06)
+  R('prev', ctx => (ctx.prevGet ? ctx.prevGet() : ctx.prevValue === undefined ? null : ctx.prevValue));
+  // unmap(): inside a map's "to": removes that map status (it ends itself); 1 if removed
+  R('unmap', ctx => {
+    const m = ctx.mapStatus,
+      st = ctx.state;
+    if (!m || !st) return 0;
+    const h = holderOf(st, m.holder),
+      i = h ? h.statuses.indexOf(m.s) : -1;
+    if (i < 0) return 0;
+    h.statuses.splice(i, 1);
+    st.ver++;
+    return 1;
+  });
   // a map status as a dictionary entry, declared in dict d
   function statusEntry(st, holder, s, d) {
     const to = v => Engine.run(s.to, { state: st, dict: d, controller: s.controller, params: s.params, prevValue: v });
@@ -70,8 +89,18 @@ const Stats = (function () {
     return {
       map: s.name,
       fn: (c, args, prev) => {
-        const v = prev(c, args);
-        return args.length && set(c, args[0]).includes(holder) ? to(v) : v;
+        if (!args.length || !set(c, args[0]).includes(holder)) return prev(c, args);
+        let got = false,
+          v;
+        const prevGet = () => (got ? v : ((got = true), (v = prev(c, args))));
+        return Engine.run(s.to, {
+          state: st,
+          dict: d,
+          controller: s.controller,
+          params: s.params,
+          prevGet,
+          mapStatus: { holder, s },
+        });
       },
     };
   }
@@ -94,6 +123,10 @@ const Stats = (function () {
     }
     for (const o of Object.values(st.objs))
       if (o.place.at !== 'none') for (const s of o.statuses) if (s.kind === 'map') layers.push({ seq: s.seq, holder: o.id, s });
+    if (st.players)
+      st.players.forEach((pl, p) => {
+        for (const s of pl.statuses) if (s.kind === 'map') layers.push({ seq: s.seq, holder: p, s });
+      });
     layers.sort((x, y) => x.seq - y.seq);
     let d = Dict.BASE;
     building = st;

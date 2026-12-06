@@ -56,12 +56,13 @@ Patch72 nodes: `choose(chooser, mode ..)` + `mode(cond, do)` (Flow; the mode is 
 
 Claude's choices to confirm: summon cards' spell HP above; Hummingbird's GY ability has no "you lost life" condition (the sketch dropped it); Bolt's "something below it" is a cast condition; Shield Army's copies use `SummonLesserUnit('shieldarmy')` (P4 built); Scout uses `fix(column(self))` (the sketch read the column after the cost moved Scout away); Infinity Wall's target is a front zone of yours whose column is full (all 4 zones occupied), it exiles every summon in the column (supports too); Quick Intuition's "damage denied" is the `damageTo` map (stack damage too); GrainFall / Superbolt let you target yourself; Ward's "you lost life" = you hold damage or paid life (gaining it back does not undo it); War Drum's extra cost is `Then(sayYes(me), spendAP(me, 1), ..)` (no if: a num slot refuses actions); Heaven and Sun's foe picks among your exiled cards whose name has a counter on it (all fillers share one name in tests); castFree is settled before the card moves (a failing cond / target / cost leaves it where it was; costs paid before the failing one stay paid) and does not move priority; the caster of a free cast is the card's owner (Ambush's foe half casts the foe's cards); Ambush's "up to 2" picks 2 when there are 2; Parasite's modes count foe units (main unit summons), 3+ casts any card from your hand ignoring its condition.
 
+Patch76 (owner 2026-12-06): Deep Sea Shark. Maps read `prev` lazily (a `to` without prev replaces the call), maps on players, `unmap()`; the combat button = rules `combatCost(p)` (points, default 1) then `enterCombat(p)` (also a node: no cost, own turn, from main or right after a combat); `combats(p)` = combats this turn. Shark's enter: `addMap(foe, enterCombat, unmap(), never)` (the foe's point is spent, no combat, the map ends); after your first combat (`combats(me) = 1`): may, cost foe draws 5, `enterCombat(me)`.
+
 Waiting for a node or a fix:
 
 | Needs | Cards |
 | ----- | ----- |
 | summoning into any zone (back row, the foe's side) | The Vine |
-| `phasesOf` (design question: "skip the foe's next combat" needs a status lasting into their turn; "after your first combat" needs a combat count) | Deep Sea Shark |
 | `extraDeckRule` (read / check an extra deck card's summon rule and materials) | Underworld / Depth Sea Fusion, Biology Cultivator |
 | `replacement` | Shieldguard |
 | a `spellsOf` map | Avatar of Rabies |

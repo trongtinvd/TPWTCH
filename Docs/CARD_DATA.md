@@ -97,7 +97,7 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 | `affects(source, x)`                             | what an effect may touch (every action skips the rest; a target it may not touch stays legal) |
 | `zoneUsable(zone)`, `rowFor(summon)`, `adjacent` | unusable column, back-row units, Widow adjacency     |
 | `spellsOf(x)`, `spellWorks(spell, zone)`         | lose / gain / copy spells, Q58 suppression           |
-| `phasesOf(turn)`, `drawCount(p)`, `handLimit(p)` | skip or extra combat, extra draws                    |
+| `enterCombat(p)`, `combatCost(p)` **[built, Patch76]**, `drawCount(p)`, `handLimit(p)` | skip combat (Deep Sea Shark), cheaper or extra combats, extra draws |
 | `controller(x)`, `printed(x)`                    | control switch, "is a copy of"                       |
 | `visibleTo(player, x)`                           | hidden zones, reveals (the sim alone sees the truth) |
 | `loses(player)`, `cast(spell)`, `summons(..)`    | can't lose, Duplicate, "counts as two"               |
@@ -120,6 +120,8 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 7. **Self-reading values** (a value asked for again while it is being worked out) return the base value: always ends, same result every time. Confusing combos are avoided when designing cards, not blocked by the engine.
 8. **Cache** each result per game state; any change clears it.
 9. **Log** shows the chain: `power(Wolf): 3 → +1 War Drum → ×2 Black Hawk = 8`; a remapped call shows `add→subtract(3, 3) = 0`.
+
+- **Lazy prev (owner 2026-12-06, Patch76):** the older meaning runs only when the map's `to` reads `prev`; a `to` that never reads it **replaces** the call. `unmap()` (Meta) inside a `to` removes that map status (a one-time map: Deep Sea Shark). Maps can sit on players too.
 
 **New nodes (not in the builder yet)**
 
