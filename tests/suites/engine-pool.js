@@ -566,4 +566,36 @@ Tests.add('engine-pool', () => {
   go(st, 1, 'endCombat');
   settle(st);
   eq('attack counters: the game removes them when the combat ends', atk(st, arch), 0);
+  // ---- The Vine 1/1: enters / your turn start: 4 times the closest zone without it or a Vine: its main to the GY, a Vine there
+  [st, ids] = game([]);
+  const foeArcher = put(st, 'archer', 1, 'z1f2');
+  const vine = put(st, 'vine', 0, 'z0f2');
+  settle(st);
+  const vineZones = st =>
+    Object.values(st.objs)
+      .filter(o => Board.onBoard(o) && o.source.cardId === 'vinetoken')
+      .map(o => o.place.zone)
+      .sort();
+  const vz = vineZones(st);
+  eq(
+    'The Vine: enters: 4 Vines, each 1 zone from it',
+    [vz.length, vz.every(k => Board.distance(st, 'z0f2', k) === 1)],
+    [4, true]
+  );
+  eq(
+    'The Vine: the foe Archer facing it is replaced by a Vine you control',
+    [at(st, foeArcher), vz.includes('z1f2')],
+    ['gy', true]
+  );
+  check('The Vine: a back zone took a Vine', vz.includes('z0b2'));
+  check('The Vine: the Vines are yours', mains(st, 0).length === 5);
+  go(st, 0, 'endTurn');
+  settle(st);
+  go(st, 1, 'endTurn');
+  settle(st);
+  eq(
+    'The Vine: your next turn start: 4 more',
+    [st.turn.player, vineZones(st).length, at(st, vine)],
+    [0, 8, 'z0f2 main']
+  );
 });

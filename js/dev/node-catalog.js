@@ -389,6 +389,30 @@ const NodeCatalog = (function () {
     ),
     N('outer', 'set', 'obj', 'outer it', [], 'The current object of the all / any / filter around this one (its "it").'),
     N('union', 'set', 'set', 'union', [R('sets', 'set')], 'Every object of the sets, each once.'),
+    N(
+      'except',
+      'set',
+      'set',
+      'except',
+      [S('set', 'set'), S('remove', 'set')],
+      'The objects of the set that are not in "remove".'
+    ),
+    N(
+      'zoneOf',
+      'set',
+      'set',
+      'zone of',
+      [S('what', 'set')],
+      'The zones the objects stand in (a zone is its own zone).'
+    ),
+    N(
+      'summonsIn',
+      'set',
+      'set',
+      'summons in',
+      [S('zones', 'set'), E('role', ['all', 'main', 'support'])],
+      'The summons standing in those zones (the main first, then its supports).'
+    ),
     N('players', 'set', 'set', 'players', [E('who', ['me', 'foe', 'any'])], 'The players as a set (any = you and your foe).'),
     N(
       'player',

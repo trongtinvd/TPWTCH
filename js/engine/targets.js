@@ -33,6 +33,11 @@ const Targets = (function () {
   });
   // union(set ..): every object of the sets, each once, in order (Patch70)
   R('union', (ctx, a) => [...new Set(a.flatMap(x => set(ctx, x)))]);
+  // except(a, b): the objects of a that are not in b (The Vine)
+  R('except', (ctx, a) => {
+    const b = set(ctx, a[1]);
+    return set(ctx, a[0]).filter(x => !b.includes(x));
+  });
   R('filter', (ctx, a) => set(ctx, a[0]).filter(x => Engine.truthy(each(ctx, x).ev(a[1]))));
   // all: "do" once per object; 1 if any run was truthy
   R('all', (ctx, a) => set(ctx, a[0]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[1])) ? 1 : k), 0));

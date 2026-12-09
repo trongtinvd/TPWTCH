@@ -60,11 +60,12 @@ Patch76 (owner 2026-12-06): Deep Sea Shark. Maps read `prev` lazily (a `to` with
 
 Patch77: Vanguard. Attack counters = ordinary `attack` counters (owner 2026-12-06), cost `removeCounter(self, "attack", 1)`; damage mode `temporaryNonLethal`. Claude's choice: the target is a main summon (any side).
 
+Patch78: The Vine (+ Vine token `vinetoken`). A zone set named by the card lets the summon nodes use any zone, either row, the foe's side (owner 2026-12-06; still controlled by the spell's controller; empty set = old rule). New nodes `except(set, remove)`, `zoneOf(what)`, `summonsIn(zones, role)`. Claude's choices: "destroy the card there" = the main goes to the GY (its supports die with it); unusable zones (Infinity Wall) stay closed to the Vine.
+
 Waiting for a node or a fix:
 
 | Needs | Cards |
 | ----- | ----- |
-| summoning into any zone (back row, the foe's side) | The Vine |
 | `extraDeckRule` (read / check an extra deck card's summon rule and materials) | Underworld / Depth Sea Fusion, Biology Cultivator |
 | `replacement` | Shieldguard |
 | a `spellsOf` map | Avatar of Rabies |

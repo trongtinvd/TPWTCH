@@ -62,9 +62,15 @@ Tests.add('engine-board', () => {
   Board.addZoneStatus(st, 'z0f0', { kind: 'unusable' });
   eq('summon: an unusable zone is skipped', st.objs[cast(st, 'wolf', 0)].place.zone, 'z0f1');
   eq('summon: an unusable zone picked by set fails', run(st, ['SummonUnit', ['$v', ['z0f0']], 'main'], 0, { card: { cardId: 'wolf', owner: 0 } }), 0);
-  eq('summon: a unit cannot go to an enchantment zone (rowFor)', run(st, ['SummonUnit', ['$v', ['z0b4']], 'main'], 0, { card: { cardId: 'wolf', owner: 0 } }), 0);
-  eq('summon: an enchantment cannot go to a unit zone', run(st, ['SummonEnchantment', ['$v', ['z0f4']], 'main'], 0, { card: { cardId: 'wall', owner: 0 } }), 0);
-  eq('summon: nor to the opponent’s side', run(st, ['SummonUnit', ['$v', ['z1f4']], 'main'], 0, { card: { cardId: 'wolf', owner: 0 } }), 0);
+  // a zone named by the card: any row, either side (owner 2026-12-06, The Vine); the spell's controller controls it
+  const sum = (node, cardId, zone) =>
+    run(st, [node, ['$v', [zone]], 'main'], 0, { card: { cardId, owner: 0 } });
+  const zoneOf = id => id && st.objs[id].place.zone;
+  eq('summon: a named back zone takes a unit', zoneOf(sum('SummonUnit', 'wolf', 'z0b4')), 'z0b4');
+  eq('summon: a named front zone takes an enchantment', zoneOf(sum('SummonEnchantment', 'wall', 'z0f4')), 'z0f4');
+  const onFoe = sum('SummonUnit', 'wolf', 'z1f4');
+  eq('summon: a named zone on the foe side, still yours', [zoneOf(onFoe), Board.ctl(st, onFoe)], ['z1f4', 0]);
+  eq('summon: a named occupied zone fails', sum('SummonUnit', 'wolf', 'z1f4'), 0);
 
   // ---- supports
   st = fresh();

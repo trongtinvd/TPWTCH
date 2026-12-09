@@ -284,6 +284,21 @@ const EngineText = (function () {
       const S = R(n[1], ctx);
       return one('the ' + (S.sg || text(S)) + ' at position ' + fmt(R(n[2], ctx), 'num'), null, S.noun);
     },
+    except: (n, ctx) => {
+      const S = R(n[1], ctx),
+        w = ' other than ' + fmt(R(n[2], ctx), 'each');
+      return { sg: (S.sg || text(S)) + w, pl: (S.pl || text(S)) + w, noun: S.noun, single: false };
+    },
+    zoneOf: (n, ctx) => {
+      const W = R(n[1], ctx);
+      return W.single
+        ? one('the zone of ' + text(W), null, 'zone')
+        : { sg: 'zone of ' + (W.sg || text(W)), pl: 'zones of ' + (W.pl || text(W)), noun: 'zone', single: false };
+    },
+    summonsIn: (n, ctx) => {
+      const adj = { all: '', main: 'main ', support: 'support ' }[n[2]] || '';
+      return set([adj + 'summon', adj + 'summons'], '', 'in ' + fmt(R(n[1], ctx), 'each'));
+    },
     closestZone: (n, ctx) => {
       const S = R(n[2], ctx),
         w = ' closest to ' + fmt(R(n[1], ctx), 'each');

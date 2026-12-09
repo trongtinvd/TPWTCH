@@ -15,22 +15,27 @@
   const choose = (ctx, chooser, options, n) =>
     options.length <= n || !ctx.choose ? options.slice(0, n) : ctx.choose(chooser, options, n);
   const card = ctx => ctx.state.pool[ctx.card && ctx.card.cardId];
-  // one summon into a zone of the set (empty set = any zone of the controller that can take it); the new id, or 0
+  // one summon into a zone of the set; the new id, or 0. Empty set = a zone of the controller in the summon's row (rowFor).
+  // A zone set given by the card may name any zone, the foe's side and either row included (owner 2026-12-06, The Vine);
+  // the summon is still controlled by the spell's controller
   function summonInto(ctx, cardId, zones, role, lesser) {
     const st = ctx.state,
       p = ctx.controller,
       c = st.pool[cardId];
     if (!c) return 0;
     const kind = c.frame === 'summonEnchantment' ? 'enchantment' : 'unit',
-      row = Board.rule(ctx, 'rowFor', kind);
+      row = Board.rule(ctx, 'rowFor', kind),
+      named = zones.length > 0;
     const fits = k => {
       const z = st.zones[k];
-      return !!z && z.owner === p && (role === 'support' ? !!z.main : z.row === row && !z.main) && Board.rule(ctx, 'zoneUsable', k);
+      if (!z || !Board.rule(ctx, 'zoneUsable', k)) return false;
+      if (role === 'support') return !!z.main && (named || z.owner === p);
+      return !z.main && (named || (z.owner === p && z.row === row));
     };
-    const options = (zones.length ? zones : Object.keys(st.zones)).filter(fits);
+    const options = (named ? zones : Object.keys(st.zones)).filter(fits);
     if (!options.length) return 0;
     const [zone] = choose(ctx, p, options, 1);
-    return Board.summon(ctx, cardId, ctx.card ? ctx.card.owner : p, p, zone, role, lesser) || 0;
+    return Board.summon(ctx, cardId, ctx.card ? ctx.card.owner : p, p, zone, role, lesser, named) || 0;
   }
   const own = (ctx, frames) => {
     const c = card(ctx);
@@ -256,6 +261,29 @@
     const ids = set(ctx, a[0]).filter(x => Board.isSummon(Board.obj(st, x)) && Board.onBoard(Board.obj(st, x)) && Board.ctl(ctx, x) !== p);
     if (!ids.length) return 0;
     return Dict.need(Dict.BASE, 'addMap')(ctx, [['$v', ids], 'controller', ['$v', p], until]);
+  });
+  // zoneOf(what): the zones the objects stand in (summons on the board; zones are their own zone), each once
+  R('zoneOf', (ctx, a) => {
+    const st = ctx.state,
+      out = [];
+    for (const x of set(ctx, a[0])) {
+      const o = Board.obj(st, x),
+        k = Board.isZone(st, x) ? x : Board.onBoard(o) ? o.place.zone : null;
+      if (k && !out.includes(k)) out.push(k);
+    }
+    return out;
+  });
+  // summonsIn(zones, role): the summons standing in those zones (main / support / all: the main first, then its supports)
+  R('summonsIn', (ctx, a) => {
+    const st = ctx.state,
+      role = ctx.ev(a[1]) || 'all',
+      out = [];
+    for (const k of set(ctx, a[0]).filter(x => Board.isZone(st, x))) {
+      const z = st.zones[k];
+      if (z.main && role !== 'support') out.push(z.main);
+      if (role !== 'main') out.push(...z.supports);
+    }
+    return out;
   });
   // closestZone(from, set): the zones of the set nearest to "from" (a zone, or a summon's zone) on the grid; ties: all, in set order
   R('closestZone', (ctx, a) => {

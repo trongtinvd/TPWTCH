@@ -199,7 +199,8 @@ const Board = (function () {
     return k;
   }
   // a new Summon object from a pool card; enters with one move from nowhere. null if the zone cannot take it
-  function summon(ctx, cardId, owner, controller, zone, role, lesser) {
+  // anyRow: a zone named by the card (summon nodes) may be in either row (owner 2026-12-06, The Vine)
+  function summon(ctx, cardId, owner, controller, zone, role, lesser, anyRow) {
     const st = ctx.state,
       c = st.pool[cardId];
     if (!c) return null;
@@ -224,8 +225,7 @@ const Board = (function () {
         lesser: !!lesser,
         seq: 0,
       };
-    if (st.zones[zone] && st.zones[zone].owner !== controller) return null;
-    if (role === 'main' && st.zones[zone] && st.zones[zone].row !== rule(ctx, 'rowFor', kind)) return null;
+    if (!anyRow && role === 'main' && st.zones[zone] && st.zones[zone].row !== rule(ctx, 'rowFor', kind)) return null;
     if (!canStand(ctx, o, zone, role)) return null;
     st.nextId++;
     st.objs[o.id] = o;

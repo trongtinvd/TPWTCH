@@ -49,6 +49,22 @@ const EngineCards = (function () {
     );
   const sp = (id, name, speed, hp, effect, more) =>
     card('spell', id, name, { spellHp: hp, defaultSpell: dflt(speed, effect, more) });
+  // The Vine: 4 times, the closest zone not holding it or a Vine: its main to the GY, a Vine there
+  const vines = ['filter', ['summons', 'any', 'board', 'main'], ['sameText', ['name', it], ['string', 'Vine']]];
+  const vineGrow = [
+    'repeat',
+    n(4),
+    [
+      'all',
+      [
+        'pick',
+        'me',
+        ['closestZone', self, ['except', ['zones', 'any', 'any', 'any'], ['zoneOf', ['union', self, vines]]]],
+        n(1),
+      ],
+      ['Combine', ['move', ['summonsIn', it, 'main'], 'gy'], ['SummonLesserUnit', 'vinetoken', it]],
+    ],
+  ];
   // the stack object right below this one (Bolt)
   const under = ['nth', ['stackObjects', 'any'], ['subtract', ['stackPos', self], n(1)]];
   const sameColumn = (x, y) => ['equal', ['column', x], ['column', y]];
@@ -496,6 +512,21 @@ const EngineCards = (function () {
           ],
         }),
       ],
+    }),
+    // The Vine 1/1 + Vine (Lesser, 1/1). Enters, and at the start of your turn: 4 times: pick the closest zone (any row, either
+    // side) not holding this or a Vine; the main summon there goes to the GY (its supports die with it); a Vine in that zone
+    // (a named zone takes any row and the foe's side: owner 2026-12-06)
+    unit('vine', 'The Vine', 1, 1, 1, {
+      trigger: [
+        trig({ name: 'Overgrow', when: ['onEnter', self], effect: [vineGrow] }),
+        trig({ name: 'Creep', when: ['onTurnStart', me], effect: [vineGrow] }),
+      ],
+    }),
+    card('summonUnit', 'vinetoken', 'Vine', {
+      token: true,
+      summonPower: 1,
+      summonHp: 1,
+      defaultSpell: dflt('Slow', [['SummonUnit', null, 'main']]),
     }),
   ];
   // fresh copies (a test or a game may not change the pool)
