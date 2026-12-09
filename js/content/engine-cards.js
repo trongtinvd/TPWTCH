@@ -65,6 +65,8 @@ const EngineCards = (function () {
       ['Combine', ['move', ['summonsIn', it, 'main'], 'gy'], ['SummonLesserUnit', 'vinetoken', it]],
     ],
   ];
+  // King Eye's clouds: each of your zones but its own
+  const clouds = ['except', ['zones', 'me', 'any', 'any'], ['zoneOf', self]];
   // the stack object right below this one (Bolt)
   const under = ['nth', ['stackObjects', 'any'], ['subtract', ['stackPos', self], n(1)]];
   const sameColumn = (x, y) => ['equal', ['column', x], ['column', y]];
@@ -527,6 +529,16 @@ const EngineCards = (function () {
       summonPower: 1,
       summonHp: 1,
       defaultSpell: dflt('Slow', [['SummonUnit', null, 'main']]),
+    }),
+    // King Eye 6/10. Passive: a cloud covers each of your other zones: only you see those zones and the summons in them; your foe
+    // targeting there picks a cloud, and the effect passes to what lies underneath (resolveTarget; nothing legal = fizzles)
+    unit('kingeye', 'King Eye', 3, 6, 10, {
+      passive: [
+        pas({
+          name: 'Black Clouds',
+          effect: [['passiveMap', ['union', clouds, ['summonsIn', clouds, 'all']], 'visibleTo', ['players', 'me']]],
+        }),
+      ],
     }),
   ];
   // fresh copies (a test or a game may not change the pool)

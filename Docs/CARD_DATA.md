@@ -93,13 +93,13 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 | `power`, `hp`, `name`, `hasType`, `stackHp`      | stat and text changes                                |
 | `apCost(spell)`, `speedOf(spell)`                | cost changes, Flash                                  |
 | `canAttack`, `mustAttack`                        | can't attack / must attack                           |
-| `legalTarget(source, x)`, `resolveTarget`        | taunt, King Eye clouds passing effects               |
+| `legalTarget(source, x)`, `resolveTarget(x, from)` **[built, Patch79]** | taunt, King Eye clouds passing effects |
 | `affects(source, x)`                             | what an effect may touch (every action skips the rest; a target it may not touch stays legal) |
 | `zoneUsable(zone)`, `rowFor(summon)`, `adjacent` | unusable column, back-row units, Widow adjacency     |
 | `spellsOf(x)`, `spellWorks(spell, zone)`         | lose / gain / copy spells, Q58 suppression           |
 | `enterCombat(p)`, `combatCost(p)` **[built, Patch76]**, `drawCount(p)`, `handLimit(p)` | skip combat (Deep Sea Shark), cheaper or extra combats, extra draws |
 | `controller(x)`, `printed(x)`                    | control switch, "is a copy of"                       |
-| `visibleTo(player, x)`                           | hidden zones, reveals (the sim alone sees the truth) |
+| `visibleTo(x)` = the players who can see x **[built, Patch79]** | hidden zones (King Eye), reveals |
 | `loses(player)`, `cast(spell)`, `summons(..)`    | can't lose, Duplicate, "counts as two"               |
 
 **Maps.** A map points a name to another function: `{add: subtract}`, or to a capsule: `{add: capsule(mySubtract)}`.

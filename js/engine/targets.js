@@ -20,6 +20,47 @@ const Targets = (function () {
   // ---- engine checks: base = 1 (shields come later, owner); maps change them (taunt, "can't be targeted", "unaffected")
   R('legalTarget', () => 1);
   R('affects', () => 1);
+  // ---- hidden zones (King Eye, owner 2026-12-06): visibleTo(what) = the players who can see it (base: both). A summon or zone a
+  // player cannot see is a cloud to them: when they target, each hidden zone is offered in place of what stands there (every
+  // hidden zone, so nothing leaks), and at resolution resolveTarget(cloud, from) passes the effect to what lies underneath
+  const SEEN_BY_ALL = () => [0, 1];
+  R('visibleTo', SEEN_BY_ALL);
+  // nothing maps visibleTo: everyone sees everything (the usual case, checked first: it is cheap)
+  const noClouds = ctx => Dict.need(ctx.dict, 'visibleTo') === SEEN_BY_ALL;
+  const sees = (ctx, x, p) => {
+    const v = Engine.call({ state: ctx.state, dict: ctx.dict }, 'visibleTo', [x]);
+    return (Array.isArray(v) ? v : [v]).includes(p);
+  };
+  // the options a chooser gets for a target: board things they cannot see become the hidden zones (clouds), only when the
+  // set holds something on the board or a zone (a target among cards in hand never shows clouds)
+  function cloudOptions(ctx, p, from) {
+    if ((p !== 0 && p !== 1) || noClouds(ctx)) return from;
+    const st = ctx.state,
+      boardish = x => Board.isZone(st, x) || Board.onBoard(Board.obj(st, x));
+    if (!st || !st.zones || !from.some(boardish)) return from;
+    const hidden = Object.keys(st.zones).filter(k => !sees(ctx, k, p));
+    if (!hidden.length) return from;
+    const shown = from.filter(x => !boardish(x) || sees(ctx, x, p));
+    return shown.concat(hidden.filter(k => !shown.includes(k)));
+  }
+  // resolveTarget(x, from): what a declared target stands for now. A declared zone that is not itself in "from" (a cloud) passes
+  // the effect down: the main summon there if it is in "from", else its first support in "from", else nothing (fizzles)
+  R('resolveTarget', (ctx, a) => {
+    const st = ctx.state,
+      x = ctx.ev(a[0]),
+      from = set(ctx, a[1]);
+    if (from.includes(x)) return [x];
+    if (!st || !Board.isZone(st, x)) return [];
+    const z = st.zones[x],
+      under = [z.main].concat(z.supports).filter(id => id && from.includes(id));
+    return under.slice(0, 1);
+  });
+  const resolve = (ctx, ids, from) => {
+    const out = [];
+    for (const x of ids)
+      for (const y of set(ctx, ['resolveTarget', ['$v', x], ['$v', from]])) if (!out.includes(y)) out.push(y);
+    return out;
+  };
   // the objects / players of a set an effect may touch (every action that changes something uses it)
   const touch = (ctx, xs) => xs.filter(x => check(ctx, 'affects', x));
   // ---- sets
@@ -48,8 +89,9 @@ const Targets = (function () {
   R('target', (ctx, a) => {
     const node = ctx.node,
       from = legal(ctx, set(ctx, a[1]));
-    if (ctx.targets && ctx.targets.has(node)) return ctx.targets.get(node).filter(x => from.includes(x));
-    return choose(ctx, who(ctx, ctx.ev(a[0])), from, Math.floor(Engine.num(ctx.ev(a[2]))));
+    if (ctx.targets && ctx.targets.has(node)) return resolve(ctx, ctx.targets.get(node), from);
+    const p = who(ctx, ctx.ev(a[0]));
+    return resolve(ctx, choose(ctx, p, cloudOptions(ctx, p, from), Math.floor(Engine.num(ctx.ev(a[2])))), from);
   });
   // ---- declare: every target node of the spell (params, condition, cost, effect; every branch), in tree order. Returns
   // {targets: Map(node -> ids), list: [{node, ids}]} for runSpell's ctx.targets, or null when a required target has no legal option
@@ -76,10 +118,11 @@ const Targets = (function () {
       list = [];
     c.targets = targets;
     for (const t of nodesOf(spell, ctx.modes)) {
-      const from = legal(c, set(c, t[2])),
+      const p = who(c, c.ev(t[1])),
+        from = cloudOptions(c, p, legal(c, set(c, t[2]))),
         n = Math.floor(Engine.num(c.ev(t[3])));
       if (t[4] !== 'optional' && n > 0 && !from.length) return null;
-      const ids = choose(c, who(c, c.ev(t[1])), from, n);
+      const ids = choose(c, p, from, n);
       targets.set(t, ids);
       list.push({ node: t, ids });
     }
@@ -125,5 +168,5 @@ const Targets = (function () {
       i = ctx.modes && ctx.modes.has(t) ? ctx.modes.get(t) : askMode(ctx, t); // not from the stack (a test): ask now
     return i < 0 || i >= a.length - 1 ? 0 : ctx.ev(modeDo(a[1 + i]));
   });
-  return { declare, nodesOf, touch, choose, modes };
+  return { noClouds, declare, nodesOf, touch, choose, modes };
 })();

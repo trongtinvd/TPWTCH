@@ -598,4 +598,43 @@ Tests.add('engine-pool', () => {
     [st.turn.player, vineZones(st).length, at(st, vine)],
     [0, 8, 'z0f2 main']
   );
+  // ---- King Eye 6/10: clouds over your other zones: your foe can't see them; targeting there picks a cloud, passed down
+  [st, ids] = game([], ['superbolt', 'superbolt']);
+  const eye = put(st, 'kingeye', 0, 'z0f0'),
+    hidden = put(st, 'archer', 0, 'z0f2');
+  const v1 = EngineView.see(st, 1),
+    v0 = EngineView.see(st, 0);
+  eq(
+    'King Eye: the foe sees a cloud, no summon; King Eye itself is seen',
+    [v1.zones.z0f2.cloud, v1.zones.z0f2.main, !!v1.objs[hidden], v1.zones.z0f0.main],
+    [true, null, false, eye]
+  );
+  eq('King Eye: you see your own zones', [!!v0.zones.z0f2.cloud, v0.zones.z0f2.main], [false, hidden]);
+  go(st, 0, 'activate', { obj: hidden, i: 0 });
+  eq(
+    'King Eye: an ability from under a cloud seems to come from King Eye',
+    EngineView.see(st, 1).objs[st.stack[0]].name,
+    'King Eye'
+  );
+  settle(st);
+  go(st, 0, 'endTurn');
+  settle(st);
+  go(st, 1, 'cast', { card: ids[1][0] });
+  const opts = st.choice.options;
+  eq(
+    'King Eye: the foe targets: every cloud (9 zones) instead of the hidden Archer; King Eye and players stay',
+    [opts.includes(hidden), opts.filter(x => /^z0/.test(x)).length, opts.includes(eye)],
+    [false, 9, true]
+  );
+  go(st, 1, 'answer', { ids: ['z0f2'] });
+  settle(st);
+  eq('King Eye: a cloud picked: the effect passes to the Archer underneath', at(st, hidden), 'gy');
+  go(st, 1, 'cast', { card: ids[1][1] });
+  go(st, 1, 'answer', { ids: ['z0f3'] });
+  settle(st);
+  eq(
+    'King Eye: an empty cloud: nothing underneath, it fizzles',
+    [life(st, 0), life(st, 1), at(st, eye)],
+    [19, 18, 'z0f0 main']
+  );
 });

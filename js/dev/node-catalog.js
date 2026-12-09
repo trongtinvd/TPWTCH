@@ -213,6 +213,14 @@ const NodeCatalog = (function () {
       'A status on each object or zone: the function "name" gives "to" for it ("previous value" = the value before). Newest wins.'
     ),
     N('win', 'effect', 'action', 'Win the game', [S('who', 'player')], 'The player wins.'),
+    N(
+      'passiveMap',
+      'passive',
+      'passive',
+      'Map a function (passive)',
+      [S('what', 'set'), L('name', 'str', 'visibleTo'), S('to', 'any')],
+      'While this works, the function "name" gives "to" for the objects or zones of the set (King Eye).'
+    ),
     // ---- Passive (only in passive spells). Buffs are their own semantic nodes: transforms touch them, never raw math
     N(
       'buff',
@@ -789,10 +797,14 @@ const NodeCatalog = (function () {
       t: '{until}the {name} of {what:each} becomes {to:bare}',
       words: {
         until: { endOfTurn: 'Until end of turn, ', leaves: '', never: '' },
-        name: { enterCombat: 'combat entry', combatCost: 'combat cost (in action points)' },
+        name: { enterCombat: 'combat entry', combatCost: 'combat cost (in action points)', visibleTo: 'visibility' },
       },
     },
     win: '{who} [win|wins] the game',
+    passiveMap: {
+      t: 'For {what:each}, {name} becomes {to:bare}',
+      words: { name: { visibleTo: 'who can see it', enterCombat: 'entering a combat', combatCost: 'the combat cost' } },
+    },
     buff: { t: '{what} [get|gets] {n:signed} {stat}', words: { stat: STAT } },
     setBase: { t: '{what} [have|has] {stat} {n:bare}', words: { stat: STAT } },
     grantKeyword: '{what} [have|has] {keyword}',
@@ -912,7 +924,16 @@ const NodeCatalog = (function () {
   }
   const COMBINE_MAX = 31; // a JS 32-bit bitmask
   // engine rules a map may change besides the nodes (js/engine/board.js); outside maps never remap Math, Flow or Meta nodes
-  const ENGINE_FNS = ['cardDest', 'zoneUsable', 'rowFor', 'mainLeft', 'damageTo', 'combatCost'];
+  const ENGINE_FNS = [
+    'cardDest',
+    'zoneUsable',
+    'rowFor',
+    'mainLeft',
+    'damageTo',
+    'combatCost',
+    'visibleTo',
+    'resolveTarget',
+  ];
   const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)
   function check(node, slotType, path, out) {
@@ -933,12 +954,16 @@ const NodeCatalog = (function () {
       });
     if (d.id === 'Combine' && node.length - 1 > COMBINE_MAX)
       out.push({ path, level: 'error', msg: 'Combine takes at most ' + COMBINE_MAX + ' steps' });
-    if (d.id === 'addMap' && typeof node[2] === 'string') {
+    if ((d.id === 'addMap' || d.id === 'passiveMap') && typeof node[2] === 'string') {
       const t = byId[node[2]];
       if (!t && !ENGINE_FNS.includes(node[2]))
-        out.push({ path, level: 'error', msg: 'addMap: unknown function "' + node[2] + '"' });
+        out.push({ path, level: 'error', msg: d.id + ': unknown function "' + node[2] + '"' });
       else if (t && INSIDE_ONLY.includes(t.cat))
-        out.push({ path, level: 'error', msg: 'addMap: an outside map cannot remap ' + node[2] + ' (Math, Flow and Meta only inside map)' });
+        out.push({
+          path,
+          level: 'error',
+          msg: d.id + ': an outside map cannot remap ' + node[2] + ' (Math, Flow and Meta only inside map)',
+        });
     }
     if (d.id === 'map') {
       const why = mapProblem(node[1], node[2]);

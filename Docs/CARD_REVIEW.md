@@ -62,6 +62,8 @@ Patch77: Vanguard. Attack counters = ordinary `attack` counters (owner 2026-12-0
 
 Patch78: The Vine (+ Vine token `vinetoken`). A zone set named by the card lets the summon nodes use any zone, either row, the foe's side (owner 2026-12-06; still controlled by the spell's controller; empty set = old rule). New nodes `except(set, remove)`, `zoneOf(what)`, `summonsIn(zones, role)`. Claude's choices: "destroy the card there" = the main goes to the GY (its supports die with it); unusable zones (Infinity Wall) stay closed to the Vine.
 
+Patch79: King Eye. Passive node `passiveMap(what, name, to)` (a map while the passive works; `what` read live). Engine functions `visibleTo(what)` (the players who can see it; base both) and `resolveTarget(x, from)`. King Eye: `passiveMap(your other zones + the summons in them, visibleTo, players(me))`. Seat views (`EngineView`) show a hidden zone as `cloud: true` with nothing in it; hidden summons are stubs; an ability from under a cloud shows King Eye as its source. A chooser targeting a set that holds board things gets every hidden zone in place of what stands there (every cloud, so nothing leaks); at resolution a cloud passes to the main summon there if legal, else its first legal support, else nothing. Claude's choices to confirm: clouds only change targeting (`target`), not `pick`; there is no per-seat event log yet, so log hiding waits for it.
+
 Waiting for a node or a fix:
 
 | Needs | Cards |
@@ -69,7 +71,6 @@ Waiting for a node or a fix:
 | `extraDeckRule` (read / check an extra deck card's summon rule and materials) | Underworld / Depth Sea Fusion, Biology Cultivator |
 | `replacement` | Shieldguard |
 | a `spellsOf` map | Avatar of Rabies |
-| `visibleTo`, `resolveTarget` | King Eye |
 | look / declare name (not designed) | L4: The Librarian |
 | later (secrets, shields, not reviewed) | Widow Maker, Zapping Ground, Secret Twin, Unexpected Betrayal, Spirit of the Sand |
 

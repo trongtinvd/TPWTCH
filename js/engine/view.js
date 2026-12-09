@@ -20,6 +20,25 @@ const EngineView = (function () {
     if (at === 'hand' || at === 'extra') return o.owner === seat;
     return true;
   }
+  // a summon or zone on the board seat cannot see (visibleTo, King Eye's clouds, owner 2026-12-06)
+  function clouded(st, seat, all, x) {
+    if (all || !st.zones || Targets.noClouds(Engine.ctx({ state: st }))) return false;
+    let v;
+    try {
+      v = Engine.call({ state: st }, 'visibleTo', [x]);
+    } catch (e) {
+      return false;
+    }
+    return !(Array.isArray(v) ? v : [v]).includes(seat);
+  }
+  const cloudStub = (st, seat, o) => ({
+    id: 'h' + fnv(st.cfg.seed + ':' + seat + ':' + o.id),
+    type: 'summon',
+    hidden: true,
+    cloud: true,
+    owner: o.owner,
+    place: { at: 'board' },
+  });
   // card text, once per pool card (the pool is frozen)
   const texts = new WeakMap();
   function textOf(st, cardId) {
@@ -49,6 +68,8 @@ const EngineView = (function () {
   // an id as this seat may name it: a hidden object's stub id, anything else as it is
   function ref(st, seat, all, x) {
     const o = typeof x === 'string' ? st.objs[x] : null;
+    const hid = o && o.type === 'summon' && o.place.at === 'board' && clouded(st, seat, all, o.id);
+    if (hid) return cloudStub(st, seat, o).id;
     return o && o.type === 'card' && !visible(o, seat, all) ? stubOf(st, seat, o).id : x;
   }
   function objView(st, seat, all, o) {
@@ -63,6 +84,7 @@ const EngineView = (function () {
       if (o.place.at === 'stack') Object.assign(v, { stackHp: run(st, ['stackHp', ['$v', o.id]]), targets: targetsOf(st, seat, all, o) });
       return v;
     }
+    if (o.type === 'summon' && o.place.at === 'board' && clouded(st, seat, all, o.id)) return cloudStub(st, seat, o);
     if (o.type === 'summon') {
       const main = o.place.at === 'board' && o.place.role === 'main',
         v = { id: o.id, type: 'summon', owner: o.owner, controller: ctl, cardId: o.source.cardId, name: o.printed.name, kind: o.printed.kind };
@@ -77,9 +99,10 @@ const EngineView = (function () {
     // stack objects: ability / trigger / attack (their source is on the board, in a public pile, or a card its owner sees)
     const src = st.objs[o.source],
       sv = src ? ref(st, seat, all, src.id) : null,
-      shown = src && (src.type !== 'card' || visible(src, seat, all)),
+      hid = src && src.type === 'summon' && src.place.at === 'board' && clouded(st, seat, all, src.id),
+      shown = src && !hid && (src.type !== 'card' || visible(src, seat, all)),
       v = { id: o.id, type: o.type, owner: o.owner, controller: o.controller, source: sv, index: o.index, place };
-    v.name = shown ? src.printed.name : 'Hidden card';
+    v.name = shown ? src.printed.name : hid ? cloudSource(st, seat, src) : 'Hidden card';
     if (o.type === 'attack') return Object.assign(v, { zone: o.stackObj ? o.stackObj.zone : null });
     let text = null;
     if (shown) {
@@ -92,6 +115,18 @@ const EngineView = (function () {
       }
     }
     return Object.assign(v, { text, stackHp: run(st, ['stackHp', ['$v', o.id]]), targets: targetsOf(st, seat, all, o) });
+  }
+  // an ability from under a cloud seems to come from what made the cloud: the visible main summons of that player whose passive
+  // maps visibleTo (King Eye), else "a cloud"
+  function cloudSource(st, seat, src) {
+    const ctl = Board.ctl(st, src.id);
+    for (const z of Object.values(st.zones)) {
+      const m = z.main && st.objs[z.main];
+      if (!m || Board.ctl(st, m.id) !== ctl || clouded(st, seat, false, m.id)) continue;
+      const maps = sp => JSON.stringify(sp.effect || []).includes('"visibleTo"');
+      if ((m.spells.passive || []).some(maps)) return m.printed.name;
+    }
+    return 'Cloud';
   }
   const PILES = ['hand', 'extra', 'gy', 'exile'];
   function see(st, seat, opts) {
@@ -109,16 +144,29 @@ const EngineView = (function () {
     if (all) piles.deck = [0, 1].map(p => st.deck[p].map(add));
     const zones = {};
     for (const z of Object.values(st.zones))
-      zones[z.key] = {
-        key: z.key,
-        owner: z.owner,
-        row: z.row,
-        column: z.column,
-        main: z.main ? add(z.main) : null,
-        supports: z.supports.map(add),
-        statuses: clone(z.statuses),
-        spells: z.spells.length,
-      };
+      if (clouded(st, seat, all, z.key))
+        zones[z.key] = {
+          key: z.key,
+          owner: z.owner,
+          row: z.row,
+          column: z.column,
+          cloud: true,
+          main: null,
+          supports: [],
+          statuses: [],
+          spells: 0,
+        };
+      else
+        zones[z.key] = {
+          key: z.key,
+          owner: z.owner,
+          row: z.row,
+          column: z.column,
+          main: z.main ? add(z.main) : null,
+          supports: z.supports.map(add),
+          statuses: clone(z.statuses),
+          spells: z.spells.length,
+        };
     const stack = st.stack.map(add),
       t = st.turn || {};
     const view = {
@@ -164,7 +212,10 @@ const EngineView = (function () {
   // the real id behind an id seat may name (a stub of a hidden card, else the id itself): answers sent from a seat view
   function real(st, seat, x) {
     if (typeof x !== 'string' || x[0] !== 'h' || st.objs[x]) return x;
-    for (const o of Object.values(st.objs)) if (o.type === 'card' && !visible(o, seat, false) && stubOf(st, seat, o).id === x) return o.id;
+    for (const o of Object.values(st.objs)) {
+      if (o.type === 'card' && !visible(o, seat, false) && stubOf(st, seat, o).id === x) return o.id;
+      if (o.type === 'summon' && cloudStub(st, seat, o).id === x) return o.id;
+    }
     return x;
   }
   return { see, actions, visible, real };

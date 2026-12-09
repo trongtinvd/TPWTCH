@@ -42,6 +42,27 @@ const Stats = (function () {
     if (!STATS.includes(stat)) return 0;
     return { map: mapName(stat), fn: perObject(stat, () => set(ctx, a[0]), prevV => f(prevV, Engine.num(ctx.ev(a[2])))) };
   };
+  // passiveMap(what, name, to): while the passive works, the function "name" gives "to" for the objects / zones of "what" (read
+  // live); prev inside "to" = the older meaning (King Eye: visibleTo). A call is changed when its first argument holds one of them
+  R('passiveMap', (ctx, a) => {
+    const name = ctx.ev(a[1]);
+    if (typeof name !== 'string' || !name || name[0] === '$') return 0;
+    const memo = { ver: -1, xs: null }; // "what" read once per game state version (the view asks every zone)
+    return {
+      map: name,
+      fn: (c, args, prev) => {
+        if (!args.length) return prev(c, args);
+        const st = ctx.state;
+        if (!st || memo.ver !== st.ver) Object.assign(memo, { ver: st ? st.ver : -1, xs: set(ctx, a[0]) });
+        const xs = memo.xs;
+        if (!set(c, args[0]).some(x => xs.includes(x))) return prev(c, args);
+        let got = false,
+          v;
+        const prevGet = () => (got ? v : ((got = true), (v = prev(c, args))));
+        return Engine.withFields(ctx, { prevGet }).ev(a[2]);
+      },
+    };
+  });
   R('buff', statPassive((p, n) => p + n));
   R('setBase', statPassive((p, n) => n));
   const holderOf = (st, x) =>
