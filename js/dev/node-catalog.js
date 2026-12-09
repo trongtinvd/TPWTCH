@@ -101,7 +101,7 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Deal damage',
-      [S('to', 'set'), S('n', 'num'), E('mode', ['normal', 'nonLethal', 'temporary', 'combat'])],
+      [S('to', 'set'), S('n', 'num'), E('mode', ['normal', 'nonLethal', 'temporary', 'temporaryNonLethal', 'combat'])],
       'Deals n damage to each object.'
     ),
     N(
@@ -667,7 +667,13 @@ const NodeCatalog = (function () {
   // poss, pl, in / to ("in an empty zone"), among, s (plural s of a number), signed (+1), bare / op (no brackets / brackets
   // around math), name (a card id as its name). [a|b|w] = verb form for a plural or "you" subject | a single one | after
   // "would". A sentence whose subject is "you" becomes an order ("Draw 1 card"). words = text of enum values. Events: lead + t.
-  const DMG = { normal: '', nonLethal: 'non-lethal ', temporary: 'temporary ', combat: 'combat ' },
+  const DMG = {
+      normal: '',
+      nonLethal: 'non-lethal ',
+      temporary: 'temporary ',
+      temporaryNonLethal: 'temporary non-lethal ',
+      combat: 'combat ',
+    },
     STAT = { power: 'power', hp: 'HP' },
     UNTIL = { leaves: '', endOfTurn: ' until end of turn', never: '' },
     PLACE = {

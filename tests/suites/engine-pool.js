@@ -539,4 +539,31 @@ Tests.add('engine-pool', () => {
     [1, 0]
   );
   eq('enterCombat: not in the foe turn', run(st, ['enterCombat', ['player', 'me']], 1), 0);
+  // ---- Vanguard 2/3: Fast: spend an attack counter on this: 3 temporary non-lethal damage to target main summon
+  [st, ids] = game([]);
+  const van = put(st, 'vanguard', 0, 'z0f0'),
+    arch = put(st, 'archer', 1, 'z1f2');
+  const atk = (st, id) => run(st, ['counters', ['$v', [id]], ['string', 'attack']]);
+  go(st, 0, 'activate', { obj: van, i: 0 });
+  settle(st, o => (o.includes(arch) ? [arch] : o));
+  eq(
+    'Vanguard: no attack counter outside combat: the cost fails, nothing happens',
+    [st.stack.length, hp(st, arch)],
+    [0, 2]
+  );
+  go(st, 0, 'combat');
+  eq('Vanguard: combat start: the game adds an attack counter', atk(st, van), 1);
+  go(st, 0, 'activate', { obj: van, i: 0 });
+  go(st, 0, 'answer', { ids: [arch] });
+  eq('Vanguard: activate: the counter is spent', atk(st, van), 0);
+  settle(st);
+  eq('Vanguard: the Archer (HP 2) takes 3 and lives (non-lethal)', [at(st, arch), hp(st, arch)], ['z1f2 main', -1]);
+  eq('Vanguard: no counter left: cannot attack', go(st, 0, 'attack', { obj: van }), 'counter');
+  go(st, 0, 'endTurn');
+  settle(st);
+  eq('Vanguard: the damage was temporary', hp(st, arch), 2);
+  go(st, 1, 'combat');
+  go(st, 1, 'endCombat');
+  settle(st);
+  eq('attack counters: the game removes them when the combat ends', atk(st, arch), 0);
 });

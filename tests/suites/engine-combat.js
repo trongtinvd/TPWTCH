@@ -62,7 +62,7 @@ Tests.add('engine-combat', () => {
     Turn.flow(st);
     return s;
   };
-  const counters = (st, id) => st.objs[id].statuses.filter(s => s.kind === 'attackCounter').length;
+  const counters = (st, id) => run(st, ['counters', ['$v', [id]], ['string', 'attack']]);
   const attacks = st => run(st, ['stackObjects', 'attack']);
   const dmg = (st, id) => st.objs[id].statuses.filter(s => s.kind === 'damage');
   const at = (st, id) => st.objs[id].place.at;

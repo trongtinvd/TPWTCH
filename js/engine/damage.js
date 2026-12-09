@@ -37,7 +37,11 @@ const Damage = (function () {
     amount(st.players[p].statuses, 'damage') -
     amount(st.players[p].statuses, 'paid');
   // a mode: one flag name ('normal' = none) or a list of flags (any mix)
-  const flagsOf = m => (Array.isArray(m) ? m : [m]).filter(f => FLAGS.includes(f));
+  // temporaryNonLethal = both (Vanguard)
+  const flagsOf = m => {
+    const list = Array.isArray(m) ? m : m === 'temporaryNonLethal' ? ['temporary', 'nonLethal'] : [m];
+    return list.filter(f => FLAGS.includes(f));
+  };
   const event = (st, e) => Triggers.emit(st, e);
 
   // ---- values

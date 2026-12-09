@@ -120,7 +120,8 @@ const Turn = (function () {
   }
   function endCombat(st, ending) {
     st.turn.ending = ending;
-    Board.expire(st, 'combatEnd'); // attack counters
+    if (typeof Combat !== 'undefined') Combat.end(st); // attack counters (combat.js)
+    Board.expire(st, 'combatEnd');
     step(st, 'combatEnded');
     emit(st, { type: 'combatEnd', player: st.turn.player });
     due(st, 'combatEnd');

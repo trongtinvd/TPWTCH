@@ -23,10 +23,22 @@ const Combat = (function () {
   const live = st => Dict.need(Stats.live(st), 'canAttack');
   R('canAttack', () => 1); // a dictionary check: a map can forbid it (cantAttack)
 
-  // ---- attack counters: one per main summon the turn player controls when a combat starts; they end with the combat
+  // ---- attack counters: ordinary counters named "attack" (owner 2026-12-06: the game casts a spell that adds them, Vanguard
+  // spends one with removeCounter): one per main summon the turn player controls when a combat starts; the game removes them
+  // all when the combat ends
+  const COUNTER = ['string', 'attack'];
+  const attackCounters = (st, id) => run(st, ['counters', ['$v', [id]], COUNTER]);
   function start(st, p) {
-    for (const z of Object.values(st.zones))
-      if (z.main && Board.ctl(st, z.main) === p) Board.addStatus(st, z.main, { kind: 'attackCounter', until: 'combatEnd' });
+    const mains = Object.values(st.zones)
+      .filter(z => z.main && Board.ctl(st, z.main) === p)
+      .map(z => z.main);
+    if (mains.length) run(st, ['addCounter', ['$v', mains], COUNTER, ['value', 1]], { controller: p });
+  }
+  function end(st) {
+    for (const o of Object.values(st.objs)) {
+      const k = attackCounters(st, o.id);
+      if (k) run(st, ['removeCounter', ['$v', [o.id]], COUNTER, ['value', k]], { controller: Board.ctl(st, o.id) });
+    }
   }
   // ---- declare: an attack object on the stack (top), the attack event. The command gives the defender priority
   function declare(st, id) {
@@ -92,16 +104,16 @@ const Combat = (function () {
     const o = Board.obj(st, cmd.obj);
     if (!isMain(o) || Board.ctl(st, o.id) !== p) return 'attacker';
     if (!Engine.truthy(live(st)(Engine.ctx({ state: st }), [['$v', o.id]]))) return 'cannot';
-    return o.statuses.some(s => s.kind === 'attackCounter') ? null : 'counter';
+    return attackCounters(st, o.id) > 0 ? null : 'counter';
   }
   Turn.command('attack', {
     why,
     run(st, p, cmd) {
       const o = st.objs[cmd.obj];
-      o.statuses.splice(o.statuses.findIndex(s => s.kind === 'attackCounter'), 1);
+      run(st, ['removeCounter', ['$v', [o.id]], COUNTER, ['value', 1]], { controller: p });
       declare(st, o.id);
       Turn.added(st, p);
     },
   });
-  return { start, resolve, declare };
+  return { start, end, resolve, declare };
 })();

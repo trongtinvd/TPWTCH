@@ -217,6 +217,7 @@ Enter the combat phase (an action point). Then the turn player's creatures attac
 - When a combat phase starts (entering combat, or a second combat), each creature the turn player controls gets **one attack counter**. A creature that enters later in that phase gets none, so it cannot attack.
 - `Attack` spends one counter (it also records `attacked`). No counter = no normal attack. Extra attacks made by effects (Shark, Widow Maker, War Drum) need no counter.
 - Unspent counters end when the combat phase ends. A card may spend a counter as a cost (Vanguard).
+- **New engine (owner 2026-12-06, Patch77):** attack counters are ordinary counters named `attack`: the game runs `addCounter(main summons, "attack", 1)` when a combat starts and `removeCounter` on all of them when it ends; the attack command and cards (Vanguard: `removeCounter(self, "attack", 1)` as a cost) use the same nodes.
 
 ## HP and damage
 

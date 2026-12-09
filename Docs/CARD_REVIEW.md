@@ -58,6 +58,8 @@ Claude's choices to confirm: summon cards' spell HP above; Hummingbird's GY abil
 
 Patch76 (owner 2026-12-06): Deep Sea Shark. Maps read `prev` lazily (a `to` without prev replaces the call), maps on players, `unmap()`; the combat button = rules `combatCost(p)` (points, default 1) then `enterCombat(p)` (also a node: no cost, own turn, from main or right after a combat); `combats(p)` = combats this turn. Shark's enter: `addMap(foe, enterCombat, unmap(), never)` (the foe's point is spent, no combat, the map ends); after your first combat (`combats(me) = 1`): may, cost foe draws 5, `enterCombat(me)`.
 
+Patch77: Vanguard. Attack counters = ordinary `attack` counters (owner 2026-12-06), cost `removeCounter(self, "attack", 1)`; damage mode `temporaryNonLethal`. Claude's choice: the target is a main summon (any side).
+
 Waiting for a node or a fix:
 
 | Needs | Cards |
@@ -68,7 +70,6 @@ Waiting for a node or a fix:
 | a `spellsOf` map | Avatar of Rabies |
 | `visibleTo`, `resolveTarget` | King Eye |
 | look / declare name (not designed) | L4: The Librarian |
-| spend an attack counter | Vanguard |
 | later (secrets, shields, not reviewed) | Widow Maker, Zapping Ground, Secret Twin, Unexpected Betrayal, Spirit of the Sand |
 
 ## Cards

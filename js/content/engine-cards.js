@@ -478,6 +478,25 @@ const EngineCards = (function () {
         }),
       ],
     }),
+    // Vanguard 2/3. Fast: spend an attack counter on this (the game's counters, owner 2026-12-06), target a main summon: 3
+    // temporary non-lethal damage to it
+    unit('vanguard', 'Vanguard', 1, 2, 3, {
+      activate: [
+        act({
+          name: 'Spearpoint',
+          speed: 'Fast',
+          cost: [['removeCounter', self, ['string', 'attack'], n(1)]],
+          effect: [
+            [
+              'dealDamage',
+              ['target', 'me', ['summons', 'any', 'board', 'main'], n(1), 'required'],
+              n(3),
+              'temporaryNonLethal',
+            ],
+          ],
+        }),
+      ],
+    }),
   ];
   // fresh copies (a test or a game may not change the pool)
   const all = () => CARDS.map(c => NodeCatalog.importCard(c));
