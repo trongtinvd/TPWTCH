@@ -1319,6 +1319,37 @@ const NodeCatalog = (function () {
   }
   // a saved card, or why it cannot be one: the errors and empty slots a playable card may not have (a parameter may be empty)
   const notReady = c => validateCard(c).filter(e => e.level === 'error' || !e.path.includes('params'));
+  // ---- written descriptions (owner 2026-12-11): an optional text per spell, desc: {text, of}; a summon rule has two, desc (the
+  // condition) and matDesc (the materials). Data only, never run. "of" = the nodes it was written for (a hash): when they change the
+  // text is outdated until it is written again. Name, HP, speed, once per turn and place are shown beside the text, not part of it
+  const descKeys = s => (s && s.kind === 'rule' ? ['desc', 'matDesc'] : ['desc']);
+  function descOf(s, k) {
+    const named = (l, f) => (l || []).map(x => [x.name, x[f]]);
+    const x =
+      k === 'matDesc'
+        ? named(s.materials, 'where')
+        : s.kind === 'rule'
+          ? s.condition
+          : [s.when || null, !!s.may, s.cond || null, s.cost || [], named(s.params, 'value'), s.effect || []];
+    let h = 0x811c9dc5;
+    for (const c of JSON.stringify(x === undefined ? null : x)) h = Math.imul(h ^ c.codePointAt(0), 0x01000193);
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+  function setDesc(s, k, text) {
+    const t = String(text || '')
+      .replace(/\r\n?/g, '\n')
+      .trim()
+      .replace(/[ \t]+\n/g, '\n');
+    if (t) s[k] = { text: t, of: descOf(s, k) };
+    else delete s[k];
+  }
+  // the descriptions whose nodes changed since they were written, as paths. Source cards only (the loader rewrites capsules)
+  const outdated = c =>
+    spellsOf(c).flatMap(([p, s]) =>
+      descKeys(s)
+        .filter(k => s && s[k] && s[k].of !== descOf(s, k))
+        .map(k => p.concat(k))
+    );
   const ID_RE = /^[A-Za-z_]\w*$/,
     CARD_ID = /^(?=.*[A-Za-z])\w+$/; // a card id: its number and name, 17_l4_the_librarian (owner 2026-12-11)
   // the parameter names a spell can read with param(name): its own; in a summon rule, the material slots
@@ -1331,6 +1362,9 @@ const NodeCatalog = (function () {
   function checkSpell(s, path, out, c) {
     const k = SPELL_KINDS[s && s.kind];
     if (!k) return (out.push({ path, level: 'error', msg: 'unknown spell kind ' + (s && s.kind) }), out);
+    for (const d of descKeys(s))
+      if (d in s && !(s[d] && typeof s[d].text === 'string' && s[d].text && typeof s[d].of === 'string'))
+        out.push({ path: path.concat(d), level: 'error', msg: 'a description is {text, of}' });
     const frame = (c && c.frame) || 'spell';
     const names = paramNames(c, s),
       refs = (node, p) =>
@@ -1537,6 +1571,48 @@ const NodeCatalog = (function () {
             ? n
             : JSON.stringify(n)
           : String(n);
+  // a spell as an indented tree, read-only: [{d: depth, t: text}], the parts at depth 0. Choices, texts and numbers stand on the line
+  // of their node. part: 'condition' | 'materials' of a summon rule
+  function treeLines(s, part) {
+    const out = [];
+    const node = (n, d, label) => {
+      const pre = label ? label + ': ' : '';
+      if (n == null) return;
+      const def = Array.isArray(n) && byId[n[0]];
+      if (!def) return out.push({ d, t: pre + toText(n) });
+      if (n[0] === 'value') return out.push({ d, t: pre + n[1] });
+      const inline = [],
+        kids = [];
+      for (let i = 1; i < n.length; i++) {
+        const a = argAt(def, i);
+        if (!a || a.kind === 'slot') kids.push([n[i], a ? a.n : '']);
+        else if (n[i] != null && n[i] !== '') inline.push(a.kind === 'lit' && a.t !== 'num' ? '"' + n[i] + '"' : n[i]);
+      }
+      out.push({ d, t: pre + def.label + (inline.length ? ' (' + inline.join(', ') + ')' : '') });
+      kids.forEach(([k, l]) => node(k, d + 1, l));
+    };
+    const block = (title, list) => {
+      if (!list.length) return;
+      out.push({ d: 0, t: title });
+      list.forEach(([n, l]) => node(n, 1, l));
+    };
+    const one = n => (n == null ? [] : [[n]]),
+      many = l => (l || []).map(n => [n]),
+      named = (l, f) => (l || []).map(x => [x[f], x.name]);
+    if (part === 'condition') block('condition', one(s.condition));
+    else if (part === 'materials') block('materials', named(s.materials, 'where'));
+    else {
+      block('when', one(s.when));
+      block('if', one(s.cond));
+      block('cost', many(s.cost));
+      block(
+        'params',
+        named(s.params, 'value').filter(x => x[0] != null)
+      );
+      block(s.kind === 'passive' ? 'passive' : 'do', many(s.effect));
+    }
+    return out;
+  }
   return {
     CATS,
     NODES,
@@ -1573,6 +1649,10 @@ const NodeCatalog = (function () {
     exportCard,
     importCard,
     cardJson,
+    descKeys,
+    setDesc,
+    outdated,
+    treeLines,
     toText,
   };
 })();

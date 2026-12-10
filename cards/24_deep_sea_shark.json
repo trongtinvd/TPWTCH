@@ -30,7 +30,11 @@
       "when": ["onEnter", ["self"]],
       "may": true,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When this enters, you may:\nCost: pay 3 life.\nYour foe’s next combat does not happen (they still spend the action point).",
+        "of": "a6d60fad"
+      }
     },
     {
       "name": "Feeding Frenzy",
@@ -43,7 +47,11 @@
       "when": ["onCombatEnd", ["player", "me"]],
       "may": true,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When your first combat of the turn ends, you may:\nCost: your foe draws 5 cards.\nEnter a second combat at once.",
+        "of": "109ce400"
+      }
     }
   ],
   "passive": []

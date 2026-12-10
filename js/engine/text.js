@@ -2,7 +2,7 @@
 // Node templates live in js/dev/node-catalog.js (TEXT); structural nodes (sets, flow, meta, players, sums) are written here.
 // Reads only the card data (and a pool for capsules / Lesser Summon names): works outside a game (deck editor, builder, log).
 // EngineText.expr(node, opts) -> one string; EngineText.spell(spell, card, opts) -> {kind, head, body, text};
-// EngineText.card(card, opts) -> {name, typeLine, spells, text}; opts: {pool: [cards], self: 'card'|'summon'|'both'}.
+// EngineText.card(card, opts) -> {name, typeLine, spells, text}; EngineText.boxes(card, opts) -> what the inspector draws; opts: {pool: [cards], self: 'card'|'summon'|'both'}.
 const EngineText = (function () {
   const MAX_CAPSULE = 6; // capsule nesting printed inline (the loader refuses real cycles; this guards drafts)
   const up = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -557,57 +557,121 @@ const EngineText = (function () {
     exile: 'in exile',
     deck: 'in the deck',
   };
-  function spell(s, card, opts) {
-    const ctx = context(opts, card, s),
-      head = [];
-    if (s.kind === 'rule') return rule(s, card, ctx);
-    const label = { activate: 'Activate', trigger: 'Trigger', passive: 'Passive' }[s.kind];
-    if (label) head.push(label);
-    if (s.name) head.push('"' + s.name + '"');
-    if (s.hp != null && s.kind !== 'default') head.push('HP ' + s.hp);
-    if (s.oncePerTurn) head.push('once per turn');
-    if (s.in && label) {
-      const def = NodeCatalog.whereFor(card ? card.frame : 'spell');
-      if (JSON.stringify(s.in) !== JSON.stringify(def.in)) head.push(s.in.map(p => WHERE[p] || p).join(' or '));
-    }
+  const KIND = { activate: 'Activate', trigger: 'Trigger', passive: 'Passive' };
+  // the untouched Summon node a summon frame's default spell starts with
+  const plainSummon = (n, card) =>
+    !!card && JSON.stringify([n]) === JSON.stringify(NodeCatalog.defaultEffect(card.frame));
+  // the parts of a spell's text: {lead + clause (triggers), cond, cost: [..], eff: [sentences]}. The effect is read first: a target is
+  // written in full there, "that summon" in the other parts (owner 2026-12-11: targets stay in the effect)
+  function parts(s, card, ctx) {
     if (s.kind === 'trigger') ctx.eventObj = eventObj(s.when, ctx);
-    const eff = stmts(s.effect, ctx),
+    const first = s.kind === 'default' && plainSummon((s.effect || [])[0], card),
+      eff = first
+        ? ['Summon the described ' + (card.frame === 'summonEnchantment' ? 'enchantment' : 'unit')].concat(
+            stmts(s.effect.slice(1), ctx)
+          )
+        : stmts(s.effect, ctx),
       cost = stmts(s.cost, ctx);
+    const e = s.kind !== 'trigger' ? null : s.when ? event(s.when, ctx) : { lead: 'When', clause: EMPTY };
+    return { event: e, cond: s.cond ? cond(s.cond, ctx) : null, cost, eff };
+  }
+  const youMay = main => (SUBJECT.test(main) ? 'you may: ' : 'you may ');
+  const sentences = eff => eff.map((x, i) => (i ? x : low(x))).join('. ') || 'do nothing';
+  function heads(s, card) {
+    const out = [];
+    if (s.hp != null && s.kind !== 'default') out.push('HP ' + s.hp);
+    if (s.oncePerTurn) out.push('once per turn');
+    if (s.in && KIND[s.kind]) {
+      const def = NodeCatalog.whereFor(card ? card.frame : 'spell');
+      if (JSON.stringify(s.in) !== JSON.stringify(def.in)) out.push(s.in.map(p => WHERE[p] || p).join(' or '));
+    }
+    return out;
+  }
+  function spell(s, card, opts) {
+    const ctx = context(opts, card, s);
+    if (s.kind === 'rule') return rule(s, card, ctx);
+    const head = [KIND[s.kind], s.name ? '"' + s.name + '"' : ''].filter(Boolean).concat(heads(s, card)),
+      p = parts(s, card, ctx);
     let b;
-    if (s.kind === 'passive') b = eff.map(up).join('. ');
+    if (s.kind === 'passive') b = p.eff.map(up).join('. ');
     else {
-      const effTxt = eff.map((x, i) => (i ? x : low(x))).join('. ');
-      const main = (cost.length ? cost.map(low).join(', ') + '; ' : '') + (effTxt || 'do nothing');
-      if (s.kind === 'trigger') {
-        const e = s.when ? event(s.when, ctx) : { lead: 'When', clause: EMPTY };
+      const main = (p.cost.length ? p.cost.map(low).join(', ') + '; ' : '') + sentences(p.eff);
+      if (p.event)
         b =
-          e.lead +
+          p.event.lead +
           ' ' +
-          e.clause +
+          p.event.clause +
           ', ' +
-          (s.cond ? 'if ' + cond(s.cond, ctx) + ', ' : '') +
-          (s.may ? (SUBJECT.test(main) ? 'you may: ' : 'you may ') : '') +
+          (p.cond ? 'if ' + p.cond + ', ' : '') +
+          (s.may ? youMay(main) : '') +
           main;
-      } else {
-        b = (s.cond ? 'If ' + cond(s.cond, ctx) + ': ' : '') + main;
+      else {
+        b = (p.cond ? 'If ' + p.cond + ': ' : '') + main;
         if (s.speed && s.speed !== 'Slow') b = s.speed + '. ' + up(b);
       }
     }
     b = up(b) + (b ? '.' : '');
     return { kind: s.kind, head, body: b, text: head.length ? head.join(', ') + ': ' + b : b };
   }
+  const material = (m, ctx) => (m.where ? fmt(R(m.where, Object.assign({}, ctx, { matIt: m.name })), 'bare') : 'any');
   function rule(s, card, ctx) {
-    const parts = [];
-    if (s.condition) parts.push('If ' + fmt(R(s.condition, ctx), 'bare'));
-    for (const m of s.materials || [])
-      parts.push(
-        'Material "' +
-          m.name +
-          '": ' +
-          (m.where ? fmt(R(m.where, Object.assign({}, ctx, { matIt: m.name })), 'bare') : 'any')
-      );
-    const b = parts.join('. ') + (parts.length ? '.' : '');
+    const out = [];
+    if (s.condition) out.push('If ' + fmt(R(s.condition, ctx), 'bare'));
+    for (const m of s.materials || []) out.push('Material "' + m.name + '": ' + material(m, ctx));
+    const b = out.join('. ') + (out.length ? '.' : '');
     return { kind: 'rule', head: ['Summon rule'], body: b, text: 'Summon rule: ' + b };
+  }
+
+  // ---- the boxes the inspector draws, one per spell (owner 2026-12-11), plain data: {kind: default | activate | trigger | passive |
+  // condition | materials, label, name, head: [speed, HP, ..], written: the written description or null, lines: the generated text as
+  // [{k: when | if | cost | effect | mat, t}], nodes: NodeCatalog.treeLines}. A summon rule = a condition box and a materials box
+  function spellBoxes(s, card, opts) {
+    const ctx = context(opts, card, s),
+      box = (kind, label, key, lines, o) =>
+        Object.assign({ kind, label, name: '', head: [], written: s[key] ? s[key].text : null, lines }, o);
+    if (s.kind === 'rule') {
+      const out = [];
+      if (s.condition)
+        out.push(
+          box('condition', 'Condition', 'desc', [{ k: 'if', t: up(fmt(R(s.condition, ctx), 'bare')) }], {
+            nodes: NodeCatalog.treeLines(s, 'condition'),
+          })
+        );
+      if ((s.materials || []).length)
+        out.push(
+          box(
+            'materials',
+            'Materials',
+            'matDesc',
+            s.materials.map(m => ({ k: 'mat', t: m.name + ': ' + material(m, ctx) })),
+            { nodes: NodeCatalog.treeLines(s, 'materials') }
+          )
+        );
+      return out;
+    }
+    const p = parts(s, card, ctx),
+      lines = [];
+    if (p.event) lines.push({ k: 'when', t: p.event.lead + ' ' + p.event.clause });
+    if (p.cond) lines.push({ k: 'if', t: 'If ' + p.cond });
+    if (p.cost.length) lines.push({ k: 'cost', t: 'Cost: ' + p.cost.map(low).join(', ') });
+    const eff = s.kind === 'passive' ? p.eff.map(up).join('. ') || EMPTY : sentences(p.eff),
+      main = (s.may ? youMay(eff) : '') + eff;
+    lines.push({ k: 'effect', t: (lines.length ? 'Effect: ' + main : up(main)) + '.' });
+    return [
+      box(s.kind, KIND[s.kind] || 'Spell', 'desc', lines, {
+        name: s.name || '',
+        head: (s.speed ? [s.speed] : []).concat(heads(s, card)),
+        nodes: NodeCatalog.treeLines(s),
+      }),
+    ];
+  }
+  // a card's boxes: the condition and materials first (an extra deck unit), then its spells. A token is never cast: no default spell
+  function boxes(c, opts) {
+    const list = [];
+    if (c.frame === 'extraDeckUnit' && c.summonRule) list.push(c.summonRule);
+    if (!c.token && c.defaultSpell && (c.defaultSpell.effect || []).length) list.push(c.defaultSpell);
+    for (const l of ['activate', 'trigger', 'passive']) list.push(...(c[l] || []));
+    return list.flatMap(s => spellBoxes(s, c, opts));
   }
 
   function card(c, opts) {
@@ -632,5 +696,5 @@ const EngineText = (function () {
 
   // catalog nodes with no text (a test keeps this empty)
   const missing = () => NodeCatalog.NODES.filter(d => !d.text && !CODE[d.id]).map(d => d.id);
-  return { expr, spell, card, missing, CODE: Object.keys(CODE) };
+  return { expr, spell, card, spellBoxes, boxes, missing, CODE: Object.keys(CODE) };
 })();

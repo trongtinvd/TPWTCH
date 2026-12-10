@@ -27,7 +27,11 @@
         ["value", 0],
         "endOfTurn"
       ]
-    ]
+    ],
+    "desc": {
+      "text": "Draw until you have 7 cards in hand.\nYou may target a main summon or an object on the stack: it takes no damage until end of turn.",
+      "of": "0a9d9a01"
+    }
   },
   "activate": [
     {
@@ -52,7 +56,8 @@
       ],
       "oncePerTurn": false,
       "on": "card",
-      "in": ["gy"]
+      "in": ["gy"],
+      "desc": {"text": "Cost: exile this card.\nCancel target foe attack.", "of": "2a8398fc"}
     }
   ],
   "trigger": [],

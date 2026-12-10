@@ -47,7 +47,11 @@
       ],
       "oncePerTurn": false,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "If a foe unit is in this column:\nCost: put this summon into the GY.\nDeal 3 damage to each foe unit in that column.",
+        "of": "b0851848"
+      }
     }
   ],
   "trigger": [],

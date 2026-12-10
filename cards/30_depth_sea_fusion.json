@@ -56,7 +56,11 @@
         ],
         ["castFree", ["param", "fu"], "both"]
       ]
-    ]
+    ],
+    "desc": {
+      "text": "Target a card in your extra deck whose condition is met and whose materials are among the cards in your hand and deck and the summons you control.\nPut those materials into the GY, then cast that card for free.",
+      "of": "f98b206f"
+    }
   },
   "activate": [
     {
@@ -70,7 +74,8 @@
       "effect": [["move", ["self"], "hand"]],
       "oncePerTurn": false,
       "on": "card",
-      "in": ["deck", "gy"]
+      "in": ["deck", "gy"],
+      "desc": {"text": "Cost: spend 1 action point.\nReturn this card to your hand.", "of": "36e89410"}
     }
   ],
   "trigger": [],

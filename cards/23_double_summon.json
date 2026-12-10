@@ -27,7 +27,8 @@
         ],
         "both"
       ]
-    ]
+    ],
+    "desc": {"text": "Cost: pay 3 life.\nCast 2 summon cards from your hand for free.", "of": "3125c8e8"}
   },
   "activate": [],
   "trigger": [],

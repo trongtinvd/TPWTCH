@@ -109,7 +109,7 @@ const DeckEditor = (function () {
       kx = S.extra.indexOf(id);
     insp.style.setProperty('--tc', cardColor(d));
     insp.innerHTML =
-      '<div class="art"></div><div class="pbody"><h3></h3><div class="meta"></div><div class="stats"></div><p></p><div class="where"></div></div>';
+      '<div class="art"></div><div class="pbody"><h3></h3><div class="meta"></div><div class="stats"></div><div class="where"></div></div>';
     const im = new Image();
     im.src = artURL(d);
     im.alt = d.name;
@@ -121,7 +121,8 @@ const DeckEditor = (function () {
       .split(' \u00b7 ')
       .map(x => '<span class="stat">' + x + '</span>')
       .join('');
-    insp.querySelector('p').textContent = d.text; // generated from the card data (EngineText)
+    insp.querySelector('.stats').appendChild(SpellBoxes.button(() => renderInspect(id)));
+    insp.querySelector('.stats').after(SpellBoxes.draw(d.boxes));
     insp.querySelector('.where').textContent =
       k >= 0
         ? 'In the deck: position ' + (k + 1) + ' of ' + S.cards.length + (k === 0 ? ' (top)' : '')

@@ -12,7 +12,8 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["mill", ["target", "me", ["players", "any"], ["value", 1], "required"], ["value", 10]]]
+    "effect": [["mill", ["target", "me", ["players", "any"], ["value", 1], "required"], ["value", 10]]],
+    "desc": {"text": "Target player mills 10 cards.", "of": "d61a17d6"}
   },
   "activate": [],
   "trigger": [],

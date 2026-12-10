@@ -29,7 +29,11 @@
       "effect": [["dealDamage", ["player", "foe"], ["value", 2], "normal"]],
       "oncePerTurn": false,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "If this is in the front row:\nCost: pay 1 life.\nDeal 2 damage to your foe.",
+        "of": "f55ff5c7"
+      }
     }
   ],
   "trigger": [],

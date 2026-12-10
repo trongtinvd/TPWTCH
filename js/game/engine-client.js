@@ -47,13 +47,19 @@ const EngineClient = (function () {
     const a = (v.choice || {}).about || {};
     return a.trigger ? a.trigger.self : a.kind === 'order' ? null : asker || v.stack[0] || null;
   }
-  // an option in the panel: {text, sub (small print), obj (the card it shows)}
+  // an option in the panel: {text, sub (small print), boxes (a trigger's text), obj (the card it shows)}
   function option(v, x) {
     const a = (v.choice || {}).about || {},
       t = a.kind === 'order' && /^t\d+$/.test(x) ? a.triggers[+x.slice(1)] : null,
       mode = /^mode(\d+)$/.exec(x),
       o = v.objs[x];
-    if (t) return { text: (v.objs[t.self] || {}).name || 'Trigger', sub: t.text || '', obj: v.objs[t.self] || null };
+    if (t)
+      return {
+        text: (v.objs[t.self] || {}).name || 'Trigger',
+        sub: '',
+        boxes: t.boxes || [],
+        obj: v.objs[t.self] || null,
+      };
     if (x === 'yes' || x === 'no') return { text: x === 'yes' ? 'Yes' : 'No', sub: '', obj: null };
     if (mode) return { text: 'Mode ' + mode[1], sub: '', obj: null };
     const at =
@@ -180,11 +186,11 @@ const EngineClient = (function () {
         return null;
     }
   }
-  // the card text without its first line (the name): [type line, spells...]
-  const text = o =>
-    String((o && o.text) || '')
-      .split('\n')
-      .slice(o && o.type && !['card', 'summon'].includes(o.type) ? 0 : 1);
+  // what the inspector shows of an object: its type line, and a box per spell (EngineText.boxes): its own when its spells changed or
+  // it is an ability on the stack, else its card's
+  const cardOf = (v, o) => ((v && v.cards) || {})[o && o.cardId] || { typeLine: '', boxes: [] },
+    typeLine = (v, o) => cardOf(v, o).typeLine,
+    boxes = (v, o) => (o && o.boxes) || cardOf(v, o).boxes;
   // what changed between two views of one seat, for the animations: new stack objects, life and HP lost or gained
   function diff(a, b) {
     if (!a || a.seat !== b.seat) return { stack: [], hits: [] };
@@ -199,5 +205,21 @@ const EngineClient = (function () {
     }
     return { stack: b.stack.filter(id => !a.stack.includes(id)), hits };
   }
-  return { face, badges, how, source, option, ask, toggle, optionAt, buttons, auto, menu, status, text, diff };
+  return {
+    face,
+    badges,
+    how,
+    source,
+    option,
+    ask,
+    toggle,
+    optionAt,
+    buttons,
+    auto,
+    menu,
+    status,
+    typeLine,
+    boxes,
+    diff,
+  };
 })();

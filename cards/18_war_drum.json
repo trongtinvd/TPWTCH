@@ -27,7 +27,11 @@
           ["Then", ["move", ["it"], "board"], ["attack", ["it"]]]
         ]
       ]
-    ]
+    ],
+    "desc": {
+      "text": "Summon the described enchantment and a Lesser Drummer.\nYou may spend 1 action point: return a unit from your GY to the board, and it attacks at once.",
+      "of": "32397efd"
+    }
   },
   "activate": [],
   "trigger": [],
@@ -66,7 +70,8 @@
         ]
       ],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "Foe summons in this column and the adjacent ones get -1 power and -1 HP.", "of": "7f80f387"}
     }
   ]
 }

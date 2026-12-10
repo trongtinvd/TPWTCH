@@ -63,7 +63,11 @@
       ],
       "oncePerTurn": false,
       "on": "card",
-      "in": ["hand"]
+      "in": ["hand"],
+      "desc": {
+        "text": "Target a main summon you control in the column of a foe’s attack.\nSummon this on top of it, then put this card into the GY.",
+        "of": "96aa4dfa"
+      }
     }
   ],
   "trigger": [
@@ -78,7 +82,11 @@
       "when": ["onDamaged", ["self"], "attack"],
       "may": false,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When an attack deals damage to this:\nDeal damage equal to this summon’s power to the attacker.",
+        "of": "0ce269e8"
+      }
     }
   ],
   "passive": [
@@ -87,7 +95,11 @@
       "kind": "passive",
       "effect": [["passiveMap", ["self"], "mainLeft", ["fallback", ["rise", ["covered", ["self"]]], ["prev"]]]],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When this leaves the board, the summon it covers becomes the main summon of the zone instead of dying.",
+        "of": "e55b8de3"
+      }
     }
   ]
 }

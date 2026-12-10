@@ -36,7 +36,7 @@ const EngineBoard = (function () {
     #pick .note { margin: 0; line-height: 1.4; }
     #pick .tnm small { display: block; font-weight: 400; opacity: 0.8; line-height: 1.35; }
     #pick .trow .ord { min-width: 18px; font-weight: 700; color: var(--gold); }
-    #inspect p .seg { display: block; margin-bottom: 5px; white-space: pre-wrap; }
+    #pick .sboxes { margin: 0 0 4px; font-size: 12px; font-weight: 400; }
     #stack .ll { font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
     #stack .ll.p { color: #8db8f5; } #stack .ll.o { color: #f0a09c; } #stack .ll.hit { padding-left: 8px; color: var(--fg); opacity: .8; }
     .float { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; font: 700 30px var(--title-font); text-shadow: 0 0 5px #000, 0 2px 2px #000; }
@@ -823,7 +823,7 @@ const EngineBoard = (function () {
       rows = [],
       keep = ($.pick.querySelector('.tlist') || {}).scrollTop || 0;
     $.pick.replaceChildren(el('div', 'mt', q.title));
-    if ((c.about || {}).trigger && c.about.trigger.text) $.pick.appendChild(el('div', 'note', c.about.trigger.text));
+    if ((c.about || {}).trigger) $.pick.appendChild(SpellBoxes.draw(c.about.trigger.boxes));
     (c.shown || []).forEach(id => {
       const o = v.objs[id];
       if (!o) return;
@@ -849,6 +849,7 @@ const EngineBoard = (function () {
         label = op.text,
         b = row(op.obj, label, () => pickOption(x));
       if (op.sub) b.querySelector('.tnm').appendChild(el('small', '', op.sub));
+      if (op.boxes) b.querySelector('.tnm').appendChild(SpellBoxes.draw(op.boxes));
       if (i >= 0) {
         b.classList.add('sel');
         if (c.n > 1) b.prepend(el('span', 'ord', i + 1));
@@ -884,6 +885,11 @@ const EngineBoard = (function () {
     x.onclick = close;
     h.append(el('b', '', title), x);
     return h;
+  }
+  // the text mode changed: the inspector and an open question show card text
+  function redrawText() {
+    drawInspect();
+    if (!$.pick.hidden) drawPick(C.ask(v, askerName()));
   }
   function drawInspect() {
     const s = hover || sel,
@@ -923,8 +929,6 @@ const EngineBoard = (function () {
       const def = C.face(o) || C.face(v.objs[o.source]),
         b = C.badges(o),
         pal = (PAL, [now, base]) => PAL[now < base ? 0 : now === base ? 1 : 2],
-        t = C.text(o),
-        p = el('p'),
         isCard = o.type === 'card' || o.type === 'summon';
       $.inspect.style.setProperty('--tc', def ? cardColor(def) : TYPES.ability.color);
       if (def) art.appendChild(artImg(def));
@@ -932,7 +936,9 @@ const EngineBoard = (function () {
       if (b) stat((o.type === 'card' && !o.printed ? 'Spell HP ' : 'HP ') + b.hp[0], pal(HP_PAL, b.hp));
       if (o.type === 'card' && o.printed) stat('Spell HP ' + o.spellHp);
       if (o.stackHp != null) stat('Stack HP ' + o.stackHp);
-      (isCard ? t.slice(1) : t).filter(Boolean).forEach(x => p.appendChild(el('span', 'seg', x)));
+      const list = C.boxes(v, o),
+        changed = o.type === 'summon' && !!o.boxes; // infected: the spells it has now
+      if (list.length) kids[0].insertBefore(SpellBoxes.button(redrawText), kids[0].lastChild);
       const at_ = o.place ? o.place.at : '',
         where =
           {
@@ -951,11 +957,12 @@ const EngineBoard = (function () {
           'div',
           'meta',
           isCard
-            ? (t[0] || '') + (o.lesser ? ' · Lesser' : '')
+            ? C.typeLine(v, o) + (o.lesser ? ' · Lesser' : '')
             : { attack: 'Attack', trigger: 'Trigger', ability: 'Ability' }[o.type] || ''
         ),
         stats,
-        p,
+        changed ? el('div', 'meta', 'Its spells were changed. It has now' + (list.length ? ':' : ' no spells.')) : '',
+        SpellBoxes.draw(list),
         el(
           'div',
           'where',

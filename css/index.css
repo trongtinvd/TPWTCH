@@ -211,6 +211,84 @@ canvas {
   margin: 0 0 8px;
   line-height: 1.4;
 }
+/* ---- a card's spells, one box each (js/view/spell-boxes.js) ---- */
+.sp-default {
+  --sc: var(--sp-default);
+}
+.sp-activate {
+  --sc: var(--sp-activate);
+}
+.sp-trigger {
+  --sc: var(--sp-trigger);
+}
+.sp-passive {
+  --sc: var(--sp-passive);
+}
+.sp-condition {
+  --sc: var(--sp-condition);
+}
+.sp-materials {
+  --sc: var(--sp-materials);
+}
+.sboxes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.sbox {
+  border: 1px solid var(--sc);
+  border-left-width: 4px;
+  border-radius: 6px;
+  padding: 5px 8px 6px;
+  background: color-mix(in srgb, var(--sc) 14%, transparent);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.sbh {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  margin-bottom: 3px;
+  font-size: 11px;
+}
+.sbh b,
+.sbl b,
+.sbn.part {
+  color: color-mix(in srgb, var(--sc) 75%, #fff);
+}
+.sbh span {
+  opacity: 0.8;
+}
+.sbw {
+  white-space: pre-line;
+}
+.sbn {
+  font:
+    11px/1.45 ui-monospace,
+    Consolas,
+    monospace;
+}
+.sbn.part {
+  font-weight: 700;
+}
+.sbmode {
+  margin-left: auto;
+  padding: 3px 8px;
+  border: 1px solid var(--panel-line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--fg);
+  font:
+    11px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.sbmode:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
 .pbody .where {
   font-size: 12px;
   opacity: 0.75;

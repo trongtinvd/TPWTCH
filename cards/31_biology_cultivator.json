@@ -45,7 +45,11 @@
       "when": ["onEnter", ["self"]],
       "may": false,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When this enters:\nTarget a card in your extra deck whose condition is met and whose materials are in your deck. Put those materials into your hand.",
+        "of": "5c23f333"
+      }
     }
   ],
   "passive": []

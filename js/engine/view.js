@@ -51,27 +51,45 @@ const EngineView = (function () {
     owner: o.owner,
     place: { at: 'board' },
   });
-  // card text, once per pool card (the pool is frozen)
+  // card text, once per pool card (the pool is frozen): {text, typeLine, boxes (EngineText.boxes)}
   const texts = new WeakMap();
-  function textOf(st, cardId) {
+  function infoOf(st, cardId) {
     const c = st.pool[cardId];
     if (!c || typeof EngineText === 'undefined') return null;
     if (!texts.has(c)) {
-      let t;
+      const opts = { pool: Object.values(st.pool) };
+      let x;
       try {
-        t = EngineText.card(c, { pool: Object.values(st.pool) }).text;
+        const t = EngineText.card(c, opts);
+        x = { text: t.text, typeLine: t.typeLine, boxes: EngineText.boxes(c, opts) };
       } catch (e) {
-        t = '(no text: ' + ((e && e.message) || e) + ')';
+        x = { text: '(no text: ' + ((e && e.message) || e) + ')', typeLine: '', boxes: [] };
       }
-      texts.set(c, t);
+      texts.set(c, x);
     }
     return texts.get(c);
   }
+  const textOf = (st, cardId) => (infoOf(st, cardId) || { text: null }).text;
   const spellText = (st, ref) =>
     EngineText.spell(Stats.spellAt(st, ref), Stats.spellCard(st, ref), { pool: Object.values(st.pool) }).text;
+  // the box of one spell, once per spell
+  const spellBoxes = new WeakMap();
+  function boxesOf(st, ref) {
+    const s = Stats.spellAt(st, ref);
+    if (!s) return [];
+    if (!spellBoxes.has(s))
+      try {
+        spellBoxes.set(s, EngineText.spellBoxes(s, Stats.spellCard(st, ref), { pool: Object.values(st.pool) }));
+      } catch (e) {
+        spellBoxes.set(s, []);
+      }
+    return spellBoxes.get(s);
+  }
   // a summon whose spells changed (infected): the spells it has now
+  const spellsNow = (st, o) =>
+    ['activate', 'trigger', 'passive'].flatMap(k => Stats.spellsOf(st, o, k).map(e => e.ref));
   function changedText(st, o) {
-    const refs = ['activate', 'trigger', 'passive'].flatMap(k => Stats.spellsOf(st, o, k).map(e => e.ref));
+    const refs = spellsNow(st, o);
     try {
       return [Board.label(o), 'Its spells were changed. It has now:']
         .concat(refs.length ? refs.map(r => spellText(st, r)) : ['no spells'])
@@ -167,7 +185,9 @@ const EngineView = (function () {
       v.abilities = abilitiesOf(st, o);
       v.power = main && o.printed.kind === 'unit' ? run(st, ['power', ['$v', o.id]]) : null;
       v.hp = main ? run(st, ['hp', ['$v', o.id]]) : null;
-      v.text = Stats.spellMaps(o).length ? changedText(st, o) : textOf(st, o.source.cardId);
+      const changed = Stats.spellMaps(o).length > 0;
+      v.text = changed ? changedText(st, o) : textOf(st, o.source.cardId);
+      if (changed) v.boxes = spellsNow(st, o).flatMap(r => boxesOf(st, r)); // else its card's (view.cards)
       return v;
     }
     // stack objects: ability / trigger / attack (their source is on the board, in a public pile, or a card its owner sees)
@@ -188,6 +208,7 @@ const EngineView = (function () {
     }
     return Object.assign(v, {
       text,
+      boxes: shown ? boxesOf(st, o.spell) : [],
       stackHp: run(st, ['stackHp', ['$v', o.id]]),
       targets: targetsOf(st, seat, all, o),
     });
@@ -217,6 +238,7 @@ const EngineView = (function () {
         } catch (e) {
           t.text = '';
         }
+        t.boxes = boxesOf(st, t.spell);
       };
     if (a && a.trigger) put(a.trigger);
     if (a && a.triggers) a.triggers.forEach(put);
@@ -328,6 +350,12 @@ const EngineView = (function () {
         shown: (c.shown || []).map(peek),
       };
     else if (c) view.choice = { player: c.player, waiting: true };
+    // the texts of the cards seen, once per card: cardId -> {typeLine, boxes}
+    view.cards = {};
+    for (const o of Object.values(objs)) {
+      const x = o.cardId && !view.cards[o.cardId] && infoOf(st, o.cardId);
+      if (x) view.cards[o.cardId] = { typeLine: x.typeLine, boxes: x.boxes };
+    }
     return view;
   }
   // ---- the commands p could send now (legal by Turn.why). A pending choice: none here (answers come from the UI)

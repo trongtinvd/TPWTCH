@@ -138,4 +138,15 @@ if (flag('--export')) {
 sandbox.TEST_FILTER = only || (flag('--fuzz') ? 'engine-fuzz' : '');
 const out = JSON.parse(vm.runInContext('JSON.stringify(selfTest(TEST_FILTER))', sandbox));
 console.log(flag('--json') ? JSON.stringify(out) : out.filter(str => !str.startsWith('PASS')).join('\n'));
+// descriptions whose nodes changed after they were written: a warning only (owner 2026-12-11), the cards work
+const late = JSON.parse(
+  vm.runInContext(
+    "JSON.stringify(CARD_FILES.flatMap(f => NodeCatalog.outdated(NodeCatalog.importCard(f.text)).map(p => f.file + ': ' + p.join('.'))))",
+    sandbox
+  )
+);
+if (!flag('--json'))
+  late.forEach(x =>
+    console.log('WARN description outdated, ' + x + ' (Card Builder: rewrite it or press "Still right")')
+  );
 process.exit(out.some(l => l.startsWith('FAIL')) ? 1 : 0);

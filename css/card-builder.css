@@ -207,6 +207,28 @@ html.cb-on body {
   border-radius: 6px;
   cursor: pointer;
 }
+.cb-spell,
+.cb-desc {
+  border-left: 4px solid var(--sc);
+}
+.cb-desc {
+  margin-top: 8px;
+  padding-left: 8px;
+}
+.cb-desc textarea {
+  resize: vertical;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.cb-old {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--sp-trigger);
+}
+.cb-gen {
+  white-space: pre-line;
+}
 .cb-spell.on {
   border-color: var(--cb-sel);
   background: rgba(63, 224, 122, 0.12);

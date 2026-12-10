@@ -29,7 +29,11 @@
         ["move", ["materials", "me", ["param", "fu"], ["summons", "me", "gy", "all"]], "exile"],
         ["castFree", ["param", "fu"], "both"]
       ]
-    ]
+    ],
+    "desc": {
+      "text": "Target a card in your extra deck whose condition is met and whose materials are among the summons in your GY.\nExile those materials, then cast that card for free.",
+      "of": "b197483a"
+    }
   },
   "activate": [
     {
@@ -55,7 +59,11 @@
       ],
       "oncePerTurn": false,
       "on": "card",
-      "in": ["gy"]
+      "in": ["gy"],
+      "desc": {
+        "text": "Cost: exile this card.\nReturn target extra deck card from your GY to your extra deck.",
+        "of": "4024f924"
+      }
     }
   ],
   "trigger": [],

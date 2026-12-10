@@ -25,7 +25,9 @@
           ]
         ]
       }
-    ]
+    ],
+    "desc": {"text": "A player lost life this game (paid life counts).", "of": "f4e6277f"},
+    "matDesc": {"text": "Two units with the same printed power or the same printed HP.", "of": "272227e2"}
   },
   "defaultSpell": {
     "kind": "default",
@@ -73,7 +75,11 @@
       "when": ["onEnter", ["self"]],
       "may": false,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When this enters:\nTarget two adjacent foe main summons. Your foe puts one of them into the GY.",
+        "of": "ba3c0257"
+      }
     },
     {
       "name": "Bite",
@@ -111,7 +117,11 @@
       "when": ["onAttack", ["self"]],
       "may": false,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When this attacks:\nTarget two adjacent foe main summons. Your foe puts one of them into the GY.",
+        "of": "998a0319"
+      }
     },
     {
       "name": "Web",
@@ -149,7 +159,11 @@
       ],
       "may": false,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When a foe summon enters next to another one on your foe’s side:\nTarget unit you control attacks.",
+        "of": "42c17dc0"
+      }
     }
   ],
   "passive": []

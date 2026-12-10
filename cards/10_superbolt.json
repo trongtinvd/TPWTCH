@@ -19,7 +19,8 @@
         ["value", 20],
         "normal"
       ]
-    ]
+    ],
+    "desc": {"text": "Deal 20 damage to any target (a main summon or a player).", "of": "60e35f29"}
   },
   "activate": [],
   "trigger": [],

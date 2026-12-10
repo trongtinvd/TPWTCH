@@ -195,7 +195,7 @@ Tests.add('engine-client', () => {
       if (a.kind === 'order') {
         // each trigger by its name and text, not t0 / t1
         orders++;
-        if (!w.choice.options.every(x => C.option(w, x).obj && C.option(w, x).sub.length > 5) || C.source(w, null))
+        if (!w.choice.options.every(x => C.option(w, x).obj && C.option(w, x).boxes.length) || C.source(w, null))
           bad = 'order ' + JSON.stringify(a);
       }
       if (a.kind === 'may') {

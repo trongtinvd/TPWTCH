@@ -30,7 +30,11 @@
       "when": ["onEnter", ["self"]],
       "may": false,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When this enters:\nIf this is not a Lesser Summon:\nSummon 2 Lesser copies of it in empty front zones.",
+        "of": "15f37805"
+      }
     }
   ],
   "passive": []

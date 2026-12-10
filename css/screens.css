@@ -424,6 +424,18 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+  .de-left .sboxes {
+    font-size: 10px;
+    gap: 3px;
+    margin: 0;
+  }
+  .de-left:not(.open) .sbh,
+  .de-left:not(.open) .sbmode {
+    display: none;
+  }
+  .de-left:not(.open) .sbox {
+    padding: 1px 5px;
+  }
   .de-left.open {
     height: auto;
     max-height: 45vh;

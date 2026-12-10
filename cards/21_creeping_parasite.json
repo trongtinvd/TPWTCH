@@ -111,7 +111,11 @@
       "when": ["onEnter", ["self"]],
       "may": false,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When this enters:\nChoose one, by the number of units your foe has:\n0+: look at your foe’s hand and put a card from it into the GY.\n1+: deal 4 damage to any target (a main summon or a player).\n2+: take control of target foe unit.\n3+: cast a card from your hand, ignoring its condition.\n4+: draw a card for each foe unit.\n5+: put every summon into the GY.",
+        "of": "7d2ff40b"
+      }
     }
   ],
   "passive": []

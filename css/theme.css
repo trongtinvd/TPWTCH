@@ -45,6 +45,14 @@
   --seg-off-opacity: 0.7;
   --seg-hl-bg: rgba(63, 224, 122, 0.22);
 
+  /* ---- spell boxes (inspector, deck editor, Card Builder): one colour per kind of spell ---- */
+  --sp-default: #9aa3b8;
+  --sp-activate: #4f8fe8;
+  --sp-trigger: #e8923a;
+  --sp-passive: #a56be0;
+  --sp-condition: #d9b44a;
+  --sp-materials: #ea7bb0;
+
   /* ---- card colours by type ---- */
   --type-creature: #3f7fd8;
   --type-enchantment: #3fa66a;

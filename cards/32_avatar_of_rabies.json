@@ -30,7 +30,11 @@
       "when": ["onAttack", ["summons", "any", "board", "main"]],
       "may": true,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When a summon attacks:\nYou may shift this to a free adjacent zone in its row.",
+        "of": "5d2ba5c3"
+      }
     },
     {
       "name": "Bite Back",
@@ -50,7 +54,11 @@
       "when": ["onDamaged", ["self"], "combat"],
       "may": false,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When this takes combat damage:\nDeal 1 damage to another target main summon.",
+        "of": "65ad139d"
+      }
     }
   ],
   "passive": [
@@ -76,7 +84,11 @@
         ]
       ],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "A summon this deals damage to (even 0) loses all its spells and has the spells of Avatar of Rabies until it leaves the board.",
+        "of": "e9b4d005"
+      }
     }
   ]
 }

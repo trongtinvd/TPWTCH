@@ -60,7 +60,11 @@
         ],
         null
       ]
-    ]
+    ],
+    "desc": {
+      "text": "Target a column whose 4 zones all hold a summon.\nExile every summon in it. The column cannot be used for the rest of the game.\nThen return this card to your hand.",
+      "of": "b90c15e4"
+    }
   },
   "activate": [],
   "trigger": [],

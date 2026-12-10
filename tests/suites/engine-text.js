@@ -160,7 +160,7 @@ Tests.add('engine-text', () => {
   eq(
     'text: War Drum',
     EngineText.card(drum).text,
-    'War Drum\nSummon Enchantment — Instrument · Spell HP 1 · HP 3\nSummon this enchantment in an empty back zone.\nPassive: Summons you control get +1 power.'
+    'War Drum\nSummon Enchantment — Instrument · Spell HP 1 · HP 3\nSummon the described enchantment.\nPassive: Summons you control get +1 power.'
   );
   const shark = card('spell', {
     name: 'Shark',

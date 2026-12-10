@@ -21,9 +21,11 @@ const EngineDecks = (function () {
             const l = loaded[c.id],
               type = c.frame === 'spell' ? 'spell' : c.frame === 'summonEnchantment' ? 'enchantment' : 'creature',
               speed = (c.defaultSpell && c.defaultSpell.speed) || 'Slow';
-            let text = '';
+            let text = '',
+              boxes = [];
             try {
               text = EngineText.card(l, { pool: list }).text;
+              boxes = EngineText.boxes(l, { pool: list });
             } catch (e) {
               text = '(no text: ' + ((e && e.message) || e) + ')';
             }
@@ -38,6 +40,7 @@ const EngineDecks = (function () {
               spellHp: c.spellHp || 0,
               types: c.types || [],
               text,
+              boxes,
             };
           });
       cache = { errors: res.errors, source, cards: loaded, defs, byId: Object.fromEntries(defs.map(d => [d.id, d])) };

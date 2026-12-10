@@ -12,7 +12,8 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["gainLife", ["player", "me"], ["value", 3]]]
+    "effect": [["gainLife", ["player", "me"], ["value", 3]]],
+    "desc": {"text": "Gain 3 life.", "of": "50946eba"}
   },
   "activate": [],
   "trigger": [],

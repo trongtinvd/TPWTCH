@@ -32,7 +32,11 @@
       "when": ["onCombatStart", ["player", "me"]],
       "may": false,
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "At the start of your combat:\nDouble this summon’s power 5 times, until end of turn.",
+        "of": "34f4cdeb"
+      }
     }
   ],
   "passive": []

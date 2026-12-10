@@ -12,7 +12,8 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["dealDamage", ["player", "foe"], ["value", 1], "normal"]]
+    "effect": [["dealDamage", ["player", "foe"], ["value", 1], "normal"]],
+    "desc": {"text": "Deal 1 damage to your foe.", "of": "d445eec3"}
   },
   "activate": [],
   "trigger": [],

@@ -14,7 +14,8 @@
     "params": [],
     "effect": [
       ["removeDamage", ["target", "me", ["summons", "any", "board", "main"], ["value", 1], "required"], ["value", 7]]
-    ]
+    ],
+    "desc": {"text": "Remove 7 damage from target main summon.", "of": "3b52096a"}
   },
   "activate": [],
   "trigger": [],

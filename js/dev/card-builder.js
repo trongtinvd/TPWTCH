@@ -279,7 +279,13 @@ const CardBuilder = (function () {
   }
   function spellItem(it) {
     const s = getAt(card, it.path),
-      row = el('div', 'cb-spell' + (samePath(sel, it.path) ? ' on' : '') + (errUnder(it.path) ? ' bad' : ''));
+      row = el(
+        'div',
+        'cb-spell sp-' +
+          (it.rule ? 'condition' : s.kind) +
+          (samePath(sel, it.path) ? ' on' : '') +
+          (errUnder(it.path) ? ' bad' : '')
+      );
     row.appendChild(el('span', 'cb-spell-n', it.label));
     const first = it.rule ? s.condition : s.effect[0],
       where = s.on ? ' · ' + s.on + ' in ' + (s.in || []).join('/') : '';
@@ -376,6 +382,7 @@ const CardBuilder = (function () {
       listRows(code, s.effect, ['effect'], k.stmt, 0, locked && s.effect.length && s.effect[0][0] === locked)
     );
     b.appendChild(code);
+    descRow(b, s, 'desc', 'Description');
     b.appendChild(
       el(
         'div',
@@ -384,6 +391,34 @@ const CardBuilder = (function () {
       )
     );
   }
+  // the written description of the selected spell (optional); greyed in the empty box: the generated text, shown without one
+  function descRow(b, s, k, label) {
+    const kind = s.kind !== 'rule' ? s.kind : k === 'matDesc' ? 'materials' : 'condition',
+      w = el('div', 'cb-desc sp-' + kind),
+      t = el('textarea', 'cb-in'),
+      old = C.outdated(card).some(p => samePath(p, sel.concat(k)));
+    let gen = '';
+    try {
+      const x = EngineText.spellBoxes(s, card, { pool: EngineCards.all() }).find(y => y.kind === kind);
+      gen = x ? x.lines.map(l => l.t).join('\n') : '';
+    } catch (e) {
+      gen = ''; // a draft the text cannot read yet
+    }
+    t.value = s[k] ? s[k].text : '';
+    t.placeholder = gen || 'What the spell does, in your words';
+    t.rows = Math.max(3, (t.value || gen).split('\n').length + 1);
+    t.addEventListener('change', () => change(() => C.setDesc(s, k, t.value)));
+    w.append(field(label + ' (optional, line breaks are kept)', t));
+    if (old) {
+      const n = el('div', 'cb-old', 'The nodes changed after this was written. Change the text, or: ');
+      n.appendChild(
+        btn('Still right', () => change(() => C.setDesc(s, k, s[k].text)), '', 'The text fits the new nodes')
+      );
+      w.appendChild(n);
+      w.appendChild(el('div', 'cb-hint cb-gen', 'Generated now:\n' + gen));
+    }
+    b.appendChild(w);
+  }
   // the summon rule of an extra deck unit: a condition (checked when cast) and one predicate per material slot
   function ruleSection(b, s, head) {
     b.appendChild(head);
@@ -391,6 +426,8 @@ const CardBuilder = (function () {
     part(code, 'condition', () => rowsFor(code, s.condition, ['condition'], 'num', 0, { opt: true }));
     part(code, 'materials', () => namedRows(code, s.materials, 'materials', 'where', 'num', 'material slot'));
     b.appendChild(code);
+    descRow(b, s, 'desc', 'Condition description');
+    descRow(b, s, 'matDesc', 'Materials description');
     b.appendChild(
       el(
         'div',
@@ -797,6 +834,9 @@ const CardBuilder = (function () {
       .slice(0, 12)
       .forEach(e => ul.appendChild(el('li', e.level, key(e.path) + ': ' + e.msg)));
     b.appendChild(ul);
+    C.outdated(card).forEach(p =>
+      b.appendChild(el('div', 'cb-old', 'Description outdated: ' + key(p) + ' (its nodes changed)'))
+    );
   }
   // ---- the card files (cards/<id>.json): load one to change it or as a copy, save the draft over its file or as a new one
   const from = () => Store.get(FROM) || '',
@@ -895,21 +935,23 @@ const CardBuilder = (function () {
     try {
       const how = await CardFiles.save(c);
       if (!how) return;
-      const isNew = !old;
+      const isNew = !old,
+        late = C.outdated(c).length ? ' A description is outdated: its nodes changed after it was written.' : '';
       EngineCards.put(c);
       if (!card.id) change(() => (card.id = c.id));
       setFrom(c.id);
       render();
       tell(
         how === 'saved'
-          ? 'Saved to cards/' + c.id + '.json. The next game uses it.'
+          ? 'Saved to cards/' + c.id + '.json. The next game uses it.' + late
           : 'Downloaded ' +
               c.id +
               '.json' +
               (isNew ? ' and index.json' : '') +
               ': put ' +
               (isNew ? 'them' : 'it') +
-              ' in the cards folder. Until the page is reloaded, games here use it already.'
+              ' in the cards folder. Until the page is reloaded, games here use it already.' +
+              late
       );
     } catch (e) {
       tell('Not saved: ' + e.message);
