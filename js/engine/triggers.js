@@ -24,10 +24,10 @@ const Triggers = (function () {
   }
   // the trigger spells of an object and the default "in" of each (summon: board, card: hand)
   function spellsOf(st, o) {
-    if (Board.isSummon(o))
-      return (o.spells.trigger || []).map(sp => ({ sp, ok: !sp.on || sp.on !== 'card', dflt: 'board' }));
-    const c = st.pool[o.cardId];
-    return ((c && c.trigger) || []).map(sp => ({ sp, ok: !sp.on || sp.on !== 'summon', dflt: 'hand' }));
+    if (!Board.isSummon(o) && !Board.isCard(o)) return [];
+    const not = Board.isSummon(o) ? 'card' : 'summon',
+      dflt = Board.isSummon(o) ? 'board' : 'hand';
+    return Stats.spellsOf(st, o, 'trigger').map(({ ref, sp }) => ({ ref, sp, ok: sp.on !== not, dflt }));
   }
   const works = (sp, dflt, w) => !!w && (sp.in && sp.in.length ? sp.in : [dflt]).includes(w);
   const matched = new WeakMap(); // event -> Set of "object#index" already pending
@@ -38,15 +38,15 @@ const Triggers = (function () {
     const done = matched.get(ev);
     for (const o of Object.values(st.objs)) {
       const w = where(placeOf(o));
-      spellsOf(st, o).forEach(({ sp, ok, dflt }, index) => {
-        const key = o.id + '#' + index;
+      spellsOf(st, o).forEach(({ ref, sp, ok, dflt }, index) => {
+        const key = o.id + '#' + ref;
         if (!ok || !sp.when || done.has(key) || !works(sp, dflt, w)) return;
         const c = Board.ctl(st, o.id), // the controller now, in the game dictionary (a `controller` map changes it)
           ctx = { state: st, controller: c, self: o.id, event: ev };
         if (!Board.isSummon(o)) ctx.card = { cardId: o.cardId, owner: o.owner };
         if (!Engine.truthy(Engine.run(sp.when, ctx))) return;
         done.add(key);
-        st.pending.push({ kind: 'trigger', self: o.id, index, controller: c, event: ev });
+        st.pending.push({ kind: 'trigger', self: o.id, index, spell: ref, controller: c, event: ev });
       });
     }
   }
@@ -64,6 +64,14 @@ const Triggers = (function () {
     match(st, ev, now);
     return ev;
   }
+  // a damage and what it did at once (dealtDamage: infection) are one moment: the damaged object's triggers on that damage are
+  // dropped when it no longer has their spell (RULES: neither the lost nor the gained ones trigger)
+  function lost(st, ev) {
+    const o = Board.obj(st, ev.what);
+    if (!o || !(st.pending || []).some(t => t.event === ev && t.self === ev.what)) return;
+    const has = spellsOf(st, o).map(e => e.ref);
+    st.pending = st.pending.filter(t => t.event !== ev || t.self !== ev.what || has.includes(t.spell));
+  }
   // the pending triggers, oldest first; taking them clears the queue (stage 10 orders them and puts them on the stack)
   function take(st) {
     const out = st.pending || [];
@@ -71,7 +79,7 @@ const Triggers = (function () {
     return out;
   }
   // the spell of a pending trigger
-  const spellOf = (st, t) => spellsOf(st, st.objs[t.self])[t.index].sp;
+  const spellOf = (st, t) => Stats.spellAt(st, t.spell);
 
   // ---- event nodes: truthy when ctx.event matches
   const evt = ctx => ctx.event || {};
@@ -127,5 +135,5 @@ const Triggers = (function () {
     const e = evt(ctx);
     return e.type === 'move' ? 1 : typeof e.n === 'number' ? e.n : 0;
   });
-  return { emit, before, after, take, spellOf, where };
+  return { emit, lost, before, after, take, spellOf, where };
 })();

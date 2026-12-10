@@ -59,12 +59,61 @@ const Stats = (function () {
         let got = false,
           v;
         const prevGet = () => (got ? v : ((got = true), (v = prev(c, args))));
-        return Engine.withFields(ctx, { prevGet }).ev(a[2]);
+        return Engine.withFields(ctx, { prevGet, callArg: callArg(c, args), choose: c.choose }).ev(a[2]);
       },
     };
   });
   R('buff', statPassive((p, n) => p + n));
   R('setBase', statPassive((p, n) => n));
+  // ---- the spells of an object (Avatar of Rabies, owner 2026-12-10): named by references "cardId:activate|trigger|passive:index"
+  // into the frozen pool, so a trigger or ability on the stack keeps its spell whatever happens to its source.
+  // spellsOf(x) = the references x has now: its card's printed spells, changed by the spellsOf map statuses on x (addMap: newest
+  // wins; a "to" without prev wipes everything x had). printedSpells(cardId) = the printed spells of a card
+  const LISTS = ['activate', 'trigger', 'passive'];
+  const lists = new WeakMap(); // pool card -> {activate: [{ref, sp}], ..}
+  const NONE = { activate: [], trigger: [], passive: [] };
+  function printedOf(st, cardId) {
+    const c = st.pool[cardId];
+    if (!c) return NONE;
+    if (!lists.has(c))
+      lists.set(c, Object.fromEntries(LISTS.map(k => [k, (c[k] || []).map((sp, i) => ({ ref: cardId + ':' + k + ':' + i, sp }))])));
+    return lists.get(c);
+  }
+  const refsOf = p => LISTS.flatMap(k => p[k].map(e => e.ref));
+  const cardIdOf = o => (Board.isSummon(o) ? o.source.cardId : Board.isCard(o) ? o.cardId : null);
+  R('printedSpells', (ctx, a) => (ctx.state ? refsOf(printedOf(ctx.state, ctx.ev(a[0]))) : []));
+  R('spellsOf', (ctx, a) => set(ctx, a[0]).flatMap(x => refsOf(printedOf(ctx.state, cardIdOf(Board.obj(ctx.state, x))))));
+  // a reference -> its spell / its card; null for anything else
+  function spellAt(st, ref) {
+    const [cardId, kind, i] = String(ref).split(':');
+    return (LISTS.includes(kind) && st.pool[cardId] && (st.pool[cardId][kind] || [])[i]) || null;
+  }
+  const spellCard = (st, ref) => st.pool[String(ref).split(':')[0]] || null;
+  const spellMaps = o => o.statuses.filter(s => s.kind === 'map' && s.name === 'spellsOf');
+  const mapped = new WeakMap(); // state -> {ver, by: id -> {activate, trigger, passive}}
+  // the spells of one kind an object has now: [{ref, sp}]. Only the maps on the object itself count (never a passive: which
+  // passives there are depends on it)
+  function spellsOf(st, o, kind) {
+    const maps = spellMaps(o);
+    if (!maps.length) return printedOf(st, cardIdOf(o))[kind];
+    let c = mapped.get(st);
+    if (!c || c.ver !== st.ver) mapped.set(st, (c = { ver: st.ver, by: {} }));
+    if (!c.by[o.id]) {
+      let d = Dict.BASE;
+      for (const s of maps) {
+        const e = statusEntry(st, o.id, s, d);
+        d = Dict.extend(d, { name: e.map, fn: e.fn });
+      }
+      const refs = [].concat(Engine.run(['spellsOf', ['$v', [o.id]]], { state: st, dict: d }) || []),
+        out = { activate: [], trigger: [], passive: [] };
+      for (const ref of new Set(refs)) {
+        const sp = spellAt(st, ref);
+        if (sp) out[String(ref).split(':')[1]].push({ ref, sp });
+      }
+      c.by[o.id] = out;
+    }
+    return c.by[o.id][kind];
+  }
   const holderOf = (st, x) =>
     x === 0 || x === 1 ? st.players && st.players[x] : Board.isZone(st, x) ? st.zones[x] : Board.obj(st, x);
   // ---- addMap(what, name, to, until): a map status on each object / zone. "to" is an expression; prev = the value before it
@@ -91,6 +140,9 @@ const Stats = (function () {
   // prev = the older meaning, worked out only when the map reads it: a map that never reads prev replaces the call (a rule map
   // like Deep Sea Shark's skips the combat, owner 2026-12-06)
   R('prev', ctx => (ctx.prevGet ? ctx.prevGet() : ctx.prevValue === undefined ? null : ctx.prevValue));
+  // callArg(i): inside a map's "to": argument i (1 = the first) of the call being changed
+  const callArg = (c, args) => i => (args[i - 1] === undefined ? null : c.ev(args[i - 1]));
+  R('callArg', (ctx, a) => (ctx.callArg ? ctx.callArg(ctx.ev(a[0])) : null));
   // unmap(): inside a map's "to": removes that map status (it ends itself); 1 if removed
   R('unmap', ctx => {
     const m = ctx.mapStatus,
@@ -120,6 +172,7 @@ const Stats = (function () {
           controller: s.controller,
           params: s.params,
           prevGet,
+          callArg: callArg(c, args),
           mapStatus: { holder, s },
         });
       },
@@ -138,7 +191,9 @@ const Stats = (function () {
     for (const z of Object.values(st.zones)) {
       if (z.main) {
         const o = st.objs[z.main];
-        for (const sp of o.spells.passive || []) if (works(sp)) layers.push({ seq: o.seq, o, sp });
+        const maps = spellMaps(o),
+          seq = maps.length ? maps[maps.length - 1].seq : o.seq; // spells gained later are newer
+        for (const { sp } of spellsOf(st, o, 'passive')) if (works(sp)) layers.push({ seq, o, sp });
       }
       for (const s of z.statuses) if (s.kind === 'map') layers.push({ seq: s.seq, holder: z.key, s });
     }
@@ -179,5 +234,5 @@ const Stats = (function () {
     if (!lives.has(st)) lives.set(st, Object.freeze({ live: () => dict(st), parent: null }));
     return lives.get(st);
   }
-  return { STATS, mapName, dict, live, hasStat };
+  return { STATS, mapName, dict, live, hasStat, spellsOf, spellAt, spellCard, spellMaps };
 })();

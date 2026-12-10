@@ -231,7 +231,6 @@ const Board = (function () {
           hp: c.summonHp,
         },
         statuses: [],
-        spells: { activate: c.activate || [], trigger: c.trigger || [], passive: c.passive || [] },
         place: { at: 'none' },
         lesser: !!lesser,
         seq: 0,
@@ -266,10 +265,12 @@ const Board = (function () {
   }
   // stage 10b: an activated ability as a stack object (ids a1..); it exists only on the stack and vanishes when it leaves
   // an activated ability (type ability) or a trigger (type trigger, stage 10c) as a stack object a1, a2 ...
-  function addAbility(ctx, source, index, controller, type) {
+  // spell = the reference of its spell (Stats.spellsOf)
+  function addAbility(ctx, source, index, controller, type, spell) {
     const st = ctx.state,
       t = type || 'ability',
       o = { id: 'a' + (st.nextAbility = (st.nextAbility || 0) + 1), type: t, owner: controller, controller, source, index, statuses: [], place: { at: 'none' } };
+    if (spell) o.spell = spell;
     st.objs[o.id] = o;
     moveTo(ctx, o, { at: 'stack' }, 'rule', t === 'ability' ? 'activate' : t);
     return o.id;

@@ -66,12 +66,13 @@ Patch79: King Eye. Passive node `passiveMap(what, name, to)` (a map while the pa
 
 Patch80: Shieldguard. Role `top` on `SummonUnit` / `SummonEnchantment`; nodes `covered(what)` (read from the enter event), `rise(what)`, `lastPower(what)`; `onDamaged(.., attack)` (not a strike back); `column` / `row` of an attack on the stack = its attacker's. `mainLeft` is called with one set (the main that left, its zone) and looked up before the main leaves. A `passiveMap` on a function that acts (`mainLeft`, an action node) may hold actions in its "to". An ability used from hand shows its card to both players (the stack is public). Card text: a target parameter is written in full once; a value step of `Then` reads "If ..". Claude's choices to confirm: the Shieldguard card goes to the GY when Swap In resolves (countered or the attack gone: it stays in hand); spell HP 3 (random 0-3).
 
+Patch81: Avatar of Rabies. Engine functions `dealtDamage(source, to, n)`, `spellsOf(x)`; nodes `printedSpells(cardId)`, `callArg(i)` (argument i of the call a map changes; `arg` was taken by capsules). Spells are named by references (`avatar:trigger:0`) into the pool; pending triggers and stack abilities keep theirs. `passiveMap` on `spellsOf` is refused (which passives work depends on it): use `addMap`. Claude's choices to confirm: the infecting hit does not set off the victim's lost or gained "damaged" triggers (the old rule, RULES.md); an infected Shieldguard loses Cover, so the summon beneath dies with it; spell HP 0 (random 0-3).
+
 Waiting for a node or a fix:
 
 | Needs | Cards |
 | ----- | ----- |
 | `extraDeckRule` (read / check an extra deck card's summon rule and materials) | Underworld / Depth Sea Fusion, Biology Cultivator |
-| a `spellsOf` map | Avatar of Rabies |
 | look / declare name (not designed) | L4: The Librarian |
 | later (secrets, shields, not reviewed) | Widow Maker, Zapping Ground, Secret Twin, Unexpected Betrayal, Spirit of the Sand |
 

@@ -69,15 +69,14 @@ const Stack = (function () {
   // ---- the spell of a stack object or a source
   const cardOf = (st, o) => st.pool[o.cardId] || null;
   function activates(st, o) {
-    if (Board.isSummon(o)) return (o.spells.activate || []).map(sp => ({ sp, ok: sp.on !== 'card', dflt: 'board' }));
-    const c = Board.isCard(o) && cardOf(st, o);
-    return ((c && c.activate) || []).map(sp => ({ sp, ok: sp.on !== 'summon', dflt: 'hand' }));
+    if (!Board.isSummon(o) && !Board.isCard(o)) return [];
+    const not = Board.isSummon(o) ? 'card' : 'summon',
+      dflt = Board.isSummon(o) ? 'board' : 'hand';
+    return Stats.spellsOf(st, o, 'activate').map(({ ref, sp }) => ({ ref, sp, ok: sp.on !== not, dflt }));
   }
   function spellOf(st, o) {
     if (Board.isCard(o)) return cardOf(st, o).defaultSpell;
-    if (o.type === 'trigger') return Triggers.spellOf(st, { self: o.source, index: o.index });
-    const src = st.objs[o.source];
-    return activates(st, src)[o.index].sp;
+    return Stats.spellAt(st, o.spell); // an ability or trigger keeps its spell, whatever its source has now
   }
   // the run context of a stack object: self = the card (a spell) or the source (an ability)
   function runCtx(st, o, choose) {
@@ -243,7 +242,7 @@ const Stack = (function () {
     const s = snap(st),
       ctx = { state: st, controller: t.controller, self: t.self, event: t.event, choose };
     if (Board.isCard(src)) ctx.card = { cardId: src.cardId, owner: src.owner };
-    const id = Board.addAbility(Engine.ctx({ state: st, controller: t.controller }), t.self, t.index, t.controller, 'trigger'),
+    const id = Board.addAbility(Engine.ctx({ state: st, controller: t.controller }), t.self, t.index, t.controller, 'trigger', t.spell),
       r = onto(st, t.controller, st.objs[id], sp, ctx, 'trigger');
     if (!r) return;
     restore(st, s);
@@ -283,11 +282,11 @@ const Stack = (function () {
     if (Board.ctl(st, src.id) !== p) return 'control';
     const t = timing(st, p, a.sp);
     if (t) return t;
-    if (a.sp.oncePerTurn && src.statuses.some(s => s.kind === 'used' && s.index === cmd.i)) return 'once';
-    if (a.sp.oncePerTurn) Board.addStatus(st, src.id, { kind: 'used', index: cmd.i, until: 'endOfTurn', keep: true });
+    if (a.sp.oncePerTurn && src.statuses.some(s => s.kind === 'used' && s.spell === a.ref)) return 'once';
+    if (a.sp.oncePerTurn) Board.addStatus(st, src.id, { kind: 'used', spell: a.ref, until: 'endOfTurn', keep: true });
     const ctx = { state: st, controller: p, self: src.id, choose };
     if (Board.isCard(src)) ctx.card = { cardId: src.cardId, owner: src.owner };
-    const id = Board.addAbility(Engine.ctx({ state: st, controller: p }), src.id, cmd.i, p);
+    const id = Board.addAbility(Engine.ctx({ state: st, controller: p }), src.id, cmd.i, p, 'ability', a.ref);
     return onto(st, p, st.objs[id], a.sp, ctx, 'activate');
   }
   // ---- resolve the top object: its spell with the declared targets, then it leaves (unless the spell moved it), then the checks
@@ -361,5 +360,5 @@ const Stack = (function () {
       if (c.step.kind === 'resolve' && !st.choice) Turn.afterResolve(st);
     },
   });
-  return { resolve, check, spellOf, baseHp, triggers };
+  return { resolve, check, spellOf, activates, baseHp, triggers };
 })();

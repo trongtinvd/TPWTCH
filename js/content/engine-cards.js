@@ -553,6 +553,54 @@ const EngineCards = (function () {
         }),
       ],
     }),
+    // Avatar of Rabies 3/7 (owner 2026-12-10). Prowl: any summon attacks: you may shift this. Bite Back: combat damage to this: 1
+    // damage to another main summon. Infect (a passive, instant): whatever it deals damage to (0 counts, never a player) loses
+    // every spell it had and has Avatar's, Infect included, until it leaves the board; spells it gains later still work
+    unit('avatar', 'Avatar of Rabies', 0, 3, 7, {
+      trigger: [
+        trig({
+          name: 'Prowl',
+          when: ['onAttack', ['summons', 'any', 'board', 'main']],
+          may: true,
+          effect: [['shift', self, null]],
+        }),
+        trig({
+          name: 'Bite Back',
+          when: ['onDamaged', self, 'combat'],
+          effect: [
+            [
+              'dealDamage',
+              ['target', 'me', ['except', ['summons', 'any', 'board', 'main'], self], n(1), 'required'],
+              n(1),
+              'normal',
+            ],
+          ],
+        }),
+      ],
+      passive: [
+        pas({
+          name: 'Infect',
+          effect: [
+            [
+              'passiveMap',
+              self,
+              'dealtDamage',
+              [
+                'Combine',
+                ['prev'],
+                [
+                  'addMap',
+                  ['except', ['callArg', 2], ['players', 'any']],
+                  'spellsOf',
+                  ['printedSpells', 'avatar'],
+                  'leaves',
+                ],
+              ],
+            ],
+          ],
+        }),
+      ],
+    }),
     // Shieldguard 5/15 (owner 2026-12-09/10). Swap In (the card, from hand): Fast, target your main summon in a column with a foe
     // attack on the stack: summoned on top of it, the card goes to the GY. Cover: when this leaves, the summon it covered becomes
     // the main instead of dying. Retaliate (a trigger): an attack deals it damage: its power (the last one if it died) to the attacker

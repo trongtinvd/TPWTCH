@@ -437,6 +437,14 @@ const NodeCatalog = (function () {
       [S('what', 'set')],
       'The summon each object was summoned on top of (role top) when it last entered.'
     ),
+    N(
+      'printedSpells',
+      'set',
+      'set',
+      'printed spells of',
+      [L('cardId', 'str')],
+      'The printed activate, trigger and passive spells of the card with this id (for a map on spellsOf; union with the previous value = add them).'
+    ),
     N('players', 'set', 'set', 'players', [E('who', ['me', 'foe', 'any'])], 'The players as a set (any = you and your foe).'),
     N(
       'player',
@@ -710,6 +718,14 @@ const NodeCatalog = (function () {
       'Runs "do" with the node "name" pointing to the node "to" (same signature). Newest map wins; "to" is looked up where the map is.'
     ),
     N('prev', 'meta', 'any', 'previous value', [], 'Inside an addMap "to": the value before this map.'),
+    N(
+      'callArg',
+      'meta',
+      'any',
+      'call argument',
+      [L('i', 'num', 1)],
+      'Inside a map "to": argument i (1 = the first) of the call being changed, e.g. dealtDamage(source, to, n).'
+    ),
     N('unmap', 'meta', 'action', 'end this map', [], 'Inside an addMap "to": removes that map (it ends itself).'),
     N('fix', 'meta', 'num', 'read early', [S('value', 'num')], 'Reads the number when the spell is put on the stack.'),
     N('note', 'meta', 'action', 'note', [L('text', 'str')], 'A comment for the designer. Does nothing.'),
@@ -958,6 +974,8 @@ const NodeCatalog = (function () {
     'combatCost',
     'visibleTo',
     'resolveTarget',
+    'dealtDamage',
+    'spellsOf',
   ];
   const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)
@@ -990,6 +1008,9 @@ const NodeCatalog = (function () {
           msg: d.id + ': an outside map cannot remap ' + node[2] + ' (Math, Flow and Meta only inside map)',
         });
     }
+    // which passives work depends on spellsOf: a passive cannot change it (a status can: addMap)
+    if (d.id === 'passiveMap' && node[2] === 'spellsOf')
+      out.push({ path, level: 'error', msg: 'passiveMap: spellsOf can only be changed by addMap' });
     if (d.id === 'map') {
       const why = mapProblem(node[1], node[2]);
       if (why) out.push({ path, level: 'error', msg: 'map: ' + why });
@@ -1023,7 +1044,7 @@ const NodeCatalog = (function () {
   const LATER = { replacement: ['instead'], replaceSpell: ['with'], extendSpell: ['also'] };
   // ... and the "to" of a passiveMap on a function that acts itself (an action node, or an engine function that does something):
   // it runs when the game calls that function, not when the passive is read (Shieldguard, Avatar of Rabies, owner 2026-12-10)
-  const ACTS = ['mainLeft'];
+  const ACTS = ['mainLeft', 'dealtDamage'];
   const runsLater = (n, d, a) =>
     (LATER[d.id] || []).includes(a.n) ||
     (d.id === 'passiveMap' && a.n === 'to' && (ACTS.includes(n[2]) || (byId[n[2]] || {}).ret === 'action'));

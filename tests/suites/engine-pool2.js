@@ -218,4 +218,155 @@ Tests.add('engine-pool2', () => {
     mains(st, 0).map(x => [power(st, x), hp(st, x), run(st, ['covered', ['$v', [x]]])]),
     [[5, 15, []]]
   );
+
+  // ---- Avatar of Rabies 3/7 (owner 2026-12-10)
+  const spellNames = (g, id) =>
+    ['activate', 'trigger', 'passive'].flatMap(k => Stats.spellsOf(g, g.objs[id], k).map(e => e.sp.name));
+  const AVATAR = ['Prowl', 'Bite Back', 'Infect'];
+  const fight = (atkId, defId, cfg) => {
+    const [g] = game();
+    Object.assign(g.cfg, cfg);
+    const a = put(g, atkId, 0, 'z0f2'),
+      d = put(g, defId, 1, 'z1f2');
+    settle(g, no);
+    go(g, 0, 'combat');
+    settle(g, no);
+    return { g, a, d, hit: pick => (go(g, 0, 'attack', { obj: a }), settle(g, pick || no)) };
+  };
+  let f = fight('avatar', 'archer');
+  run(f.g, ['addMap', ['$v', [f.d]], 'hp', num(9), 'never']);
+  f.hit();
+  eq(
+    'Avatar: hits an Archer: it loses its spells, has Avatar’s, keeps its power and takes the 3',
+    [spellNames(f.g, f.d), power(f.g, f.d), hp(f.g, f.d)],
+    [AVATAR, 3, 6]
+  );
+  eq('Avatar: the infected Archer has no Volley to use', Stack.activates(f.g, f.g.objs[f.d]).length, 0);
+  check(
+    'Avatar: the view shows the spells it has now',
+    /Infect/.test(EngineView.see(f.g, 1).objs[f.d].text) && !/Volley/.test(EngineView.see(f.g, 1).objs[f.d].text)
+  );
+  // it spreads: the infected summon's own damage infects
+  const third = put(f.g, 'charm', 0, 'z0b4');
+  run(f.g, ['dealDamage', ['$v', [third]], num(1), 'normal'], 1);
+  eq('Avatar: damage with no source object infects nothing', spellNames(f.g, third), ['Recall']);
+  Engine.run(['dealDamage', ['$v', [third]], num(1), 'normal'], { state: f.g, controller: 1, self: f.d });
+  eq('Avatar: an infected summon infects what it damages', spellNames(f.g, third), AVATAR);
+  // spells granted after the infection work (newest map wins); another infection wipes them
+  run(f.g, ['addMap', ['$v', [third]], 'spellsOf', ['union', ['prev'], ['printedSpells', 'archer']], 'leaves']);
+  eq('Avatar: a spell granted after it is kept', spellNames(f.g, third), ['Volley'].concat(AVATAR));
+  Engine.run(['dealDamage', ['$v', [third]], num(0), 'normal'], { state: f.g, controller: 1, self: f.d });
+  eq(
+    'Avatar: 0 damage infects, and wipes what it had at that moment',
+    [spellNames(f.g, third), hp(f.g, third)],
+    [AVATAR, 3]
+  );
+  // until it leaves the board
+  run(f.g, ['move', ['$v', [third]], 'gy']);
+  eq('Avatar: the infection ends when the summon leaves the board', spellNames(f.g, third), ['Recall']);
+  // 0 power, denied damage, players
+  f = fight('avatar', 'brute');
+  run(f.g, ['addMap', ['$v', [f.a]], 'power', num(0), 'never']);
+  f.hit();
+  eq('Avatar: an attack of 0 infects', [spellNames(f.g, f.d), hp(f.g, f.d)], [AVATAR, 20]);
+  f = fight('avatar', 'brute');
+  run(f.g, ['addMap', ['$v', [f.d]], 'damageTo', num(0), 'endOfTurn']);
+  f.hit();
+  eq('Avatar: denied damage (0 dealt) infects', [spellNames(f.g, f.d), hp(f.g, f.d)], [AVATAR, 20]);
+  [st] = game();
+  const solo = put(st, 'avatar', 0, 'z0f0');
+  go(st, 0, 'combat');
+  go(st, 0, 'attack', { obj: solo });
+  settle(st, no);
+  eq(
+    'Avatar: a player is hit, never infected',
+    [life(st, 1), st.players[1].statuses.filter(x => x.kind === 'map').length],
+    [17, 0]
+  );
+  // a passive is lost at once: War Drum's -1/-1
+  f = fight('avatar', 'brute');
+  const drum = put(f.g, 'wardrum', 1, 'z1b2');
+  eq('Avatar fixture: War Drum: -1 power', power(f.g, f.a), 2);
+  Engine.run(['dealDamage', ['$v', [drum]], num(0), 'normal'], { state: f.g, controller: 0, self: f.a });
+  eq('Avatar: an infected War Drum’s passive stops', power(f.g, f.a), 3);
+  // RULES: the infecting hit triggers neither the lost nor the gained "damaged" triggers
+  f = fight('avatar', 'shieldguard');
+  f.hit();
+  eq(
+    'Avatar hits Shieldguard: no Retaliate, no Bite Back from that hit',
+    [hp(f.g, f.a), hp(f.g, f.d), spellNames(f.g, f.d)],
+    [7, 12, AVATAR]
+  );
+  // Bite Back: combat damage to it: 1 to another main summon (which is infected too)
+  f = fight('brute', 'avatar');
+  const near = put(f.g, 'archer', 0, 'z0f4');
+  go(f.g, 0, 'attack', { obj: f.a });
+  settle(f.g, o => (o.includes('no') ? ['no'] : o.includes(near) ? [near] : o));
+  eq(
+    'Avatar: Bite Back: 1 damage to the target, infected',
+    [hp(f.g, f.d), hp(f.g, near), spellNames(f.g, near)],
+    [1, 1, AVATAR]
+  );
+  // strike back by Avatar infects the attacker
+  f = fight('brute', 'avatar', { strikeBack: true });
+  f.hit();
+  eq('Avatar: its strike back infects the attacker', spellNames(f.g, f.a), AVATAR);
+  // Prowl: any summon attacks: you may shift it out of the way
+  f = fight('brute', 'avatar');
+  go(f.g, 0, 'attack', { obj: f.a });
+  eq('Avatar: Prowl asks its controller', [f.g.choice.player, f.g.choice.options], [1, ['yes', 'no']]);
+  settle(f.g, o => (o.includes('yes') ? ['yes'] : o));
+  eq(
+    'Avatar: Prowl: it shifted, the attack hits the player',
+    [f.g.objs[f.d].place.zone !== 'z1f2', hp(f.g, f.d), life(f.g, 1)],
+    [true, 7, 14]
+  );
+  // an ability on the stack keeps its spell when its source is infected in response; an infected Shieldguard no longer covers
+  [st] = game();
+  const av = put(st, 'avatar', 1, 'z1f0'),
+    ar = put(st, 'archer', 0, 'z0f0');
+  go(st, 0, 'activate', { obj: ar, i: 0 });
+  Engine.run(['dealDamage', ['$v', [ar]], num(1), 'normal'], { state: st, controller: 1, self: av });
+  settle(st, no);
+  eq(
+    'Avatar: Volley on the stack still resolves after the Archer was infected',
+    [life(st, 1), spellNames(st, ar)],
+    [18, AVATAR]
+  );
+  w = attacked(['shieldguard']);
+  w.hit();
+  go(w.g, 0, 'activate', { obj: w.h[0], i: 0 });
+  pass2(w.g);
+  const g7 = w.g.zones.z0f2.main,
+    av7 = put(w.g, 'avatar', 1, 'z1f4');
+  Engine.run(['dealDamage', ['$v', [g7]], num(0), 'normal'], { state: w.g, controller: 1, self: av7 });
+  run(w.g, ['move', ['$v', [g7]], 'gy']);
+  eq(
+    'Avatar: an infected Shieldguard lost Cover: the summon beneath dies',
+    [w.g.zones.z0f2.main, at(w.g, w.mine)],
+    [null, 'gy']
+  );
+  check(
+    'validator: a passive may not map spellsOf; a map on a value may not act',
+    ['spellsOf', 'visibleTo'].every(fn =>
+      NodeCatalog.validateCard(
+        Object.assign(NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'summonUnit'), {
+          id: 'x',
+          name: 'x',
+          passive: [
+            EngineCards.pas({
+              effect: [
+                [
+                  'passiveMap',
+                  ['self'],
+                  fn,
+                  fn === 'spellsOf' ? ['printedSpells', 'x'] : ['draw', ['player', 'me'], num(1)],
+                ],
+              ],
+            }),
+          ],
+        })
+      ).some(e => e.level === 'error')
+    )
+  );
 });

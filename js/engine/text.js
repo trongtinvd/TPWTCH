@@ -296,7 +296,9 @@ const EngineText = (function () {
     },
     except: (n, ctx) => {
       const S = R(n[1], ctx),
-        w = ' other than ' + fmt(R(n[2], ctx), 'each');
+        X = R(n[2], ctx),
+        w = ' other than ' + fmt(X, 'each');
+      if (S.single) return one(text(S) + ' (not ' + (X.single || !X.sg ? text(X) : art(X.sg)) + ')', null, S.noun);
       return { sg: (S.sg || text(S)) + w, pl: (S.pl || text(S)) + w, noun: S.noun, single: false };
     },
     zoneOf: (n, ctx) => {
@@ -310,11 +312,21 @@ const EngineText = (function () {
       return set([adj + 'summon', adj + 'summons'], '', 'in ' + fmt(R(n[1], ctx), 'each'));
     },
     covered: (n, ctx) => one('the summon covered by ' + fmt(R(n[1], ctx), 'each'), null, 'summon'),
+    printedSpells: (n, ctx) => one('the spells of ' + cardName(ctx, n[1]), null, 'spell'),
+    callArg: (n, ctx) =>
+      ctx.acts === 'dealtDamage' && n[1] < 3
+        ? one(n[1] === 1 ? 'the source' : 'the damaged object', null, 'object')
+        : num(n[1] + ' (call argument)', { simple: true }),
+    addMap: (n, ctx) => {
+      if (n[2] !== 'spellsOf') return viaTemplate(n, ctx);
+      const until = { endOfTurn: ' until end of turn', leaves: ' until it leaves the board' }[n[4]] || '';
+      return { sents: [up(fmt(R(n[1], ctx), 'each')) + ' loses all its spells and has ' + fmt(R(n[3], ctx), 'bare') + until] };
+    },
     // a map on something the game does: what happens then ("as usual" = the older meaning)
     passiveMap: (n, ctx) => {
-      const lead = { mainLeft: 'When {} leaves the board: ' }[n[2]];
+      const lead = { mainLeft: 'When {} leaves the board: ', dealtDamage: 'Whenever {} deals damage (even 0): ' }[n[2]];
       if (!lead) return viaTemplate(n, ctx);
-      const ph = R(n[3], Object.assign({}, ctx, { acts: true }));
+      const ph = R(n[3], Object.assign({}, ctx, { acts: n[2] }));
       return { sents: [lead.replace('{}', fmt(R(n[1], ctx), 'each')) + body(sents(ph))] };
     },
     closestZone: (n, ctx) => {

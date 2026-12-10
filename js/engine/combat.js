@@ -80,20 +80,26 @@ const Combat = (function () {
     const z = st.zones[o.stackObj.zone],
       foe = 1 - o.controller,
       path = z.owner === foe ? (z.row === 'front' ? ['back'] : []) : ['front', 'back'];
+    // an attack of 0 still hits the first thing in its way for 0 (dealtDamage, owner 2026-12-10); the attacker gone and no bonus: nothing
+    let hit = false;
     let left = (here ? power(st, src.id) : 0) + o.statuses.reduce((s, x) => s + (x.kind === 'bonus' ? x.amount : 0), 0);
+    left = Math.max(0, left);
+    if (!here && !left) return;
     for (const row of path) {
-      if (left <= 0) return;
+      if (hit && !left) return;
       const m = st.zones[Board.zoneKey(foe, row, z.column)].main;
       if (!m || !Stats.hasStat(st, m, 'hp')) continue;
       const h = Math.max(hp(st, m), 0),
         deal = left > h ? h + 1 : left,
-        back = st.cfg.strikeBack ? power(st, m) : 0; // read before it may die
+        unit = st.cfg.strikeBack && st.objs[m].printed.kind === 'unit',
+        back = unit ? power(st, m) : 0; // read before it may die
+      hit = true;
       run(st, ['dealDamage', ['$v', m], ['value', deal], 'combat'], { controller: o.controller, self: o.source });
-      if (back > 0 && isMain(st.objs[o.source]))
+      if (deal > 0 && unit && isMain(st.objs[o.source]))
         run(st, ['dealDamage', ['$v', o.source], ['value', back], ['$v', ['combat', 'strikeBack']]], { controller: Board.ctl(st, m), self: m });
       left = left > h ? left - h : 0;
     }
-    if (left > 0) run(st, ['dealDamage', ['$v', foe], ['value', left], 'combat'], { controller: o.controller, self: o.source });
+    if (left > 0 || !hit) run(st, ['dealDamage', ['$v', foe], ['value', left], 'combat'], { controller: o.controller, self: o.source });
   }
 
   // ---- the attack command: turn player, combat step, open game state (empty stack), a main summon they control with a counter

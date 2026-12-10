@@ -60,21 +60,31 @@ const Damage = (function () {
   // damageTo(what, n): how much of n damage (or stack damage) the object / player takes; a map changes it (Quick Intuition: 0)
   R('damageTo', (ctx, a) => Engine.num(ctx.ev(a[1])));
   const damageTo = (ctx, x, n) => Math.floor(Engine.num(Dict.need(ctx.dict, 'damageTo')(ctx, [['$v', [x]], ['$v', n]])));
+  // dealtDamage(source, to, n): called right after each damage an object deals (nodes, attacks, strike backs), also when it was 0
+  // (owner 2026-12-10); base = nothing. A passive maps it (Avatar of Rabies: Infect)
+  R('dealtDamage', () => 0);
+  const dealt = (ctx, x, n) =>
+    ctx.self == null ? 0 : Dict.need(ctx.dict, 'dealtDamage')(ctx, [['$v', [ctx.self]], ['$v', [x]], ['$v', n]]);
   // ---- actions: 1 if anything happened
   R('dealDamage', (ctx, a) => {
     const st = ctx.state,
-      n = Math.floor(Engine.num(ctx.ev(a[1]))),
+      n = Math.max(0, Math.floor(Engine.num(ctx.ev(a[1])))),
       flags = flagsOf(ctx.ev(a[2]));
-    if (n <= 0) return 0;
     let k = 0;
     for (const x of Targets.touch(ctx, set(ctx, a[0]))) {
       const h = holder(ctx, x),
-        d = h ? damageTo(ctx, x, n) : 0;
-      if (d <= 0) continue;
+        d = h && n > 0 ? Math.max(0, damageTo(ctx, x, n)) : 0;
+      if (!h) continue;
+      if (d <= 0) {
+        dealt(ctx, x, 0); // 0 damage: nothing is damaged, but it was dealt
+        continue;
+      }
       const s = { kind: 'damage', amount: d, orig: d, flags, source: ctx.self || null };
       if (flags.includes('temporary')) s.until = 'endOfTurn';
       add(st, h, s);
-      event(st, { type: 'damage', what: x, n: d, source: ctx.self || null, flags });
+      const ev = event(st, { type: 'damage', what: x, n: d, source: ctx.self || null, flags });
+      dealt(ctx, x, d);
+      Triggers.lost(st, ev);
       k++;
     }
     return k ? 1 : 0;

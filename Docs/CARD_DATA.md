@@ -96,7 +96,9 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 | `legalTarget(source, x)`, `resolveTarget(x, from)` **[built, Patch79]** | taunt, King Eye clouds passing effects |
 | `affects(source, x)`                             | what an effect may touch (every action skips the rest; a target it may not touch stays legal) |
 | `zoneUsable(zone)`, `rowFor(summon)`, `adjacent` | unusable column, back-row units, Widow adjacency     |
-| `spellsOf(x)`, `spellWorks(spell, zone)`         | lose / gain / copy spells, Q58 suppression           |
+| `spellsOf(x)` **[built, Patch81]**, `spellWorks(spell, zone)` | lose / gain / copy spells, Q58 suppression |
+| `dealtDamage(source, to, n)` **[built, Patch81]** | after each damage, 0 included (Avatar of Rabies) |
+| `mainLeft({main, zone})` **[built, Patch80]** | the supports when their main left (Shieldguard) |
 | `enterCombat(p)`, `combatCost(p)` **[built, Patch76]**, `drawCount(p)`, `handLimit(p)` | skip combat (Deep Sea Shark), cheaper or extra combats, extra draws |
 | `controller(x)`, `printed(x)`                    | control switch, "is a copy of"                       |
 | `visibleTo(x)` = the players who can see x **[built, Patch79]** | hidden zones (King Eye), reveals |

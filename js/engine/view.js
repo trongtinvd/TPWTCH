@@ -55,6 +55,16 @@ const EngineView = (function () {
     }
     return texts.get(c);
   }
+  const spellText = (st, ref) => EngineText.spell(Stats.spellAt(st, ref), Stats.spellCard(st, ref), { pool: Object.values(st.pool) }).text;
+  // a summon whose spells changed (infected): the spells it has now
+  function changedText(st, o) {
+    const refs = ['activate', 'trigger', 'passive'].flatMap(k => Stats.spellsOf(st, o, k).map(e => e.ref));
+    try {
+      return [o.printed.name, 'Its spells were changed. It has now:'].concat(refs.length ? refs.map(r => spellText(st, r)) : ['no spells']).join('\n');
+    } catch (e) {
+      return '(no text: ' + ((e && e.message) || e) + ')';
+    }
+  }
   const run = (st, node) => {
     try {
       return Engine.run(node, { state: st });
@@ -93,7 +103,7 @@ const EngineView = (function () {
       v.suppressed = !main; // no stats (Q58)
       v.power = main && o.printed.kind === 'unit' ? run(st, ['power', ['$v', o.id]]) : null;
       v.hp = main ? run(st, ['hp', ['$v', o.id]]) : null;
-      v.text = textOf(st, o.source.cardId);
+      v.text = Stats.spellMaps(o).length ? changedText(st, o) : textOf(st, o.source.cardId);
       return v;
     }
     // stack objects: ability / trigger / attack (their source is on the board, in a public pile, or a card its owner sees)
@@ -107,9 +117,7 @@ const EngineView = (function () {
     let text = null;
     if (shown) {
       try {
-        const sp = Stack.spellOf(st, o),
-          cardId = src.type === 'summon' ? src.source.cardId : src.cardId;
-        text = EngineText.spell(sp, st.pool[cardId]).text;
+        text = spellText(st, o.spell);
       } catch (e) {
         text = null;
       }
@@ -124,7 +132,7 @@ const EngineView = (function () {
       const m = z.main && st.objs[z.main];
       if (!m || Board.ctl(st, m.id) !== ctl || clouded(st, seat, false, m.id)) continue;
       const maps = sp => JSON.stringify(sp.effect || []).includes('"visibleTo"');
-      if ((m.spells.passive || []).some(maps)) return m.printed.name;
+      if (Stats.spellsOf(st, m, 'passive').some(e => maps(e.sp))) return m.printed.name;
     }
     return 'Cloud';
   }
@@ -203,7 +211,7 @@ const EngineView = (function () {
     for (const o of Object.values(st.objs)) {
       if ((o.type !== 'card' && o.type !== 'summon') || o.place.at === 'none' || o.place.at === 'deck') continue;
       if (o.type === 'card' && o.owner !== p) continue;
-      const list = o.type === 'summon' ? o.spells.activate || [] : (st.pool[o.cardId] || {}).activate || [];
+      const list = Stack.activates(st, o);
       for (let i = 0; i < list.length; i++) ok({ t: 'activate', obj: o.id, i });
       if (o.type === 'summon' && o.place.at === 'board') ok({ t: 'attack', obj: o.id });
     }
