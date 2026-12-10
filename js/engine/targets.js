@@ -181,5 +181,7 @@ const Targets = (function () {
       i = ctx.modes && ctx.modes.has(t) ? ctx.modes.get(t) : askMode(ctx, t); // not from the stack (a test): ask now
     return i < 0 || i >= a.length - 1 ? 0 : ctx.ev(modeDo(a[1 + i]));
   });
-  return { noClouds, declare, nodesOf, touch, choose, modes };
+  // can p see x (a zone or a summon on the board; anything else: yes)
+  const seen = (st, x, p) => noClouds(Engine.ctx({ state: st })) || sees(Engine.ctx({ state: st }), x, p);
+  return { noClouds, sees: seen, declare, nodesOf, touch, choose, modes };
 })();

@@ -355,8 +355,29 @@ const Stack = (function () {
     }
     return r;
   }
-  // would the step work (on a copy)? null (a choice to come counts as fine) or the reason
-  const why = (st, s, answers) => run(copy(st), s, answers);
+  // would a cast / activation work (on a copy)? null or the reason. A question to come: each single pick is tried, and when every one
+  // fails the command is refused now instead of after the answer (Vanguard without an attack counter). Not looked into (= fine):
+  // a question to the foe, one that shows something hidden, one with clouds to pick, several picks at once, past TRIES runs
+  const TRIES = 24; // all 20 zones and both players
+  function why(st, s) {
+    let left = TRIES;
+    const look = answers => {
+      const c = copy(st),
+        r = run(c, s, answers);
+      if (r || !c.choice) return r;
+      const q = c.choice;
+      if (q.fixed || q.n !== 1 || q.options.some(x => !Targets.sees(st, x, s.p))) return null;
+      let bad = null;
+      for (const ids of q.options.map(x => [x]).concat(q.min ? [] : [[]])) {
+        if (--left < 0) return null;
+        const w = look(answers.concat([ids]));
+        if (!w) return null;
+        bad = bad || w;
+      }
+      return bad;
+    };
+    return look([]);
+  }
   function resolve(st) {
     const top = st.objs[st.stack[0]];
     run(st, { kind: 'resolve', p: top ? top.controller : st.turn.player }, []);
@@ -366,7 +387,7 @@ const Stack = (function () {
   for (const t of ['cast', 'activate'])
     Turn.command(t, {
       fields: t === 'cast' ? { card: 'string' } : { obj: 'string', i: 'int' },
-      why: (st, p, cmd) => why(st, stepOf(t, p, cmd), []),
+      why: (st, p, cmd) => why(st, stepOf(t, p, cmd)),
       run: (st, p, cmd) => run(st, stepOf(t, p, cmd), []),
     });
   // an answer that makes a cast / activation fail is accepted: the step is undone (the state stays as before it, owner 2026-12-05,

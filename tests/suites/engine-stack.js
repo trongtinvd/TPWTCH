@@ -36,6 +36,11 @@ Tests.add('engine-stack', () => {
     spell('greedy', 'Quick', 0, [['dealDamage', ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'], num(1), 'normal']], {
       cost: [['discard', me, num(9)]],
     }),
+    // its cost works for a target in column 2, not in column 1 (paying 0 is not paying)
+    spell('picky', 'Quick', 0, [['dealDamage', ['param', 't'], num(1), 'normal']], {
+      params: [{ name: 't', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'] }],
+      cost: [['payLife', me, ['subtract', ['column', ['param', 't']], num(1)]]],
+    }),
     grunt,
   ];
   const pool = EngineLoader.load(cards);
@@ -208,15 +213,23 @@ Tests.add('engine-stack', () => {
   eq('window: passing closes it, the turn goes on', [go(st, 1, 'pass'), st.turn.window, st.turn.player], [null, null, 1]);
 
   // ---- a cast that fails after its choice is undone (owner 2026-12-05, fuzz seed 7: every answer was refused, the game was stuck)
+  // only when some answer can work: a cast every answer of which fails is refused when sent (owner 2026-12-10: illegal = an error)
   let greedy;
   [st, [[greedy]]] = game(['greedy']);
+  unit(st, 1, 'z1f1');
+  unit(st, 1, 'z1f2');
+  from = JSON.stringify(st.stack.concat(st.hand[0])) + st.events.length;
+  eq('dead cast: no target makes the cost payable: refused at once with the reason', [cast(st, 0, greedy), st.choice || null], ['cost', null]);
+  eq('dead cast: nothing changed', JSON.stringify(st.stack.concat(st.hand[0])) + st.events.length, from);
+  check('dead cast: not among the legal actions', !EngineView.actions(st, 0).some(c => c.card === greedy));
+  [st, [[greedy]]] = game(['picky']); // its cost works for one of the two targets only
   unit(st, 1, 'z1f1');
   unit(st, 1, 'z1f2');
   eq('failed cast: waits for its target first', [cast(st, 0, greedy), st.choice && st.choice.player], [null, 0]);
   from = st.events.length;
   const gy0 = st.gy[0].length,
     hand0 = st.hand[0].length;
-  eq('failed cast: the answer is accepted', go(st, 0, 'answer', { ids: [st.choice.options[0]] }), null);
+  eq('failed cast: the answer is accepted', go(st, 0, 'answer', { ids: [st.choice.options.find(x => st.objs[x].place.zone === 'z1f1')] }), null);
   eq('failed cast: undone (card in hand, nothing paid, no choice)', [st.choice, st.stack, at(st, greedy), st.gy[0].length - gy0, st.hand[0].length - hand0], [null, [], 'hand', 0, 0]);
   eq('failed cast: logged with its reason', st.events.slice(from).filter(e => e.type === 'castFailed').map(e => [e.player, e.why]), [[0, 'cost']]);
   eq('failed cast: the game goes on', [st.turn.priority, go(st, 0, 'endTurn')], [0, null]);

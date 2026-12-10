@@ -638,4 +638,32 @@ Tests.add('engine-pool', () => {
     [life(st, 0), life(st, 1), at(st, eye)],
     [19, 18, 'z0f0 main']
   );
+  // ---- Vanguard without an attack counter: its ability is not offered, however many targets there are
+  [st] = game();
+  const vg = put(st, 'vanguard', 0, 'z0f1');
+  put(st, 'archer', 1, 'z1f1');
+  put(st, 'archer', 1, 'z1f2');
+  const spear = () => EngineView.actions(st, 0).filter(a => a.t === 'activate' && a.obj === vg).length;
+  eq('Vanguard: no counter outside combat: refused when sent', [go(st, 0, 'activate', { obj: vg, i: 0 }), spear()], ['cost', 0]);
+  go(st, 0, 'combat');
+  eq('Vanguard: in combat with its counter: offered', spear(), 1);
+  // a cloud could hide anything: what the foe of King Eye may try never depends on what is under the clouds
+  const probe = Object.assign(NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'spell'), { id: 'probe', name: 'probe' });
+  Object.assign(probe.defaultSpell, {
+    speed: 'Quick',
+    params: [{ name: 't', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'] }],
+    cost: [['payLife', ['player', 'me'], ['count', ['filter', ['param', 't'], ['greaterThan', ['power', ['it']], num(7)]]]]],
+    effect: [['draw', ['player', 'me'], num(1)]],
+  });
+  const probes = EngineLoader.load(EngineCards.all().concat([filler, probe]));
+  const offered = under => {
+    const g = Board.newState(probes.cards, { stops: [none, none] });
+    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(g, 'filler', p, 'deck');
+    Turn.begin(g);
+    put(g, 'kingeye', 1, 'z1f0');
+    if (under) put(g, under, 1, 'z1f2');
+    const id = Board.addCard(g, 'probe', 0, 'hand');
+    return EngineView.actions(g, 0).some(a => a.card === id);
+  };
+  eq('clouds: a cast is offered the same whatever they hide', [offered(null), offered('archer')], [true, true]);
 });
