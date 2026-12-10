@@ -1,6 +1,6 @@
 // layout.js - phone (portrait) layout: drag the bottom border of the inspector (top) and the top border of the stack / list panels (bottom)
 // to resize them. The sizes (% of the screen height) are kept in localStorage.
-(function () {
+const Layout = (function () {
   const KEY = 'tpw_layout',
     LIM = [12, 50], // each panel: 12% to 50% of the screen height
     MAXSUM = 72, // the board always keeps at least 28%
@@ -30,11 +30,11 @@
   function save() {
     Store.set(KEY, size.top.toFixed(1) + '|' + size.bot.toFixed(1));
   }
-  function handle(id, which, label) {
+  function handle(id, which, label, parent) {
     const h = document.createElement('div');
     h.id = id;
     h.setAttribute('aria-label', label);
-    document.body.appendChild(h);
+    (parent || document.body).appendChild(h);
     let on = false;
     h.addEventListener('pointerdown', e => {
       on = true;
@@ -86,4 +86,11 @@
   handle('hTop', 'top', 'Drag to resize the inspector');
   handle('hBot', 'bot', 'Drag to resize the stack and card lists');
   load();
+  // the same two handles inside another screen (the new-engine board, js/screens/engine-board.js): they set the same sizes
+  return {
+    handles(parent) {
+      handle('hTop', 'top', 'Drag to resize the inspector', parent);
+      handle('hBot', 'bot', 'Drag to resize the stack and card lists', parent);
+    },
+  };
 })();

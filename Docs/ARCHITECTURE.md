@@ -27,7 +27,7 @@ Simulation never touches Node3D, meshes, animations, cameras, VFX. It takes **Co
 
 ## Engine, manager, client (owner 2026-12-10)
 
-Three parts that only exchange JSON. What is built is marked; the rest is the plan (Patch86+).
+Three parts that only exchange JSON. What is built is marked; the rest is the plan.
 
 | Part | Owns | Never does |
 | ---- | ---- | ---------- |
@@ -38,9 +38,10 @@ Three parts that only exchange JSON. What is built is marked; the rest is the pl
 - **Requests are explicit** [built, Patch85]: a request holds every field of its command, no other field, the right types, else `shape`. No defaults, nothing implied.
 - **Reject or fizzle** [built]: a request that is illegal when it is sent gets an error code and changes nothing. A spell that was legal when cast and whose target became illegal fizzles at resolution without a warning (how much of it: the card's composition).
 - **A cast goes in steps** [built]: `cast` -> approved or refused -> one `answer` per question for modes, targets and costs -> on the stack -> (passes) -> one `answer` per question at resolution. A card with several parts asks several times (Ambush of the Night). `cast` / `activate` carry no answers.
-- **The engine never picks for a player** [Patch86]: it asks even when one option is legal; the client answers by itself if the player wants that. No option at all = no question: a cast is refused, an effect does nothing.
-- **Replies** [Patch87]: the seat's whole state, the new history entries, the legal actions and the new `rev`; the full history on request. A request names the `rev` it was made on; an old one is refused.
+- **The engine never picks for a player** [planned]: it asks even when one option is legal; the client answers by itself if the player wants that. No option at all = no question: a cast is refused, an effect does nothing.
+- **Replies** [planned]: the seat's whole state, the new history entries, the legal actions and the new `rev`; the full history on request. A request names the `rev` it was made on; an old one is refused.
 - **Animations** [client]: they only show how the newest state came about; the player may act while they run. A click on something that already changed skips to the newest state and is not sent.
+- **The board** [built, Patch89]: Vs Bot and Vs Self are played on `js/screens/engine-board.js`, the old board's look on the new engine. It reads only seat views and legal actions (what a click, an option or a button means: `js/game/engine-client.js`, suite `engine-client`) and has its own scene; its DOM sits in a shadow root that loads the same stylesheets, so css changes reach both boards. What it does by itself (Actions off / normal / always, Auto turn, mute counters) is the client's, as on the old board. Replays and Bot vs Bot are still shown on the plain table (`engine-table.js`). Missing against the old board: character selection and avatars, character animations and the 3D hand of the side view, the pinned log modes.
 - **Legacy:** the old 3D board and `js/sim/` stay as they are (owner 2026-12-10); the new client does not go through them.
 
 **Commands** (player `p` is 0 / 1; anything else `player`; an unknown command `command`):

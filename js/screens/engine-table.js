@@ -374,9 +374,7 @@ const EngineTable = (function () {
     const stack = el('div', 'et-panel');
     stack.appendChild(el('b', null, 'Stack (top first)'));
     if (!v.stack.length) stack.appendChild(el('div', 'et-dim', 'empty'));
-    v.stack
-      .slice()
-      .reverse()
+    v.stack // the newest first
       .forEach(id => {
         const o = v.objs[id],
           d = objLine(v, id, acts);

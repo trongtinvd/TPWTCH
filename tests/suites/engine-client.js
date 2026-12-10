@@ -1,0 +1,211 @@
+// engine-client.js - js/game/engine-client.js (the 3D board's pure part) on real games: card faces, how each option is answered,
+// buttons, menus, automatic pass, what changed between two views.
+Tests.add('engine-client', () => {
+  const { check, eq } = Tests.ctx;
+  const C = EngineClient,
+    none = { opp: {}, own: {} };
+  const pool = EngineLoader.load(EngineCards.all());
+  const game = () => {
+    const st = Board.newState(pool.cards, { stops: [none, none] });
+    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'heal', p, 'deck');
+    Turn.begin(st);
+    return st;
+  };
+  const put = (st, id, p, zone) => Board.summon(Engine.ctx({ state: st, controller: p }), id, p, p, zone, 'main');
+  const see = (st, p) => EngineView.see(st, p);
+  let st = game();
+  const archer = put(st, 'archer', 0, 'z0f1'),
+    foe = put(st, 'archer', 1, 'z1f1'),
+    ward = put(st, 'ward', 0, 'z0b2'),
+    inHand = Board.addCard(st, 'superbolt', 0, 'hand'),
+    unitCard = Board.addCard(st, 'archer', 0, 'hand'),
+    extra = Board.addCard(st, 'widowmaker', 0, 'extra');
+  st.pending = [];
+  let v = see(st, 0);
+  const acts = () => EngineView.actions(st, 0);
+
+  // ---- faces and badges
+  eq(
+    'client: a unit is a creature face, without its number',
+    [C.face(v.objs[foe]).type, C.face(v.objs[foe]).name, v.objs[foe].name],
+    ['creature', 'Archer', 'Archer #2']
+  );
+  eq(
+    'client: enchantment, Slow spell, extra deck',
+    [C.face(v.objs[ward]).type, C.face(v.objs[inHand]).timing, C.face(v.objs[extra]).extra],
+    ['enchantment', 'Slow', true]
+  );
+  eq(
+    'client: a hidden card has no face and no badges',
+    [C.face(v.objs[v.piles.hand[1][0]]), C.badges(v.objs[v.piles.hand[1][0]])],
+    [null, null]
+  );
+  eq(
+    'client: badges: now and printed',
+    [C.badges(v.objs[archer]), C.badges(v.objs[unitCard])],
+    [
+      { pw: [3, 3], hp: [2, 2] },
+      { pw: [3, 3], hp: [2, 2] },
+    ]
+  );
+  eq(
+    'client: an enchantment and a spell show no power',
+    [C.badges(v.objs[ward]).pw, C.badges(v.objs[inHand]).pw],
+    [null, null]
+  );
+
+  // ---- menu and buttons
+  eq(
+    'client: a hand card: Play',
+    C.menu(v, acts(), inHand).map(x => x.text),
+    ['Play']
+  );
+  eq(
+    'client: an ability by its speed and name',
+    C.menu(v, acts(), archer).map(x => x.text),
+    [v.objs[archer].abilities[0].speed + ': ' + v.objs[archer].abilities[0].name]
+  );
+  eq("client: nothing on a foe's summon", C.menu(v, acts(), foe), []);
+  eq(
+    'client: buttons keep their places',
+    C.buttons(acts()).map(b => [b.id, !!b.cmd]),
+    [
+      ['draw', true],
+      ['pass', false],
+      ['combat', true],
+      ['end', true],
+    ]
+  );
+  // ---- what it does by itself (the old board's Actions, Auto turn and mute counters)
+  const auto = (list, o, w) => {
+    const r = C.auto(
+      Object.assign({ choice: null, result: null, seat: 0, turn: { player: 0 }, players: [{ ap: 1 }, { ap: 0 }] }, w),
+      list,
+      Object.assign({ actions: 'normal', autoTurn: true, muted: new Set() }, o)
+    );
+    return r && r.t;
+  };
+  const pass = { t: 'pass' },
+    quick = { t: 'cast', card: 'c1' },
+    end = { t: 'endTurn' };
+  eq(
+    'client: auto: passes when that is all, waits when a card could be used',
+    [auto([pass]), auto([pass, quick])],
+    ['pass', null]
+  );
+  eq(
+    'client: auto: off passes anyway, always never',
+    [auto([pass, quick], { actions: 'off' }), auto([pass], { actions: 'always' })],
+    ['pass', null]
+  );
+  eq('client: auto: a muted card does not stop it', auto([pass, quick], { muted: new Set(['c1']) }), 'pass');
+  eq(
+    'client: auto: a combat ends without attackers',
+    [auto([{ t: 'endCombat' }]), auto([{ t: 'endCombat' }, { t: 'attack', obj: 's1' }])],
+    ['endCombat', null]
+  );
+  eq(
+    'client: auto: the turn ends with nothing left, or never by itself',
+    [auto([end]), auto([end, { t: 'draw' }]), auto([end], { autoTurn: false })],
+    ['endTurn', null, null]
+  );
+  eq(
+    'client: auto: never while a question waits or after the end',
+    [auto([pass], {}, { choice: {} }), auto([pass], {}, { result: {} }), auto([])],
+    [null, null, null]
+  );
+
+  // ---- a target question: clicked on the table, the players on their life bars
+  eq('client: cast Superbolt', Turn.act(st, 0, { t: 'cast', card: inHand }), null);
+  v = see(st, 0);
+  eq('client: summons on the table, players on the bars', [C.how(v, foe), C.how(v, 1)], ['table', 'player']);
+  const q = C.ask(v, 'Superbolt');
+  eq(
+    'client: nothing in the panel; one click answers; can be cancelled',
+    [q.list, q.quick, q.cancel],
+    [[], true, true]
+  );
+  eq('client: the title names who asks', q.title, 'Superbolt: choose a target.');
+  eq(
+    'client: a click on the summon or its zone',
+    [C.optionAt(v, foe, 'z1f1'), C.optionAt(v, ward, 'z0b2') === ward, C.optionAt(v, null, 'z0f4')],
+    [foe, true, null]
+  );
+  eq('client: the foe is only told to wait', C.ask(see(st, 1), 'x'), null);
+  Turn.act(st, 0, { t: 'answer', ids: [foe] });
+  // ---- what changed
+  const before = see(st, 0);
+  Turn.act(st, 1, { t: 'pass' });
+  Turn.act(st, 0, { t: 'pass' });
+  eq('client: diff: resolved, nothing new on the stack', C.diff(before, see(st, 0)).stack, []);
+  Engine.run(['dealDamage', ['union', ['$v', [archer]], ['$v', [1]]], ['value', 1], 'normal'], {
+    state: st,
+    controller: 1,
+  });
+  eq(
+    'client: diff: the damage of a summon and a player',
+    C.diff(before, see(st, 0)).hits.filter(h => h.n === -1).length,
+    2
+  );
+  eq('client: diff: another seat = no animation', C.diff(see(st, 1), see(st, 0)), { stack: [], hits: [] });
+  check(
+    'client: a damage status as words',
+    see(st, 0).objs[archer].statuses.some(s => /^1 damage/.test(C.status(v, s) || ''))
+  );
+
+  // ---- a zone question at resolution
+  eq('client: cast a unit', Turn.act(st, 0, { t: 'cast', card: unitCard }), null);
+  Turn.act(st, 1, { t: 'pass' });
+  Turn.act(st, 0, { t: 'pass' });
+  v = see(st, 0);
+  eq('client: the title says what to choose', C.ask(v, 'Archer').title, 'Archer: choose a zone.');
+  check(
+    'client: the zones are clicked',
+    v.choice.options.length > 1 && v.choice.options.every(x => C.how(v, x) === 'zone')
+  );
+
+  // ---- picks
+  const c = { options: ['a', 'b', 'c'], n: 2, min: 0 };
+  eq(
+    'client: picks: add, undo, full, unknown',
+    [C.toggle(c, ['a'], 'b'), C.toggle(c, ['a', 'b'], 'a'), C.toggle(c, ['a', 'b'], 'c'), C.toggle(c, [], 'z')],
+    [['a', 'b'], ['b'], ['a', 'b'], []]
+  );
+  eq('client: one pick is replaced', C.toggle({ options: ['a', 'b'], n: 1, min: 1 }, ['a'], 'b'), ['b']);
+
+  // ---- every question of real games can be answered: each option has a place; the view carries the turn order
+  const full = EngineDecks.builtins()[0],
+    h = EngineMatch.create({ mode: 'bot', seed: 5, decks: [full, full], shuffle: true }),
+    r = Fuzz.rng(5);
+  let bad = null,
+    orders = 0,
+    mays = 0,
+    asked = 0;
+  for (let i = 0; i < 250 && h.waitingFor() != null && !bad; i++) {
+    const p = h.waitingFor(),
+      w = h.view(p);
+    if (w.choice && !w.choice.waiting) {
+      asked++;
+      for (const x of w.choice.options) {
+        const k = C.how(w, x);
+        if (!['player', 'zone', 'table', 'stack', 'list'].includes(k)) bad = x;
+        if (k === 'list' && !C.option(w, x).text) bad = 'no label ' + x;
+      }
+      const a = w.choice.about || {};
+      if (a.kind === 'order') {
+        // each trigger by its name and text, not t0 / t1
+        orders++;
+        if (!w.choice.options.every(x => C.option(w, x).obj && C.option(w, x).sub.length > 5) || C.source(w, null))
+          bad = 'order ' + JSON.stringify(a);
+      }
+      if (a.kind === 'may') {
+        mays++;
+        if (!w.objs[C.source(w, 'c1')] || !a.trigger.text) bad = 'may ' + JSON.stringify(a);
+      }
+    }
+    if (w.order[0].player !== w.turn.player || w.order.length !== 8) bad = 'order';
+    h.randomStep(p, r);
+  }
+  check('client: a full-pool game: every option has a place and a name', !bad && asked > 5, bad + ' / ' + asked);
+  check('client: ... and its trigger questions say which trigger', orders > 0 && mays > 0, orders + ' / ' + mays);
+});

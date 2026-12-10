@@ -1,6 +1,7 @@
 // engine-menu.js - the main menu's games on the new engine (EngineMatch, js/game/engine-match.js): Vs Self / Vs Bot from the start
 // dialog (menu.js), the Bot vs Bot panel (played headless in slices, then opened in the replay viewer) and the saved replays list
-// (play, export, delete, open a replay file). Everything is shown on the new-engine table (js/screens/engine-table.js).
+// (play, export, delete, open a replay file). Vs Self / Vs Bot are played on the 3D
+// board (js/screens/engine-board.js); replays and Bot vs Bot are shown on the plain table (js/screens/engine-table.js).
 const EngineMenu = (function () {
   const deckOf = name => DeckStore.find(name) || builtinDecks()[0];
   const cfgOf = c => ({
@@ -10,6 +11,11 @@ const EngineMenu = (function () {
     drawAction: c.drawAction,
     strikeBack: !!c.strikeBack,
   });
+  // the stops you last set in a Vs Bot game (engine-board.js); the bot keeps the defaults
+  const stopsOf = mode =>
+    mode === 'bot' && Settings.get('engineStops')
+      ? { stops: [Settings.get('engineStops'), Turn.STOPS_DEFAULT[1]] }
+      : {};
   const newSeed = () => (Date.now() % 1000000007) + 1;
   // Vs Self / Vs Bot with the start dialog's settings (MenuUI.last)
   function play(mode, c) {
@@ -21,10 +27,9 @@ const EngineMenu = (function () {
         decks: [deckOf(c.p1), deckOf(c.p2)],
         names: [c.name1 || 'Player', mode === 'bot' ? 'Bot' : c.name2 || 'Player 2'],
         shuffle: c.shuffle !== false,
-        cfg: cfgOf(c),
+        cfg: Object.assign(cfgOf(c), stopsOf(mode)),
       });
-    MenuUI.away = false;
-    EngineTable.open({ mode, host: make(), remake: make });
+    EngineBoard.open({ mode, host: make(), remake: make }); // the 3D board; the old game underneath stays paused (MenuUI.away)
   }
   const field = (box, label, el) => {
     const w = mkEl('label', 'mfield');

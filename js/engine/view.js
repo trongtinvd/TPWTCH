@@ -107,6 +107,9 @@ const EngineView = (function () {
         v = { id: o.id, type: 'card', owner: o.owner, controller: ctl, cardId: o.cardId, name: nameOf(st, o), frame: o.printed.frame };
       Object.assign(v, { types: o.printed.types.slice(), art: o.printed.art, place, statuses: statusesOf(st, seat, all, o), text: textOf(st, o.cardId) });
       v.spellHp = c.spellHp || 0;
+      v.speed = (c.defaultSpell || {}).speed || null;
+      v.abilities = abilitiesOf(st, o);
+      if (o.printed.frame !== 'spell') v.printed = { power: o.printed.frame === 'summonEnchantment' ? null : c.summonPower, hp: c.summonHp };
       if (o.place.at === 'stack') Object.assign(v, { stackHp: run(st, ['stackHp', ['$v', o.id]]), targets: targetsOf(st, seat, all, o) });
       return v;
     }
@@ -117,6 +120,7 @@ const EngineView = (function () {
       Object.assign(v, { types: o.printed.types.slice(), art: o.printed.art, lesser: o.lesser, place, statuses: statusesOf(st, seat, all, o) });
       v.printed = { power: o.printed.power, hp: o.printed.hp };
       v.suppressed = !main; // no stats (Q58)
+      v.abilities = abilitiesOf(st, o);
       v.power = main && o.printed.kind === 'unit' ? run(st, ['power', ['$v', o.id]]) : null;
       v.hp = main ? run(st, ['hp', ['$v', o.id]]) : null;
       v.text = Stats.spellMaps(o).length ? changedText(st, o) : textOf(st, o.source.cardId);
@@ -151,6 +155,24 @@ const EngineView = (function () {
       if (Stats.spellsOf(st, m, 'passive').some(e => maps(e.sp))) return Board.label(m);
     }
     return 'Cloud';
+  }
+  // its activate spells, in the order the activate command counts them
+  const abilitiesOf = (st, o) => Stack.activates(st, o).map(({ sp }) => ({ name: sp.name || '', speed: sp.speed }));
+  // can summons stand on the zone (Infinity Wall: no)
+  const usable = (st, key) => Engine.truthy(Engine.call({ state: st }, 'zoneUsable', [key]));
+  // what a question is about, with the text of the triggers it names
+  function aboutOf(st, c) {
+    const a = clone(c.about || null),
+      put = t => {
+        try {
+          t.text = spellText(st, t.spell);
+        } catch (e) {
+          t.text = '';
+        }
+      };
+    if (a && a.trigger) put(a.trigger);
+    if (a && a.triggers) a.triggers.forEach(put);
+    return a;
   }
   const PILES = ['hand', 'extra', 'gy', 'exile'];
   function see(st, seat, opts) {
@@ -198,6 +220,8 @@ const EngineView = (function () {
           supports: z.supports.map(add),
           statuses: statusesOf(st, seat, all, z),
           spells: z.spells.length,
+          usable: usable(st, z.key),
+          covered: clouded(st, 1 - seat, false, z.key), // hidden from the other seat only
         };
     const stack = st.stack.map(add),
       t = st.turn || {};
@@ -205,6 +229,7 @@ const EngineView = (function () {
       seat,
       ver: st.ver,
       turn: { n: t.n, player: t.player, step: t.step, priority: t.priority, window: clone(t.window || null), combats: t.combats || 0 },
+      order: st.turn ? Turn.order(st, 8) : [], // the turns to come, the current one first
       result: clone(st.result),
       players: [0, 1].map(p => ({
         life: Damage.life(st, p),
@@ -229,7 +254,7 @@ const EngineView = (function () {
       return r;
     };
     if (c && (all || c.player === seat))
-      view.choice = { player: c.player, min: c.min, n: c.n, cancel: Stack.canCancel(st), options: c.options.map(peek), about: scrub(st, seat, all, clone(c.about || null)), shown: (c.shown || []).map(peek) };
+      view.choice = { player: c.player, min: c.min, n: c.n, cancel: Stack.canCancel(st), options: c.options.map(peek), about: scrub(st, seat, all, aboutOf(st, c)), shown: (c.shown || []).map(peek) };
     else if (c) view.choice = { player: c.player, waiting: true };
     return view;
   }

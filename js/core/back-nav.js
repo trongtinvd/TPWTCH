@@ -23,6 +23,10 @@ const BackNav = (function () {
       CharacterSelect.back(); // the selection scene's Back (step back, or the start dialog)
       return 'select';
     }
+    if (typeof EngineBoard !== 'undefined' && EngineBoard.isOpen()) {
+      EngineBoard.back(); // asks before leaving a running game
+      return 'board';
+    }
     if (typeof MenuUI === 'undefined' || MenuUI.away) return 'menu';
     const s = typeof FN !== 'undefined' && FN.find(b => b.id === 'surrender');
     if (s && s.on()) {

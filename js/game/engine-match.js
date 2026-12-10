@@ -14,6 +14,7 @@ const EngineMatch = (function () {
       cfg = { seed };
     for (const k of ['life', 'hand', 'drawPhase', 'drawAction']) if (c[k] != null) cfg[k] = c[k];
     if (c.strikeBack) cfg.strikeBack = true;
+    if (c.stops) cfg.stops = JSON.parse(JSON.stringify(c.stops)); // [seat 0, seat 1]: {opp: {kind: true}, own: {..}}
     return EngineHost.create({
       cards: pl.source,
       loaded: pl.cards,

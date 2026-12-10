@@ -92,5 +92,5 @@ const StopsBar = (function () {
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
-  return { update, togglePortrait, portraitShown, PORTRAIT_KEY };
+  return { update, togglePortrait, portraitShown, PORTRAIT_KEY, ICON };
 })();

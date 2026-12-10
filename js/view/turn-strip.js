@@ -100,5 +100,5 @@ const TurnStrip = (function () {
     for (const d of tiles.values()) d.remove();
     tiles.clear();
   }
-  return { update, reset, N };
+  return { update, reset, N, EMBLEM };
 })();

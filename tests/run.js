@@ -57,6 +57,7 @@ const scripts = [
   ...listed(/<script src="(js\/engine\/[^"]+)">/g), // card engine v2 (Docs/ARCHITECTURE.md)
   'js/game/engine-host.js', // the new-engine game host (no DOM)
   'js/game/engine-table-logic.js', // the new-engine dev table's pure part
+  'js/game/engine-client.js', // the new-engine 3D board's pure part
   'js/game/engine-match.js', // the menu's games on the new engine
   ...testFiles,
 ].map(f => (path.isAbsolute(f) ? f : path.join(root, f)));

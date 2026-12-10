@@ -1,0 +1,198 @@
+// engine-client.js - the new-engine board's pure part (no DOM, tested): what a seat view means for the 3D board
+// (js/screens/engine-board.js). Everything is read from the view and the legal actions the host sends; no rules here.
+const EngineClient = (function () {
+  const L = EngineTableLogic;
+  const TYPE = { spell: 'spell', summonUnit: 'creature', extraDeckUnit: 'creature', summonEnchantment: 'enchantment' };
+  // cards whose art has another name in SHAPES (card-view.js); "tok-x-0" draws the model of x under its own cache key
+  const ART = { drummer: 'tok-drummer-token-0', vinetoken: 'tok-vine-0' };
+  // a seen card or summon as the old card face's definition (drawCardFace, cardColor, artURL); null = face down
+  function face(o) {
+    if (!o || o.hidden || !o.cardId) return null;
+    const type = o.type === 'summon' ? (o.kind === 'unit' ? 'creature' : 'enchantment') : TYPE[o.frame] || 'spell';
+    return {
+      id: ART[o.cardId] || o.cardId,
+      name: String(o.name).replace(/ #\d+$/, ''), // the number is shown in the inspector, not on the face
+      type,
+      timing: o.speed || null,
+      extra: o.frame === 'extraDeckUnit',
+    };
+  }
+  // the two badges: [now, printed]; a card shows the stats it will have, a spell its stack HP, a support none
+  function badges(o) {
+    if (!o || o.hidden || o.suppressed) return null;
+    const pr = o.printed;
+    if (o.type === 'summon') return { pw: o.power == null ? null : [o.power, pr.power], hp: [o.hp, pr.hp] };
+    if (pr) return { pw: pr.power == null ? null : [pr.power, pr.power], hp: [pr.hp, pr.hp] };
+    return o.type === 'card' ? { pw: null, hp: [o.spellHp, o.spellHp] } : null;
+  }
+  // how one option of a question is answered: 'player' (a life bar), 'zone', 'table' (a card or summon lying on the table or in a
+  // hand), 'stack' (a stack row), 'list' (the panel). Orders are always made in the panel
+  function how(v, x) {
+    const k = ((v.choice || {}).about || {}).kind;
+    if (k === 'order' || k === 'reorder') return 'list';
+    if (typeof x === 'number') return 'player';
+    if (v.zones[x]) return 'zone';
+    if (v.stack.includes(x)) return 'stack';
+    const onTable =
+      Object.values(v.zones).some(z => z.main === x || z.supports.includes(x)) || v.piles.hand.some(h => h.includes(x));
+    return onTable ? 'table' : 'list';
+  }
+  // which object asks: the trigger being put on the stack, the card being cast or used (asker), else the top of the stack
+  function source(v, asker) {
+    const a = (v.choice || {}).about || {};
+    return a.trigger ? a.trigger.self : a.kind === 'order' ? null : asker || v.stack[0] || null;
+  }
+  // an option in the panel: {text, sub (small print), obj (the card it shows)}
+  function option(v, x) {
+    const a = (v.choice || {}).about || {},
+      t = a.kind === 'order' && /^t\d+$/.test(x) ? a.triggers[+x.slice(1)] : null,
+      mode = /^mode(\d+)$/.exec(x),
+      o = v.objs[x];
+    if (t) return { text: (v.objs[t.self] || {}).name || 'Trigger', sub: t.text || '', obj: v.objs[t.self] || null };
+    if (x === 'yes' || x === 'no') return { text: x === 'yes' ? 'Yes' : 'No', sub: '', obj: null };
+    if (mode) return { text: 'Mode ' + mode[1], sub: '', obj: null };
+    const at =
+      o && o.place && a.kind !== 'reorder'
+        ? { gy: ' (graveyard)', exile: ' (exile)', deck: ' (deck)', extra: ' (extra deck)' }[o.place.at] || ''
+        : '';
+    return { text: L.optionLabel(v, x) + at, sub: '', obj: o || null };
+  }
+  // the question of this seat as {title, list, quick, confirm, cancel}: list = the options picked in the panel; quick = one click
+  // answers it; confirm = it needs the Confirm button (several picks, or "none" is an answer). null = nothing asked of this seat
+  function ask(v, asker) {
+    const c = v.choice;
+    if (!c || c.waiting) return null;
+    const quick = c.n === 1 && c.min === 1,
+      hows = new Set(c.options.map(x => how(v, x))),
+      what = hows.has('list')
+        ? 'option'
+        : hows.size > 1
+          ? 'target'
+          : hows.has('zone')
+            ? 'zone'
+            : hows.has('player')
+              ? 'player'
+              : 'target',
+      t = (
+        (c.about || {}).kind
+          ? L.choiceTitle(v, c, L.wants(c)).replace(/:$/, '')
+          : 'Choose ' + (quick ? 'a' + (what === 'option' ? 'n ' : ' ') + what : L.wants(c) + ' ' + what + 's')
+      ).replace(/([^.?])$/, '$1.');
+    return {
+      title: asker ? asker + ': ' + t[0].toLowerCase() + t.slice(1) : t,
+      list: c.options.filter(x => how(v, x) === 'list'),
+      quick,
+      confirm: !quick,
+      cancel: !!c.cancel,
+    };
+  }
+  // the picks after a click on option x: again = undone, one pick = replaced, full = unchanged
+  function toggle(c, picks, x) {
+    if (!c.options.includes(x)) return picks;
+    if (picks.includes(x)) return picks.filter(y => y !== x);
+    if (c.n === 1) return [x];
+    return picks.length < c.n ? picks.concat([x]) : picks;
+  }
+  // a click on the table: the option it stands for (the summon itself, else its zone), or null
+  function optionAt(v, obj, zone) {
+    const c = v.choice;
+    if (!c || c.waiting) return null;
+    return [obj, zone].find(x => x != null && c.options.includes(x) && how(v, x) !== 'list') ?? null;
+  }
+  // the action buttons, always in the same places; cmd null = not legal now
+  function buttons(acts) {
+    const has = t => acts.find(c => c.t === t) || null,
+      fight = has('endCombat');
+    return [
+      { id: 'draw', text: 'Draw', cls: 'c-go', cmd: has('draw') },
+      { id: 'pass', text: 'Pass', cls: 'c-pass', cmd: has('pass') },
+      {
+        id: 'combat',
+        text: fight ? 'End combat' : 'Attack',
+        cls: 'c-atk' + (fight ? ' on' : ''),
+        cmd: fight || has('combat'),
+      },
+      { id: 'end', text: 'End turn', cls: '', cmd: has('endTurn') },
+    ];
+  }
+  // what the client does by itself, as on the old board; null = wait for the player. o.actions: 'off' passes everything, 'normal'
+  // stops when a card (not a muted one) could be used, 'always' never passes. o.autoTurn: a combat without attackers and a turn
+  // with nothing left to do end by themselves. o.muted: a Set of object ids (a marker of the client, no rule)
+  function auto(v, acts, o) {
+    const has = t => acts.find(c => c.t === t) || null,
+      pass = has('pass');
+    if (v.choice || v.result || o.actions === 'always') return null;
+    if (pass)
+      return o.actions === 'off' || !acts.some(c => (c.card || c.obj) && !o.muted.has(c.card || c.obj)) ? pass : null;
+    if (!o.autoTurn || v.turn.player !== v.seat) return null;
+    if (has('endCombat')) return has('attack') ? null : has('endCombat');
+    return (o.actions === 'off' ? !v.players[v.seat].ap : acts.length === 1) ? has('endTurn') : null;
+  }
+  // an object's own commands as menu entries
+  function menu(v, acts, id) {
+    const o = v.objs[id] || {};
+    return acts
+      .filter(c => c.card === id || c.obj === id)
+      .map(cmd => {
+        const a = cmd.t === 'activate' ? (o.abilities || [])[cmd.i] || {} : null;
+        return {
+          cmd,
+          text:
+            cmd.t === 'cast'
+              ? 'Play'
+              : cmd.t === 'attack'
+                ? 'Attack'
+                : (a.speed || 'Activate') + ': ' + (a.name || 'ability ' + (cmd.i + 1)),
+        };
+      });
+  }
+  // a status as words; null = nothing a player needs to read
+  const FN = {
+    controller: 'its controller is changed',
+    spellsOf: 'its spells are changed',
+    power: 'its power is changed',
+    maxHp: 'its HP is changed',
+  };
+  function status(v, s) {
+    const until = s.until === 'endOfTurn' ? ' (until end of turn)' : '',
+      src = s.source && v.objs[s.source] && v.objs[s.source].name ? ' from ' + v.objs[s.source].name : '';
+    switch (s.kind) {
+      case 'damage':
+        return s.amount + ' damage' + ((s.flags || []).includes('nonLethal') ? ', non-lethal' : '') + src + until;
+      case 'paid':
+        return 'Paid ' + s.amount + ' life' + src;
+      case 'stackDamage':
+        return s.amount + ' damage on the stack' + src;
+      case 'counter':
+        return s.amount + ' ' + s.name + ' counter' + (s.amount === 1 ? '' : 's');
+      case 'revealed':
+        return 'Revealed';
+      case 'used':
+        return 'An ability was used this turn';
+      case 'map':
+        return 'Effect: ' + (FN[s.name] || s.name + ' is changed') + until;
+      default:
+        return null;
+    }
+  }
+  // the card text without its first line (the name): [type line, spells...]
+  const text = o =>
+    String((o && o.text) || '')
+      .split('\n')
+      .slice(o && o.type && !['card', 'summon'].includes(o.type) ? 0 : 1);
+  // what changed between two views of one seat, for the animations: new stack objects, life and HP lost or gained
+  function diff(a, b) {
+    if (!a || a.seat !== b.seat) return { stack: [], hits: [] };
+    const hits = [];
+    [0, 1].forEach(
+      p => b.players[p].life !== a.players[p].life && hits.push({ player: p, n: b.players[p].life - a.players[p].life })
+    );
+    for (const id in b.objs) {
+      const x = a.objs[id],
+        y = b.objs[id];
+      if (x && y.type === 'summon' && x.hp != null && y.hp != null && x.hp !== y.hp) hits.push({ id, n: y.hp - x.hp });
+    }
+    return { stack: b.stack.filter(id => !a.stack.includes(id)), hits };
+  }
+  return { face, badges, how, source, option, ask, toggle, optionAt, buttons, auto, menu, status, text, diff };
+})();

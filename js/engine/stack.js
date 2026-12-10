@@ -260,9 +260,11 @@ const Stack = (function () {
   function putTrigger(st, t, choose) {
     const sp = Triggers.spellOf(st, t),
       src = st.objs[t.self],
-      about = { self: t.self, index: t.index };
+      about = { self: t.self, index: t.index },
+      ask = choose;
+    choose = (w, opts, n, ab, min) => ask(w, opts, n, Object.assign({ trigger: Object.assign({ spell: t.spell }, about) }, ab), min); // every question says which trigger asks
     if (sp.may) {
-      const a = choose(t.controller, ['yes', 'no'], 1, { kind: 'may', trigger: about });
+      const a = choose(t.controller, ['yes', 'no'], 1, { kind: 'may' });
       if (!a || a[0] !== 'yes') return log(st, Object.assign({ type: 'triggerFailed', why: 'may' }, about));
     }
     const s = snap(st),
@@ -282,7 +284,7 @@ const Stack = (function () {
       let order = g;
       if (g.length > 1) {
         const opts = g.map((_, i) => 't' + i),
-          ans = choose(p, opts, g.length, { kind: 'order', triggers: g.map(t => ({ self: t.self, index: t.index })) }) || [],
+          ans = choose(p, opts, g.length, { kind: 'order', triggers: g.map(t => ({ self: t.self, index: t.index, spell: t.spell })) }) || [],
           picked = [...new Set(ans)].filter(x => opts.includes(x));
         order = picked.concat(opts.filter(x => !picked.includes(x))).map(x => g[+x.slice(1)]);
       }

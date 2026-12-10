@@ -1,0 +1,1621 @@
+// engine-board.js - the new-engine board: Vs Bot and Vs Self with the look of the old 3D board (owner 2026-12-10). A client only: it
+// draws a seat view (EngineView), sends only explicit commands through the host, and works out no rules (what a click means comes from
+// js/game/engine-client.js, tested). The old board and js/sim stay untouched as legacy: this screen has its own scene and renderer and
+// borrows the old drawing helpers (card faces, art, badges, glow, sword, zone labels). Its DOM lives in a shadow root that loads the
+// same stylesheets, so the old ids (#hp, #stack, #inspect, #fn ..) get the same look without clashing with the old board's elements.
+// The player may act while things still move: meshes always glide to the newest view, flying cards are only decoration.
+const EngineBoard = (function () {
+  const C = EngineClient,
+    L = EngineTableLogic,
+    P = ['Player', 'Opponent'], // css names of the two owners
+    KINDS = { drawn: 'draw', stackEmpty: 'stack' }, // the stop icons' names in stops-bar.js
+    STOP_TEXT = {
+      turnStart: 'turn start',
+      drawn: 'cards drawn',
+      mainStart: 'main phase start',
+      combatStart: 'combat start',
+      combatEnd: 'combat end',
+      stackEmpty: 'stack empty',
+      end: 'end step',
+    },
+    STEPS = {
+      start: 'Start step',
+      draw: 'Draw step',
+      main: 'Main phase',
+      combat: 'Combat',
+      combatEnded: 'Combat ended',
+      end: 'End step',
+    },
+    BOT_MS = 550, // the bot's pace; a new stack object waits for its flight
+    FLY_MS = 1100;
+  const CSS = `
+    :host { position: fixed; inset: 0; z-index: 39; background: var(--scene-bg); }
+    :host([hidden]) { display: none; }
+    .wrap.pileOpen #turnStrip { opacity: 0; pointer-events: none; }
+    .ask { border-color: var(--accent); }
+    #pick .note { margin: 0; line-height: 1.4; }
+    #pick .tnm small { display: block; font-weight: 400; opacity: 0.8; line-height: 1.35; }
+    #pick .trow .ord { min-width: 18px; font-weight: 700; color: var(--gold); }
+    #inspect p .seg { display: block; margin-bottom: 5px; white-space: pre-wrap; }
+    #stack .ll { font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+    #stack .ll.p { color: #8db8f5; } #stack .ll.o { color: #f0a09c; } #stack .ll.hit { padding-left: 8px; color: var(--fg); opacity: .8; }
+    .float { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; font: 700 30px var(--title-font); text-shadow: 0 0 5px #000, 0 2px 2px #000; }
+    .float.bad { color: #ff6a5c; } .float.good { color: #6fe69a; }
+    @media (orientation: landscape) {
+      .wrap #status { top: calc(12px + env(safe-area-inset-top, 0px)); left: var(--stC, 50%); right: auto; transform: translateX(-50%);
+        max-width: var(--stW, 34vw); width: max-content; box-sizing: border-box; }
+      .wrap.narrow #status { top: calc(54px + env(safe-area-inset-top, 0px)); left: auto; right: 130px; transform: none; max-width: 300px; }
+    }`;
+  let root = null, // the shadow host
+    $ = {}, // its elements
+    host = null,
+    opts = {},
+    mode = 'bot',
+    names = ['Player', 'Bot'],
+    v = null, // the view on screen
+    acts = [], // the legal commands of the seat on screen ([] while it does not have to act)
+    rng = null,
+    timer = null,
+    saved = false,
+    over = false, // the result dialog was shown
+    picks = [],
+    query = '',
+    asker = null, // the id of the card whose cast / activation is asking (null: the top of the stack)
+    wish = null, // {card, zone}: a unit dropped on a zone goes there when it resolves, if it can
+    sel = null, // what the inspector shows: {obj} | {player}, pinned by a click
+    hover = null, // ... while the mouse is over something
+    openPile = null, // {p, k}
+    showLog = false,
+    lines = [],
+    muted = new Set(), // cards that no longer stop the game (double click; a marker of this screen, no rule)
+    lastCard = null, // the last clicked card, for the double click
+    note = '';
+  const open_ = () => !!root && !root.hidden;
+  const seatNow = () => (mode === 'self' ? (host.waitingFor() == null ? (v ? v.seat : 0) : host.waitingFor()) : 0);
+  const myTurnToAct = () => host.waitingFor() === v.seat;
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+
+  // =============================================================== scene
+  const S = {
+    zones: {},
+    piles: {},
+    cards: new Map(),
+    clouds: {},
+    models: new Map(),
+    pads: [],
+    lift: [0, 0],
+    dirty: true,
+  };
+  let R = null,
+    scene3 = null,
+    persp = null,
+    ortho3 = null,
+    orbit = null,
+    raf = 0,
+    top_ = { on: true, cx: 0, cz: 0, zoom: 1 },
+    yaw = 0,
+    cardsG = null,
+    handAt = [0, 0],
+    handMax = [0, 0];
+  const cam3 = () => (top_.on ? ortho3 : persp);
+  const rc = new THREE.Raycaster(),
+    v2 = new THREE.Vector2(),
+    t3 = new THREE.Vector3();
+  const rect = () => R.domElement.getBoundingClientRect();
+  function zoneMesh(label, sub, color, x, z, w, d, owner, data) {
+    const rot = owner ? Math.PI : 0,
+      m = new THREE.Mesh(
+        new THREE.BoxGeometry(w, 0.12, d),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.7, emissive: 0 })
+      ),
+      pl = new THREE.Mesh(
+        new THREE.PlaneGeometry(w * 0.96, d * 0.96),
+        new THREE.MeshBasicMaterial({ map: labelTexture(label, sub, w, d), transparent: true })
+      );
+    m.position.set(x, 0, z);
+    pl.rotation.set(-Math.PI / 2, 0, rot);
+    pl.position.y = 0.065;
+    pl.raycast = () => {};
+    m.add(pl);
+    Object.assign(m.userData, data, { owner, plane: pl, base: 0 });
+    scene3.add(m);
+    return m;
+  }
+  function buildScene() {
+    R = new THREE.WebGLRenderer({ antialias: true });
+    R.setPixelRatio(Math.min(devicePixelRatio, 2));
+    $.wrap.prepend(R.domElement);
+    R.domElement.style.touchAction = 'none';
+    scene3 = new THREE.Scene();
+    scene3.background = new THREE.Color(cssHex('--scene-bg', 0x14161c));
+    scene3.add(new THREE.AmbientLight(0xffffff, cssNum('--light-ambient', 0.75)));
+    const sunL = new THREE.DirectionalLight(0xffffff, cssNum('--light-sun', 0.6));
+    sunL.position.set(6, 14, 8);
+    scene3.add(sunL);
+    const c = CameraCfg.get();
+    persp = new THREE.PerspectiveCamera(c.classic.fov, 1, c.classic.near, c.classic.far);
+    ortho3 = new THREE.OrthographicCamera(-1, 1, 1, -1, c.top.near, c.top.far);
+    orbit = new THREE.OrbitControls(persp, R.domElement);
+    orbit.maxPolarAngle = (c.classic.maxPolarDeg * Math.PI) / 180;
+    orbit.enabled = false;
+    orbit.addEventListener('change', () => (S.dirty = true));
+    const tableM = new THREE.Mesh(
+      new THREE.BoxGeometry(21, 0.3, 25),
+      new THREE.MeshStandardMaterial({ color: cssHex('--table-color', 0x353c4f), roughness: 0.9 })
+    );
+    tableM.position.y = -0.25;
+    scene3.add(tableM);
+    S.pads = [0, 1].map(p => {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(21, 0.02, 12.5),
+        new THREE.MeshStandardMaterial({ color: GROUND_DIM.getHex(), roughness: 0.9 })
+      );
+      m.position.set(0, -0.09, p ? -6.25 : 6.25);
+      scene3.add(m);
+      return m;
+    });
+    const look = [
+      { front: PLY, back: PLY_D, side: cssHex('--side-p1', 0x2f4466), hand: cssHex('--hand-p1', 0x2a3b57) },
+      { front: OPP, back: OPP_D, side: cssHex('--side-p2', 0x5e3239), hand: cssHex('--hand-p2', 0x4a2a30) },
+    ];
+    const rowZ = { front: zRow(2), back: zRow(3) };
+    S.hands = [];
+    for (const p of [0, 1]) {
+      const sg = p ? -1 : 1;
+      // facing zones share a column: both halves run thumb to pinky from left to right (owner 2026-12-05)
+      for (const row of ['front', 'back'])
+        for (let col = 0; col < 5; col++) {
+          const key = 'z' + p + row[0] + col,
+            x = (col - 2) * PX,
+            z = sg * rowZ[row];
+          S.zones[key] = zoneMesh(
+            row === 'front' ? 'Front' : 'Back',
+            'Col ' + (col + 1),
+            look[p][row],
+            x,
+            z,
+            TILE_W,
+            TILE_D,
+            p,
+            { zone: key }
+          );
+          const m = new THREE.Mesh(cloudGeo, cloudHide);
+          m.position.set(x, 0.2, z);
+          m.raycast = () => {};
+          m.visible = false;
+          scene3.add(m);
+          S.clouds[key] = m;
+        }
+      for (const [k, label, x, row] of [
+        ['deck', 'Deck', SX, 'back'],
+        ['gy', 'Graveyard', SX, 'front'],
+        ['extra', 'Extra Deck', -SX, 'back'],
+        ['exile', 'Exile', -SX, 'front'],
+      ]) {
+        const zm = zoneMesh(label, null, look[p].side, sg * x, sg * rowZ[row], TILE_W, TILE_D, p, { pile: { p, k } }),
+          card = new THREE.Mesh(cardGeo, cardMat(null, true, p ? Math.PI : 0)),
+          badge = new THREE.Mesh(badgeGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+        card.raycast = badge.raycast = () => {};
+        zm.add(card, badge);
+        S.piles[p + k] = { zm, card, badge, n: -1 };
+      }
+      S.hands[p] = zoneMesh('', null, look[p].hand, 0, sg * HZ, HAND_W, HAND_D, p, { hand: p });
+    }
+    cardsG = new THREE.Group();
+    scene3.add(cardsG);
+  }
+  function fit() {
+    if (!open_()) return;
+    R.setSize(innerWidth, innerHeight, false); // css sizes the canvas (portrait: a band of the window, drawn sharper)
+    const r = rect(),
+      a = r.width / Math.max(1, r.height);
+    persp.aspect = a;
+    persp.updateProjectionMatrix();
+    const T = CameraCfg.get().top,
+      h = Math.max(T.minHalfHeight, T.halfHeightAspect / a) / top_.zoom;
+    Object.assign(ortho3, { left: -h * a, right: h * a, top: h, bottom: -h });
+    ortho3.updateProjectionMatrix();
+    placeCam();
+    measure();
+  }
+  function placeCam() {
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    ortho3.up.set(-s, 0, -c);
+    ortho3.position.set(top_.cx, CameraCfg.get().top.height, top_.cz);
+    ortho3.lookAt(top_.cx, 0, top_.cz);
+    ortho3.updateMatrixWorld();
+    S.dirty = true;
+  }
+  // the side view: behind the seat, low enough to see the models stand
+  function placeSide() {
+    const sg = v && v.seat ? -1 : 1,
+      a = rect().width / Math.max(1, rect().height),
+      far = Math.max(1, 1.25 / a); // a narrow screen stands further back
+    persp.position.set(sg * 3 * far, 17 * far, sg * 21 * far);
+    orbit.target.set(0, 0, sg * 1.5);
+    orbit.update();
+    S.dirty = true;
+  }
+  function setTop(on) {
+    top_.on = on;
+    orbit.enabled = !on;
+    if (on) Object.assign(top_, { cx: 0, cz: 0, zoom: 1 });
+    else placeSide();
+    $.viewBtn.textContent = on ? 'Side view' : 'Top view';
+    $.help.textContent = on
+      ? 'Drag: pan · Wheel: zoom · Right click: pass'
+      : 'Drag: orbit · Wheel: zoom · Right-drag: pan';
+    fit();
+    syncModels();
+  }
+  const project = (x, y, z) => {
+    const r = rect();
+    cam3().updateMatrixWorld();
+    t3.set(x, y, z).project(cam3());
+    return { x: r.left + ((t3.x + 1) / 2) * r.width, y: r.top + ((1 - t3.y) / 2) * r.height };
+  };
+  // where something is on screen: a card or summon, a zone, a player's bar, a stack row, else its pile
+  function at(x) {
+    const box = e => {
+      const b = e.getBoundingClientRect();
+      return { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2 };
+    };
+    if (typeof x === 'number') return box($.hpr[x]);
+    const m = S.cards.get(x) || S.zones[x];
+    if (m) return project(m.position.x, m.position.y + 0.1, m.position.z);
+    const row = $.stack.querySelector('[data-id="' + x + '"]');
+    if (row) return box(row);
+    const o = v && v.objs[x],
+      pl = o && o.place && S.piles[o.owner + o.place.at];
+    return pl ? project(pl.zm.position.x, 0.1, pl.zm.position.z) : null;
+  }
+
+  // ---- the view -> meshes (they glide to their place in frame())
+  function syncScene() {
+    const want = new Map(),
+      canAct = new Set(acts.map(c => c.card || c.obj).filter(Boolean)),
+      attackers = new Set(
+        acts
+          .filter(c => c.t === 'attack')
+          .map(c => c.obj)
+          .concat(
+            v.stack
+              .map(id => v.objs[id])
+              .filter(o => o.type === 'attack')
+              .map(o => o.source)
+          )
+      );
+    for (const p of [0, 1]) {
+      const ids = v.piles.hand[p],
+        r = Anim3DLogic.scrollSpread(ids.length, HAND_W - CW - 0.4, 1.75, CW * 0.42, handAt[p]);
+      handAt[p] = r.s;
+      handMax[p] = r.max;
+      ids.forEach((id, i) =>
+        want.set(id, {
+          x: r.xs[i] * (p ? -1 : 1),
+          z: p ? -HZ : HZ,
+          y: 0.1 + i * 0.02,
+          side: p,
+          rot: p ? Math.PI : 0,
+          from: 'deck',
+        })
+      );
+    }
+    for (const z of Object.values(v.zones)) {
+      const zm = S.zones[z.key],
+        n = z.supports.length,
+        put = (id, up, back) => {
+          const sg = v.objs[id].controller ? 1 : -1; // supports peek out at the top edge of the card, where the name is
+          want.set(id, {
+            x: zm.position.x,
+            z: zm.position.z + sg * back,
+            y: 0.11 + up,
+            side: z.owner,
+            rot: v.objs[id].controller ? Math.PI : 0,
+            zone: z.key,
+          });
+        };
+      z.supports.forEach((id, i) => put(id, (n - 1 - i) * 0.085, Math.min(0.3, 0.9 / n) * (i + 1)));
+      if (z.main) put(z.main, n * 0.085 + (attackers.has(z.main) ? ATTACK_RAISE : 0), 0);
+    }
+    for (const [id, w] of want) {
+      const o = v.objs[id],
+        def = C.face(o),
+        mat = cardMat(def, !def, w.rot);
+      let m = S.cards.get(id);
+      if (!m) {
+        m = new THREE.Mesh(cardGeo, mat);
+        const d = S.piles[o.owner + 'deck'].zm.position;
+        if (w.from === 'deck') m.position.set(d.x, w.y, d.z);
+        else m.position.set(w.x, w.y + 2.5, w.z); // a summon lands from above
+        m.userData.by = m.position.y;
+        cardsG.add(m);
+        S.cards.set(id, m);
+      } else if (m.material !== mat) m.material = mat;
+      Object.assign(m.userData, { id, tx: w.x, ty: w.y, tz: w.z, side: w.side, zoneKey: w.zone || null, dying: false });
+      const b = C.badges(o);
+      setBadges(m, b ? Object.assign(b, { opp: v.seat === 1 }) : null);
+      setGlow(m, canAct.has(id));
+      setSword(m, attackers.has(id), !!w.rot);
+      setMute(m, muted.has(id));
+    }
+    for (const [id, m] of S.cards)
+      if (!want.has(id) && !m.userData.dying) {
+        // left the table: glide to its pile. A card on the stack is carried there by its flight
+        const o = v.objs[id],
+          pl = o && o.place && S.piles[o.owner + o.place.at];
+        setGlow(m, false);
+        setSword(m, false);
+        if (!pl) {
+          cardsG.remove(m);
+          S.cards.delete(id);
+          continue;
+        }
+        Object.assign(m.userData, { tx: pl.zm.position.x, ty: 0.2, tz: pl.zm.position.z, dying: true });
+      }
+    for (const p of [0, 1])
+      for (const k of ['deck', 'extra', 'gy', 'exile']) {
+        const pl = S.piles[p + k],
+          n = v.players[p].counts[k],
+          list = pileIds(p, k),
+          topO = k === 'deck' ? (v.known[p].find(x => x.pos === 1) || {}).id : list[0],
+          def = C.face(v.objs[topO]),
+          mat = cardMat(def, !def, p ? Math.PI : 0);
+        pl.card.visible = pl.badge.visible = n > 0;
+        pl.zm.userData.plane.visible = !n;
+        if (pl.card.material !== mat) pl.card.material = mat;
+        const h = 0.02 + 0.01 * Math.min(n, 40),
+          sg = v.seat ? -1 : 1;
+        pl.card.scale.y = h / 0.08;
+        pl.card.position.y = 0.06 + h / 2;
+        pl.badge.position.set(sg * (CW / 2 - 0.25), 0.08 + h, sg * (CD / 2 - 0.25));
+        pl.badge.rotation.set(-Math.PI / 2, 0, v.seat ? Math.PI : 0);
+        if (pl.n !== n) {
+          pl.n = n;
+          pl.badge.material.map = badgeTexture(n, '#1d2230', '#5a6378');
+          pl.badge.material.needsUpdate = true;
+        }
+        // something in this pile can be used or picked now
+        const hot =
+          p === v.seat && (list.some(id => canAct.has(id)) || (k === 'deck' && v.known[p].some(x => canAct.has(x.id))));
+        pl.zm.userData.base = hot ? ZONE_FX.action : 0;
+      }
+    const c = v.choice && !v.choice.waiting ? v.choice : null;
+    for (const z of Object.values(v.zones)) {
+      const zm = S.zones[z.key],
+        cl = S.clouds[z.key],
+        ok = !!c && c.options.includes(z.key);
+      zm.visible = z.usable !== false; // an unusable zone vanishes from the board
+      zm.userData.base = ok ? (picks.includes(z.key) ? ZONE_FX.current : ZONE_FX.valid) : 0;
+      cl.visible = !!(z.cloud || z.covered);
+      cl.material = z.cloud ? (ok ? cloudHot : cloudHide) : cloudOwn;
+    }
+    paintZones();
+    syncModels();
+    const goal = v.seat ? Math.PI : 0;
+    if (goal !== S.yawGoal) {
+      S.yawGoal = goal;
+      if (!top_.on) placeSide();
+    }
+    S.dirty = true;
+  }
+  // the side view: each main summon's art stands on its card
+  function syncModels() {
+    const want = new Set();
+    if (!top_.on && v)
+      for (const z of Object.values(v.zones)) {
+        const o = z.main && v.objs[z.main],
+          def = C.face(o);
+        if (!def) continue;
+        want.add(z.main);
+        if (S.models.has(z.main)) continue;
+        const g = artModel3D(def, 1.5);
+        g.traverse(x => (x.raycast = () => {}));
+        scene3.add(g);
+        S.models.set(z.main, g);
+      }
+    for (const [id, g] of S.models)
+      if (!want.has(id)) {
+        scene3.remove(g);
+        g.userData.dispose();
+        S.models.delete(id);
+      }
+    S.dirty = true;
+  }
+  let hot = null; // the mesh under the mouse
+  function paintZones() {
+    for (const m of Object.values(S.zones).concat(
+      Object.values(S.piles).map(x => x.zm),
+      S.hands
+    ))
+      m.material.emissive.setHex(m === hot ? (m.userData.base ? ZONE_FX.hover : ZONE_FX.plain) : m.userData.base);
+    S.dirty = true;
+  }
+  function frame() {
+    raf = requestAnimationFrame(frame);
+    let busy = false;
+    const step = (from, to, k) => {
+      if (Math.abs(to - from) < 0.002) return to;
+      busy = true;
+      return from + (to - from) * k;
+    };
+    if (yaw !== S.yawGoal) {
+      yaw = step(yaw, S.yawGoal, CameraCfg.get().seat.turnSpeed);
+      placeCam();
+    }
+    for (const p of [0, 1]) {
+      S.lift[p] = step(S.lift[p], !v.result && host.waitingFor() === p ? BOARD_RISE : 0, 0.15); // the half of the player who must act rises
+      S.pads[p].material.color.lerpColors(GROUND_DIM, GROUND_LIT, S.lift[p] / BOARD_RISE || 0);
+    }
+    for (const k in S.zones) {
+      S.zones[k].position.y = S.lift[S.zones[k].userData.owner];
+      S.clouds[k].position.y = 0.2 + S.lift[S.zones[k].userData.owner];
+    }
+    for (const k in S.piles) S.piles[k].zm.position.y = S.lift[S.piles[k].zm.userData.owner];
+    S.hands.forEach((m, p) => (m.position.y = S.lift[p]));
+    let glow = false;
+    for (const [id, m] of S.cards) {
+      const u = m.userData;
+      glow = glow || !!u.glow;
+      if (drag && drag.on && drag.id === id) {
+        busy = true;
+        continue;
+      }
+      m.position.x = step(m.position.x, u.tx, 0.2);
+      m.position.z = step(m.position.z, u.tz, 0.2);
+      u.by = step(u.by, u.ty, 0.2);
+      m.position.y = u.by + (S.lift[u.side] || 0);
+      const s = step(m.scale.x, u === (hot && hot.userData) && !u.zoneKey ? 1.12 : 1, 0.3);
+      m.scale.set(s, 1, s);
+      if (u.dying && m.position.x === u.tx && m.position.z === u.tz) {
+        cardsG.remove(m);
+        S.cards.delete(id);
+      }
+      const g = S.models.get(id);
+      if (g) {
+        g.position.set(m.position.x, m.position.y + 0.06, m.position.z);
+        g.rotation.y = (v.objs[id] || {}).controller ? 0 : Math.PI;
+      }
+    }
+    if (glow) {
+      glowMat.opacity = 0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.sin((performance.now() / 1000) * 2.6), 2);
+      if (performance.now() - (S.pulse || 0) > 33) ((S.pulse = performance.now()), (busy = true));
+    }
+    if (orbit.enabled) orbit.update();
+    drawMarks();
+    if (busy || S.dirty) {
+      S.dirty = false;
+      R.render(scene3, cam3());
+    }
+  }
+
+  // =============================================================== marks, arrows, flights
+  const NS = 'http://www.w3.org/2000/svg',
+    MARK =
+      '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14"/><circle cx="20" cy="20" r="5"/><path d="M20 1v9M20 30v9M1 20h9M30 20h9"/></svg>';
+  const ptr = { x: -1, y: -1, mouse: false };
+  const marks = new Map(),
+    paths = [];
+  function drawMarks() {
+    const c = v.choice && !v.choice.waiting ? v.choice : null,
+      on = new Set(c ? c.options.filter(x => ['table', 'stack', 'player'].includes(C.how(v, x))) : []);
+    for (const [x, d] of marks)
+      if (!on.has(x)) {
+        d.remove();
+        marks.delete(x);
+      }
+    for (const x of on) {
+      const p = at(x);
+      let d = marks.get(x);
+      if (!d) {
+        d = el('span', 'tmark board');
+        d.innerHTML = MARK;
+        $.marks.appendChild(d);
+        marks.set(x, d);
+      }
+      d.hidden = !p;
+      d.classList.toggle('sel', picks.includes(x));
+      if (p) d.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)';
+    }
+    // arrows: from what asks to the picks (and the mouse while picks are missing); else what the top of the stack aims at
+    const A = [],
+      from = c && C.source(v, asker),
+      src = from ? at(from) : null;
+    if (src && C.ask(v).list.length < c.options.length) {
+      picks.forEach(x => A.push([src, at(x)]));
+      if (ptr.mouse && picks.length < c.n) A.push([src, ptr]);
+    } else if (!c) {
+      const id = S.linkId || v.stack[0],
+        o = id && v.objs[id];
+      if (o && o.type === 'attack') {
+        const z = v.zones[(S.cards.get(o.source) || { userData: {} }).userData.zoneKey];
+        if (z) A.push([at(o.source), at('z' + (1 - o.controller) + 'f' + z.column)]);
+      } else if (o) (o.targets || []).flat().forEach(x => A.push([at(id), at(x)]));
+    }
+    const ok = A.filter(([a, b]) => a && b);
+    while (paths.length < ok.length) {
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('marker-end', 'url(#ebHead)');
+      $.arrows.appendChild(p);
+      paths.push(p);
+    }
+    paths.forEach((p, i) => {
+      if (!ok[i]) return void (p.getAttribute('d') && p.setAttribute('d', ''));
+      const [a, b] = ok[i],
+        bend = Math.min(90, Math.hypot(b.x - a.x, b.y - a.y) * 0.25);
+      p.setAttribute(
+        'd',
+        'M' + a.x + ' ' + a.y + ' Q' + (a.x + b.x) / 2 + ' ' + ((a.y + b.y) / 2 - bend) + ' ' + b.x + ' ' + b.y
+      );
+    });
+  }
+  // a card flies from where it was to the stack panel (decoration: nothing waits for it but the bot and the automatic pass)
+  function fly(o, from) {
+    const def = C.face(v.objs[o.source] || o) || { id: '?', name: o.name, type: 'ability' },
+      g = el('div', 'ghost'),
+      b = $.stack.getBoundingClientRect(),
+      img = new Image(),
+      to = {
+        x: b.left + b.width * (o.controller ? 0.6 : 0.4),
+        y: Math.min(b.bottom - 40, b.top + 60 + v.stack.length * 44),
+      },
+      mid = { x: innerWidth / 2, y: innerHeight / 2 },
+      pos = (p, s) => 'translate(' + (p.x - 70) + 'px,' + (p.y - 98) + 'px) scale(' + s + ')';
+    g.style.setProperty('--tc', cardColor(def));
+    if (def.id !== '?') img.src = artURL(def);
+    g.append(
+      img,
+      el('b', '', def.name),
+      el('i', '', { card: 'Spell', ability: 'Ability', trigger: 'Trigger' }[o.type] || '')
+    );
+    $.wrap.appendChild(g);
+    const a = g.animate(
+      [
+        { transform: pos(from || to, 0.45), opacity: 0.9, easing: 'ease-out' },
+        { transform: pos(mid, 1.4), offset: 0.35 },
+        { transform: pos(mid, 1.4), offset: 0.7, easing: 'ease-in' },
+        { transform: pos(to, 0.32), opacity: 0.7 },
+      ],
+      { duration: FLY_MS, fill: 'forwards' }
+    );
+    a.onfinish = a.oncancel = () => g.remove();
+  }
+  function float(h) {
+    const p = at(h.player != null ? h.player : h.id);
+    if (!p) return;
+    const d = el('div', 'float ' + (h.n < 0 ? 'bad' : 'good'), (h.n > 0 ? '+' : '') + h.n);
+    $.wrap.appendChild(d);
+    const a = d.animate(
+      [
+        { transform: 'translate(' + (p.x - 16) + 'px,' + (p.y - 20) + 'px) scale(1.5)', opacity: 1 },
+        { transform: 'translate(' + (p.x - 16) + 'px,' + (p.y - 70) + 'px) scale(1)', opacity: 0 },
+      ],
+      { duration: 1300, easing: 'ease-out' }
+    );
+    a.onfinish = a.oncancel = () => d.remove();
+  }
+
+  // =============================================================== panels
+  function build() {
+    root = el('div');
+    root.id = 'engineBoard';
+    root.hidden = true;
+    const sh = root.attachShadow({ mode: 'open' });
+    for (const f of ['index', 'screens', 'skin', 'avatar']) {
+      const l = el('link');
+      l.rel = 'stylesheet';
+      l.href = 'css/' + f + '.css';
+      l.onload = fit;
+      sh.appendChild(l);
+    }
+    sh.appendChild(el('style', '', CSS));
+    const w = ($.wrap = el('div', 'wrap'));
+    const hpr = (p, c) =>
+      '<div class="hpr ' +
+      c +
+      '" data-p="' +
+      p +
+      '"><span></span><div class="av"></div><div class="bar"><i></i></div><b></b><div class="aps"></div></div>';
+    w.innerHTML =
+      '<div id="hud"><b></b></div><div id="status" role="status"></div><div id="menu" class="panel" hidden></div><div id="pick" class="panel" hidden></div>' +
+      '<div id="deckPanel" class="panel" hidden></div><div id="inspect" class="panel" hidden></div><div id="hp">' +
+      hpr('Player', 'me') +
+      hpr('Opponent', 'foe') +
+      '</div><div id="stack"></div><button id="viewBtn" class="abtn">Side view</button><div id="help"></div><div id="fn"></div><div id="dbg"></div>' +
+      '<div id="turnStrip" aria-label="Turn order"><div class="tshead"><span class="tsorn"></span>Turns<span class="tsorn"></span></div><div class="tslist"></div></div>' +
+      '<svg id="tgtArrows"><defs><marker id="ebHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff3b3b"/></marker></defs></svg><div id="tgtMarks"></div>';
+    sh.appendChild(w);
+    document.body.appendChild(root);
+    for (const id of [
+      'hud',
+      'status',
+      'menu',
+      'pick',
+      'deckPanel',
+      'inspect',
+      'hp',
+      'stack',
+      'viewBtn',
+      'help',
+      'fn',
+      'dbg',
+      'turnStrip',
+    ])
+      $[id] = w.querySelector('#' + id);
+    $.arrows = w.querySelector('#tgtArrows');
+    $.marks = w.querySelector('#tgtMarks');
+    $.hpr = P.map(p => w.querySelector('.hpr[data-p="' + p + '"]'));
+    $.viewBtn.onclick = () => setTop(!top_.on);
+    $.hpr.forEach((r, p) => {
+      r.onclick = () => (v.choice && pickOption(C.optionAt(v, p, null))) || pin({ player: p });
+      r.onpointerenter = e => e.pointerType === 'mouse' && setHover({ player: p });
+      r.onpointerleave = () => setHover(null);
+    });
+    buildStops();
+    Layout.handles(w);
+    buildScene();
+    input();
+    addEventListener('resize', fit);
+    addEventListener('keydown', e => open_() && e.key === 'Escape' && !document.querySelector('.modal-bd') && escape());
+  }
+  // the positions some css rules read (layout.js and avatar-view.js measure the old board's elements; these are ours)
+  function measure() {
+    const set = (k, px) => root.style.setProperty(k, Math.ceil(px) + 'px'),
+      box = e => e.getBoundingClientRect(),
+      foe = box($.wrap.querySelector('.hpr.foe')),
+      me = box($.wrap.querySelector('.hpr.me')),
+      fn = box($.fn);
+    set('--hpB', Math.max(box($.hp).bottom, 0) || foe.bottom);
+    set('--foeB', foe.bottom);
+    set('--meT', me.top);
+    set('--fnB', fn.bottom);
+    set('--dbgT', box($.dbg).top);
+    const room = fn.left - foe.right - 24;
+    $.wrap.classList.toggle('narrow', room < 260);
+    set('--stC', foe.right + 12 + room / 2);
+    set('--stW', room);
+  }
+  const nameOf = p => names[p] || 'Player ' + (p + 1);
+  const artImg = def => {
+    const i = new Image();
+    i.alt = '';
+    i.src = artURL(def);
+    return i;
+  };
+  function button(text, cls, fn) {
+    const b = el('button', 'abtn' + (cls ? ' ' + cls : ''), text);
+    if (fn) b.onclick = fn;
+    else b.disabled = true;
+    return b;
+  }
+  function drawHp() {
+    [0, 1].forEach(p => {
+      const r = $.hpr[p],
+        x = v.players[p],
+        max = Math.max(1, (host.rep.cfg || {}).life || 20);
+      r.classList.toggle('me', p === v.seat);
+      r.classList.toggle('foe', p !== v.seat);
+      r.querySelector('span').textContent = nameOf(p);
+      r.querySelector('b').textContent = x.life;
+      r.querySelector('i').style.width = Math.max(0, Math.min(100, (x.life / max) * 100)) + '%';
+      AvatarIcons.render(r.querySelector('.av'), {
+        label: nameOf(p)[0].toUpperCase(),
+        background: p ? '#5a1517' : '#13306e',
+        color: p ? '#e7a09a' : '#a9c8f5',
+        ring: '#c9a54a',
+        title: nameOf(p),
+      });
+      r.querySelector('.aps').innerHTML =
+        '<span class="apstar" title="Action point"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0L10 6L16 8L10 10L8 16L6 10L0 8L6 6Z"/></svg></span>'.repeat(
+          Math.max(0, x.ap)
+        );
+      r.classList.toggle('tgt', !!v.choice && !v.choice.waiting && C.optionAt(v, p, null) === p);
+    });
+  }
+  function askerName() {
+    const id = C.source(v, asker);
+    return id && v.objs[id] ? v.objs[id].name : null;
+  }
+  function drawStatus(q) {
+    const t = v.turn,
+      n = v.players[t.player].ap;
+    $.status.classList.toggle('ask', !!q);
+    $.status.textContent = note
+      ? note
+      : v.result
+        ? L.turnLine(v)
+        : q
+          ? q.title +
+            (q.list.length
+              ? ' Pick in the list.'
+              : ' Click ' +
+                (v.choice.options.every(x => C.how(v, x) === 'zone') ? 'a green zone.' : 'a marked target.'))
+          : v.choice
+            ? nameOf(v.choice.player) + ' is choosing…'
+            : nameOf(t.player) +
+              '’s turn · ' +
+              (STEPS[t.step] || t.step) +
+              ' (' +
+              n +
+              ' action point' +
+              (n === 1 ? '' : 's') +
+              ') · ' +
+              (v.stack.length ? 'Stack: ' + v.stack.length : 'Stack empty') +
+              (t.window ? ' · Stop: ' + (STOP_TEXT[t.window.kind] || t.window.kind) : '') +
+              ' · ' +
+              nameOf(host.waitingFor()) +
+              ' has priority';
+  }
+  function drawButtons(q) {
+    const kids = [];
+    if (q && q.confirm) {
+      const b = button('Confirm (' + picks.length + '/' + L.wants(v.choice) + ')', 'c-go', () => answer(picks));
+      b.disabled = !L.ready(v.choice, picks.length);
+      kids.push(b);
+    }
+    if (q && q.cancel) kids.push(button('Cancel', 'c-pass', () => send({ t: 'cancel' })));
+    if (!q) C.buttons(acts).forEach(b => kids.push(button(b.text, b.cls, b.cmd && (() => send(b.cmd)))));
+    if (!v.result) kids.push(button('Surrender', 'c-atk', surrender));
+    else {
+      kids.push(button('Rematch', 'c-go', rematch));
+    }
+    $.fn.replaceChildren(...kids);
+  }
+  function drawStack() {
+    const keep = $.stack.scrollTop,
+      end = $.stack.scrollHeight - $.stack.clientHeight - keep < 40,
+      head = el('div', 'sh'),
+      flip = el('button', 'xbtn', '⇄');
+    flip.title = flip.ariaLabel = 'Flip the panel: stack / game log';
+    flip.onclick = () => ((showLog = !showLog), drawStack());
+    head.append(
+      el('span', '', showLog ? 'Log' : 'Stack · ' + (v.stack.length ? 'bottom resolves first' : 'empty')),
+      flip
+    );
+    $.stack.replaceChildren(head);
+    if (showLog) {
+      lines.slice(-200).forEach(l => $.stack.appendChild(el('div', 'll ' + l.c, l.t)));
+      $.stack.scrollTop = end ? $.stack.scrollHeight : keep;
+      return;
+    }
+    v.stack
+      .slice()
+      .reverse() // the newest at the bottom, as on the old board
+      .forEach(id => {
+        const o = v.objs[id],
+          d = el('div', 'sc ' + (o.controller ? 'o' : 'p') + (id === v.stack[0] ? ' top' : '')),
+          sm = el('div', 'sm'),
+          def = C.face(v.objs[o.source] || o);
+        d.dataset.id = id;
+        d.style.setProperty('--tc', def ? cardColor(def) : TYPES.ability.color);
+        sm.append(
+          el(
+            'span',
+            '',
+            o.type === 'attack'
+              ? 'Attack (no HP)'
+              : (o.type === 'card' ? 'Spell' : o.type === 'trigger' ? 'Trigger' : 'Ability') +
+                  ' · HP ' +
+                  o.stackHp +
+                  (o.stackHp <= -1 ? ' ✖ countered' : '')
+          ),
+          el('span', '', nameOf(o.controller))
+        );
+        d.append(el('b', '', o.name), sm);
+        d.onclick = () => (v.choice && pickOption(C.optionAt(v, id, null))) || pin({ obj: id });
+        d.onpointerenter = e => e.pointerType === 'mouse' && ((S.linkId = id), setHover({ obj: id }));
+        d.onpointerleave = () => ((S.linkId = null), setHover(null));
+        $.stack.appendChild(d);
+      });
+  }
+  // ---- the question panel: only what cannot be clicked on the table
+  function drawPick(q) {
+    $.pick.hidden = !q || !q.list.length;
+    if ($.pick.hidden) return;
+    const c = v.choice,
+      box = el('div', 'tlist'),
+      rows = [],
+      keep = ($.pick.querySelector('.tlist') || {}).scrollTop || 0;
+    $.pick.replaceChildren(el('div', 'mt', q.title));
+    if ((c.about || {}).trigger && c.about.trigger.text) $.pick.appendChild(el('div', 'note', c.about.trigger.text));
+    (c.shown || []).forEach(id => {
+      const o = v.objs[id];
+      if (!o) return;
+      const b = row(o, 'You see: ' + o.name, () => pin({ obj: id }));
+      $.pick.appendChild(b);
+    });
+    function row(o, text, fn) {
+      const def = C.face(o),
+        b = el('button', 'abtn' + (def ? ' trow' : ''));
+      if (def) {
+        b.style.setProperty('--tc', cardColor(def));
+        b.appendChild(artImg(def));
+        b.onpointerenter = e => e.pointerType === 'mouse' && setHover({ obj: o.id });
+        b.onpointerleave = () => setHover(null);
+      }
+      b.appendChild(el('span', 'tnm', text));
+      b.onclick = fn;
+      return b;
+    }
+    q.list.forEach(x => {
+      const i = picks.indexOf(x),
+        op = C.option(v, x),
+        label = op.text,
+        b = row(op.obj, label, () => pickOption(x));
+      if (op.sub) b.querySelector('.tnm').appendChild(el('small', '', op.sub));
+      if (i >= 0) {
+        b.classList.add('sel');
+        if (c.n > 1) b.prepend(el('span', 'ord', i + 1));
+      }
+      rows.push([b, label.toLowerCase()]);
+      box.appendChild(b);
+    });
+    if (q.list.length > 12) {
+      const s = el('input', 'dctl'),
+        show = () => rows.forEach(([b, t]) => (b.style.display = t.includes(query.trim().toLowerCase()) ? '' : 'none'));
+      Object.assign(s, { type: 'search', placeholder: 'Type a name…', value: query });
+      s.oninput = () => ((query = s.value), show());
+      $.pick.appendChild(s);
+      show();
+    }
+    $.pick.appendChild(box);
+    box.scrollTop = keep;
+  }
+  // ---- the inspector
+  function setHover(h) {
+    hover = h;
+    drawInspect();
+  }
+  function pin(s) {
+    sel = s;
+    drawInspect();
+    return true;
+  }
+  function head(title, close) {
+    const h = el('div', 'phead'),
+      x = el('button', 'xbtn', '×');
+    x.ariaLabel = 'Close';
+    x.onclick = close;
+    h.append(el('b', '', title), x);
+    return h;
+  }
+  function drawInspect() {
+    const s = hover || sel,
+      o = s && s.obj ? v.objs[s.obj] : null;
+    $.inspect.hidden = !s || (s.player == null && (!o || o.hidden));
+    if ($.inspect.hidden) return;
+    const art = el('div', 'art'),
+      body = el('div', 'pbody'),
+      stats = el('div', 'stats'),
+      stat = (t, pal) => {
+        const x = el('span', 'stat', t);
+        if (pal) x.style.cssText = 'background:' + pal[0] + ';box-shadow:inset 0 0 0 2px ' + pal[1] + ';color:#fff';
+        stats.appendChild(x);
+      },
+      st = el('div', 'dmg'),
+      statuses = list => {
+        const t = (list || []).map(x => C.status(v, x)).filter(Boolean);
+        if (t.length) st.append(el('b', '', 'Statuses'), ...t.reverse().map(x => el('div', '', '• ' + x)));
+      },
+      kids = [head('Inspect', () => ((sel = hover = null), drawInspect()))];
+    if (!o) {
+      const p = s.player,
+        x = v.players[p];
+      art.textContent = nameOf(p);
+      $.inspect.style.setProperty('--tc', p ? 'var(--p2-color)' : 'var(--p1-color)');
+      [
+        'Life ' + x.life,
+        'Action points ' + x.ap,
+        'Hand ' + x.counts.hand,
+        'Deck ' + x.counts.deck,
+        'GY ' + x.counts.gy,
+        'Exile ' + x.counts.exile,
+      ].forEach(t => stat(t));
+      statuses(x.statuses);
+      body.append(el('h3', '', nameOf(p)), el('div', 'meta', 'Player'), stats, st);
+    } else {
+      const def = C.face(o) || C.face(v.objs[o.source]),
+        b = C.badges(o),
+        pal = (PAL, [now, base]) => PAL[now < base ? 0 : now === base ? 1 : 2],
+        t = C.text(o),
+        p = el('p'),
+        isCard = o.type === 'card' || o.type === 'summon';
+      $.inspect.style.setProperty('--tc', def ? cardColor(def) : TYPES.ability.color);
+      if (def) art.appendChild(artImg(def));
+      if (b && b.pw) stat('Power ' + b.pw[0], pal(PW_PAL, b.pw));
+      if (b) stat((o.type === 'card' && !o.printed ? 'Spell HP ' : 'HP ') + b.hp[0], pal(HP_PAL, b.hp));
+      if (o.type === 'card' && o.printed) stat('Spell HP ' + o.spellHp);
+      if (o.stackHp != null) stat('Stack HP ' + o.stackHp);
+      (isCard ? t.slice(1) : t).filter(Boolean).forEach(x => p.appendChild(el('span', 'seg', x)));
+      const at_ = o.place ? o.place.at : '',
+        where =
+          {
+            hand: 'In ' + nameOf(o.owner) + '’s hand',
+            gy: 'In the graveyard',
+            exile: 'In exile',
+            extra: 'In the extra deck',
+            deck: 'In the deck',
+            stack: 'On the stack',
+            board: o.suppressed ? 'On the board, beneath another summon' : 'On the board',
+          }[at_] || '';
+      statuses(o.statuses);
+      body.append(
+        el('h3', '', o.name),
+        el(
+          'div',
+          'meta',
+          isCard
+            ? (t[0] || '') + (o.lesser ? ' · Lesser' : '')
+            : { attack: 'Attack', trigger: 'Trigger', ability: 'Ability' }[o.type] || ''
+        ),
+        stats,
+        p,
+        el(
+          'div',
+          'where',
+          where +
+            ' · ' +
+            nameOf(o.owner) +
+            (o.controller != null && o.controller !== o.owner ? ', controlled by ' + nameOf(o.controller) : '')
+        ),
+        st
+      );
+    }
+    kids.push(art, body);
+    // a card in a pile has no place on the table to click: its abilities are here
+    if (o && !hover && o.place && !['board', 'hand', 'stack'].includes(o.place.at)) {
+      const a = C.menu(v, acts, o.id);
+      if (a.length) {
+        const bar = el('div', 'acts');
+        a.forEach(m => bar.appendChild(button(m.text, 'c-go', () => send(m.cmd))));
+        kids.push(bar);
+      }
+    }
+    $.inspect.replaceChildren(...kids);
+  }
+  // ---- piles: newest first; the deck lists only the cards this seat knows
+  const pileIds = (p, k) =>
+    k === 'deck' ? v.known[p].map(x => x.id) : k === 'extra' ? v.piles.extra[p] : v.piles[k][p].slice().reverse();
+  function drawPile() {
+    $.deckPanel.hidden = !openPile;
+    $.wrap.classList.toggle('pileOpen', !!openPile);
+    if (!openPile) return;
+    const { p, k } = openPile,
+      ids = pileIds(p, k),
+      n = v.players[p].counts[k],
+      can = new Set(acts.map(c => c.card || c.obj));
+    $.deckPanel.replaceChildren(
+      head(
+        nameOf(p) + ' · ' + { deck: 'Deck', gy: 'Graveyard', exile: 'Exile', extra: 'Extra deck' }[k] + ' (' + n + ')',
+        () => ((openPile = null), drawPile())
+      )
+    );
+    if (k === 'deck')
+      $.deckPanel.appendChild(el('div', 'note', ids.length ? 'The cards you know in it:' : 'No known cards.'));
+    else if (!ids.length) $.deckPanel.appendChild(el('div', 'note', 'Empty'));
+    ids.forEach((id, i) => {
+      const o = v.objs[id],
+        def = C.face(o),
+        r = el('div', 'row' + (can.has(id) ? ' act' : '')),
+        ra = el('span', 'rart' + (def ? '' : ' back')),
+        pos = k === 'deck' ? v.known[p][i].pos || '?' : i + 1;
+      r.tabIndex = 0;
+      r.style.setProperty('--tc', def ? cardColor(def) : '#666');
+      r.style.background = posColor(i, ids.length, k === 'gy' || k === 'exile' ? 275 : 42);
+      if (def) ra.appendChild(artImg(def));
+      r.append(
+        el('span', 'pos', pos),
+        ra,
+        el('span', 'nm', def ? o.name : 'Hidden card'),
+        el('span', 'ty', def ? (o.type === 'summon' ? 'Summon' : TYPES[def.type].label) : '')
+      );
+      if (def)
+        r.onclick = e => {
+          pin({ obj: id });
+          openMenu(id, e.clientX, e.clientY);
+        };
+      $.deckPanel.appendChild(r);
+    });
+    $.deckPanel.appendChild(el('div', 'rowspace'));
+  }
+  // ---- the little action menu next to the clicked card
+  let menuAt = null;
+  function closeMenu_() {
+    menuAt = null;
+    $.menu.hidden = true;
+  }
+  function openMenu(id, x, y) {
+    const list = C.menu(v, acts, id);
+    if (!list.length) return closeMenu_();
+    menuAt = { id, x, y };
+    $.menu.replaceChildren(
+      el('div', 'mt', v.objs[id].name),
+      ...list.map(m => button(m.text, '', () => (closeMenu_(), send(m.cmd))))
+    );
+    $.menu.hidden = false;
+    const b = $.menu.getBoundingClientRect();
+    $.menu.style.left = Math.max(8, Math.min(x + 10, innerWidth - b.width - 8)) + 'px';
+    $.menu.style.top = Math.max(8, Math.min(y + 10, innerHeight - b.height - 8)) + 'px';
+  }
+  // ---- stops, side buttons, turn order
+  const MODES = { off: 'normal', normal: 'always', always: 'off' },
+    actionsMode = () => (MODES[Settings.get('engineActions')] ? Settings.get('engineActions') : 'normal'),
+    autoTurn = () => Settings.get('engineAutoTurn') !== false;
+  function buildStops() {
+    const s = ($.stops = el('div'));
+    s.id = 'stops';
+    for (const [role, title] of [
+      ['opp', 'Their turn'],
+      ['own', 'Your turn'],
+    ]) {
+      const r = el('div', 'strow');
+      r.appendChild(el('span', 'stt', title));
+      for (const k of Turn.STOPS) {
+        const b = el('button', 'stb');
+        Object.assign(b.dataset, { role, kind: k });
+        b.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          StopsBar.ICON[KINDS[k] || k] +
+          '</svg>';
+        b.onclick = () => {
+          const st = v.players[v.seat].stops || {};
+          send({ t: 'setStop', role, kind: k, on: !(st[role] || {})[k] });
+          if (mode === 'bot') Settings.set('engineStops', v.players[v.seat].stops); // the default for the next game
+        };
+        r.appendChild(b);
+      }
+      s.appendChild(r);
+    }
+  }
+  function drawSide() {
+    const st = v.players[v.seat].stops || {};
+    $.stops.querySelectorAll('.stb').forEach(b => {
+      const on = !!(st[b.dataset.role] || {})[b.dataset.kind];
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+      b.title =
+        'Stop at: ' +
+        STOP_TEXT[b.dataset.kind] +
+        ', on ' +
+        (b.dataset.role === 'own' ? 'your own' : 'the other player’s') +
+        ' turn: ' +
+        (on ? 'on' : 'off');
+    });
+    $.stops.classList.toggle('pfold', Settings.get('stopsPortrait') !== true);
+    const texts = () => {
+      $.autoT.textContent = 'Auto turn: ' + (autoTurn() ? 'on' : 'off');
+      $.actM.textContent = 'Actions: ' + actionsMode();
+    };
+    if ($.dbg.children.length) return texts();
+    const set = (k, f) => () => (Settings.set(k, f()), drawSide(), next());
+    $.autoT = button(
+      '',
+      '',
+      set('engineAutoTurn', () => !autoTurn())
+    );
+    $.actM = button(
+      '',
+      '',
+      set('engineActions', () => MODES[actionsMode()])
+    );
+    $.autoT.title = 'End a combat without attackers and a turn with nothing left to do by itself';
+    $.actM.title = 'off: pass everything · normal: stop when you could use a card · always: never pass by itself';
+    texts();
+    $.dbg.append(
+      $.autoT,
+      $.actM,
+      button(
+        'Stops',
+        'pOnly',
+        () => (Settings.set('stopsPortrait', Settings.get('stopsPortrait') !== true), drawSide(), measure())
+      ),
+      button('Exit', 'c-exit', exit),
+      $.stops
+    );
+  }
+  const tiles = new Map();
+  function drawTurns() {
+    const list = $.turnStrip.querySelector('.tslist'),
+      css = getComputedStyle($.turnStrip),
+      pitch = parseFloat(css.getPropertyValue('--ts-pitch')) || 46,
+      n = Math.min(v.order.length, Math.round(parseFloat(css.getPropertyValue('--ts-count')) || 8)),
+      seat = mode === 'bot' ? 0 : v.seat;
+    const keep = new Set(v.order.slice(0, n).map(t => t.turn));
+    for (const [k, d] of tiles)
+      if (!keep.has(k)) {
+        tiles.delete(k);
+        d.classList.add('gone');
+        setTimeout(() => d.remove(), 450);
+      }
+    v.order.slice(0, n).forEach((t, i) => {
+      let d = tiles.get(t.turn);
+      const mine = t.player === seat;
+      if (!d) {
+        d = el('div', 'ts enter');
+        d.innerHTML =
+          '<span class="tsgem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></svg></span><span class="tsname"></span><span class="tsno"></span><span class="tscorner tl"></span><span class="tscorner br"></span>';
+        d.querySelector('.tsno').textContent = t.turn;
+        list.appendChild(d);
+        tiles.set(t.turn, d);
+        const x = d;
+        requestAnimationFrame(() => requestAnimationFrame(() => x.classList.remove('enter')));
+      }
+      d.querySelector('svg').innerHTML = TurnStrip.EMBLEM[mine ? 'mine' : 'foe'];
+      d.classList.toggle('mine', mine);
+      d.classList.toggle('foe', !mine);
+      d.classList.toggle('now', i === 0);
+      d.querySelector('.tsname').textContent =
+        i === 0 && mode === 'bot' ? (mine ? 'Your turn' : 'Their turn') : nameOf(t.player);
+      d.style.transform = 'translateY(' + i * pitch + 'px)' + (i === 0 ? ' scale(1.06)' : '');
+      d.style.opacity = i === 0 ? 1 : Math.max(0.12, 1 - (i / Math.max(1, n - 1)) * 0.88);
+    });
+    list.style.height = n * pitch + 'px';
+  }
+
+  // =============================================================== the game loop: view in, commands out
+  // the newest view on screen; returns how long its animations run (ms)
+  function render() {
+    if (!open_()) return 0;
+    const old = v,
+      seat = seatNow();
+    const spots = new Map(); // where the new stack objects come from, before the meshes move
+    const nv = host.view(seat),
+      d = C.diff(old, nv);
+    d.stack.forEach(id => {
+      const o = nv.objs[id],
+        src = o.type === 'card' ? id : o.source;
+      const hid = o.type === 'card' && !S.cards.has(id) ? S.hands[o.owner].position : null; // out of a hidden hand: its card had another id
+      spots.set(id, (src && old && at(src)) || (hid && project(hid.x, hid.y, hid.z)));
+    });
+    v = nv;
+    acts = myTurnToAct() && !v.result ? host.actions(v.seat) : [];
+    if (v.choice && !v.choice.waiting) picks = picks.filter(x => v.choice.options.includes(x));
+    else {
+      picks = [];
+      query = '';
+    }
+    const q = C.ask(v, askerName());
+    // a new question answered on the table: a pinned inspector would cover it (portrait has its own place for it)
+    if (q && !(old && old.choice && !old.choice.waiting)) {
+      if (!q.list.length) sel = innerWidth > innerHeight ? null : sel;
+      else if (C.source(v, asker)) sel = { obj: C.source(v, asker) }; // a question in the panel: the card that asks is there to read
+    }
+    if (sel && sel.obj && !v.objs[sel.obj]) sel = null;
+    drawHp();
+    drawStatus(q);
+    drawButtons(q);
+    drawStack();
+    drawPick(q);
+    drawPile();
+    drawInspect();
+    drawSide();
+    drawTurns();
+    if (menuAt) openMenu(menuAt.id, menuAt.x, menuAt.y);
+    syncScene();
+    measure();
+    d.hits.forEach(float);
+    const flights = d.stack.filter(id => v.objs[id].type !== 'attack');
+    flights.forEach(id => fly(v.objs[id], spots.get(id)));
+    return flights.length ? FLY_MS : d.hits.length ? 700 : 0;
+  }
+  function logged(p, cmd) {
+    if (cmd.t === 'pass' || cmd.t === 'setStop') return;
+    const w = host.view(mode === 'self' ? p : 0); // never more than the player on screen may know
+    lines.push({ c: p ? 'o' : 'p', t: nameOf(p) + ': ' + L.label(w, cmd) });
+  }
+  function logHits(a, b) {
+    C.diff(a, b).hits.forEach(h =>
+      lines.push({
+        c: 'hit',
+        t:
+          (h.player != null ? nameOf(h.player) : (b.objs[h.id] || {}).name) +
+          (h.n < 0 ? ' loses ' + -h.n : ' gains ' + h.n) +
+          ' HP',
+      })
+    );
+    if (b.turn.n !== a.turn.n) lines.push({ c: 'hit', t: '— Turn ' + b.turn.n + ': ' + nameOf(b.turn.player) + ' —' });
+  }
+  // a note stays in the status line for a moment
+  const fade = () => {
+    const t = note;
+    setTimeout(() => note === t && ((note = ''), open_() && drawStatus(C.ask(v, askerName()))), 2500);
+  };
+  function send(cmd) {
+    const p = v.seat,
+      before = v;
+    const why = host.send(p, cmd);
+    note = why ? 'Not possible: ' + L.reason(why) : '';
+    if (!why) {
+      if (cmd.t === 'cast' || cmd.t === 'activate') asker = cmd.card || cmd.obj;
+      const c = host.state.choice ? host.view(p).choice : null;
+      if (!c || (cmd.t !== 'answer' && cmd.t !== 'cast' && cmd.t !== 'activate' && cmd.t !== 'setStop')) asker = null; // asked at resolution: the top of the stack asks
+      if (cmd.t !== 'setStop') picks = [];
+      logHits(before, host.view(p));
+    }
+    const ms = render();
+    if (note) fade();
+    next(ms);
+    return why;
+  }
+  const answer = ids => send({ t: 'answer', ids: ids.slice() });
+  // a click on option x of the question on screen; false = it was no option
+  function pickOption(x) {
+    const c = v.choice;
+    if (x == null || !c || c.waiting || !c.options.includes(x)) return false;
+    closeMenu_();
+    if (C.ask(v).quick) answer([x]);
+    else {
+      picks = C.toggle(c, picks, x);
+      render();
+    }
+    return true;
+  }
+  // what happens without the player: the bot, a unit going to the zone it was dropped on, the automatic pass, the end
+  function next(ms) {
+    clearTimeout(timer);
+    if (!open_()) return;
+    if (v.result) return finish(ms);
+    const who = host.waitingFor(),
+      later = (f, t) => (timer = setTimeout(() => open_() && f(), t));
+    if (mode === 'bot' && who === 1)
+      return later(
+        () => {
+          const a = v;
+          if (!EngineMatch.step(host, rng)) {
+            note = 'The bot has no legal command (stuck).';
+            return void render();
+          }
+          logHits(a, host.view(0));
+          asker = null;
+          next(render());
+        },
+        BOT_MS + (ms || 0)
+      );
+    if (v.seat !== who) return later(() => next(render()), ms || 0); // hot seat: the other player must act
+    const c = v.choice;
+    if (c) {
+      const w = wish;
+      if (w && !asker && v.stack[0] === w.card) {
+        wish = null;
+        if (c.n === 1 && c.options.includes(w.zone)) return later(() => v.choice && answer([w.zone]), 150);
+      }
+      return;
+    }
+    const cmd = () => C.auto(v, acts, { actions: actionsMode(), autoTurn: autoTurn(), muted });
+    if (cmd()) later(() => cmd() && send(cmd()), 350 + (ms || 0));
+  }
+
+  // =============================================================== pointer input
+  let drag = null, // {id, on}: a playable hand card held by the pointer
+    down = null,
+    pan = null,
+    lastTap = 0;
+  const fingers = new Map();
+  function hitAt(x, y, zonesOnly) {
+    const r = rect();
+    v2.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    rc.setFromCamera(v2, cam3());
+    const list = Object.values(S.zones)
+      .concat(
+        Object.values(S.piles).map(p => p.zm),
+        S.hands
+      )
+      .filter(m => m.visible);
+    const cards = zonesOnly ? [] : [...S.cards.values()].filter(m => !m.userData.dying);
+    const h = rc.intersectObjects(cards.concat(list), false)[0];
+    return h ? h.object : null;
+  }
+  function input() {
+    const cv = R.domElement;
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('pointerdown', e => {
+      closeMenu_();
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size > 1) {
+        drag = down = pan = null;
+        return;
+      }
+      down = { x: e.clientX, y: e.clientY };
+      ptr.mouse = e.pointerType === 'mouse';
+      const m = hitAt(e.clientX, e.clientY),
+        id = m && m.userData.id;
+      drag = id && e.button === 0 && acts.some(c => c.t === 'cast' && c.card === id) ? { id, on: false } : null;
+      if (drag) orbit.enabled = false;
+      else if (top_.on) pan = { x: e.clientX, y: e.clientY };
+      cv.setPointerCapture(e.pointerId);
+    });
+    cv.addEventListener('pointermove', e => {
+      ptr.x = e.clientX;
+      ptr.y = e.clientY;
+      if (fingers.has(e.pointerId)) {
+        const d0 = spread();
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (fingers.size === 2 && top_.on) return zoom(spread() / Math.max(1, d0));
+      }
+      const far = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6;
+      if (drag && far && !drag.on) {
+        drag.on = true;
+        $.stack.classList.add('drop');
+      }
+      if (drag && drag.on) {
+        const r = rect(),
+          m = S.cards.get(drag.id);
+        v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        rc.setFromCamera(v2, cam3());
+        const k = (1.2 - rc.ray.origin.y) / rc.ray.direction.y;
+        if (m) m.position.copy(rc.ray.origin).addScaledVector(rc.ray.direction, k);
+        S.dirty = true;
+      } else if (pan && far && top_.on) {
+        const k = (2 * ortho3.top) / rect().height,
+          dx = e.clientX - pan.x,
+          dy = e.clientY - pan.y,
+          s = Math.sin(yaw),
+          c = Math.cos(yaw),
+          lim = CameraCfg.get().top.panLimit,
+          cl = n => Math.max(-lim, Math.min(lim, n));
+        pan = { x: e.clientX, y: e.clientY };
+        top_.cx = cl(top_.cx + (-c * dx - s * dy) * k);
+        top_.cz = cl(top_.cz + (s * dx - c * dy) * k);
+        placeCam();
+      }
+      if (e.pointerType === 'mouse')
+        setHot(drag && drag.on ? hitAt(e.clientX, e.clientY, true) : hitAt(e.clientX, e.clientY));
+    });
+    cv.addEventListener('pointerleave', () => setHot(null));
+    const up = (e, ok) => {
+      const one = fingers.size === 1,
+        d = drag,
+        from = down;
+      fingers.delete(e.pointerId);
+      drag = down = pan = null;
+      orbit.enabled = !top_.on;
+      $.stack.classList.remove('drop');
+      if (!ok || !one || !from) return void (S.dirty = true);
+      if (d && d.on) return drop(d.id, e.clientX, e.clientY);
+      if (Math.hypot(e.clientX - from.x, e.clientY - from.y) <= 6) click(e);
+    };
+    cv.addEventListener('pointerup', e => up(e, true));
+    cv.addEventListener('pointercancel', e => up(e, false));
+    cv.addEventListener(
+      'wheel',
+      e => {
+        const m = hitAt(e.clientX, e.clientY),
+          o = m && m.userData.id && v.objs[m.userData.id],
+          p = m && m.userData.hand != null ? m.userData.hand : o && !m.userData.zoneKey ? m.userData.side : null;
+        if (p != null && handMax[p] > 0) {
+          e.stopImmediatePropagation(); // a big hand scrolls instead of the camera
+          handAt[p] = Math.max(0, Math.min(handMax[p], handAt[p] + Math.sign(e.deltaY) * 1.5));
+          syncScene();
+        } else if (top_.on) zoom(Math.exp(-e.deltaY * CameraCfg.get().top.zoomSpeed));
+        e.preventDefault();
+      },
+      { passive: false, capture: true }
+    );
+  }
+  function spread() {
+    const [a, b] = [...fingers.values()];
+    return b ? Math.hypot(a.x - b.x, a.y - b.y) : 1;
+  }
+  function zoom(k) {
+    const T = CameraCfg.get().top;
+    top_.zoom = Math.min(T.zoomMax, Math.max(T.zoomMin, top_.zoom * k));
+    fit();
+  }
+  function setHot(m) {
+    if (m === hot) return;
+    hot = m;
+    const u = m ? m.userData : {},
+      o = u.id && v.objs[u.id],
+      z = u.zone && v.zones[u.zone];
+    $.hud.firstChild.textContent = o
+      ? o.name || 'Face-down card'
+      : z
+        ? L.zoneName(v, z.key) + (z.cloud ? ' (under a cloud)' : '')
+        : u.pile
+          ? nameOf(u.pile.p) + ' ' + u.pile.k
+          : 'Hover a zone';
+    R.domElement.style.cursor = (o && !o.hidden) || u.pile || u.base ? 'pointer' : '';
+    paintZones();
+    setHover(o && !o.hidden ? { obj: u.id } : null);
+  }
+  function drop(id, x, y) {
+    const r = $.stack.getBoundingClientRect(),
+      m = hitAt(x, y, true),
+      onStack = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    S.dirty = true;
+    if (!onStack && (!m || !(m.userData.zone || m.userData.pile))) return; // back to the hand
+    wish = m && m.userData.zone && v.objs[id].frame !== 'spell' ? { card: id, zone: m.userData.zone } : null;
+    send({ t: 'cast', card: id });
+  }
+  function click(e) {
+    const m = hitAt(e.clientX, e.clientY),
+      u = m ? m.userData : {};
+    const zone = u.zone || u.zoneKey;
+    if (v.choice && e.button === 0) {
+      const main = !u.id && zone ? v.zones[zone].main : null; // a click on the rim of a zone counts for the summon on it
+      if (pickOption(C.optionAt(v, u.id || main, zone))) return;
+    }
+    if (u.id) {
+      const o = v.objs[u.id],
+        t = performance.now();
+      if (o && !o.hidden) pin({ obj: u.id });
+      if (o && o.controller === v.seat && lastCard && lastCard.id === u.id && t - lastCard.t < 400) {
+        lastCard = null;
+        closeMenu_();
+        muted.has(u.id) ? muted.delete(u.id) : muted.add(u.id);
+        note = o.name + (muted.has(u.id) ? ': muted, it no longer stops the game' : ': no longer muted');
+        fade();
+        return next(render());
+      }
+      lastCard = { id: u.id, t };
+      if (e.button === 0) openMenu(u.id, e.clientX, e.clientY);
+      return;
+    }
+    if (u.pile) {
+      openPile = u.pile;
+      const t = pileIds(u.pile.p, u.pile.k)[0];
+      if (t && u.pile.k !== 'deck' && C.face(v.objs[t])) pin({ obj: t });
+      return drawPile();
+    }
+    // empty space: right click, or a double tap, passes
+    const now = performance.now(),
+      twice = e.pointerType === 'touch' && now - lastTap < 400;
+    lastTap = twice ? 0 : now;
+    const pass = acts.find(c => c.t === 'pass') || (!v.players[v.seat].ap && acts.find(c => c.t === 'endTurn'));
+    if ((e.button === 2 || twice) && pass) return void send(pass);
+    escape();
+  }
+  function escape() {
+    closeMenu_();
+    if (openPile) openPile = null;
+    else if (sel) sel = null;
+    drawPile();
+    drawInspect();
+  }
+
+  // =============================================================== start, end
+  function surrender() {
+    confirmBox('Surrender this game?', 'Surrender', 'Play on').then(
+      ok => ok && open_() && !v.result && send({ t: 'surrender' })
+    );
+  }
+  function save() {
+    if (saved || !host.rep.cmds.length) return;
+    saved = true;
+    try {
+      EngineMatch.store.save(host.replay());
+    } catch (e) {
+      console.warn('[board] replay not saved', e);
+    }
+  }
+  function finish(ms) {
+    if (over) return;
+    over = true;
+    save();
+    setTimeout(
+      () => {
+        if (!open_()) return;
+        const r = v.result,
+          why =
+            { life: 'no life left', surrender: 'surrender', left: 'the other player left', effect: 'a card effect' }[
+              r.why
+            ] || r.why;
+        modal((box, close) => {
+          const row_ = el('div', 'mrow');
+          box.append(
+            el(
+              'h2',
+              '',
+              r.winner == null
+                ? 'Draw'
+                : mode === 'bot'
+                  ? r.winner === 0
+                    ? 'Victory'
+                    : 'Defeat'
+                  : nameOf(r.winner) + ' wins'
+            ),
+            el(
+              'p',
+              'mmsg',
+              (r.winner == null ? 'Nobody wins' : nameOf(r.winner) + ' wins') +
+                ' (' +
+                why +
+                ') on turn ' +
+                v.turn.n +
+                '. The replay is saved.'
+            ),
+            row_
+          );
+          row_.append(
+            button('Rematch', 'c-go', () => (close(), rematch())),
+            button('Watch replay', '', () => {
+              const rep = host.replay();
+              close();
+              leave(false);
+              EngineTable.open({ mode: 'watch', rep, at: 0 });
+            }),
+            button('Board', '', close),
+            button('Leave', 'c-exit', () => (close(), leave(true)))
+          );
+        });
+      },
+      (ms || 0) + 500
+    );
+  }
+  function rematch() {
+    save();
+    start(opts.remake());
+  }
+  function exit() {
+    if (v.result || !host.rep.cmds.length) return leave(true);
+    confirmBox('Leave this game and return to the main menu? The replay so far is saved.', 'Leave', 'Stay').then(
+      ok => ok && open_() && leave(true)
+    );
+  }
+  function leave(menu_) {
+    clearTimeout(timer);
+    cancelAnimationFrame(raf);
+    save();
+    closeMenu_();
+    root.hidden = true;
+    if (menu_) MenuUI.show();
+  }
+  function start(h) {
+    clearTimeout(timer);
+    host = h;
+    const m = host.rep.meta || {};
+    names = (m.names && m.names.slice()) || ['Player', 'Bot'];
+    rng = Fuzz.rng((m.seed || 1) * 7919 + 1);
+    saved = over = false;
+    v = sel = hover = openPile = asker = wish = drag = hot = null;
+    picks = [];
+    lines = [];
+    muted = new Set();
+    note = query = '';
+    handAt = [0, 0];
+    for (const x of S.cards.values()) cardsG.remove(x);
+    S.cards.clear();
+    for (const d of tiles.values()) d.remove();
+    tiles.clear();
+    host.onSend(logged);
+    $.hud.firstChild.textContent = 'Hover a zone';
+    v = host.view(0);
+    v = host.view(seatNow());
+    S.yawGoal = yaw = v.seat ? Math.PI : 0;
+    render();
+    next(600);
+  }
+  // o: {host, mode: 'bot' | 'self', remake: () => host (Rematch)}
+  function open(o) {
+    opts = o;
+    mode = o.mode;
+    if (MenuUI.root) MenuUI.hide();
+    if (!root) build();
+    root.hidden = false;
+    start(o.host);
+    setTop(true);
+    cancelAnimationFrame(raf);
+    frame();
+  }
+  return {
+    open,
+    isOpen: open_,
+    back: () => (v.result ? leave(true) : exit()), // the browser Back button (back-nav.js)
+    // console / browser tests
+    get host() {
+      return host;
+    },
+    get view() {
+      return v;
+    },
+    at,
+    send,
+    pickOption,
+  };
+})();
