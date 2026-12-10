@@ -1,0 +1,118 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "21_creeping_parasite",
+  "name": "Creeping Parasite",
+  "types": [],
+  "art": "",
+  "spellHp": 0,
+  "summonHp": 0,
+  "summonPower": 0,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Infest",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "choose",
+          "me",
+          [
+            "mode",
+            [
+              "greaterThan",
+              ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
+              ["value", -1]
+            ],
+            ["move", ["pick", "me", ["cards", ["player", "foe"], "hand"], ["value", 1]], "gy"]
+          ],
+          [
+            "mode",
+            [
+              "greaterThan",
+              ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
+              ["value", 0]
+            ],
+            [
+              "dealDamage",
+              [
+                "target",
+                "me",
+                ["union", ["summons", "any", "board", "main"], ["players", "any"]],
+                ["value", 1],
+                "required"
+              ],
+              ["value", 4],
+              "normal"
+            ]
+          ],
+          [
+            "mode",
+            [
+              "greaterThan",
+              ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
+              ["value", 1]
+            ],
+            [
+              "gainControl",
+              [
+                "target",
+                "me",
+                ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]],
+                ["value", 1],
+                "required"
+              ],
+              ["player", "me"],
+              "leaves"
+            ]
+          ],
+          [
+            "mode",
+            [
+              "greaterThan",
+              ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
+              ["value", 2]
+            ],
+            ["castFree", ["pick", "me", ["cards", ["player", "me"], "hand"], ["value", 1]], "cond"]
+          ],
+          [
+            "mode",
+            [
+              "greaterThan",
+              ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
+              ["value", 3]
+            ],
+            ["draw", ["player", "me"], ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]]]
+          ],
+          [
+            "mode",
+            [
+              "greaterThan",
+              ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
+              ["value", 4]
+            ],
+            ["move", ["summons", "any", "board", "all"], "gy"]
+          ]
+        ]
+      ],
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": []
+}

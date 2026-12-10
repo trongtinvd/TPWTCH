@@ -318,7 +318,14 @@ const NodeCatalog = (function () {
       [S('what', 'set'), L('name', 'str')],
       'The objects’ name is this name.'
     ),
-    N('cantAttack', 'passive', 'passive', 'Can’t attack', [S('what', 'set')], 'The objects can’t attack, by an effect neither.'),
+    N(
+      'cantAttack',
+      'passive',
+      'passive',
+      'Can’t attack',
+      [S('what', 'set')],
+      'The objects can’t attack, by an effect neither.'
+    ),
     // ---- Trigger events
     N('onEnter', 'event', 'event', 'enters the board', [S('what', 'set')], 'When one of the objects enters the board.'),
     N('onLeave', 'event', 'event', 'leaves the board', [S('what', 'set')], 'When one of the objects leaves the board.'),
@@ -334,7 +341,14 @@ const NodeCatalog = (function () {
     ),
     N('onTurnStart', 'event', 'event', 'turn starts', [S('whose', 'player')], 'At the start of the player’s turn.'),
     N('onTurnEnd', 'event', 'event', 'turn ends', [S('whose', 'player')], 'At the end of the player’s turn.'),
-    N('onCombatStart', 'event', 'event', 'combat starts', [S('whose', 'player')], 'When the player’s combat phase starts.'),
+    N(
+      'onCombatStart',
+      'event',
+      'event',
+      'combat starts',
+      [S('whose', 'player')],
+      'When the player’s combat phase starts.'
+    ),
     N('onCombatEnd', 'event', 'event', 'combat ends', [S('whose', 'player')], 'When the player’s combat phase ends.'),
     N('onDraw', 'event', 'event', 'draws', [S('who', 'player')], 'When the player draws a card.'),
     N('onCast', 'event', 'event', 'casts a spell', [S('who', 'player')], 'When the player puts a spell on the stack.'),
@@ -426,7 +440,14 @@ const NodeCatalog = (function () {
       [E('chooser', ['me', 'foe']), R('modes', 'action')],
       'The chooser picks one mode when the spell is put on the stack; only that mode runs (and only its targets are asked).'
     ),
-    N('mode', 'function', 'action', 'mode', [S('cond', 'num'), S('do', 'action')], 'A mode of choose, offered only when cond is non-zero when the spell is put on the stack.'),
+    N(
+      'mode',
+      'function',
+      'action',
+      'mode',
+      [S('cond', 'num'), S('do', 'action')],
+      'A mode of choose, offered only when cond is non-zero when the spell is put on the stack.'
+    ),
     N(
       'castFree',
       'effect',
@@ -443,7 +464,14 @@ const NodeCatalog = (function () {
       [S('who', 'player'), S('cards', 'set'), E('ignore', ['none', 'cost', 'cond', 'both'])],
       'Like cast free, but that player casts and controls the cards, whoever owns them.'
     ),
-    N('outer', 'set', 'obj', 'outer it', [], 'The current object of the all / any / filter around this one (its "it").'),
+    N(
+      'outer',
+      'set',
+      'obj',
+      'outer it',
+      [],
+      'The current object of the all / any / filter around this one (its "it").'
+    ),
     N('union', 'set', 'set', 'union', [R('sets', 'set')], 'Every object of the sets, each once.'),
     N(
       'except',
@@ -453,14 +481,7 @@ const NodeCatalog = (function () {
       [S('set', 'set'), S('remove', 'set')],
       'The objects of the set that are not in "remove".'
     ),
-    N(
-      'intersect',
-      'set',
-      'set',
-      'intersect',
-      [S('a', 'set'), S('b', 'set')],
-      'The objects that are in both sets.'
-    ),
+    N('intersect', 'set', 'set', 'intersect', [S('a', 'set'), S('b', 'set')], 'The objects that are in both sets.'),
     N(
       'zoneOf',
       'set',
@@ -509,7 +530,14 @@ const NodeCatalog = (function () {
       [S('what', 'set')],
       'The objects that were the materials of the cast that made the summon (read from the game’s history).'
     ),
-    N('players', 'set', 'set', 'players', [E('who', ['me', 'foe', 'any'])], 'The players as a set (any = you and your foe).'),
+    N(
+      'players',
+      'set',
+      'set',
+      'players',
+      [E('who', ['me', 'foe', 'any'])],
+      'The players as a set (any = you and your foe).'
+    ),
     N(
       'player',
       'set',
@@ -674,8 +702,22 @@ const NodeCatalog = (function () {
       [S('what', 'set')],
       'Power; for a summon that left the board, the power it had when it left.'
     ),
-    N('printedPower', 'value', 'num', 'printed power of', [S('what', 'set')], 'The printed power of summons and summon cards, anywhere.'),
-    N('printedHp', 'value', 'num', 'printed HP of', [S('what', 'set')], 'The printed HP of summons and summon cards, anywhere.'),
+    N(
+      'printedPower',
+      'value',
+      'num',
+      'printed power of',
+      [S('what', 'set')],
+      'The printed power of summons and summon cards, anywhere.'
+    ),
+    N(
+      'printedHp',
+      'value',
+      'num',
+      'printed HP of',
+      [S('what', 'set')],
+      'The printed HP of summons and summon cards, anywhere.'
+    ),
     N(
       'extraDeckRule',
       'value',
@@ -685,14 +727,28 @@ const NodeCatalog = (function () {
       '1 if the extra deck card’s condition holds and every material slot can be filled with a different object of "from".'
     ),
     N('hp', 'value', 'num', 'HP of', [S('what', 'set')], 'Current HP (the sum for several).'),
-    N('stackPos', 'value', 'num', 'stack position', [S('what', 'set')], 'Position on the stack, bottom = 1; -1 if not on the stack.'),
+    N(
+      'stackPos',
+      'value',
+      'num',
+      'stack position',
+      [S('what', 'set')],
+      'Position on the stack, bottom = 1; -1 if not on the stack.'
+    ),
     N('stackHp', 'value', 'num', 'stack HP of', [S('what', 'set')], 'The stack HP of stack objects.'),
     N('counters', 'value', 'num', 'counters on', [S('what', 'set'), S('kind', 'str')], 'Counters of a kind (the sum).'),
     N('count', 'value', 'num', 'count', [S('set', 'set')], 'How many objects are in the set.'),
     N('name', 'value', 'str', 'name of', [S('what', 'obj')], 'The object’s name (after rename wrappers).'),
     N('declaredName', 'value', 'str', 'declared name', [], 'The card name declared last in this spell.'),
     N('combats', 'value', 'num', 'combats', [S('who', 'player')], 'How many combats the player entered this turn.'),
-    N('sayYes', 'value', 'num', 'says yes', [S('who', 'player')], 'The player answers yes (1) or no (0), when it is read.'),
+    N(
+      'sayYes',
+      'value',
+      'num',
+      'says yes',
+      [S('who', 'player')],
+      'The player answers yes (1) or no (0), when it is read.'
+    ),
     N(
       'hasWrapper',
       'value',
@@ -897,21 +953,46 @@ const NodeCatalog = (function () {
     sayYes: '{who} [say|says] yes',
     castFree: {
       t: 'Cast {cards:each} for free{ignore}',
-      words: { ignore: { none: '', cost: ', ignoring its cost', cond: ', ignoring its condition', both: ', ignoring its cost and condition' } },
+      words: {
+        ignore: {
+          none: '',
+          cost: ', ignoring its cost',
+          cond: ', ignoring its condition',
+          both: ', ignoring its cost and condition',
+        },
+      },
     },
     castFreeBy: {
       t: '{who} [cast|casts] {cards:each} for free{ignore}',
-      words: { ignore: { none: '', cost: ', ignoring its cost', cond: ', ignoring its condition', both: ', ignoring its cost and condition' } },
+      words: {
+        ignore: {
+          none: '',
+          cost: ', ignoring its cost',
+          cond: ', ignoring its condition',
+          both: ', ignoring its cost and condition',
+        },
+      },
     },
     revealTo: '{who} [look|looks] at {what:each}',
-    lookReorder: '{who} [look|looks] at the top {n} card{n:s} of {whose:poss} deck and [put|puts] them back on top in any order',
+    lookReorder:
+      '{who} [look|looks] at the top {n} card{n:s} of {whose:poss} deck and [put|puts] them back on top in any order',
     declareName: '{who} [declare|declares] a card name',
     declaredName: 'the declared name',
     isFrame: {
       t: '{what} [are|is] {frame} card',
-      words: { frame: { spell: 'a spell', summonUnit: 'a Summon Unit', summonEnchantment: 'a Summon Enchantment', extraDeckUnit: 'an Extra Deck Unit' } },
+      words: {
+        frame: {
+          spell: 'a spell',
+          summonUnit: 'a Summon Unit',
+          summonEnchantment: 'a Summon Enchantment',
+          extraDeckUnit: 'an Extra Deck Unit',
+        },
+      },
     },
-    hasWrapper: { t: '{what} [have|has] {kind}', words: { kind: { damage: 'damage', paid: 'paid life', life: 'gained life', map: 'a map', counter: 'a counter' } } },
+    hasWrapper: {
+      t: '{what} [have|has] {kind}',
+      words: { kind: { damage: 'damage', paid: 'paid life', life: 'gained life', map: 'a map', counter: 'a counter' } },
+    },
     hitStack: 'Reduce the stack HP of {what:each} by {n}',
     attack: 'Make {attacker:each} attack',
     cancelAttack: 'Cancel {what:each}',
@@ -1140,7 +1221,8 @@ const NodeCatalog = (function () {
       if (!Array.isArray(n) || typeof n[0] !== 'string') return;
       const d = byId[n[0]];
       if (!d) return;
-      if (d.ret === 'action') out.push({ path: p, level: 'error', msg: (what || 'a condition') + ' can’t change the game: ' + d.id });
+      if (d.ret === 'action')
+        out.push({ path: p, level: 'error', msg: (what || 'a condition') + ' can’t change the game: ' + d.id });
       for (let i = 1; i < n.length; i++) {
         const a = argAt(d, i);
         if (a && a.kind === 'slot' && !runsLater(n, d, a)) visit(n[i], p.concat(i));
@@ -1235,7 +1317,10 @@ const NodeCatalog = (function () {
     c.frame = f;
     return c;
   }
-  const ID_RE = /^[A-Za-z_]\w*$/;
+  // a saved card, or why it cannot be one: the errors and empty slots a playable card may not have (a parameter may be empty)
+  const notReady = c => validateCard(c).filter(e => e.level === 'error' || !e.path.includes('params'));
+  const ID_RE = /^[A-Za-z_]\w*$/,
+    CARD_ID = /^(?=.*[A-Za-z])\w+$/; // a card id: its number and name, 17_l4_the_librarian (owner 2026-12-11)
   // the parameter names a spell can read with param(name): its own; in a summon rule, the material slots
   function paramNames(c, s) {
     const out = (s.params || []).map(p => p.name);
@@ -1369,8 +1454,8 @@ const NodeCatalog = (function () {
     if (!FRAMES.includes(c.frame))
       out.push({ path: ['frame'], level: 'error', msg: 'frame must be ' + FRAMES.join(' / ') });
     if (typeof c.id !== 'string' || !c.id) out.push({ path: ['id'], level: 'empty', msg: 'no id' });
-    else if (!ID_RE.test(c.id))
-      out.push({ path: ['id'], level: 'error', msg: 'id: letters, digits and _ only, not starting with a digit' });
+    else if (!CARD_ID.test(c.id))
+      out.push({ path: ['id'], level: 'error', msg: 'id: letters, digits and _ only, with a letter (17_fire_ball)' });
     if (typeof c.name !== 'string' || !c.name.trim()) out.push({ path: ['name'], level: 'empty', msg: 'no name' });
     if (!Array.isArray(c.types) || c.types.some(t => typeof t !== 'string'))
       out.push({ path: ['types'], level: 'error', msg: 'types must be a list of texts' });
@@ -1423,6 +1508,24 @@ const NodeCatalog = (function () {
     if (j.v !== 2) throw new Error('old card format (v' + j.v + '): rebuild it on the new frames');
     return Object.assign(emptyCard(), JSON.parse(JSON.stringify(j)));
   }
+  // the text of a card file (cards/<id>.json): what fits on a line stays on one line, so a node tree reads like code
+  function cardJson(x, width = 120) {
+    const put = (v, pad, used) => {
+      const flat = JSON.stringify(v, null, 1)
+          .replace(/\n\s*/g, ' ')
+          .replace(/([[{]) /g, '$1')
+          .replace(/ ([\]}])/g, '$1'),
+        safe = JSON.stringify(v) === JSON.stringify(JSON.parse(flat)) ? flat : JSON.stringify(v); // a text with such a shape in it
+      if (v == null || typeof v !== 'object' || (pad && pad.length + used + safe.length < width)) return safe;
+      const arr = Array.isArray(v),
+        next = pad + '  ',
+        rows = arr
+          ? v.map(y => next + put(y, next, 1))
+          : Object.entries(v).map(([k, y]) => next + JSON.stringify(k) + ': ' + put(y, next, k.length + 5));
+      return rows.length ? (arr ? '[' : '{') + '\n' + rows.join(',\n') + '\n' + pad + (arr ? ']' : '}') : safe;
+    };
+    return put(exportCard(importCard(x)), '', 0) + '\n';
+  }
   // text form for docs and logs: (dealDamage (target me (summons foe board all) (value 1) required) (value 3) normal)
   const toText = n =>
     n == null
@@ -1465,9 +1568,11 @@ const NodeCatalog = (function () {
     paramNames,
     spellsOf,
     validateCard,
+    notReady,
     checkSpell,
     exportCard,
     importCard,
+    cardJson,
     toText,
   };
 })();

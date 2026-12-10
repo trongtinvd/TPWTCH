@@ -30,11 +30,11 @@ Tests.add('engine-host', () => {
   // ---- the random bot (Fuzz.candidates) tries the activate spells a summon has now, as the seat's legal actions do
   const real = EngineLoader.load(EngineCards.all()).cards,
     bt = Board.newState(real),
-    sum = id => Board.summon(Engine.ctx({ state: bt, controller: 0 }), id, 0, 0, id === 'archer' ? 'z0f0' : 'z0f1', 'main'),
-    ar = sum('archer'),
-    sg = sum('scout');
+    sum = id => Board.summon(Engine.ctx({ state: bt, controller: 0 }), id, 0, 0, id === '4_archer' ? 'z0f0' : 'z0f1', 'main'),
+    ar = sum('4_archer'),
+    sg = sum('14_scout');
   const tries = id => Fuzz.candidates(bt, 0, Fuzz.rng(1)).filter(c => c.t === 'activate' && c.obj === id).map(c => c.i);
-  for (const p of [0, 1]) for (let i = 0; i < 8; i++) Board.addCard(bt, 'heal', p, 'deck');
+  for (const p of [0, 1]) for (let i = 0; i < 8; i++) Board.addCard(bt, '2_heal', p, 'deck');
   Turn.begin(bt);
   eq("bot: tries a summon's activate spells (Archer, Scout)", [tries(ar), tries(sg)], [[0], [0]]);
   eq(
@@ -42,6 +42,6 @@ Tests.add('engine-host', () => {
     EngineView.actions(bt, 0).filter(a => !Fuzz.candidates(bt, 0, Fuzz.rng(1)).some(c => JSON.stringify(c) === JSON.stringify(a))),
     []
   );
-  Engine.run(['addMap', ['$v', [ar]], 'spellsOf', ['printedSpells', 'avatar'], 'leaves'], { state: bt, controller: 1 });
+  Engine.run(['addMap', ['$v', [ar]], 'spellsOf', ['printedSpells', '32_avatar_of_rabies'], 'leaves'], { state: bt, controller: 1 });
   eq('bot: an infected Archer has no Volley to try', tries(ar), []);
 });

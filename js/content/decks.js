@@ -4,6 +4,7 @@ const DECK_MIN = 10,
   EXTRA_MAX = 20; // the extra deck grid is 10 x 2
 // the default decks (the new cards, js/content/engine-decks.js), filled on first use: the engine loads after this file
 const BUILTIN_DECKS = [];
+EngineCards.onChange(() => (BUILTIN_DECKS.length = 0)); // the cards changed
 function builtinDecks() {
   if (!BUILTIN_DECKS.length) BUILTIN_DECKS.push(...EngineDecks.builtins());
   return BUILTIN_DECKS;
@@ -19,7 +20,7 @@ const DeckStore = (function () {
       .filter(id => known(id) && isExtra(id) === !!extra)
       .filter((id, i, a) => a.indexOf(id) === i)
       .slice(0, extra ? EXTRA_MAX : DECK_MAX);
-  const parse = t => t.split(',').filter(Boolean);
+  const parse = t => t.split(',').filter(Boolean).map(EngineCards.current); // decks saved before the ids changed
   function fromStore() {
     const out = [];
     for (const k of Store.keys(PRE))

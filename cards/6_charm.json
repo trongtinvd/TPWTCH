@@ -1,0 +1,36 @@
+{
+  "v": 2,
+  "frame": "summonEnchantment",
+  "id": "6_charm",
+  "name": "Charm",
+  "types": [],
+  "art": "",
+  "spellHp": 1,
+  "summonHp": 5,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonEnchantment", null, "main"]]
+  },
+  "activate": [
+    {
+      "name": "Recall",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 1,
+      "cond": null,
+      "cost": [["move", ["nth", ["cards", ["player", "me"], "gy"], ["value", 1]], "exile"]],
+      "params": [],
+      "effect": [["draw", ["player", "me"], ["value", 1]]],
+      "oncePerTurn": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

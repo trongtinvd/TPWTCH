@@ -1,0 +1,66 @@
+{
+  "v": 2,
+  "frame": "summonEnchantment",
+  "id": "20_heaven_and_sun",
+  "name": "Heaven and Sun",
+  "types": [],
+  "art": "",
+  "spellHp": 3,
+  "summonHp": 5,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonEnchantment", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Dawn",
+      "kind": "trigger",
+      "hp": 7,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "all",
+          ["pick", "me", ["cards", ["player", "me"], "deck"], ["value", 5]],
+          ["Combine", ["move", ["it"], "exile"], ["addCounter", ["self"], ["name", ["it"]], ["value", 1]]]
+        ]
+      ],
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Noon",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "all",
+          [
+            "pick",
+            "foe",
+            ["filter", ["cards", ["player", "me"], "exile"], ["counters", ["self"], ["name", ["it"]]]],
+            ["value", 1]
+          ],
+          ["Combine", ["move", ["it"], "hand"], ["removeCounter", ["self"], ["name", ["it"]], ["value", 1]]]
+        ]
+      ],
+      "when": ["onTurnStart", ["player", "me"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": []
+}

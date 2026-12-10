@@ -1,0 +1,93 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "33_shieldguard",
+  "name": "Shieldguard",
+  "types": [],
+  "art": "",
+  "spellHp": 3,
+  "summonHp": 15,
+  "summonPower": 5,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [
+    {
+      "name": "Swap In",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "mine",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["summons", "me", "board", "main"],
+              [
+                "count",
+                [
+                  "filter",
+                  ["stackObjects", "attack"],
+                  [
+                    "and",
+                    ["equal", ["controller", ["it"]], ["player", "foe"]],
+                    ["equal", ["column", ["it"]], ["column", ["outer"]]]
+                  ]
+                ]
+              ]
+            ],
+            ["value", 1],
+            "required"
+          ]
+        }
+      ],
+      "effect": [
+        [
+          "Then",
+          ["isIn", ["self"], "hand"],
+          ["count", ["param", "mine"]],
+          ["SummonUnit", ["zoneOf", ["param", "mine"]], "top"],
+          ["move", ["self"], "gy"]
+        ]
+      ],
+      "oncePerTurn": false,
+      "on": "card",
+      "in": ["hand"]
+    }
+  ],
+  "trigger": [
+    {
+      "name": "Retaliate",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["dealDamage", ["eventObj", "source"], ["lastPower", ["self"]], "normal"]],
+      "when": ["onDamaged", ["self"], "attack"],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": [
+    {
+      "name": "Cover",
+      "kind": "passive",
+      "effect": [["passiveMap", ["self"], "mainLeft", ["fallback", ["rise", ["covered", ["self"]]], ["prev"]]]],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ]
+}

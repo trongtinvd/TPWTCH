@@ -1,0 +1,50 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "24_deep_sea_shark",
+  "name": "Deep Sea Shark",
+  "types": [],
+  "art": "",
+  "spellHp": 2,
+  "summonHp": 4,
+  "summonPower": 6,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Dread of the Deep",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [["payLife", ["player", "me"], ["value", 3]]],
+      "params": [],
+      "effect": [["addMap", ["player", "foe"], "enterCombat", ["unmap"], "never"]],
+      "when": ["onEnter", ["self"]],
+      "may": true,
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Feeding Frenzy",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": ["equal", ["combats", ["player", "me"]], ["value", 1]],
+      "cost": [["draw", ["player", "foe"], ["value", 5]]],
+      "params": [],
+      "effect": [["enterCombat", ["player", "me"]]],
+      "when": ["onCombatEnd", ["player", "me"]],
+      "may": true,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": []
+}

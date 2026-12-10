@@ -1,0 +1,20 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "3_zap",
+  "name": "Zap",
+  "types": [],
+  "art": "",
+  "spellHp": 0,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Quick",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["dealDamage", ["player", "foe"], ["value", 1], "normal"]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

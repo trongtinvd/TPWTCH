@@ -281,6 +281,8 @@ SHAPES.spirit = () => [
   mk(Tr(0.8, 0.06), 0xd4524f),
   mk(Tr(0.8, 0.06), 0x3f7fd8, 0, 0, 0, H),
 ];
+// a card's entry in SHAPES: the shapes have the ids from before 2026-12-11; ability tokens reuse their source card's model
+const shapeKey = id => EngineCards.before(id.replace(/^tok-(.+)-\d+$/, '$1'));
 const artCache = {},
   artURLs = {};
 let artR = null,
@@ -301,7 +303,7 @@ function artCanvas(def) {
     artCam.position.set(0, 1.2, 5.4);
     artCam.lookAt(0, 0, 0);
   }
-  const key = def.id.replace(/^tok-(.+)-\d+$/, '$1'); // ability tokens reuse their source card's model
+  const key = shapeKey(def.id);
   const inner = new THREE.Group();
   (SHAPES[key] ? SHAPES[key]() : [mk(Sp(0.7), 0xcccccc)]).forEach(p => inner.add(p));
   const bb = new THREE.Box3().setFromObject(inner),
@@ -322,7 +324,7 @@ function artCanvas(def) {
 const artURL = def => artURLs[def.id] || (artURLs[def.id] = artCanvas(def).toDataURL());
 // the card's 3D art as the character of the 3D side view (feet on the card, `size` m at its largest, the front facing +z)
 function artModel3D(def, size) {
-  const key = def.id.replace(/^tok-(.+)-\d+$/, '$1'),
+  const key = shapeKey(def.id),
     inner = new THREE.Group();
   (SHAPES[key] ? SHAPES[key]() : [mk(Sp(0.7), 0xcccccc)]).forEach(p => inner.add(p));
   const bb = new THREE.Box3().setFromObject(inner),

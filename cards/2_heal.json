@@ -1,0 +1,20 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "2_heal",
+  "name": "Heal",
+  "types": [],
+  "art": "",
+  "spellHp": 3,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Quick",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["gainLife", ["player", "me"], ["value", 3]]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

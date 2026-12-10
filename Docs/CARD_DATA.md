@@ -18,7 +18,7 @@ How cards are written in the Summons redesign (see `RULES.md`, Summons). Replace
 | **Summon Unit**        | + `summonHp`, `summonPower`, `token`                                                            | starts with `SummonUnit` (front row)       |
 | **Extra Deck Unit**    | + `summonHp`, `summonPower`, `summonRule {condition, materials}`                                | starts with `SummonUnit` (no payment)      |
 
-- `id`: hand-typed, unique, letters/digits/`_`, not starting with a digit. It is the capsule and Lesser Summon lookup key.
+- `id`: `number_name`, readable and unique: `1_red_hummingbird`, `17_l4_the_librarian` (owner 2026-12-11); letters, digits, `_`. It is the file name and the capsule, Lesser Summon and deck lookup key, so it **stays when the card is renamed**. Left empty in the builder, Save makes it (the next free number + the name).
 - `art`: a `.png` or `.glb` path or link (empty allowed).
 - **Printed fields are fixed values** (name, types, art, HPs, power) so the deck editor, search, singleton check and card text can read them outside a game. In-game changes come only from wrappers (statuses), e.g. `rename`, `buff`.
 - **Locked default spell**: on Summon Unit / Enchantment frames it must start with the frame's Summon node; more statements may follow (War Drum).
@@ -309,6 +309,8 @@ Enum choices are written `a/b`.
 
 ## Card data file (builder export, v2)
 
+**One file per card: `cards/<id>.json`, listed in `cards/index.json`** (owner 2026-12-11; a web page cannot list a folder). They are the only card data: `js/content/engine-cards.js` (`EngineCards`) reads them when the page opens, the tests read the same files. Changing a card = changing its file. The page must be served (GitHub Pages, `python -m http.server`), not opened by double-click. A broken file costs that card only: the menu names it. `NodeCatalog.cardJson` writes the files, so loading and saving a card unchanged leaves its file unchanged (suite `card-files`). Replays hold their own copy of the cards. Decks saved with the old ids are converted when read (`EngineCards.current`).
+
 ```
 { v: 2, frame: spell|summonEnchantment|summonUnit|extraDeckUnit,
   id, name, types: [..], art, spellHp,
@@ -335,4 +337,4 @@ Duplicate's exact map (cast for spells, summon for units) and depth cap, secrets
 
 ## Card Builder (dev only)
 
-Main menu > **Card Builder** (shown on localhost, a `file:` page, or with `?dev`). A Vs Self game with empty decks on the left, the builder on the right: frame select, frame panel, spell builder read top to bottom like code, node palette by category, export / import `*.card.json`. Code: `js/dev/node-catalog.js` (nodes, types, card shape, validator; no DOM) and `js/dev/card-builder.js` (DOM only). Nothing runs yet, so "Add to hand" is disabled until the node engine exists. Still to do: a settings panel before entering (auto actions off by default); an engine guard against endless turn passing when nobody has cards.
+Main menu > **Card Builder** (shown on localhost, a `file:` page, or with `?dev`). A Vs Self game with empty decks on the left, the builder on the right: frame select, frame panel, spell builder read top to bottom like code, node palette by category. **Load** lists the card files: *Load* changes that card (Save writes over its file), *Load as copy* makes a new card with a new id. **Save** checks that the card loads with the whole pool, then writes `cards/<id>.json` (and `index.json` for a new card): Chrome / Edge on a PC ask once for the project or cards folder (`js/dev/card-files.js`); a phone or Firefox downloads the files. The next game uses a saved card at once. Export / Import / Paste JSON keep unfinished drafts. Code: `js/dev/node-catalog.js` (nodes, types, card shape, validator; no DOM) and `js/dev/card-builder.js` (DOM only). Nothing runs yet, so "Add to hand" is disabled until the node engine exists. Still to do: a settings panel before entering (auto actions off by default); an engine guard against endless turn passing when nobody has cards.

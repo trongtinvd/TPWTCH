@@ -1,0 +1,23 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "27_vine_token",
+  "name": "Vine",
+  "types": [],
+  "art": "",
+  "spellHp": 0,
+  "summonHp": 1,
+  "summonPower": 1,
+  "token": true,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

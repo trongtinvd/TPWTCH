@@ -1,0 +1,63 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "29_underworld_fusion",
+  "name": "Underworld Fusion",
+  "types": [],
+  "art": "",
+  "spellHp": 10,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Quick",
+    "cond": null,
+    "cost": [],
+    "params": [
+      {
+        "name": "fu",
+        "value": [
+          "target",
+          "me",
+          ["filter", ["cards", ["player", "me"], "extra"], ["extraDeckRule", ["it"], ["summons", "me", "gy", "all"]]],
+          ["value", 1],
+          "required"
+        ]
+      }
+    ],
+    "effect": [
+      [
+        "Then",
+        ["move", ["materials", "me", ["param", "fu"], ["summons", "me", "gy", "all"]], "exile"],
+        ["castFree", ["param", "fu"], "both"]
+      ]
+    ]
+  },
+  "activate": [
+    {
+      "name": "Undo Fusion",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 1,
+      "cond": null,
+      "cost": [["move", ["self"], "exile"]],
+      "params": [],
+      "effect": [
+        [
+          "move",
+          [
+            "target",
+            "me",
+            ["filter", ["cards", ["player", "me"], "gy"], ["isFrame", ["it"], "extraDeckUnit"]],
+            ["value", 1],
+            "required"
+          ],
+          "extra"
+        ]
+      ],
+      "oncePerTurn": false,
+      "on": "card",
+      "in": ["gy"]
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

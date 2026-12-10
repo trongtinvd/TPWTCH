@@ -6,6 +6,7 @@
 const CardBuilder = (function () {
   const C = NodeCatalog,
     DRAFT = 'tpw_cardBuilderDraft', // the card being edited survives a reload (Store = localStorage)
+    FROM = 'tpw_cardBuilderFrom', // the id of the card file the draft was loaded from ('' = a new card)
     UNDO_MAX = 60;
   let root = null,
     body = null,
@@ -35,7 +36,7 @@ const CardBuilder = (function () {
     } catch (e) {}
   }
   function snapshot() {
-    undo.push(JSON.stringify({ card, sel }));
+    undo.push(JSON.stringify({ card, sel, from: from() }));
     if (undo.length > UNDO_MAX) undo.shift();
   }
   function change(fn) {
@@ -165,7 +166,7 @@ const CardBuilder = (function () {
     top.appendChild(
       field(
         'Id',
-        input('text', card.id, v => (card.id = v.trim()), { placeholder: 'fireBall (capsule key)' })
+        input('text', card.id, v => (card.id = v.trim()), { placeholder: '35_fire_ball (empty: made on Save)' })
       )
     );
     top.appendChild(
@@ -767,12 +768,14 @@ const CardBuilder = (function () {
     add.disabled = true;
     row.append(
       add,
-      btn('Export JSON', exportJson, '', 'Download the card as JSON (also copied to the clipboard)'),
+      btn('Export JSON', exportJson, '', 'Download the draft as JSON (also copied to the clipboard)'),
+      btn('Load card', pickCard, '', 'Load an existing card, to change it or as a copy'),
+      btn('Save card', saveCard, '', 'Write the card to its file in the cards folder (cards/<id>.json)'),
       btn('Import', importFile, '', 'Open a .json card file'),
       btn('Paste JSON', importPaste, '', 'Paste a card JSON'),
       btn('New card', () =>
         confirmBox('Start a new card? The current one is lost (export it first).', 'New card', 'Cancel').then(
-          ok => ok && change(() => ((card = C.emptyCard()), (sel = null), (slot = null)))
+          ok => ok && change(() => ((card = C.emptyCard()), (sel = null), (slot = null), setFrom('')))
         )
       )
     );
@@ -795,17 +798,127 @@ const CardBuilder = (function () {
       .forEach(e => ul.appendChild(el('li', e.level, key(e.path) + ': ' + e.msg)));
     b.appendChild(ul);
   }
-  const fileName = () => (card.name.trim() || 'card').replace(/[^\w -]+/g, '').replace(/\s+/g, '_') + '.card.json';
+  // ---- the card files (cards/<id>.json): load one to change it or as a copy, save the draft over its file or as a new one
+  const from = () => Store.get(FROM) || '',
+    setFrom = id => Store.set(FROM, id);
+  const tell = msg => confirmBox(msg, 'OK', 'Close');
+  // nothing is lost by dropping the draft: it is empty, or the same as its card file
+  function unchanged() {
+    const now = C.cardJson(card),
+      file = EngineCards.get(card.id);
+    return C.FRAMES.some(f => now === C.cardJson(C.setFrame(C.emptyCard(), f))) || (!!file && now === C.cardJson(file));
+  }
+  function loadCard(id, copy) {
+    const c = EngineCards.get(id);
+    if (copy) {
+      c.name += ' copy';
+      c.id = EngineCards.newId(c.name);
+    }
+    const go = () =>
+      change(() => {
+        card = c;
+        sel = slot = previewUrl = null;
+        setFrom(copy ? '' : id);
+      });
+    if (unchanged()) return go();
+    confirmBox(
+      'Replace the draft "' + (card.name || card.id || 'unnamed') + '"? It is not saved (Undo brings it back).',
+      'Replace',
+      'Cancel'
+    ).then(ok => ok && go());
+  }
+  function pickCard() {
+    modal((box, close) => {
+      box.classList.add('cb-pick');
+      box.appendChild(el('h2', null, 'Load a card'));
+      const q = Object.assign(el('input', 'cb-in'), { type: 'search', placeholder: 'Search by name or id' }),
+        list = el('div', 'cb-pick-list');
+      const draw = () => {
+        const t = q.value.trim().toLowerCase(),
+          all = EngineCards.all(),
+          hit = all.filter(c => (c.name + ' ' + c.id).toLowerCase().includes(t));
+        list.replaceChildren(
+          ...(hit.length || !t ? hit : rankCards(t, all).slice(0, 3)).map(c => {
+            const row = el('div', 'cb-pick-row'),
+              txt = el('div', 'cb-pick-n');
+            txt.append(
+              el('b', null, c.name),
+              el('small', null, c.id + ' · ' + (c.token ? 'Token, ' : '') + C.FRAME_LABELS[c.frame])
+            );
+            const use = copy => () => {
+              close();
+              loadCard(c.id, copy);
+            };
+            row.append(
+              txt,
+              btn('Load', use(false), 'cb-go', 'Change this card: Save writes over its file'),
+              btn('Load as copy', use(true), '', 'A new card with its own id; this one stays as it is')
+            );
+            return row;
+          })
+        );
+      };
+      q.oninput = draw;
+      draw();
+      const r = el('div', 'cb-actions');
+      r.appendChild(btn('Cancel', () => close()));
+      box.append(q, list, r);
+      if (matchMedia('(pointer: fine)').matches) setTimeout(() => q.focus(), 0); // a phone's keyboard would cover the list
+    });
+  }
+  async function saveCard() {
+    const c = Object.assign(C.exportCard(card), { id: card.id || EngineCards.newId(card.name) }),
+      missing = C.notReady(c),
+      others = EngineCards.all().filter(x => x.id !== c.id);
+    // it must load with the rest of the pool (capsules), else it would be missing from every game
+    const errs = missing
+      .map(e => (e.path.length ? key(e.path) + ': ' : '') + e.msg)
+      .concat(missing.length ? [] : EngineLoader.load(others.concat([c])).errors);
+    if (errs.length)
+      return tell(
+        'Not saved, the card is not complete: ' +
+          errs.slice(0, 5).join('; ') +
+          (errs.length > 5 ? ' …' : '') +
+          '. "Export JSON" keeps a draft.'
+      );
+    const old = EngineCards.get(c.id);
+    if (
+      old &&
+      from() !== c.id &&
+      !(await confirmBox(
+        'The card "' + old.name + '" already has the id ' + c.id + '. Write over it?',
+        'Overwrite',
+        'Cancel'
+      ))
+    )
+      return;
+    try {
+      const how = await CardFiles.save(c);
+      if (!how) return;
+      const isNew = !old;
+      EngineCards.put(c);
+      if (!card.id) change(() => (card.id = c.id));
+      setFrom(c.id);
+      render();
+      tell(
+        how === 'saved'
+          ? 'Saved to cards/' + c.id + '.json. The next game uses it.'
+          : 'Downloaded ' +
+              c.id +
+              '.json' +
+              (isNew ? ' and index.json' : '') +
+              ': put ' +
+              (isNew ? 'them' : 'it') +
+              ' in the cards folder. Until the page is reloaded, games here use it already.'
+      );
+    } catch (e) {
+      tell('Not saved: ' + e.message);
+    }
+  }
   function exportJson() {
-    const text = JSON.stringify(C.exportCard(card), null, 2);
+    const text = C.cardJson(card);
     const go = () => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-      a.download = fileName();
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      CardFiles.download((card.id || EngineCards.newId(card.name)) + '.json', text);
       if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
     };
     if (problems.some(e => e.level === 'error'))
@@ -816,7 +929,7 @@ const CardBuilder = (function () {
     try {
       const c = C.importCard(text);
       const errs = C.validateCard(c).filter(e => e.level === 'error');
-      change(() => ((card = c), (sel = null), (slot = null)));
+      change(() => ((card = c), (sel = null), (slot = null), setFrom('')));
       if (errs.length) console.warn('[builder] imported with errors:', errs);
     } catch (e) {
       confirmBox('Not a card: ' + e.message, 'OK', 'Close');
@@ -858,6 +971,8 @@ const CardBuilder = (function () {
     bar.append(
       el('b', null, 'Card Builder'),
       el('span', 'cb-dev', 'dev'),
+      btn('Load', pickCard, '', 'Load an existing card, to change it or as a copy'),
+      btn('Save', saveCard, 'cb-go', 'Write the card to its file in the cards folder'),
       btn(
         'Undo',
         () => {
@@ -866,6 +981,7 @@ const CardBuilder = (function () {
           const o = JSON.parse(s);
           card = o.card;
           sel = o.sel;
+          setFrom(o.from);
           slot = null;
           save();
           render();

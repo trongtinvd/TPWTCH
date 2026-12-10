@@ -39,10 +39,7 @@ const EngineLoader = (function () {
         continue;
       }
       seen.add(id);
-      // a draft may have empty slots, a playable card may not (a parameter's value may be empty: capsules pass it)
-      const bad = NodeCatalog.validateCard(c).filter(
-        e => e.level === 'error' || (e.level === 'empty' && !e.path.includes('params'))
-      );
+      const bad = NodeCatalog.notReady(c); // a draft may have empty slots, a playable card may not
       if (bad.length) bad.forEach(e => errors.push(id + ': ' + e.msg));
       else valid[id] = c;
     }

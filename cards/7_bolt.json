@@ -1,0 +1,22 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "7_bolt",
+  "name": "Bolt",
+  "types": [],
+  "art": "",
+  "spellHp": 2,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Quick",
+    "cond": ["greaterThan", ["stackPos", ["self"]], ["value", 1]],
+    "cost": [],
+    "params": [],
+    "effect": [
+      ["hitStack", ["nth", ["stackObjects", "any"], ["subtract", ["stackPos", ["self"]], ["value", 1]]], ["value", 3]]
+    ]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

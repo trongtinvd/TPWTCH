@@ -436,7 +436,7 @@ Tests.add('cardbuilder', () => {
     ['empty']
   );
   eq('cb: a bad id', errs(C.validateCard(card('spell', { id: '1 fire' }))), [
-    'id: letters, digits and _ only, not starting with a digit',
+    'id: letters, digits and _ only, with a letter (17_fire_ball)',
   ]);
   eq(
     'cb: art is a png or glb path',

@@ -1,0 +1,37 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "4_archer",
+  "name": "Archer",
+  "types": [],
+  "art": "",
+  "spellHp": 0,
+  "summonHp": 2,
+  "summonPower": 3,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [
+    {
+      "name": "Volley",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 1,
+      "cond": ["equal", ["row", ["self"]], ["value", 0]],
+      "cost": [["payLife", ["player", "me"], ["value", 1]]],
+      "params": [],
+      "effect": [["dealDamage", ["player", "foe"], ["value", 2], "normal"]],
+      "oncePerTurn": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

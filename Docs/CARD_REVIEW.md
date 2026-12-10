@@ -44,7 +44,7 @@ Still open (can wait for the card):
 - **P6** Ward: does paying life count as lost life? **Yes** (owner ruling 2026-12-05): paid life is lost life.
 - Not reviewed: Zapping Ground.
 
-## Built (Patch69-72, `js/content/engine-cards.js`, suites `engine-pool`, `engine-more-nodes`)
+## Built (Patch69-72, now `cards/*.json`, suites `engine-pool`, `engine-more-nodes`)
 
 Built: Heal, Zap, Archer, Throwing Bandages, Charm, Bolt, Red Hummingbird, Black Hawk, Shield Army (Patch69); Superbolt, GrainFall, Quick Intuition, Bolt Master, Scout, Infinity Wall (Patch70); Ward, War Drum (+ Drummer), Heaven and Sun (Patch71); Creeping Parasite, Ambush of the Night, Double Summon (Patch72). Spell HP not given by the old card (the summon cards) = a fixed random 0-3 (owner 2026-12-06).
 

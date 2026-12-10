@@ -1,0 +1,37 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "9_shield_army",
+  "name": "Shield Army",
+  "types": [],
+  "art": "",
+  "spellHp": 2,
+  "summonHp": 10,
+  "summonPower": 0,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Muster",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": ["not", ["isLesser", ["self"]]],
+      "cost": [],
+      "params": [],
+      "effect": [["repeat", ["value", 2], ["SummonLesserUnit", "9_shield_army", null]]],
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": []
+}

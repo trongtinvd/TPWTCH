@@ -1,0 +1,27 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "10_superbolt",
+  "name": "Superbolt",
+  "types": [],
+  "art": "",
+  "spellHp": 3,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [
+      [
+        "dealDamage",
+        ["target", "me", ["union", ["summons", "any", "board", "main"], ["players", "any"]], ["value", 1], "required"],
+        ["value", 20],
+        "normal"
+      ]
+    ]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

@@ -1,0 +1,22 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "5_throwing_bandages",
+  "name": "Throwing Bandages",
+  "types": [],
+  "art": "",
+  "spellHp": 10,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Quick",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [
+      ["removeDamage", ["target", "me", ["summons", "any", "board", "main"], ["value", 1], "required"], ["value", 7]]
+    ]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

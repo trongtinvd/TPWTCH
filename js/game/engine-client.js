@@ -4,7 +4,12 @@ const EngineClient = (function () {
   const L = EngineTableLogic;
   const TYPE = { spell: 'spell', summonUnit: 'creature', extraDeckUnit: 'creature', summonEnchantment: 'enchantment' };
   // cards whose art has another name in SHAPES (card-view.js); "tok-x-0" draws the model of x under its own cache key
-  const ART = { drummer: 'tok-drummer-token-0', vinetoken: 'tok-vine-0' };
+  const ART = {
+    '19_drummer': 'tok-drummer-token-0',
+    '27_vine_token': 'tok-vine-0',
+    drummer: 'tok-drummer-token-0', // replays from before the ids changed
+    vinetoken: 'tok-vine-0',
+  };
   // a seen card or summon as the old card face's definition (drawCardFace, cardColor, artURL); null = face down
   function face(o) {
     if (!o || o.hidden || !o.cardId) return null;

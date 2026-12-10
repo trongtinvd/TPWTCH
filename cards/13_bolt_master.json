@@ -1,0 +1,48 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "13_bolt_master",
+  "name": "Bolt Master",
+  "types": [],
+  "art": "",
+  "spellHp": 3,
+  "summonHp": 3,
+  "summonPower": 2,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Call the bolt",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "move",
+          [
+            "pick",
+            "me",
+            ["filter", ["cards", ["player", "me"], "deck"], ["sameText", ["name", ["it"]], ["string", "Superbolt"]]],
+            ["value", 1]
+          ],
+          "hand"
+        ]
+      ],
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": []
+}

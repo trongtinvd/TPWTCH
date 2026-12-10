@@ -1,0 +1,39 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "8_black_hawk",
+  "name": "Black Hawk",
+  "types": [],
+  "art": "",
+  "spellHp": 2,
+  "summonHp": 0,
+  "summonPower": 1,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Dive",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        ["repeat", ["value", 5], ["addMap", ["self"], "power", ["multiply", ["prev"], ["value", 2]], "endOfTurn"]]
+      ],
+      "when": ["onCombatStart", ["player", "me"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": []
+}

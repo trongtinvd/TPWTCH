@@ -1,0 +1,42 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "28_king_eye",
+  "name": "King Eye",
+  "types": [],
+  "art": "",
+  "spellHp": 3,
+  "summonHp": 10,
+  "summonPower": 6,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": [
+    {
+      "name": "Black Clouds",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          [
+            "union",
+            ["except", ["zones", "me", "any", "any"], ["zoneOf", ["self"]]],
+            ["summonsIn", ["except", ["zones", "me", "any", "any"], ["zoneOf", ["self"]]], "all"]
+          ],
+          "visibleTo",
+          ["players", "me"]
+        ]
+      ],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ]
+}

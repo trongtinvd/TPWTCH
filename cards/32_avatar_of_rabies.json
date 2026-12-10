@@ -1,0 +1,82 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "32_avatar_of_rabies",
+  "name": "Avatar of Rabies",
+  "types": [],
+  "art": "",
+  "spellHp": 0,
+  "summonHp": 7,
+  "summonPower": 3,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Prowl",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["shift", ["self"], null]],
+      "when": ["onAttack", ["summons", "any", "board", "main"]],
+      "may": true,
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Bite Back",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "dealDamage",
+          ["target", "me", ["except", ["summons", "any", "board", "main"], ["self"]], ["value", 1], "required"],
+          ["value", 1],
+          "normal"
+        ]
+      ],
+      "when": ["onDamaged", ["self"], "combat"],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": [
+    {
+      "name": "Infect",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["self"],
+          "dealtDamage",
+          [
+            "Combine",
+            ["prev"],
+            [
+              "addMap",
+              ["except", ["callArg", 2], ["players", "any"]],
+              "spellsOf",
+              ["printedSpells", "32_avatar_of_rabies"],
+              "leaves"
+            ]
+          ]
+        ]
+      ],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ]
+}

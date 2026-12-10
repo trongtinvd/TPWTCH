@@ -1,0 +1,96 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "17_l4_the_librarian",
+  "name": "L4: The Librarian",
+  "types": [],
+  "art": "",
+  "spellHp": 3,
+  "summonHp": 10,
+  "summonPower": 10,
+  "summonRule": {
+    "kind": "rule",
+    "condition": [
+      "and",
+      ["greaterThan", ["history", ["player", "me"], "draws", "game"], ["value", 7]],
+      ["greaterThan", ["history", ["player", "foe"], "draws", "game"], ["value", 7]]
+    ],
+    "materials": [
+      {"name": "a", "where": ["or", ["isUnit", ["param", "a"]], ["isFrame", ["param", "a"], "summonUnit"]]},
+      {
+        "name": "b",
+        "where": ["or", ["isEnchantment", ["param", "b"]], ["isFrame", ["param", "b"], "summonEnchantment"]]
+      }
+    ]
+  },
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Foreseen Pages",
+      "kind": "trigger",
+      "hp": 5,
+      "cond": [
+        "count",
+        ["filter", ["materialsOf", ["self"]], ["sameText", ["name", ["it"]], ["string", "Heaven and Sun"]]]
+      ],
+      "cost": [],
+      "params": [],
+      "effect": [["lookReorder", ["player", "me"], ["player", "foe"], ["value", 3]]],
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Name the Page",
+      "kind": "trigger",
+      "hp": 10,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "loop",
+          [
+            "all",
+            ["nth", ["cards", ["player", "foe"], "deck"], ["count", ["cards", ["player", "foe"], "deck"]]],
+            [
+              "Then",
+              ["declareName", ["player", "me"]],
+              ["revealTo", ["player", "me"], ["it"]],
+              ["sameText", ["name", ["it"]], ["declaredName"]],
+              ["sayYes", ["player", "me"]],
+              ["castFreeBy", ["player", "me"], ["it"], "both"]
+            ]
+          ]
+        ]
+      ],
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Study",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["draw", ["player", "me"], ["value", 1]]],
+      "when": ["onTurnStart", ["player", "me"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": []
+}

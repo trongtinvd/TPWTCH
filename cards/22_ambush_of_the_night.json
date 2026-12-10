@@ -1,0 +1,53 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "22_ambush_of_the_night",
+  "name": "Ambush of the Night",
+  "types": [],
+  "art": "",
+  "spellHp": 0,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [
+      ["draw", ["player", "me"], ["value", 2]],
+      ["move", ["pick", "me", ["cards", ["player", "me"], "gy"], ["value", 2]], "hand"],
+      [
+        "castFree",
+        [
+          "pick",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "hand"],
+            ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "summonEnchantment"]]
+          ],
+          ["value", 2]
+        ],
+        "both"
+      ],
+      ["move", ["pick", "foe", ["cards", ["player", "foe"], "gy"], ["value", 2]], "hand"],
+      [
+        "castFree",
+        [
+          "pick",
+          "foe",
+          [
+            "filter",
+            ["cards", ["player", "foe"], "gy"],
+            ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "summonEnchantment"]]
+          ],
+          ["value", 2]
+        ],
+        "both"
+      ],
+      ["draw", ["player", "foe"], ["value", 2]]
+    ]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

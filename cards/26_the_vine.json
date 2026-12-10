@@ -1,0 +1,118 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "26_the_vine",
+  "name": "The Vine",
+  "types": [],
+  "art": "",
+  "spellHp": 1,
+  "summonHp": 1,
+  "summonPower": 1,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Overgrow",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "repeat",
+          ["value", 4],
+          [
+            "all",
+            [
+              "pick",
+              "me",
+              [
+                "closestZone",
+                ["self"],
+                [
+                  "except",
+                  ["zones", "any", "any", "any"],
+                  [
+                    "zoneOf",
+                    [
+                      "union",
+                      ["self"],
+                      [
+                        "filter",
+                        ["summons", "any", "board", "main"],
+                        ["sameText", ["name", ["it"]], ["string", "Vine"]]
+                      ]
+                    ]
+                  ]
+                ]
+              ],
+              ["value", 1]
+            ],
+            ["Combine", ["move", ["summonsIn", ["it"], "main"], "gy"], ["SummonLesserUnit", "27_vine_token", ["it"]]]
+          ]
+        ]
+      ],
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Creep",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "repeat",
+          ["value", 4],
+          [
+            "all",
+            [
+              "pick",
+              "me",
+              [
+                "closestZone",
+                ["self"],
+                [
+                  "except",
+                  ["zones", "any", "any", "any"],
+                  [
+                    "zoneOf",
+                    [
+                      "union",
+                      ["self"],
+                      [
+                        "filter",
+                        ["summons", "any", "board", "main"],
+                        ["sameText", ["name", ["it"]], ["string", "Vine"]]
+                      ]
+                    ]
+                  ]
+                ]
+              ],
+              ["value", 1]
+            ],
+            ["Combine", ["move", ["summonsIn", ["it"], "main"], "gy"], ["SummonLesserUnit", "27_vine_token", ["it"]]]
+          ]
+        ]
+      ],
+      "when": ["onTurnStart", ["player", "me"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": []
+}

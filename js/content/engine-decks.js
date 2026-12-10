@@ -1,4 +1,4 @@
-// engine-decks.js - the new cards (js/content/engine-cards.js) as a deck pool: entries for the deck editor (the old def shape it draws:
+// engine-decks.js - the new cards (cards/*.json, js/content/engine-cards.js) as a deck pool: entries for the deck editor (the old def shape it draws:
 // id, name, type creature / enchantment / spell, timing, hp, atk, extra, text), the built-in decks, the deck checks and the deck list
 // a game is set up with (js/game/engine-match.js). Tokens (Lesser Summons) never go in a deck. No DOM.
 const EngineDecks = (function () {
@@ -6,16 +6,17 @@ const EngineDecks = (function () {
     MAX = 100, // the editor grid is 10 x 10
     EXTRA = 20; // the extra deck grid is 10 x 2
   let cache = null;
+  EngineCards.onChange(() => (cache = null));
   // the source cards and the loaded cards, loaded once (the pool is frozen)
   function pool() {
     if (!cache) {
-      const source = EngineCards.all(),
-        res = EngineLoader.load(source);
-      if (res.errors.length) throw new Error('engine cards did not load: ' + res.errors.slice(0, 3).join('; '));
+      const every = EngineCards.all(),
+        res = EngineLoader.load(every),
+        source = every.filter(c => res.cards[c.id]); // a card with an error stays out, the others still play
       const loaded = res.cards,
         list = Object.values(loaded),
         defs = source
-          .filter(c => loaded[c.id] && !loaded[c.id].token)
+          .filter(c => !loaded[c.id].token)
           .map(c => {
             const l = loaded[c.id],
               type = c.frame === 'spell' ? 'spell' : c.frame === 'summonEnchantment' ? 'enchantment' : 'creature',
@@ -39,7 +40,7 @@ const EngineDecks = (function () {
               text,
             };
           });
-      cache = { source, cards: loaded, defs, byId: Object.fromEntries(defs.map(d => [d.id, d])) };
+      cache = { errors: res.errors, source, cards: loaded, defs, byId: Object.fromEntries(defs.map(d => [d.id, d])) };
     }
     return cache;
   }

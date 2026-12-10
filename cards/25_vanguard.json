@@ -1,0 +1,44 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "25_vanguard",
+  "name": "Vanguard",
+  "types": [],
+  "art": "",
+  "spellHp": 1,
+  "summonHp": 3,
+  "summonPower": 2,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [
+    {
+      "name": "Spearpoint",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 1,
+      "cond": null,
+      "cost": [["removeCounter", ["self"], ["string", "attack"], ["value", 1]]],
+      "params": [],
+      "effect": [
+        [
+          "dealDamage",
+          ["target", "me", ["summons", "any", "board", "main"], ["value", 1], "required"],
+          ["value", 3],
+          "temporaryNonLethal"
+        ]
+      ],
+      "oncePerTurn": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

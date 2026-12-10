@@ -402,3 +402,33 @@ html.cb-on body {
   color: var(--fg);
   font-family: ui-monospace, Consolas, monospace;
 }
+/* the list of card files (Load) */
+.cb-pick {
+  width: min(92vw, 560px);
+}
+.cb-pick .cb-in {
+  width: 100%;
+  box-sizing: border-box;
+}
+.cb-pick-list {
+  height: min(60vh, 520px);
+  overflow-y: auto;
+  margin: 10px 0;
+}
+.cb-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--panel-line);
+}
+.cb-pick-n {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.cb-pick-n small {
+  display: block;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}

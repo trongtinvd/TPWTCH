@@ -52,7 +52,20 @@ CameraCfg.onChange(c => {
 CameraCfg.load();
 setTopView(true); // default camera: top view
 sync();
-MenuUI.show();
+// the cards are files (cards/*.json): the menu opens once they are read
+EngineCards.load().then(() => {
+  MenuUI.show();
+  const bad = EngineCards.errors.concat(EngineDecks.pool().errors);
+  if (!bad.length) return;
+  console.error('[cards] ' + bad.join('\n'));
+  confirmBox(
+    location.protocol === 'file:'
+      ? 'The cards could not be read: a page opened by double-click may not read files. Open the game through a web server (python -m http.server in the project folder).'
+      : 'Cards that could not be read (the others still work): ' + bad.slice(0, 6).join('; '),
+    'OK',
+    'Close'
+  );
+});
 function frame() {
   // a hidden tab: no rendering, and the animations are fast-forwarded (the camera arrives, cards land) so the game logic never waits for them
   let busy;

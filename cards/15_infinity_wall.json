@@ -1,0 +1,68 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "15_infinity_wall",
+  "name": "Infinity Wall",
+  "types": [],
+  "art": "",
+  "spellHp": 6,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Quick",
+    "cond": null,
+    "cost": [],
+    "params": [
+      {
+        "name": "col",
+        "value": [
+          "target",
+          "me",
+          [
+            "filter",
+            ["zones", "me", "front", "any"],
+            [
+              "equal",
+              [
+                "count",
+                ["filter", ["zones", "any", "any", "occupied"], ["equal", ["column", ["it"]], ["column", ["outer"]]]]
+              ],
+              ["value", 4]
+            ]
+          ],
+          ["value", 1],
+          "required"
+        ]
+      }
+    ],
+    "effect": [
+      [
+        "if",
+        ["count", ["param", "col"]],
+        [
+          "Then",
+          [
+            "move",
+            [
+              "filter",
+              ["summons", "any", "board", "all"],
+              ["equal", ["column", ["it"]], ["column", ["param", "col"]]]
+            ],
+            "exile"
+          ],
+          [
+            "addMap",
+            ["filter", ["zones", "any", "any", "any"], ["equal", ["column", ["it"]], ["column", ["param", "col"]]]],
+            "zoneUsable",
+            ["value", 0],
+            "never"
+          ],
+          ["move", ["self"], "hand"]
+        ],
+        null
+      ]
+    ]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

@@ -1,0 +1,20 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "11_grainfall",
+  "name": "GrainFall",
+  "types": [],
+  "art": "",
+  "spellHp": 2,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["mill", ["target", "me", ["players", "any"], ["value", 1], "required"], ["value", 10]]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

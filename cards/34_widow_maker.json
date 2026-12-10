@@ -1,0 +1,156 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "34_widow_maker",
+  "name": "Widow Maker",
+  "types": [],
+  "art": "",
+  "spellHp": 3,
+  "summonHp": 7,
+  "summonPower": 6,
+  "summonRule": {
+    "kind": "rule",
+    "condition": ["greaterThan", ["history", ["players", "any"], "lifeLost", "game"], ["value", 0]],
+    "materials": [
+      {"name": "a", "where": ["or", ["isUnit", ["param", "a"]], ["isFrame", ["param", "a"], "summonUnit"]]},
+      {
+        "name": "b",
+        "where": [
+          "and",
+          ["or", ["isUnit", ["param", "b"]], ["isFrame", ["param", "b"], "summonUnit"]],
+          [
+            "or",
+            ["equal", ["printedPower", ["param", "b"]], ["printedPower", ["param", "a"]]],
+            ["equal", ["printedHp", ["param", "b"]], ["printedHp", ["param", "a"]]]
+          ]
+        ]
+      }
+    ]
+  },
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Kiss",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "x",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["summons", "foe", "board", "main"],
+              ["count", ["intersect", ["adjacent", ["it"]], ["summons", "foe", "board", "main"]]]
+            ],
+            ["value", 1],
+            "required"
+          ]
+        },
+        {
+          "name": "y",
+          "value": [
+            "target",
+            "me",
+            ["intersect", ["adjacent", ["param", "x"]], ["summons", "foe", "board", "main"]],
+            ["value", 1],
+            "required"
+          ]
+        }
+      ],
+      "effect": [["move", ["pick", "foe", ["union", ["param", "x"], ["param", "y"]], ["value", 1]], "gy"]],
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Bite",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "x",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["summons", "foe", "board", "main"],
+              ["count", ["intersect", ["adjacent", ["it"]], ["summons", "foe", "board", "main"]]]
+            ],
+            ["value", 1],
+            "required"
+          ]
+        },
+        {
+          "name": "y",
+          "value": [
+            "target",
+            "me",
+            ["intersect", ["adjacent", ["param", "x"]], ["summons", "foe", "board", "main"]],
+            ["value", 1],
+            "required"
+          ]
+        }
+      ],
+      "effect": [["move", ["pick", "foe", ["union", ["param", "x"], ["param", "y"]], ["value", 1]], "gy"]],
+      "when": ["onAttack", ["self"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Web",
+      "kind": "trigger",
+      "hp": 0,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "attack",
+          [
+            "target",
+            "me",
+            ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+            ["value", 1],
+            "required"
+          ]
+        ]
+      ],
+      "when": [
+        "onEnter",
+        [
+          "filter",
+          ["intersect", ["summons", "foe", "board", "main"], ["summonsIn", ["zones", "foe", "any", "any"], "main"]],
+          [
+            "count",
+            [
+              "intersect",
+              ["summonsIn", ["intersect", ["adjacent", ["zoneOf", ["it"]]], ["zones", "foe", "any", "any"]], "main"],
+              ["summons", "foe", "board", "main"]
+            ]
+          ]
+        ]
+      ],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": []
+}

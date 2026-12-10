@@ -1,0 +1,52 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "31_biology_cultivator",
+  "name": "Biology Cultivator",
+  "types": [],
+  "art": "",
+  "spellHp": 0,
+  "summonHp": 9,
+  "summonPower": 4,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Cultivate",
+      "kind": "trigger",
+      "hp": 1,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "fu",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["cards", ["player", "me"], "extra"],
+              ["extraDeckRule", ["it"], ["cards", ["player", "me"], "deck"]]
+            ],
+            ["value", 1],
+            "required"
+          ]
+        }
+      ],
+      "effect": [["move", ["materials", "me", ["param", "fu"], ["cards", ["player", "me"], "deck"]], "hand"]],
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": []
+}

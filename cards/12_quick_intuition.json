@@ -1,0 +1,60 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "12_quick_intuition",
+  "name": "Quick Intuition",
+  "types": [],
+  "art": "",
+  "spellHp": 4,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Quick",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [
+      ["draw", ["player", "me"], ["subtract", ["value", 7], ["count", ["cards", ["player", "me"], "hand"]]]],
+      [
+        "addMap",
+        [
+          "target",
+          "me",
+          ["union", ["summons", "any", "board", "main"], ["stackObjects", "any"]],
+          ["value", 1],
+          "optional"
+        ],
+        "damageTo",
+        ["value", 0],
+        "endOfTurn"
+      ]
+    ]
+  },
+  "activate": [
+    {
+      "name": "Foresight",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 1,
+      "cond": null,
+      "cost": [["move", ["self"], "exile"]],
+      "params": [],
+      "effect": [
+        [
+          "cancelAttack",
+          [
+            "target",
+            "me",
+            ["filter", ["stackObjects", "attack"], ["equal", ["controller", ["it"]], ["player", "foe"]]],
+            ["value", 1],
+            "required"
+          ]
+        ]
+      ],
+      "oncePerTurn": false,
+      "on": "card",
+      "in": ["gy"]
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

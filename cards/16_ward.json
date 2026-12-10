@@ -1,0 +1,36 @@
+{
+  "v": 2,
+  "frame": "summonEnchantment",
+  "id": "16_ward",
+  "name": "Ward",
+  "types": [],
+  "art": "",
+  "spellHp": 2,
+  "summonHp": 4,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonEnchantment", null, "main"]]
+  },
+  "activate": [
+    {
+      "name": "Restore",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 2,
+      "cond": ["or", ["hasWrapper", ["player", "me"], "damage"], ["hasWrapper", ["player", "me"], "paid"]],
+      "cost": [["move", ["self"], "gy"]],
+      "params": [],
+      "effect": [["gainLife", ["player", "me"], ["value", 3]]],
+      "oncePerTurn": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

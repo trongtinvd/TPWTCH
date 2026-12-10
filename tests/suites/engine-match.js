@@ -12,10 +12,10 @@ Tests.add('engine-match', () => {
     ids.length,
     EngineCards.ids().filter(id => !D.pool().cards[id].token).length
   );
-  check('decks: no token in the pool (Drummer)', !ids.includes('drummer'));
-  const archer = D.byId('archer'),
-    zap = D.byId('zap'),
-    charm = D.byId('charm');
+  check('decks: no token in the pool (Drummer)', !ids.includes('19_drummer'));
+  const archer = D.byId('4_archer'),
+    zap = D.byId('3_zap'),
+    charm = D.byId('6_charm');
   eq('decks: a unit entry', [archer.type, archer.atk, archer.hp, archer.timing], ['creature', 3, 2, 'Slow']);
   eq('decks: a spell entry', [zap.type, zap.hp, zap.timing], ['spell', 0, 'Quick']);
   eq('decks: an enchantment entry', [charm.type, charm.hp], ['enchantment', 5]);
@@ -34,11 +34,11 @@ Tests.add('engine-match', () => {
   check('decks: too small', /at least/.test(D.problem(ids.slice(0, 3), [])));
   check('decks: singleton', /singleton/.test(D.problem(ids.slice(0, 10).concat(ids[0]), [])));
   check('decks: unknown card', /Unknown/.test(D.problem(ids.slice(0, 10).concat('nope'), [])));
-  check('decks: a token cannot be put in a deck', /Unknown/.test(D.problem(ids.slice(0, 10).concat('drummer'), [])));
-  check('decks: only extra deck units in the extra deck', /extra deck/.test(D.problem(ids.slice(0, 10), ['zap'])));
+  check('decks: a token cannot be put in a deck', /Unknown/.test(D.problem(ids.slice(0, 10).concat('19_drummer'), [])));
+  check('decks: only extra deck units in the extra deck', /extra deck/.test(D.problem(ids.slice(0, 10), ['3_zap'])));
   // ---- deck lists for a game: in editor order (position 1 = the top: a draw takes deck[0])
-  const deck = { cards: ['zap', 'heal', 'archer'], extra: [] };
-  eq('decks: unshuffled list keeps the editor order', D.listFor(deck, null), ['zap', 'heal', 'archer']);
+  const deck = { cards: ['3_zap', '2_heal', '4_archer'], extra: [] };
+  eq('decks: unshuffled list keeps the editor order', D.listFor(deck, null), ['3_zap', '2_heal', '4_archer']);
   const a = D.listFor({ cards: ids, extra: [] }, Fuzz.rng(5)),
     b = D.listFor({ cards: ids, extra: [] }, Fuzz.rng(5));
   eq('decks: a shuffle keeps the cards', a.slice().sort(), ids.slice().sort());
@@ -59,7 +59,7 @@ Tests.add('engine-match', () => {
   eq(
     'match: top of the deck drawn first (Zap, Heal)',
     g.state.hand[1].slice(0, 2).map(id => g.state.objs[id].cardId),
-    ['zap', 'heal']
+    ['3_zap', '2_heal']
   );
   eq('match: meta keeps mode and names', [g.rep.meta.kind, g.rep.meta.names], ['bot', ['Ann', 'Bob']]);
   eq('match: life', g.view(0).players[0].life, 15);

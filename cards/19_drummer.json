@@ -1,0 +1,60 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "19_drummer",
+  "name": "Drummer",
+  "types": [],
+  "art": "",
+  "spellHp": 0,
+  "summonHp": 3,
+  "summonPower": 3,
+  "token": true,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": [
+    {
+      "name": "Rhythm",
+      "kind": "passive",
+      "effect": [
+        [
+          "buff",
+          [
+            "filter",
+            ["summons", "me", "board", "main"],
+            [
+              "and",
+              ["greaterThan", ["column", ["it"]], ["subtract", ["column", ["self"]], ["value", 2]]],
+              ["lessThan", ["column", ["it"]], ["add", ["column", ["self"]], ["value", 2]]]
+            ]
+          ],
+          "power",
+          ["value", 1]
+        ],
+        [
+          "buff",
+          [
+            "filter",
+            ["summons", "me", "board", "main"],
+            [
+              "and",
+              ["greaterThan", ["column", ["it"]], ["subtract", ["column", ["self"]], ["value", 2]]],
+              ["lessThan", ["column", ["it"]], ["add", ["column", ["self"]], ["value", 2]]]
+            ]
+          ],
+          "hp",
+          ["value", 1]
+        ]
+      ],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ]
+}

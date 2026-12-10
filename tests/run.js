@@ -47,12 +47,12 @@ const scripts = [
   ...listed(/<script src="(js\/avatar\/avatar-logic\.js)">/g), // the pure avatar logic
   'js/log/narrate.js',
   'js/core/storage.js',
+  'js/dev/node-catalog.js', // the dev Card Builder's catalog (pure data)
+  'js/content/engine-cards.js', // the card pool (cards/*.json)
   'js/content/decks.js',
   'js/game/bot.js',
   'js/game/bot-match.js',
   'js/log/debuglog.js',
-  'js/dev/node-catalog.js', // the dev Card Builder's catalog (pure data)
-  'js/content/engine-cards.js', // the old cards rebuilt on the new engine
   'js/content/engine-decks.js', // the new cards as a deck pool
   ...listed(/<script src="(js\/engine\/[^"]+)">/g), // card engine v2 (Docs/ARCHITECTURE.md)
   'js/game/engine-host.js', // the new-engine game host (no DOM)
@@ -62,6 +62,14 @@ const scripts = [
   ...testFiles,
 ].map(f => (path.isAbsolute(f) ? f : path.join(root, f)));
 for (const f of scripts) vm.runInContext(fs.readFileSync(f, 'utf8'), sandbox, { filename: f });
+// the card files, as the page loads them (cards/index.json lists them)
+const cardDir = path.join(root, 'cards');
+sandbox.CARD_FILES = JSON.parse(fs.readFileSync(path.join(cardDir, 'index.json'), 'utf8')).cards.map(file => ({
+  file,
+  text: fs.readFileSync(path.join(cardDir, file + '.json'), 'utf8'),
+}));
+sandbox.CARD_DIR = fs.readdirSync(cardDir).sort();
+vm.runInContext('EngineCards.set(CARD_FILES.map(f => ({ file: f.file, card: JSON.parse(f.text) })))', sandbox);
 vm.runInContext('Sim.RULES.strictTurn = true', sandbox); // an impossible turn transition throws in the tests (js/sim/turn.js)
 
 if (flag('--list')) {

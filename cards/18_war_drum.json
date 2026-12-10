@@ -1,0 +1,72 @@
+{
+  "v": 2,
+  "frame": "summonEnchantment",
+  "id": "18_war_drum",
+  "name": "War Drum",
+  "types": [],
+  "art": "",
+  "spellHp": 2,
+  "summonHp": 0,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [
+      ["SummonEnchantment", null, "main"],
+      ["SummonLesserUnit", "19_drummer", null],
+      [
+        "Then",
+        ["sayYes", ["player", "me"]],
+        ["spendAP", ["player", "me"], ["value", 1]],
+        [
+          "all",
+          ["pick", "me", ["filter", ["summons", "me", "gy", "all"], ["isUnit", ["it"]]], ["value", 1]],
+          ["Then", ["move", ["it"], "board"], ["attack", ["it"]]]
+        ]
+      ]
+    ]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": [
+    {
+      "name": "Beat",
+      "kind": "passive",
+      "effect": [
+        [
+          "buff",
+          [
+            "filter",
+            ["summons", "foe", "board", "main"],
+            [
+              "and",
+              ["greaterThan", ["column", ["it"]], ["subtract", ["column", ["self"]], ["value", 2]]],
+              ["lessThan", ["column", ["it"]], ["add", ["column", ["self"]], ["value", 2]]]
+            ]
+          ],
+          "power",
+          ["value", -1]
+        ],
+        [
+          "buff",
+          [
+            "filter",
+            ["summons", "foe", "board", "main"],
+            [
+              "and",
+              ["greaterThan", ["column", ["it"]], ["subtract", ["column", ["self"]], ["value", 2]]],
+              ["lessThan", ["column", ["it"]], ["add", ["column", ["self"]], ["value", 2]]]
+            ]
+          ],
+          "hp",
+          ["value", -1]
+        ]
+      ],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ]
+}

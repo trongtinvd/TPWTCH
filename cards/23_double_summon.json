@@ -1,0 +1,35 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "23_double_summon",
+  "name": "Double Summon",
+  "types": [],
+  "art": "",
+  "spellHp": 1,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["payLife", ["player", "me"], ["value", 3]]],
+    "params": [],
+    "effect": [
+      [
+        "castFree",
+        [
+          "pick",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "hand"],
+            ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "summonEnchantment"]]
+          ],
+          ["value", 2]
+        ],
+        "both"
+      ]
+    ]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

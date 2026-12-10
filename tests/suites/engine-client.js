@@ -7,19 +7,19 @@ Tests.add('engine-client', () => {
   const pool = EngineLoader.load(EngineCards.all());
   const game = () => {
     const st = Board.newState(pool.cards, { stops: [none, none] });
-    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'heal', p, 'deck');
+    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, '2_heal', p, 'deck');
     Turn.begin(st);
     return st;
   };
   const put = (st, id, p, zone) => Board.summon(Engine.ctx({ state: st, controller: p }), id, p, p, zone, 'main');
   const see = (st, p) => EngineView.see(st, p);
   let st = game();
-  const archer = put(st, 'archer', 0, 'z0f1'),
-    foe = put(st, 'archer', 1, 'z1f1'),
-    ward = put(st, 'ward', 0, 'z0b2'),
-    inHand = Board.addCard(st, 'superbolt', 0, 'hand'),
-    unitCard = Board.addCard(st, 'archer', 0, 'hand'),
-    extra = Board.addCard(st, 'widowmaker', 0, 'extra');
+  const archer = put(st, '4_archer', 0, 'z0f1'),
+    foe = put(st, '4_archer', 1, 'z1f1'),
+    ward = put(st, '16_ward', 0, 'z0b2'),
+    inHand = Board.addCard(st, '10_superbolt', 0, 'hand'),
+    unitCard = Board.addCard(st, '4_archer', 0, 'hand'),
+    extra = Board.addCard(st, '34_widow_maker', 0, 'extra');
   st.pending = [];
   let v = see(st, 0);
   const acts = () => EngineView.actions(st, 0);

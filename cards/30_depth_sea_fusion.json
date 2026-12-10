@@ -1,0 +1,78 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "30_depth_sea_fusion",
+  "name": "Depth Sea Fusion",
+  "types": [],
+  "art": "",
+  "spellHp": 7,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Quick",
+    "cond": null,
+    "cost": [],
+    "params": [
+      {
+        "name": "fu",
+        "value": [
+          "target",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "extra"],
+            [
+              "extraDeckRule",
+              ["it"],
+              [
+                "union",
+                ["cards", ["player", "me"], "hand"],
+                ["summons", "me", "board", "all"],
+                ["cards", ["player", "me"], "deck"]
+              ]
+            ]
+          ],
+          ["value", 1],
+          "required"
+        ]
+      }
+    ],
+    "effect": [
+      [
+        "Then",
+        [
+          "move",
+          [
+            "materials",
+            "me",
+            ["param", "fu"],
+            [
+              "union",
+              ["cards", ["player", "me"], "hand"],
+              ["summons", "me", "board", "all"],
+              ["cards", ["player", "me"], "deck"]
+            ]
+          ],
+          "gy"
+        ],
+        ["castFree", ["param", "fu"], "both"]
+      ]
+    ]
+  },
+  "activate": [
+    {
+      "name": "Recover",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 1,
+      "cond": null,
+      "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+      "params": [],
+      "effect": [["move", ["self"], "hand"]],
+      "oncePerTurn": false,
+      "on": "card",
+      "in": ["deck", "gy"]
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

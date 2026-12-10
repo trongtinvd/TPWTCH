@@ -1,4 +1,4 @@
-// engine-pool2.js - more old cards on the new engine (js/content/engine-cards.js): Shieldguard, Avatar of Rabies, the fusions, Biology
+// engine-pool2.js - more old cards on the new engine (cards/*.json): Shieldguard, Avatar of Rabies, the fusions, Biology
 // Cultivator, Widow Maker, L4: The Librarian (owner rulings 2026-12-09/10), played through real commands.
 Tests.add('engine-pool2', () => {
   const { eq, check } = Tests.ctx;
@@ -80,9 +80,9 @@ Tests.add('engine-pool2', () => {
   const pass2 = st => (go(st, st.turn.priority, 'pass'), go(st, st.turn.priority, 'pass'));
   // player 1's Brute (6/20) attacks player 0's column 2, where an Archer stands
   const attacked = (hand, atkId) => {
-    const [g, h] = game(hand || ['shieldguard']);
-    const mine = put(g, 'archer', 0, 'z0f2'),
-      other = put(g, 'archer', 0, 'z0f0');
+    const [g, h] = game(hand || ['33_shieldguard']);
+    const mine = put(g, '4_archer', 0, 'z0f2'),
+      other = put(g, '4_archer', 0, 'z0f0');
     go(g, 0, 'endTurn');
     const a = put(g, atkId || 'brute', 1, 'z1f2');
     settle(g, no);
@@ -108,7 +108,7 @@ Tests.add('engine-pool2', () => {
   eq(
     'Shieldguard: summoned on top: the Archer is beneath, the card is in the GY',
     [w.g.objs[guard].source.cardId, w.g.zones.z0f2.supports, at(w.g, w.h[0]), at(w.g, w.mine)],
-    ['shieldguard', [w.mine], 'gy', 'z0f2 support']
+    ['33_shieldguard', [w.mine], 'gy', 'z0f2 support']
   );
   check(
     'Shieldguard: the covered summon did not leave the board',
@@ -127,7 +127,7 @@ Tests.add('engine-pool2', () => {
   eq('Shieldguard: Retaliate deals its power (5) to the attacker', hp(w.g, w.a), hp0 - 5);
   // the cover: Shieldguard leaves, the Archer rises with its damage and statuses, and does not enter
   run(w.g, ['addCounter', ['$v', [w.mine]], ['string', 'mark'], num(1)]);
-  const low = run(w.g, ['SummonLesserUnit', 'drummer', null], 0); // (an unrelated summon: the board goes on)
+  const low = run(w.g, ['SummonLesserUnit', '19_drummer', null], 0); // (an unrelated summon: the board goes on)
   check('Shieldguard fixture: a Drummer', !!low);
   const evs1 = w.g.events.length;
   run(w.g, ['move', ['$v', [guard]], 'gy']);
@@ -148,13 +148,13 @@ Tests.add('engine-pool2', () => {
       !since.some(e => e.what === w.mine && e.from.at !== 'board')
   );
   // rising keeps damage; other supports stay beneath; a second support is not chosen instead
-  w = attacked(['shieldguard']);
+  w = attacked(['33_shieldguard']);
   run(w.g, ['dealDamage', ['$v', [w.mine]], num(1), 'normal']);
   w.hit();
   go(w.g, 0, 'activate', { obj: w.h[0], i: 0 });
   pass2(w.g);
   const g3 = w.g.zones.z0f2.main,
-    sup = Board.summon(Engine.ctx({ state: w.g, controller: 0 }), 'archer', 0, 0, 'z0f2', 'support');
+    sup = Board.summon(Engine.ctx({ state: w.g, controller: 0 }), '4_archer', 0, 0, 'z0f2', 'support');
   eq('Shieldguard: a later support lies above the Archer', w.g.zones.z0f2.supports, [sup, w.mine]);
   run(w.g, ['dealDamage', ['$v', [g3]], num(16), 'normal']);
   Damage.check(w.g);
@@ -169,7 +169,7 @@ Tests.add('engine-pool2', () => {
   go(w.g, 0, 'activate', { obj: w.h[0], i: 0 });
   pass2(w.g);
   const g4 = w.g.zones.z0f2.main,
-    sup4 = Board.summon(Engine.ctx({ state: w.g, controller: 0 }), 'archer', 0, 0, 'z0f2', 'support');
+    sup4 = Board.summon(Engine.ctx({ state: w.g, controller: 0 }), '4_archer', 0, 0, 'z0f2', 'support');
   run(w.g, ['move', ['$v', [w.mine]], 'gy']);
   run(w.g, ['move', ['$v', [g4]], 'gy']);
   eq(
@@ -209,12 +209,12 @@ Tests.add('engine-pool2', () => {
   settle(w.g);
   eq(
     'Shieldguard: activated twice from hand: one summon',
-    Object.values(w.g.objs).filter(o => o.type === 'summon' && o.source.cardId === 'shieldguard').length,
+    Object.values(w.g.objs).filter(o => o.type === 'summon' && o.source.cardId === '33_shieldguard').length,
     1
   );
   // Retaliate only when attacked: not by effects, not by strike back
   [st] = game();
-  const g6 = put(st, 'shieldguard', 0, 'z0f1'),
+  const g6 = put(st, '33_shieldguard', 0, 'z0f1'),
     e6 = put(st, 'brute', 1, 'z1f1');
   run(st, ['dealDamage', ['$v', [g6]], num(2), 'normal'], 1);
   eq('Shieldguard: effect damage: no Retaliate', st.pending.length, 0);
@@ -228,7 +228,7 @@ Tests.add('engine-pool2', () => {
     [7, 15, 0]
   );
   // cast normally: an ordinary 5/15 with nothing beneath
-  [st, ids] = game(['shieldguard']);
+  [st, ids] = game(['33_shieldguard']);
   cast(st, 0, ids[0][0]);
   settle(st);
   eq(
@@ -251,7 +251,7 @@ Tests.add('engine-pool2', () => {
     settle(g, no);
     return { g, a, d, hit: pick => (go(g, 0, 'attack', { obj: a }), settle(g, pick || no)) };
   };
-  let f = fight('avatar', 'archer');
+  let f = fight('32_avatar_of_rabies', '4_archer');
   run(f.g, ['addMap', ['$v', [f.d]], 'hp', num(9), 'never']);
   f.hit();
   eq(
@@ -265,13 +265,13 @@ Tests.add('engine-pool2', () => {
     /Infect/.test(EngineView.see(f.g, 1).objs[f.d].text) && !/Volley/.test(EngineView.see(f.g, 1).objs[f.d].text)
   );
   // it spreads: the infected summon's own damage infects
-  const third = put(f.g, 'charm', 0, 'z0b4');
+  const third = put(f.g, '6_charm', 0, 'z0b4');
   run(f.g, ['dealDamage', ['$v', [third]], num(1), 'normal'], 1);
   eq('Avatar: damage with no source object infects nothing', spellNames(f.g, third), ['Recall']);
   Engine.run(['dealDamage', ['$v', [third]], num(1), 'normal'], { state: f.g, controller: 1, self: f.d });
   eq('Avatar: an infected summon infects what it damages', spellNames(f.g, third), AVATAR);
   // spells granted after the infection work (newest map wins); another infection wipes them
-  run(f.g, ['addMap', ['$v', [third]], 'spellsOf', ['union', ['prev'], ['printedSpells', 'archer']], 'leaves']);
+  run(f.g, ['addMap', ['$v', [third]], 'spellsOf', ['union', ['prev'], ['printedSpells', '4_archer']], 'leaves']);
   eq('Avatar: a spell granted after it is kept', spellNames(f.g, third), ['Volley'].concat(AVATAR));
   Engine.run(['dealDamage', ['$v', [third]], num(0), 'normal'], { state: f.g, controller: 1, self: f.d });
   eq(
@@ -283,16 +283,16 @@ Tests.add('engine-pool2', () => {
   run(f.g, ['move', ['$v', [third]], 'gy']);
   eq('Avatar: the infection ends when the summon leaves the board', spellNames(f.g, third), ['Recall']);
   // 0 power, denied damage, players
-  f = fight('avatar', 'brute');
+  f = fight('32_avatar_of_rabies', 'brute');
   run(f.g, ['addMap', ['$v', [f.a]], 'power', num(0), 'never']);
   f.hit();
   eq('Avatar: an attack of 0 infects', [spellNames(f.g, f.d), hp(f.g, f.d)], [AVATAR, 20]);
-  f = fight('avatar', 'brute');
+  f = fight('32_avatar_of_rabies', 'brute');
   run(f.g, ['addMap', ['$v', [f.d]], 'damageTo', num(0), 'endOfTurn']);
   f.hit();
   eq('Avatar: denied damage (0 dealt) infects', [spellNames(f.g, f.d), hp(f.g, f.d)], [AVATAR, 20]);
   [st] = game();
-  const solo = put(st, 'avatar', 0, 'z0f0');
+  const solo = put(st, '32_avatar_of_rabies', 0, 'z0f0');
   go(st, 0, 'combat');
   go(st, 0, 'attack', { obj: solo });
   settle(st, no);
@@ -302,13 +302,13 @@ Tests.add('engine-pool2', () => {
     [17, 0]
   );
   // a passive is lost at once: War Drum's -1/-1
-  f = fight('avatar', 'brute');
-  const drum = put(f.g, 'wardrum', 1, 'z1b2');
+  f = fight('32_avatar_of_rabies', 'brute');
+  const drum = put(f.g, '18_war_drum', 1, 'z1b2');
   eq('Avatar fixture: War Drum: -1 power', power(f.g, f.a), 2);
   Engine.run(['dealDamage', ['$v', [drum]], num(0), 'normal'], { state: f.g, controller: 0, self: f.a });
   eq('Avatar: an infected War Drum’s passive stops', power(f.g, f.a), 3);
   // RULES: the infecting hit triggers neither the lost nor the gained "damaged" triggers
-  f = fight('avatar', 'shieldguard');
+  f = fight('32_avatar_of_rabies', '33_shieldguard');
   f.hit();
   eq(
     'Avatar hits Shieldguard: no Retaliate, no Bite Back from that hit',
@@ -316,8 +316,8 @@ Tests.add('engine-pool2', () => {
     [7, 12, AVATAR]
   );
   // Bite Back: combat damage to it: 1 to another main summon (which is infected too)
-  f = fight('brute', 'avatar');
-  const near = put(f.g, 'archer', 0, 'z0f4');
+  f = fight('brute', '32_avatar_of_rabies');
+  const near = put(f.g, '4_archer', 0, 'z0f4');
   go(f.g, 0, 'attack', { obj: f.a });
   settle(f.g, o => (o.includes('no') ? ['no'] : o.includes(near) ? [near] : o));
   eq(
@@ -326,11 +326,11 @@ Tests.add('engine-pool2', () => {
     [1, 1, AVATAR]
   );
   // strike back by Avatar infects the attacker
-  f = fight('brute', 'avatar', { strikeBack: true });
+  f = fight('brute', '32_avatar_of_rabies', { strikeBack: true });
   f.hit();
   eq('Avatar: its strike back infects the attacker', spellNames(f.g, f.a), AVATAR);
   // Prowl: any summon attacks: you may shift it out of the way
-  f = fight('brute', 'avatar');
+  f = fight('brute', '32_avatar_of_rabies');
   go(f.g, 0, 'attack', { obj: f.a });
   eq('Avatar: Prowl asks its controller', [f.g.choice.player, f.g.choice.options], [1, ['yes', 'no']]);
   settle(f.g, o => (o.includes('yes') ? ['yes'] : o));
@@ -341,8 +341,8 @@ Tests.add('engine-pool2', () => {
   );
   // an ability on the stack keeps its spell when its source is infected in response; an infected Shieldguard no longer covers
   [st] = game();
-  const av = put(st, 'avatar', 1, 'z1f0'),
-    ar = put(st, 'archer', 0, 'z0f0');
+  const av = put(st, '32_avatar_of_rabies', 1, 'z1f0'),
+    ar = put(st, '4_archer', 0, 'z0f0');
   go(st, 0, 'activate', { obj: ar, i: 0 });
   Engine.run(['dealDamage', ['$v', [ar]], num(1), 'normal'], { state: st, controller: 1, self: av });
   settle(st, no);
@@ -351,12 +351,12 @@ Tests.add('engine-pool2', () => {
     [life(st, 1), spellNames(st, ar)],
     [18, AVATAR]
   );
-  w = attacked(['shieldguard']);
+  w = attacked(['33_shieldguard']);
   w.hit();
   go(w.g, 0, 'activate', { obj: w.h[0], i: 0 });
   pass2(w.g);
   const g7 = w.g.zones.z0f2.main,
-    av7 = put(w.g, 'avatar', 1, 'z1f4');
+    av7 = put(w.g, '32_avatar_of_rabies', 1, 'z1f4');
   Engine.run(['dealDamage', ['$v', [g7]], num(0), 'normal'], { state: w.g, controller: 1, self: av7 });
   run(w.g, ['move', ['$v', [g7]], 'gy']);
   eq(
@@ -372,7 +372,7 @@ Tests.add('engine-pool2', () => {
           id: 'x',
           name: 'x',
           passive: [
-            EngineCards.pas({
+            Object.assign(NodeCatalog.newSpell('passive', 'summonUnit'), {
               effect: [
                 [
                   'passiveMap',
@@ -404,14 +404,14 @@ Tests.add('engine-pool2', () => {
   };
   const ruleMet = (g, hy, from) => run(g, ['extraDeckRule', ['$v', [hy]], from], 0);
   const myGY = ['summons', 'me', 'gy', 'all'];
-  let u = fuGame(['underworldfusion']);
-  const a1 = die(u.g, 'archer', 0),
-    s1 = die(u.g, 'scout', 0);
+  let u = fuGame(['29_underworld_fusion']);
+  const a1 = die(u.g, '4_archer', 0),
+    s1 = die(u.g, '14_scout', 0);
   eq('rule: the condition fails (life 20)', [ruleMet(u.g, u.hy, myGY), cast(u.g, 0, u.h[0])], [0, 'target']);
   pay5(u.g);
   eq('rule: no second unit of the same power', [ruleMet(u.g, u.hy, myGY), cast(u.g, 0, u.h[0])], [0, 'target']);
-  const a2 = die(u.g, 'archer', 0),
-    s2 = die(u.g, 'scout', 0);
+  const a2 = die(u.g, '4_archer', 0),
+    s2 = die(u.g, '14_scout', 0);
   eq(
     'rule: one object never fills two slots, two Archers do',
     [ruleMet(u.g, u.hy, ['$v', [a1]]), ruleMet(u.g, u.hy, ['$v', [a1, a2]])],
@@ -457,7 +457,7 @@ Tests.add('engine-pool2', () => {
   settle(u.g);
   eq('Undo Fusion: done, hidden again', [at(u.g, u.hy), !!EngineView.see(u.g, 1).objs[u.hy]], ['extra', false]);
   // a second Hydra: numbered, with its own materials only
-  const uf2 = Board.addCard(u.g, 'underworldfusion', 0, 'hand');
+  const uf2 = Board.addCard(u.g, '29_underworld_fusion', 0, 'hand');
   cast(u.g, 0, uf2);
   settle(u.g);
   const hyd2 = mains(u.g, 0).find(x => x !== hyd);
@@ -476,10 +476,10 @@ Tests.add('engine-pool2', () => {
   );
   eq('numbering: the name node reads the printed name', run(u.g, ['name', ['$v', [hyd2]]]), 'Hydra');
   // the rule is lost before it resolves: nothing is paid
-  u = fuGame(['underworldfusion']);
+  u = fuGame(['29_underworld_fusion']);
   pay5(u.g);
-  const b1 = die(u.g, 'archer', 0),
-    b2 = die(u.g, 'archer', 0);
+  const b1 = die(u.g, '4_archer', 0),
+    b2 = die(u.g, '4_archer', 0);
   cast(u.g, 0, u.h[0]);
   run(u.g, ['gainLife', ['player', 'me'], num(5)], 0);
   settle(u.g);
@@ -489,7 +489,7 @@ Tests.add('engine-pool2', () => {
     ['gy', 'gy', 'extra', 'gy']
   );
   // the cards of dead summons do not count in the GY (only the summons): one Archer is one material
-  u = fuGame(['underworldfusion', 'archer']);
+  u = fuGame(['29_underworld_fusion', '4_archer']);
   pay5(u.g);
   cast(u.g, 0, u.h[1]);
   settle(u.g);
@@ -500,11 +500,11 @@ Tests.add('engine-pool2', () => {
     ['gy', 0, 'target']
   );
   // ---- Depth Sea Fusion: hand + board + deck, to the GY
-  u = fuGame(['depthfusion', 'archer', 'heal']);
+  u = fuGame(['30_depth_sea_fusion', '4_archer', '2_heal']);
   pay5(u.g);
   eq('Depth Sea: one unit card in hand is not enough', cast(u.g, 0, u.h[0]), 'target');
-  const onB = put(u.g, 'archer', 0, 'z0f0'),
-    inD = Board.addCard(u.g, 'archer', 0, 'deck');
+  const onB = put(u.g, '4_archer', 0, 'z0f0'),
+    inD = Board.addCard(u.g, '4_archer', 0, 'deck');
   eq('Depth Sea: cast', cast(u.g, 0, u.h[0]), null);
   go(u.g, 1, 'pass');
   go(u.g, 0, 'pass');
@@ -527,10 +527,10 @@ Tests.add('engine-pool2', () => {
     onB, // a main moves last
   ]);
   // a main and its own support as materials: both count
-  u = fuGame(['depthfusion']);
+  u = fuGame(['30_depth_sea_fusion']);
   pay5(u.g);
-  const top8 = put(u.g, 'archer', 0, 'z0f0'),
-    sup8 = Board.summon(Engine.ctx({ state: u.g, controller: 0 }), 'archer', 0, 0, 'z0f0', 'support');
+  const top8 = put(u.g, '4_archer', 0, 'z0f0'),
+    sup8 = Board.summon(Engine.ctx({ state: u.g, controller: 0 }), '4_archer', 0, 0, 'z0f0', 'support');
   cast(u.g, 0, u.h[0]);
   settle(u.g);
   eq(
@@ -548,7 +548,7 @@ Tests.add('engine-pool2', () => {
   settle(u.g);
   eq('Recover: back in hand', at(u.g, u.h[0]), 'hand');
   [st] = game();
-  const inDeck = Board.addCard(st, 'depthfusion', 0, 'deck');
+  const inDeck = Board.addCard(st, '30_depth_sea_fusion', 0, 'deck');
   eq(
     'Recover: the owner knows it is in the deck (not where), the foe does not',
     [EngineView.see(st, 0).known[0], EngineView.see(st, 1).known[0]],
@@ -562,10 +562,10 @@ Tests.add('engine-pool2', () => {
   settle(st);
   eq('Recover: from the deck to hand', at(st, inDeck), 'hand');
   // ---- Biology Cultivator 4/9: enters: the materials from your deck to your hand, no summon
-  u = fuGame(['cultivator']);
+  u = fuGame(['31_biology_cultivator']);
   pay5(u.g);
-  const d1 = Board.addCard(u.g, 'archer', 0, 'deck'),
-    d2 = Board.addCard(u.g, 'archer', 0, 'deck');
+  const d1 = Board.addCard(u.g, '4_archer', 0, 'deck'),
+    d2 = Board.addCard(u.g, '4_archer', 0, 'deck');
   cast(u.g, 0, u.h[0]);
   settle(u.g);
   eq(
@@ -574,9 +574,9 @@ Tests.add('engine-pool2', () => {
     ['hand', 'hand', 'extra', 'Hydra', 1]
   );
   // what the Cultivator fetched is no material of a later Hydra
-  const df = Board.addCard(u.g, 'depthfusion', 0, 'hand'),
-    x1 = put(u.g, 'scout', 0, 'z0f3'),
-    x2 = put(u.g, 'scout', 0, 'z0f4');
+  const df = Board.addCard(u.g, '30_depth_sea_fusion', 0, 'hand'),
+    x1 = put(u.g, '14_scout', 0, 'z0f3'),
+    x2 = put(u.g, '14_scout', 0, 'z0f4');
   cast(u.g, 0, df);
   settle(u.g, o => (o.includes(x1) ? [x1] : o.includes(x2) ? [x2] : o));
   const hydC = mains(u.g, 0).find(x => u.g.objs[x].source.cardId === 'hydra');
@@ -585,7 +585,7 @@ Tests.add('engine-pool2', () => {
     run(u.g, ['materialsOf', ['$v', [hydC]]]),
     [x1, x2]
   );
-  u = fuGame(['cultivator']);
+  u = fuGame(['31_biology_cultivator']);
   cast(u.g, 0, u.h[0]);
   settle(u.g);
   eq(
@@ -595,9 +595,9 @@ Tests.add('engine-pool2', () => {
   );
   // numbering counts every summon of the game, Lesser ones and both players'
   [st] = game();
-  put(st, 'shieldarmy', 0, 'z0f0');
+  put(st, '9_shield_army', 0, 'z0f0');
   settle(st);
-  put(st, 'shieldarmy', 1, 'z1f0');
+  put(st, '9_shield_army', 1, 'z1f0');
   settle(st);
   const nv = EngineView.see(st, 0);
   eq(
@@ -635,7 +635,7 @@ Tests.add('engine-pool2', () => {
     ],
     [3, 3, 2, 0]
   );
-  const hA = put(st, 'archer', 0, 'z0f0');
+  const hA = put(st, '4_archer', 0, 'z0f0');
   go(st, 0, 'combat');
   go(st, 0, 'attack', { obj: hA });
   settle(st);
@@ -655,9 +655,11 @@ Tests.add('engine-pool2', () => {
   );
   // ---- Widow Maker 6/7 (owner 2026-12-10)
   [st] = game();
-  const wm = Board.addCard(st, 'widowmaker', 0, 'extra'),
+  const wm = Board.addCard(st, '34_widow_maker', 0, 'extra'),
     mats = (g, ...ids) => ruleMet(g, wm, ['$v', ids]);
-  const ww = ['archer', 'vanguard', 'scout', 'hummingbird', 'charm'].map(id => Board.addCard(st, id, 0, 'deck')); // 3/2, 2/3, 1/1, 2/1
+  const ww = ['4_archer', '25_vanguard', '14_scout', '1_red_hummingbird', '6_charm'].map(id =>
+    Board.addCard(st, id, 0, 'deck')
+  ); // 3/2, 2/3, 1/1, 2/1
   eq('Widow Maker: nobody lost life: no', mats(st, ww[1], ww[3]), 0);
   run(st, ['payLife', ['player', 'me'], num(1)], 1);
   eq(
@@ -673,8 +675,8 @@ Tests.add('engine-pool2', () => {
   // enters: two adjacent foe mains, the second depends on the first
   const widow = foes => {
     const [g] = game(),
-      f = foes.map(k => put(g, k[2] === 'b' ? 'charm' : 'brute', 1, k));
-    const w = put(g, 'widowmaker', 0, 'z0f0');
+      f = foes.map(k => put(g, k[2] === 'b' ? '6_charm' : 'brute', 1, k));
+    const w = put(g, '34_widow_maker', 0, 'z0f0');
     return { g, f, w };
   };
   let k = widow(['z1f1', 'z1f2', 'z1b2', 'z1f4']);
@@ -726,7 +728,7 @@ Tests.add('engine-pool2', () => {
   const l0 = life(k.g, 1);
   put(k.g, 'brute', 1, 'z1f4');
   eq('Web: not adjacent: nothing', k.g.stack.length, 0);
-  const b9 = put(k.g, 'charm', 1, 'z1b2');
+  const b9 = put(k.g, '6_charm', 1, 'z1b2');
   eq(
     'Web: the other row of the same column counts: a trigger with HP 0',
     [k.g.stack.length, k.g.objs[k.g.stack[0]].type, run(k.g, ['stackHp', ['$v', k.g.stack]])],
@@ -742,17 +744,17 @@ Tests.add('engine-pool2', () => {
   settle(k.g);
   eq('Web: the attack went down the empty thumb column', [life(k.g, 1), !!b9], [l0 - 6, true]);
   k = widow(['z1f2']);
-  put(k.g, 'archer', 0, 'z0f2');
+  put(k.g, '4_archer', 0, 'z0f2');
   eq('Web: your own summon facing it: nothing', k.g.stack.length, 0);
   Board.summon(Engine.ctx({ state: k.g, controller: 1 }), 'brute', 1, 1, 'z0f3', 'main', false, true);
   Board.summon(Engine.ctx({ state: k.g, controller: 1 }), 'brute', 1, 1, 'z0b3', 'main', false, true);
   Turn.flow(k.g);
   eq('Web: foe summons next to each other on YOUR side: nothing', k.g.stack.length, 0);
   // the whole way: Underworld Fusion makes it
-  [st, ids] = game(['underworldfusion']);
-  Board.addCard(st, 'widowmaker', 0, 'extra');
-  die(st, 'archer', 0);
-  die(st, 'archer', 0);
+  [st, ids] = game(['29_underworld_fusion']);
+  Board.addCard(st, '34_widow_maker', 0, 'extra');
+  die(st, '4_archer', 0);
+  die(st, '4_archer', 0);
   eq('Widow Maker: Underworld refused while nobody lost life', cast(st, 0, ids[0][0]), 'target');
   run(st, ['payLife', ['player', 'me'], num(1)], 0);
   cast(st, 0, ids[0][0]);
@@ -765,8 +767,8 @@ Tests.add('engine-pool2', () => {
 
   // ---- L4: The Librarian 10/10 (owner 2026-12-10)
   [st] = game();
-  const l4c = Board.addCard(st, 'librarian', 0, 'extra'),
-    lm = ['archer', 'charm', 'heal'].map(id => Board.addCard(st, id, 0, 'hand')),
+  const l4c = Board.addCard(st, '17_l4_the_librarian', 0, 'extra'),
+    lm = ['4_archer', '6_charm', '2_heal'].map(id => Board.addCard(st, id, 0, 'hand')),
     l4rule = () => ruleMet(st, l4c, ['$v', lm]);
   for (const p of [0, 1]) for (let i = 0; i < 6; i++) Board.addCard(st, 'filler', p, 'deck');
   run(st, ['draw', ['player', 'me'], num(7)], 0); // 1 drawn in the draw phase
@@ -781,11 +783,11 @@ Tests.add('engine-pool2', () => {
   );
   // a foe deck with these cards on top (the first = the top), L4 put on the board by a run of Depth Sea Fusion
   const library = (tops, enchId) => {
-    const [g, h] = game(['depthfusion']);
-    Board.addCard(g, 'librarian', 0, 'extra');
-    const mine = [put(g, 'archer', 0, 'z0f4')];
+    const [g, h] = game(['30_depth_sea_fusion']);
+    Board.addCard(g, '17_l4_the_librarian', 0, 'extra');
+    const mine = [put(g, '4_archer', 0, 'z0f4')];
     g.pending = [];
-    mine.push(Board.summon(Engine.ctx({ state: g, controller: 0 }), enchId || 'charm', 0, 0, 'z0b4', 'main'));
+    mine.push(Board.summon(Engine.ctx({ state: g, controller: 0 }), enchId || '6_charm', 0, 0, 'z0b4', 'main'));
     g.pending = [];
     for (const p of [0, 1]) {
       for (let i = 0; i < 12; i++) Board.addCard(g, 'filler', p, 'deck');
@@ -798,7 +800,7 @@ Tests.add('engine-pool2', () => {
     pass2(g);
     while (g.choice && g.choice.about.kind === 'material')
       go(g, 0, 'answer', { ids: [mine.find(x => g.choice.options.includes(x))] });
-    return { g, ids, mine, l4: () => mains(g, 0).find(x => g.objs[x].source.cardId === 'librarian') };
+    return { g, ids, mine, l4: () => mains(g, 0).find(x => g.objs[x].source.cardId === '17_l4_the_librarian') };
   };
   // plays on until L4 asks something ("order" answered in the printed order), or the stack is empty
   const until = (g, kind) => {
@@ -812,7 +814,7 @@ Tests.add('engine-pool2', () => {
   };
 
   const name = x => ['name:' + x];
-  let q = library(['archer', 'heal', 'zap', 'scout']);
+  let q = library(['4_archer', '2_heal', '3_zap', '14_scout']);
   check('L4: its enter trigger asks for a name', until(q.g, 'name'));
   const l4 = q.l4();
   eq(
@@ -857,7 +859,7 @@ Tests.add('engine-pool2', () => {
   );
   eq('L4: the foe’s Archer is cast by you', [q.g.objs[q.ids[0]].owner, q.g.objs[q.ids[0]].controller], [1, 0]);
   settle(q.g);
-  const stolen = mains(q.g, 0).find(x => q.g.objs[x].source.cardId === 'archer');
+  const stolen = mains(q.g, 0).find(x => q.g.objs[x].source.cardId === '4_archer');
   eq(
     'L4: its summon is yours on your side, owned by the foe; the card is in the foe’s GY',
     [
@@ -873,12 +875,12 @@ Tests.add('engine-pool2', () => {
   run(q.g, ['shuffle', ['player', 'foe']], 0);
   eq('L4: a shuffle ends what you knew', EngineView.see(q.g, 0).known[1], []);
   // "no" ends it; a card that cannot be cast ends it and stays
-  q = library(['archer', 'heal']);
+  q = library(['4_archer', '2_heal']);
   until(q.g, 'name');
   go(q.g, 0, 'answer', { ids: name('Archer') });
   go(q.g, 0, 'answer', { ids: ['no'] });
   eq('L4: "no": the card stays on top, no further question', [q.g.deck[1][0], q.g.choice], [q.ids[0], null]);
-  q = library(['infinitywall', 'heal']);
+  q = library(['15_infinity_wall', '2_heal']);
   until(q.g, 'name');
   go(q.g, 0, 'answer', { ids: name('Infinity Wall') });
   go(q.g, 0, 'answer', { ids: ['yes'] });
@@ -888,7 +890,7 @@ Tests.add('engine-pool2', () => {
     [q.ids[0], null]
   );
   // a spell cast this way works for you
-  q = library(['zap', 'heal']);
+  q = library(['3_zap', '2_heal']);
   const foeLife = life(q.g, 1);
   until(q.g, 'name');
   go(q.g, 0, 'answer', { ids: name('Zap') });
@@ -897,7 +899,7 @@ Tests.add('engine-pool2', () => {
   settle(q.g);
   eq('L4: the foe’s Zap hits the foe', [life(q.g, 1), life(q.g, 0)], [foeLife - 1, 20]);
   // with Heaven and Sun: look at 3 and put them back in any order, then name them
-  q = library(['heal', 'zap', 'archer', 'scout'], 'heavensun');
+  q = library(['2_heal', '3_zap', '4_archer', '14_scout'], '20_heaven_and_sun');
   check('L4: with Heaven and Sun: the reorder is asked', until(q.g, 'reorder'));
   const rv = EngineView.see(q.g, 0);
   eq(
@@ -929,7 +931,7 @@ Tests.add('engine-pool2', () => {
   eq('L4: the start of your turn: draws 1, then the draw phase', [q.g.turn.player, q.g.hand[0].length - h0], [0, 2]);
   // ---- a status never names a card the seat cannot see (found by the fuzz views)
   [st] = game();
-  const src = Board.addCard(st, 'heal', 1, 'hand');
+  const src = Board.addCard(st, '2_heal', 1, 'hand');
   Engine.run(['dealDamage', ['player', 'foe'], num(1), 'normal'], { state: st, controller: 1, self: src });
   eq(
     'view: the source of a status is a stub id when the card is hidden',
@@ -945,7 +947,7 @@ Tests.add('engine-pool2', () => {
     run(st, ['lookReorder', ['player', 'foe'], ['player', 'me'], num(3)], 0),
     0
   );
-  const rh = Board.addCard(st, 'heal', 1, 'hand');
+  const rh = Board.addCard(st, '2_heal', 1, 'hand');
   run(st, ['reveal', ['$v', [rh]]], 0);
   eq('reveal: a card in hand is known to both until it moves', EngineView.see(st, 0).objs[rh].name, 'Heal');
   run(st, ['move', ['$v', [rh]], 'deckTop'], 0);

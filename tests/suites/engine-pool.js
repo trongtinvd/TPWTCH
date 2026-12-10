@@ -1,4 +1,4 @@
-// engine-pool.js - the old cards rebuilt on the new engine (js/content/engine-cards.js, Docs/CARD_REVIEW.md): each card played
+// engine-pool.js - the old cards rebuilt on the new engine (cards/*.json, Docs/CARD_REVIEW.md): each card played
 // through real commands (cast, activate, attack, answer) in a begun game.
 Tests.add('engine-pool', () => {
   const { eq, check } = Tests.ctx;
@@ -53,7 +53,7 @@ Tests.add('engine-pool', () => {
   };
 
   // ---- Heal: Quick. Gain 3 life.
-  let [st, ids] = game(['heal']);
+  let [st, ids] = game(['2_heal']);
   eq(
     'Heal: cast, both pass: you gain 3',
     [cast(st, 0, ids[0][0]), life(settle(st), 0), at(st, ids[0][0])],
@@ -61,11 +61,11 @@ Tests.add('engine-pool', () => {
   );
 
   // ---- Zap: Quick, spell HP 0 (still resolves). 1 damage to the foe.
-  [st, ids] = game(['zap']);
+  [st, ids] = game(['3_zap']);
   eq('Zap: Quick, spell HP 0 resolves: the foe takes 1', [cast(st, 0, ids[0][0]), life(settle(st), 1)], [null, 19]);
 
   // ---- Archer 3/2: Slow, front row: pay 1 life; 2 damage to the foe
-  [st, ids] = game(['archer']);
+  [st, ids] = game(['4_archer']);
   cast(st, 0, ids[0][0]);
   settle(st);
   const [archer] = mains(st, 0);
@@ -80,13 +80,13 @@ Tests.add('engine-pool', () => {
     [null, 19, 18]
   );
   [st] = game();
-  const backArcher = put(st, 'archer', 0, 'z0f0');
+  const backArcher = put(st, '4_archer', 0, 'z0f0');
   Board.place(st, backArcher, 'z0b0', 'main');
   check('Archer: not from the back row (cond)', go(st, 0, 'activate', { obj: backArcher, i: 0 }) !== null);
 
   // ---- Throwing Bandages: Quick. Remove 7 damage from target main summon.
-  [st, ids] = game(['bandages']);
-  const hurt = put(st, 'shieldarmy', 1, 'z1f0');
+  [st, ids] = game(['5_throwing_bandages']);
+  const hurt = put(st, '9_shield_army', 1, 'z1f0');
   settle(st);
   run(st, ['dealDamage', ['$v', [hurt]], num(9), 'normal']);
   eq(
@@ -94,11 +94,11 @@ Tests.add('engine-pool', () => {
     [hp(st, hurt), cast(st, 0, ids[0][0]), hp(settle(st), hurt)],
     [1, null, 8]
   );
-  [st, ids] = game(['bandages']);
+  [st, ids] = game(['5_throwing_bandages']);
   check('Bandages: no main summon on the board = no target, cannot be cast', cast(st, 0, ids[0][0]) !== null);
 
   // ---- Charm (enchantment, HP 5): Slow: exile your oldest GY card; draw 1
-  [st, ids] = game(['charm']);
+  [st, ids] = game(['6_charm']);
   st.gy[0].slice().forEach(id => Board.move({ state: st, controller: 0 }, id, 'exile'));
   cast(st, 0, ids[0][0]);
   settle(st);
@@ -123,10 +123,10 @@ Tests.add('engine-pool', () => {
   );
 
   // ---- Bolt: Quick, only with something below it: 3 damage to the stack object right below it
-  [st, ids] = game(['filler'], ['bolt', 'bolt']);
+  [st, ids] = game(['filler'], ['7_bolt', '7_bolt']);
   go(st, 0, 'pass');
   check('Bolt: nothing below it on the stack = cannot be cast (cond)', cast(st, 1, ids[1][0]) !== null);
-  [st, ids] = game(['filler'], ['bolt']);
+  [st, ids] = game(['filler'], ['7_bolt']);
   const h0 = st.hand[0].length;
   eq(
     'Bolt: 3 damage to the spell below (HP 1 -> -2): countered, it does nothing',
@@ -135,7 +135,7 @@ Tests.add('engine-pool', () => {
   );
 
   // ---- Red Hummingbird 2/1
-  [st, ids] = game(['hummingbird']);
+  [st, ids] = game(['1_red_hummingbird']);
   let hand = st.hand[0].length;
   cast(st, 0, ids[0][0]);
   settle(st);
@@ -147,9 +147,9 @@ Tests.add('engine-pool', () => {
   settle(st, o => (o.includes('yes') ? ['yes'] : o));
   check('Hummingbird: when it attacks you may shift it to an adjacent zone', st.objs[bird].place.zone !== from);
   [st] = game();
-  const bird2 = put(st, 'hummingbird', 0, 'z0f2');
+  const bird2 = put(st, '1_red_hummingbird', 0, 'z0f2');
   settle(st);
-  const foeUnit = put(st, 'shieldarmy', 1, 'z1f0');
+  const foeUnit = put(st, '9_shield_army', 1, 'z1f0');
   settle(st);
   go(st, 0, 'endTurn');
   settle(st);
@@ -159,7 +159,7 @@ Tests.add('engine-pool', () => {
   settle(st, o => (o.includes('yes') ? ['yes'] : o));
   check('Hummingbird: also when a foe summon attacks', st.objs[bird2].place.zone !== before);
   [st] = game();
-  const bird3 = put(st, 'hummingbird', 0, 'z0f2');
+  const bird3 = put(st, '1_red_hummingbird', 0, 'z0f2');
   settle(st);
   Board.move({ state: st, controller: 0 }, bird3, 'gy');
   const l0 = life(st, 0);
@@ -171,21 +171,21 @@ Tests.add('engine-pool', () => {
 
   // ---- Black Hawk 1/0: at the start of your combat: double its power 5 times, until end of turn
   [st] = game();
-  const hawk = put(st, 'blackhawk', 0, 'z0f1');
+  const hawk = put(st, '8_black_hawk', 0, 'z0f1');
   eq('Black Hawk: alive at 0 HP', [st.objs[hawk].place.at, hp(st, hawk)], ['board', 0]);
   go(st, 0, 'combat');
   eq('Black Hawk: combat start: power 1 x 2^5 = 32', power(settle(st), hawk), 32);
   go(st, 0, 'attack', { obj: hawk });
   eq('Black Hawk: the attack hits for 32', life(settle(st), 1), -12);
   [st] = game();
-  const hawk2 = put(st, 'blackhawk', 0, 'z0f1');
+  const hawk2 = put(st, '8_black_hawk', 0, 'z0f1');
   go(st, 0, 'combat');
   settle(st);
   go(st, 0, 'endTurn');
   eq('Black Hawk: back to 1 at end of turn', power(settle(st), hawk2), 1);
 
   // ---- Shield Army 0/10: enters: 2 Lesser copies (not again from the copies)
-  [st, ids] = game(['shieldarmy']);
+  [st, ids] = game(['9_shield_army']);
   cast(st, 0, ids[0][0]);
   settle(st);
   const army = mains(st, 0);
@@ -198,17 +198,17 @@ Tests.add('engine-pool', () => {
     'Shield Army: the copies are 0/10 Shield Armies',
     army.map(s => [st.objs[s].source.cardId, power(st, s), hp(st, s)]),
     [
-      ['shieldarmy', 0, 10],
-      ['shieldarmy', 0, 10],
-      ['shieldarmy', 0, 10],
+      ['9_shield_army', 0, 10],
+      ['9_shield_army', 0, 10],
+      ['9_shield_army', 0, 10],
     ]
   );
   const copy = army.find(s => st.objs[s].lesser);
   Board.move({ state: st, controller: 0 }, copy, 'gy');
   eq('Shield Army: a copy leaving the board vanishes', [at(st, copy), mains(st, 0).length], ['none', 2]);
   // ---- Superbolt: Slow. 20 damage to any target (a main summon or a player)
-  [st, ids] = game(['superbolt', 'superbolt']);
-  const big = put(st, 'shieldarmy', 1, 'z1f0');
+  [st, ids] = game(['10_superbolt', '10_superbolt']);
+  const big = put(st, '9_shield_army', 1, 'z1f0');
   settle(st);
   eq(
     'Superbolt: a main summon (the first option): 20 damage kills a 0/10',
@@ -222,12 +222,12 @@ Tests.add('engine-pool', () => {
   );
 
   // ---- GrainFall: Slow. Target player mills 10
-  [st, ids] = game(['grainfall']);
+  [st, ids] = game(['11_grainfall']);
   const deckFoe = st.deck[1].length;
   cast(st, 0, ids[0][0]);
   settle(st);
   eq('GrainFall: the first option is you: your deck mills 10', st.deck[0].length, Math.max(0, deckFoe - 10));
-  [st, ids] = game(['grainfall']);
+  [st, ids] = game(['11_grainfall']);
   cast(st, 0, ids[0][0]);
   go(st, 0, 'answer', { ids: [1] });
   eq(
@@ -237,8 +237,8 @@ Tests.add('engine-pool', () => {
   );
 
   // ---- Quick Intuition
-  [st, ids] = game(['intuition']);
-  const guard = put(st, 'shieldarmy', 0, 'z0f0');
+  [st, ids] = game(['12_quick_intuition']);
+  const guard = put(st, '9_shield_army', 0, 'z0f0');
   settle(st);
   for (let i = 0; i < 5; i++) Board.addCard(st, 'filler', 0, 'deck');
   eq('Quick Intuition: draws up to 7 in hand', [cast(st, 0, ids[0][0]), settle(st).hand[0].length], [null, 7]);
@@ -250,10 +250,10 @@ Tests.add('engine-pool', () => {
   eq('Quick Intuition: damage again after the turn', hp(st, guard), 5);
   // GY ability: cancel a foe attack
   [st, ids] = game([], ['filler']);
-  const qi = Board.addCard(st, 'intuition', 0, 'gy');
+  const qi = Board.addCard(st, '12_quick_intuition', 0, 'gy');
   go(st, 0, 'endTurn');
   settle(st);
-  const raider = put(st, 'archer', 1, 'z1f2');
+  const raider = put(st, '4_archer', 1, 'z1f2');
   go(st, 1, 'combat');
   go(st, 1, 'attack', { obj: raider });
   const l1 = life(st, 0);
@@ -264,38 +264,38 @@ Tests.add('engine-pool', () => {
   );
 
   // ---- Bolt Master: enters: a Superbolt from your deck into your hand
-  [st, ids] = game(['boltmaster']);
-  const sb = Board.addCard(st, 'superbolt', 0, 'deck');
+  [st, ids] = game(['13_bolt_master']);
+  const sb = Board.addCard(st, '10_superbolt', 0, 'deck');
   cast(st, 0, ids[0][0]);
   eq('Bolt Master: the Superbolt goes from the deck to the hand', at(settle(st), sb), 'hand');
 
   // ---- Scout: Fast, a foe unit faces it: sacrifice; 3 damage to the foe units in its column (read when activated)
   [st] = game();
-  const scout = put(st, 'scout', 0, 'z0f2');
-  const facing = put(st, 'shieldarmy', 1, 'z1f2');
+  const scout = put(st, '14_scout', 0, 'z0f2');
+  const facing = put(st, '9_shield_army', 1, 'z1f2');
   settle(st);
-  const side = put(st, 'archer', 1, 'z1f3');
+  const side = put(st, '4_archer', 1, 'z1f3');
   eq(
     'Scout: sacrifice on the stack, 3 damage to the facing unit only',
     [go(st, 0, 'activate', { obj: scout, i: 0 }), at(st, scout), hp(settle(st), facing), hp(st, side)],
     [null, 'gy', 7, 2]
   );
   [st] = game();
-  const lone = put(st, 'scout', 0, 'z0f2');
-  put(st, 'shieldarmy', 1, 'z1f3');
+  const lone = put(st, '14_scout', 0, 'z0f2');
+  put(st, '9_shield_army', 1, 'z1f3');
   settle(st);
   eq('Scout: nobody facing it = cannot activate', go(st, 0, 'activate', { obj: lone, i: 0 }), 'cond');
 
   // ---- Infinity Wall: a full column: exile all, unusable for the rest of the game, back to hand
-  [st, ids] = game(['infinitywall']);
+  [st, ids] = game(['15_infinity_wall']);
   const col = [
-    put(st, 'archer', 0, 'z0f1'),
-    put(st, 'charm', 0, 'z0b1'),
-    put(st, 'archer', 1, 'z1f1'),
-    put(st, 'charm', 1, 'z1b1'),
+    put(st, '4_archer', 0, 'z0f1'),
+    put(st, '6_charm', 0, 'z0b1'),
+    put(st, '4_archer', 1, 'z1f1'),
+    put(st, '6_charm', 1, 'z1b1'),
   ];
   settle(st);
-  const keep = put(st, 'archer', 0, 'z0f0');
+  const keep = put(st, '4_archer', 0, 'z0f0');
   settle(st);
   eq(
     'Infinity Wall: exiles the column, comes back to hand',
@@ -312,7 +312,7 @@ Tests.add('engine-pool', () => {
   check('Infinity Wall: no full column = cannot be cast', cast(st, 0, ids[0][0]) !== null);
   // ---- Ward: Fast, if you lost life: sacrifice it; gain 3
   [st] = game();
-  const ward = put(st, 'ward', 0, 'z0b0');
+  const ward = put(st, '16_ward', 0, 'z0b0');
   settle(st);
   eq('Ward: no life lost = cannot', go(st, 0, 'activate', { obj: ward, i: 0 }), 'cond');
   run(st, ['dealDamage', ['$v', 0], num(4), 'normal']);
@@ -322,25 +322,25 @@ Tests.add('engine-pool', () => {
     [null, 'gy', 19]
   );
   [st] = game();
-  const ward2 = put(st, 'ward', 0, 'z0b0');
+  const ward2 = put(st, '16_ward', 0, 'z0b0');
   settle(st);
   run(st, ['payLife', ['$v', 0], num(1)]);
   eq('Ward: paid life is lost life too (P6)', go(st, 0, 'activate', { obj: ward2, i: 0 }), null);
 
   // ---- War Drum + Drummer
-  [st, ids] = game(['wardrum']);
-  const foeNear = put(st, 'shieldarmy', 1, 'z1f1'),
-    foeFar = put(st, 'archer', 1, 'z1f4');
+  [st, ids] = game(['18_war_drum']);
+  const foeNear = put(st, '9_shield_army', 1, 'z1f1'),
+    foeFar = put(st, '4_archer', 1, 'z1f4');
   settle(st);
-  const dead = put(st, 'archer', 0, 'z0f4');
+  const dead = put(st, '4_archer', 0, 'z0f4');
   settle(st);
   Board.move({ state: st, controller: 0 }, dead, 'gy');
   cast(st, 0, ids[0][0]);
   settle(st, o => (o.includes('no') ? ['no'] : o.includes('z0b1') ? ['z0b1'] : o));
   const [drum] = run(st, ['summons', ['player', 'me'], 'board', 'main']).filter(
-    x => st.objs[x].source.cardId === 'wardrum'
+    x => st.objs[x].source.cardId === '18_war_drum'
   );
-  const drummer = mains(st, 0).find(x => st.objs[x].source.cardId === 'drummer');
+  const drummer = mains(st, 0).find(x => st.objs[x].source.cardId === '19_drummer');
   eq(
     'War Drum: in the back row, a Lesser Drummer in front; "no" = nothing more (no AP spent, the GY unit stays)',
     [st.objs[drum].place.zone, st.objs[drummer].lesser, at(st, dead), Turn.ap(st, 0)],
@@ -359,8 +359,8 @@ Tests.add('engine-pool', () => {
     [4, 4]
   );
   check('Drummer: placed in a front zone of yours', st.zones[drz].row === 'front' && drCol >= 0);
-  [st, ids] = game(['wardrum']);
-  const fallen = put(st, 'archer', 0, 'z0f4');
+  [st, ids] = game(['18_war_drum']);
+  const fallen = put(st, '4_archer', 0, 'z0f4');
   settle(st);
   Board.move({ state: st, controller: 0 }, fallen, 'gy');
   const foeLife = life(st, 1);
@@ -373,7 +373,7 @@ Tests.add('engine-pool', () => {
   );
 
   // ---- Heaven and Sun: exile 5 with counters; each turn the foe gives one back
-  [st, ids] = game(['heavensun']);
+  [st, ids] = game(['20_heaven_and_sun']);
   const exiled = st.deck[0].slice(0, 5);
   cast(st, 0, ids[0][0]);
   settle(st);
@@ -399,7 +399,7 @@ Tests.add('engine-pool', () => {
   );
   // ---- Creeping Parasite: modes unlocked by the foe's unit count, chosen when the trigger goes on the stack
   const parasiteGame = foeUnits => {
-    const [g, gi] = game(['parasite']);
+    const [g, gi] = game(['21_creeping_parasite']);
     const units = foeUnits.map((cid, i) => put(g, cid, 1, 'z1f' + i));
     settle(g);
     cast(g, 0, gi[0][0]);
@@ -417,9 +417,9 @@ Tests.add('engine-pool', () => {
     }
     return g.choice;
   };
-  let [pg, pu] = parasiteGame(['archer']);
+  let [pg, pu] = parasiteGame(['4_archer']);
   eq('Parasite: 1 foe unit = modes 0+ and 1+ offered', toMode(pg).options, ['mode1', 'mode2']);
-  [pg, pu] = parasiteGame(['archer', 'archer', 'blackhawk']);
+  [pg, pu] = parasiteGame(['4_archer', '4_archer', '8_black_hawk']);
   const ch = toMode(pg);
   eq('Parasite: 3 foe units = modes up to 3+', ch.options, ['mode1', 'mode2', 'mode3', 'mode4']);
   go(pg, 0, 'answer', { ids: ['mode3'] });
@@ -429,8 +429,8 @@ Tests.add('engine-pool', () => {
     [Board.ctl(pg, pu[0]), pg.objs[pu[0]].place.zone],
     [0, 'z1f0']
   );
-  [pg, pu] = parasiteGame(['archer', 'archer', 'blackhawk']);
-  const ph = Board.addCard(pg, 'heal', 0, 'hand');
+  [pg, pu] = parasiteGame(['4_archer', '4_archer', '8_black_hawk']);
+  const ph = Board.addCard(pg, '2_heal', 0, 'hand');
   toMode(pg);
   go(pg, 0, 'answer', { ids: ['mode4'] });
   const lifeBefore = life(pg, 0);
@@ -446,7 +446,7 @@ Tests.add('engine-pool', () => {
   );
 
   // ---- Double Summon: pay 3; cast 2 summon cards from your hand for free
-  [st, ids] = game(['doublesummon', 'archer', 'charm', 'heal']);
+  [st, ids] = game(['23_double_summon', '4_archer', '6_charm', '2_heal']);
   eq('Double Summon: pays 3 on the stack', [cast(st, 0, ids[0][0]), life(st, 0)], [null, 17]);
   settle(st);
   eq(
@@ -457,25 +457,25 @@ Tests.add('engine-pool', () => {
         .sort(),
       at(st, ids[0][3]),
     ],
-    [['archer', 'charm'], 'hand']
+    [['4_archer', '6_charm'], 'hand']
   );
 
   // ---- Ambush of the Night
-  [st, ids] = game(['ambush', 'archer']);
+  [st, ids] = game(['22_ambush_of_the_night', '4_archer']);
   const myGy = st.gy[0].slice(0, 2),
-    foeGy = Board.addCard(st, 'charm', 1, 'gy'),
+    foeGy = Board.addCard(st, '6_charm', 1, 'gy'),
     foeHand = st.hand[1].length;
   cast(st, 0, ids[0][0]);
   settle(st);
   eq(
     'Ambush: you draw 2 and return 2 GY cards; your Archer is cast for free',
     [myGy.map(x => at(st, x)), mains(st, 0).map(x => st.objs[x].source.cardId)],
-    [['hand', 'hand'], ['archer']]
+    [['hand', 'hand'], ['4_archer']]
   );
   eq(
     'Ambush: your foe casts Charm from their GY for free and draws 2 (+2 returned from their GY)',
     [mains(st, 1).map(x => st.objs[x].source.cardId), at(st, foeGy), st.hand[1].length - foeHand],
-    [['charm'], 'gy', 4]
+    [['6_charm'], 'gy', 4]
   );
 
   // ---- Deep Sea Shark 6/4: enters: may pay 3: the foe's next combat button only ends the map; after your first combat: may
@@ -483,7 +483,7 @@ Tests.add('engine-pool', () => {
   const yes = o => (o.includes('yes') ? ['yes'] : o),
     no = o => (o.includes('no') ? ['no'] : o);
   const maps = (st, p) => st.players[p].statuses.filter(x => x.kind === 'map').length;
-  [st, ids] = game(['shark']);
+  [st, ids] = game(['24_deep_sea_shark']);
   cast(st, 0, ids[0][0]);
   settle(st, yes);
   eq('Shark: "yes": pays 3, a map on the foe', [life(st, 0), maps(st, 1)], [17, 1]);
@@ -514,7 +514,7 @@ Tests.add('engine-pool', () => {
     [st.deck[1].length, st.turn.step],
     [deck1 - 5, 'main']
   );
-  [st, ids] = game(['shark']);
+  [st, ids] = game(['24_deep_sea_shark']);
   cast(st, 0, ids[0][0]);
   settle(st, no);
   eq('Shark: "no": no life paid, no map', [life(st, 0), maps(st, 1)], [20, 0]);
@@ -542,8 +542,8 @@ Tests.add('engine-pool', () => {
   eq('enterCombat: not in the foe turn', run(st, ['enterCombat', ['player', 'me']], 1), 0);
   // ---- Vanguard 2/3: Fast: spend an attack counter on this: 3 temporary non-lethal damage to target main summon
   [st, ids] = game([]);
-  const van = put(st, 'vanguard', 0, 'z0f0'),
-    arch = put(st, 'archer', 1, 'z1f2');
+  const van = put(st, '25_vanguard', 0, 'z0f0'),
+    arch = put(st, '4_archer', 1, 'z1f2');
   const atk = (st, id) => run(st, ['counters', ['$v', [id]], ['string', 'attack']]);
   go(st, 0, 'activate', { obj: van, i: 0 });
   settle(st, o => (o.includes(arch) ? [arch] : o));
@@ -569,12 +569,12 @@ Tests.add('engine-pool', () => {
   eq('attack counters: the game removes them when the combat ends', atk(st, arch), 0);
   // ---- The Vine 1/1: enters / your turn start: 4 times the closest zone without it or a Vine: its main to the GY, a Vine there
   [st, ids] = game([]);
-  const foeArcher = put(st, 'archer', 1, 'z1f2');
-  const vine = put(st, 'vine', 0, 'z0f2');
+  const foeArcher = put(st, '4_archer', 1, 'z1f2');
+  const vine = put(st, '26_the_vine', 0, 'z0f2');
   settle(st);
   const vineZones = st =>
     Object.values(st.objs)
-      .filter(o => Board.onBoard(o) && o.source.cardId === 'vinetoken')
+      .filter(o => Board.onBoard(o) && o.source.cardId === '27_vine_token')
       .map(o => o.place.zone)
       .sort();
   const vz = vineZones(st);
@@ -600,9 +600,9 @@ Tests.add('engine-pool', () => {
     [0, 8, 'z0f2 main']
   );
   // ---- King Eye 6/10: clouds over your other zones: your foe can't see them; targeting there picks a cloud, passed down
-  [st, ids] = game([], ['superbolt', 'superbolt']);
-  const eye = put(st, 'kingeye', 0, 'z0f0'),
-    hidden = put(st, 'archer', 0, 'z0f2');
+  [st, ids] = game([], ['10_superbolt', '10_superbolt']);
+  const eye = put(st, '28_king_eye', 0, 'z0f0'),
+    hidden = put(st, '4_archer', 0, 'z0f2');
   const v1 = EngineView.see(st, 1),
     v0 = EngineView.see(st, 0);
   eq(
@@ -640,9 +640,9 @@ Tests.add('engine-pool', () => {
   );
   // ---- Vanguard without an attack counter: its ability is not offered, however many targets there are
   [st] = game();
-  const vg = put(st, 'vanguard', 0, 'z0f1');
-  put(st, 'archer', 1, 'z1f1');
-  put(st, 'archer', 1, 'z1f2');
+  const vg = put(st, '25_vanguard', 0, 'z0f1');
+  put(st, '4_archer', 1, 'z1f1');
+  put(st, '4_archer', 1, 'z1f2');
   const spear = () => EngineView.actions(st, 0).filter(a => a.t === 'activate' && a.obj === vg).length;
   eq(
     'Vanguard: no counter outside combat: refused when sent',
@@ -666,10 +666,10 @@ Tests.add('engine-pool', () => {
     const g = Board.newState(probes.cards, { stops: [none, none] });
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(g, 'filler', p, 'deck');
     Turn.begin(g);
-    put(g, 'kingeye', 1, 'z1f0');
+    put(g, '28_king_eye', 1, 'z1f0');
     if (under) put(g, under, 1, 'z1f2');
     const id = Board.addCard(g, 'probe', 0, 'hand');
     return EngineView.actions(g, 0).some(a => a.card === id);
   };
-  eq('clouds: a cast is offered the same whatever they hide', [offered(null), offered('archer')], [true, true]);
+  eq('clouds: a cast is offered the same whatever they hide', [offered(null), offered('4_archer')], [true, true]);
 });

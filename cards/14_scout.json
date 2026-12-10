@@ -1,0 +1,55 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "14_scout",
+  "name": "Scout",
+  "types": [],
+  "art": "",
+  "spellHp": 2,
+  "summonHp": 1,
+  "summonPower": 1,
+  "token": false,
+  "defaultSpell": {
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [
+    {
+      "name": "Ambush",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 0,
+      "cond": [
+        "count",
+        [
+          "filter",
+          ["summons", "foe", "board", "main"],
+          ["and", ["isUnit", ["it"]], ["equal", ["column", ["it"]], ["column", ["self"]]]]
+        ]
+      ],
+      "cost": [["move", ["self"], "gy"]],
+      "params": [],
+      "effect": [
+        [
+          "dealDamage",
+          [
+            "filter",
+            ["summons", "foe", "board", "main"],
+            ["and", ["isUnit", ["it"]], ["equal", ["column", ["it"]], ["fix", ["column", ["self"]]]]]
+          ],
+          ["value", 3],
+          "normal"
+        ]
+      ],
+      "oncePerTurn": false,
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}
