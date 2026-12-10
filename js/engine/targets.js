@@ -79,6 +79,11 @@ const Targets = (function () {
     const b = set(ctx, a[1]);
     return set(ctx, a[0]).filter(x => !b.includes(x));
   });
+  // intersect(a, b): the objects of a that are also in b (Widow Maker)
+  R('intersect', (ctx, a) => {
+    const b = set(ctx, a[1]);
+    return set(ctx, a[0]).filter(x => b.includes(x));
+  });
   R('filter', (ctx, a) => set(ctx, a[0]).filter(x => Engine.truthy(each(ctx, x).ev(a[1]))));
   // all: "do" once per object; 1 if any run was truthy
   R('all', (ctx, a) => set(ctx, a[0]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[1])) ? 1 : k), 0));
@@ -95,7 +100,8 @@ const Targets = (function () {
   });
   // ---- declare: every target node of the spell (params, condition, cost, effect; every branch), in tree order. Returns
   // {targets: Map(node -> ids), list: [{node, ids}]} for runSpell's ctx.targets, or null when a required target has no legal option
-  // (the spell cannot be put on the stack). A "from" is read before any param is set (params are run at resolution).
+  // (the spell cannot be put on the stack). Dependent targets (owner 2026-12-10, Widow Maker): a parameter that is a target is set as
+  // soon as it is chosen, so a later "from" (and the costs) can read it; the other params are run at resolution.
   // the target nodes of a spell, once each, in tree order (params, condition, cost, effect; every branch). modes (Map choose node
   // -> mode index): only the chosen mode of a decided choose is walked (an unchosen mode's targets are never asked)
   function nodesOf(spell, modes) {
@@ -115,18 +121,22 @@ const Targets = (function () {
     const ctx = Object.assign({ params: {} }, opts);
     const c = Engine.ctx(ctx),
       targets = new Map(),
-      list = [];
+      list = [],
+      named = new Map((spell.params || []).filter(p => Array.isArray(p.value) && p.value[0] === 'target').map(p => [p.value, p.name]));
+    c.params = Object.assign({}, c.params);
     c.targets = targets;
     for (const t of nodesOf(spell, ctx.modes)) {
       const p = who(c, c.ev(t[1])),
-        from = cloudOptions(c, p, legal(c, set(c, t[2]))),
+        real = legal(c, set(c, t[2])),
+        from = cloudOptions(c, p, real),
         n = Math.floor(Engine.num(c.ev(t[3])));
       if (t[4] !== 'optional' && n > 0 && !from.length) return null;
       const ids = choose(c, p, from, n);
       targets.set(t, ids);
       list.push({ node: t, ids });
+      if (named.has(t)) c.params[named.get(t)] = resolve(c, ids, real);
     }
-    return { targets, list };
+    return { targets, list, params: c.params };
   }
   // ---- modes (gap decision 2, owner 2026-12-05): choose(who, mode ..) is settled when the spell is put on the stack. A mode is
   // mode(cond, do) (offered only when cond is truthy then) or a bare statement (always offered). Options are 'mode1' ..

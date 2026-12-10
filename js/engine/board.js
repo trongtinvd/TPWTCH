@@ -248,7 +248,7 @@ const Board = (function () {
     st.made[cardId] = o.no;
     st.objs[o.id] = o;
     if (under) moveTo(ctx, st.objs[under], { at: 'board', zone, role: 'support' }, 'effect', 'cover');
-    moveTo(ctx, o, { at: 'board', zone, role }, 'effect', under ? { over: under } : null);
+    moveTo(ctx, o, { at: 'board', zone, role }, 'effect', Object.assign({ player: controller }, under ? { over: under } : {}));
     o.seq = st.seq;
     return o.id;
   }

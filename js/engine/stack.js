@@ -187,6 +187,7 @@ const Stack = (function () {
     // targeting a card in an extra deck reveals it to both players (owner 2026-12-10)
     Board.reveal(ctx.state, decl.flat().filter(x => (Board.obj(ctx.state, x) || { place: {} }).place.at === 'extra'), [0, 1]);
     ctx.targets = targetsOf(sp, decl, m.modes);
+    ctx.params = d.params;
     const fixed = fixNodes(sp).map(t => Engine.num(Engine.run(t[1], ctx)));
     ctx.fixed = fixedOf(sp, fixed);
     if (!(skip && skip.cost)) for (const t of sp.cost || []) if (!Engine.truthy(Engine.run(t, ctx))) return 'cost';

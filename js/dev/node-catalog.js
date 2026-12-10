@@ -414,6 +414,14 @@ const NodeCatalog = (function () {
       'The objects of the set that are not in "remove".'
     ),
     N(
+      'intersect',
+      'set',
+      'set',
+      'intersect',
+      [S('a', 'set'), S('b', 'set')],
+      'The objects that are in both sets.'
+    ),
+    N(
       'zoneOf',
       'set',
       'set',
@@ -606,6 +614,7 @@ const NodeCatalog = (function () {
           'damageTaken',
           'lifeGained',
           'lifePaid',
+          'lifeLost',
           'mills',
           'discards',
           'attacks',
@@ -613,7 +622,7 @@ const NodeCatalog = (function () {
         ]),
         E('scope', ['game', 'turn']),
       ],
-      'How many times it happened to the player this game / turn.'
+      'How much of it happened to the player this game / turn (several players: the sum). lifeLost = damage taken + life paid; the opening hand is not drawn.'
     ),
     N('life', 'value', 'num', 'life of', [S('who', 'player')], 'The player’s life.'),
     N('power', 'value', 'num', 'power of', [S('what', 'set')], 'Power (the sum for several), rounded down.'),
@@ -923,6 +932,7 @@ const NodeCatalog = (function () {
           damageTaken: 'the damage taken',
           lifeGained: 'the life gained',
           lifePaid: 'the life paid',
+          lifeLost: 'the life lost',
           mills: 'the number of cards milled',
           discards: 'the number of cards discarded',
           attacks: 'the number of attacks',

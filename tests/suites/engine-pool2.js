@@ -608,4 +608,158 @@ Tests.add('engine-pool2', () => {
       .sort(),
     ['Shield Army', 'Shield Army #2', 'Shield Army #3', 'Shield Army #4', 'Shield Army #5', 'Shield Army #6']
   );
+
+  // ---- history(who, kind, scope)
+  [st] = game();
+  const hist = (g, w, kind, scope) => run(g, ['history', ['players', w], kind, scope || 'game'], 0);
+  eq(
+    'history: nothing lost; the opening hand is not drawn, the draw phase is',
+    [hist(st, 'any', 'lifeLost'), hist(st, 'me', 'draws'), hist(st, 'foe', 'draws')],
+    [0, 1, 0]
+  );
+  run(st, ['payLife', ['player', 'me'], num(2)], 0);
+  run(st, ['dealDamage', ['player', 'foe'], num(3), 'normal'], 0);
+  run(st, ['removeDamage', ['player', 'foe'], num(3)], 0);
+  eq(
+    'history: lifeLost = damage + paid, removed damage still counts, several players = the sum',
+    [hist(st, 'me', 'lifeLost'), hist(st, 'foe', 'lifeLost'), hist(st, 'any', 'lifeLost')],
+    [2, 3, 5]
+  );
+  eq(
+    'history: damageDealt, damageTaken, lifePaid, lifeGained',
+    [
+      hist(st, 'me', 'damageDealt'),
+      hist(st, 'foe', 'damageTaken'),
+      hist(st, 'me', 'lifePaid'),
+      hist(st, 'me', 'lifeGained'),
+    ],
+    [3, 3, 2, 0]
+  );
+  const hA = put(st, 'archer', 0, 'z0f0');
+  go(st, 0, 'combat');
+  go(st, 0, 'attack', { obj: hA });
+  settle(st);
+  run(st, ['mill', ['player', 'me'], num(2)], 0);
+  run(st, ['move', ['$v', [hA]], 'gy'], 0);
+  eq(
+    'history: summons, attacks, deaths, mills',
+    ['summons', 'attacks', 'deaths', 'mills'].map(k => hist(st, 'me', k)),
+    [1, 1, 1, 2]
+  );
+  go(st, 0, 'endTurn');
+  settle(st);
+  eq(
+    'history: turn scope starts again each turn',
+    [hist(st, 'me', 'lifeLost', 'turn'), hist(st, 'me', 'lifeLost'), hist(st, 'foe', 'draws', 'turn')],
+    [0, 2, 1]
+  );
+  // ---- Widow Maker 6/7 (owner 2026-12-10)
+  [st] = game();
+  const wm = Board.addCard(st, 'widowmaker', 0, 'extra'),
+    mats = (g, ...ids) => ruleMet(g, wm, ['$v', ids]);
+  const ww = ['archer', 'vanguard', 'scout', 'hummingbird', 'charm'].map(id => Board.addCard(st, id, 0, 'deck')); // 3/2, 2/3, 1/1, 2/1
+  eq('Widow Maker: nobody lost life: no', mats(st, ww[1], ww[3]), 0);
+  run(st, ['payLife', ['player', 'me'], num(1)], 1);
+  eq(
+    'Widow Maker: the foe paid life: yes (Vanguard and Hummingbird: power 2; Scout and Hummingbird: HP 1)',
+    [mats(st, ww[1], ww[3]), mats(st, ww[2], ww[3])],
+    [1, 1]
+  );
+  eq(
+    'Widow Maker: Archer 3/2 and Vanguard 2/3: no; an enchantment: no',
+    [mats(st, ww[0], ww[1]), mats(st, ww[3], ww[4])],
+    [0, 0]
+  );
+  // enters: two adjacent foe mains, the second depends on the first
+  const widow = foes => {
+    const [g] = game(),
+      f = foes.map(k => put(g, k[2] === 'b' ? 'charm' : 'brute', 1, k));
+    const w = put(g, 'widowmaker', 0, 'z0f0');
+    return { g, f, w };
+  };
+  let k = widow(['z1f1', 'z1f2', 'z1b2', 'z1f4']);
+  eq(
+    'Widow Maker: enters: the first target is any foe main next to another (not the lone one)',
+    [k.g.choice.player, k.g.choice.options],
+    [0, [k.f[0], k.f[1], k.f[2]]]
+  );
+  go(k.g, 0, 'answer', { ids: [k.f[1]] });
+  eq('Widow Maker: the second target is offered among those next to the first', k.g.choice.options, [k.f[0], k.f[2]]);
+  go(k.g, 0, 'answer', { ids: [k.f[2]] });
+  eq(
+    'Widow Maker: one trigger with both targets, HP 1',
+    [k.g.stack.length, k.g.objs[k.g.stack[0]].stackObj.decl, run(k.g, ['stackHp', ['$v', k.g.stack]])],
+    [1, [[k.f[1]], [k.f[2]]], 1]
+  );
+  pass2(k.g);
+  eq(
+    'Widow Maker: at resolution the FOE picks one of the two',
+    [k.g.choice.player, k.g.choice.options],
+    [1, [k.f[1], k.f[2]]]
+  );
+  go(k.g, 1, 'answer', { ids: [k.f[2]] });
+  eq(
+    'Widow Maker: only that one goes to the GY',
+    k.f.map(x => at(k.g, x)),
+    ['z1f1 main', 'z1f2 main', 'gy', 'z1f4 main']
+  );
+  // attacks: the same
+  go(k.g, 0, 'combat');
+  go(k.g, 0, 'attack', { obj: k.w });
+  eq('Widow Maker: attacks: the only pair: first target asked', k.g.choice.options, [k.f[0], k.f[1]]);
+  settle(k.g);
+  eq(
+    'Widow Maker: attack: one of the pair is gone, the attack hit the player',
+    [k.f.slice(0, 2).filter(x => at(k.g, x) === 'gy').length, life(k.g, 1)],
+    [1, 14]
+  );
+  k = widow(['z1f1', 'z1f3']);
+  eq('Widow Maker: no two adjacent foe summons: no trigger', [k.g.stack.length, k.g.choice], [0, null]);
+  // a target gone in response: the pair is checked again in full (owner 2026-12-05)
+  k = widow(['z1f1', 'z1f2']);
+  go(k.g, 0, 'answer', { ids: [k.f[0]] });
+  run(k.g, ['move', ['$v', [k.f[0]]], 'exile']);
+  settle(k.g);
+  eq('Widow Maker: one of the pair left: they are no pair any more, nothing happens', at(k.g, k.f[1]), 'z1f2 main');
+  // Web: a foe summon enters next to another one, on the foe's side only
+  k = widow(['z1f2']);
+  const l0 = life(k.g, 1);
+  put(k.g, 'brute', 1, 'z1f4');
+  eq('Web: not adjacent: nothing', k.g.stack.length, 0);
+  const b9 = put(k.g, 'charm', 1, 'z1b2');
+  eq(
+    'Web: the other row of the same column counts: a trigger with HP 0',
+    [k.g.stack.length, k.g.objs[k.g.stack[0]].type, run(k.g, ['stackHp', ['$v', k.g.stack]])],
+    [1, 'trigger', 0]
+  );
+  go(k.g, k.g.turn.priority, 'pass');
+  go(k.g, k.g.turn.priority, 'pass');
+  eq(
+    'Web: Widow Maker (the only unit) attacks outside combat, no counter',
+    [k.g.turn.step, k.g.objs[k.g.stack[k.g.stack.length - 1]].type],
+    ['main', 'attack']
+  );
+  settle(k.g);
+  eq('Web: the attack went down the empty thumb column', [life(k.g, 1), !!b9], [l0 - 6, true]);
+  k = widow(['z1f2']);
+  put(k.g, 'archer', 0, 'z0f2');
+  eq('Web: your own summon facing it: nothing', k.g.stack.length, 0);
+  Board.summon(Engine.ctx({ state: k.g, controller: 1 }), 'brute', 1, 1, 'z0f3', 'main', false, true);
+  Board.summon(Engine.ctx({ state: k.g, controller: 1 }), 'brute', 1, 1, 'z0b3', 'main', false, true);
+  Turn.flow(k.g);
+  eq('Web: foe summons next to each other on YOUR side: nothing', k.g.stack.length, 0);
+  // the whole way: Underworld Fusion makes it
+  [st, ids] = game(['underworldfusion']);
+  Board.addCard(st, 'widowmaker', 0, 'extra');
+  die(st, 'archer', 0);
+  die(st, 'archer', 0);
+  eq('Widow Maker: Underworld refused while nobody lost life', cast(st, 0, ids[0][0]), 'target');
+  run(st, ['payLife', ['player', 'me'], num(1)], 0);
+  cast(st, 0, ids[0][0]);
+  settle(st);
+  eq(
+    'Widow Maker: made by Underworld Fusion',
+    mains(st, 0).map(x => [st.objs[x].printed.name, power(st, x), hp(st, x)]),
+    [['Widow Maker', 6, 7]]
+  );
 });

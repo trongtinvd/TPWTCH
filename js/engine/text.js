@@ -203,7 +203,8 @@ const EngineText = (function () {
         pl = parts.map(p => (p.single ? p.sg || text(p) : p.pl || text(p)));
       const sg = pl.join(' or ').replace(/^target /, ''),
         all = pl.join(' and ');
-      return { sg, pl: all, noun: 'object', single: false };
+      // members: named objects (targets), not kinds of objects
+      return { sg, pl: all, noun: 'object', single: false, members: parts.every(p => p.single) };
     },
     players: n =>
       n[1] === 'any'
@@ -267,6 +268,8 @@ const EngineText = (function () {
         S = R(from, ctx),
         N = R(cnt, ctx),
         of = ' of ' + choice(chooser) + ' choice';
+      if (S.members && N.lit === 1)
+        return Object.assign(one('one of ' + S.pl + ' (' + choice(chooser) + ' choice)', null, S.noun), { noEach: true });
       if (N.lit === 1) return Object.assign(one('1 ' + (S.sg || text(S)) + of, null, S.noun), { noEach: true });
       return {
         sg: (S.sg || text(S)) + of,
@@ -300,6 +303,14 @@ const EngineText = (function () {
         w = ' other than ' + fmt(X, 'each');
       if (S.single) return one(text(S) + ' (not ' + (X.single || !X.sg ? text(X) : art(X.sg)) + ')', null, S.noun);
       return { sg: (S.sg || text(S)) + w, pl: (S.pl || text(S)) + w, noun: S.noun, single: false };
+    },
+    intersect: (n, ctx) => {
+      // "X adjacent to Y": the adjacent node names no kind of object itself
+      const adj = Array.isArray(n[1]) && n[1][0] === 'adjacent',
+        S = R(n[adj ? 2 : 1], ctx),
+        w = adj ? ' adjacent to ' + fmt(R(n[1][1], ctx), 'each') : ' that are also ' + fmt(R(n[2], ctx), 'pl'),
+        w1 = adj ? w : ' that is also one of the ' + fmt(R(n[2], ctx), 'pl');
+      return { sg: (S.sg || text(S)) + w1, pl: (S.pl || text(S)) + w, noun: S.noun || 'object', single: false };
     },
     zoneOf: (n, ctx) => {
       const W = R(n[1], ctx);
@@ -351,7 +362,7 @@ const EngineText = (function () {
     multiply: ops(' × '),
     min: words(' and ', 'the lowest of '),
     max: words(' and ', 'the highest of '),
-    and: (n, ctx) => num(list(n.slice(1).map(x => cond(x, ctx)))),
+    and: (n, ctx) => num(list(n.slice(1).map(x => (Array.isArray(x) && x[0] === 'or' ? '(' + cond(x, ctx) + ')' : cond(x, ctx))))),
     or: (n, ctx) =>
       num(
         n

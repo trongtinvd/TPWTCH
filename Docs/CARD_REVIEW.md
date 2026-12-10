@@ -42,7 +42,7 @@ Decided 2026-12-05:
 Still open (can wait for the card):
 
 - **P6** Ward: does paying life count as lost life? **Yes** (owner ruling 2026-12-05): paid life is lost life.
-- Not reviewed: Widow Maker, Vanguard, Zapping Ground.
+- Not reviewed: Zapping Ground.
 
 ## Built (Patch69-72, `js/content/engine-cards.js`, suites `engine-pool`, `engine-more-nodes`)
 
@@ -70,12 +70,14 @@ Patch81: Avatar of Rabies. Engine functions `dealtDamage(source, to, n)`, `spell
 
 Patch82: Underworld Fusion, Depth Sea Fusion, Biology Cultivator. Nodes `extraDeckRule`, `materials`, `materialsOf`, `printedPower`, `printedHp` (`js/engine/nodes/fusion.js`); `move(.., extra)`; a spell's `in` may list `deck`. Claude's choices to confirm: Underworld takes only the **summons** in your GY, not the spent summon cards (else one Archer, card + dead summon, would pay both Widow Maker slots); Depth Sea takes supports and Lesser Summons too; leaving a material pick empty cancels the fusion (nothing paid); numbering counts both players' summons together; spell HP of the Cultivator 0 (random 0-3).
 
+Patch83: Widow Maker. Nodes `history` (every catalog kind, plus `lifeLost`; `js/engine/nodes/history.js`), `intersect(a, b)`. `Targets.declare` sets a parameter that is a target as soon as it is chosen (later targets, `fix` and costs read it). Claude's choices to confirm: if one of the two targeted summons is gone or moved away before the trigger resolves, the other one is safe (full recheck, owner 2026-12-05; the old game still sent the one left); spell HP 3 (random 0-3).
+
 Waiting for a node or a fix:
 
 | Needs | Cards |
 | ----- | ----- |
 | look / declare name (not designed) | L4: The Librarian |
-| later (secrets, shields, not reviewed) | Widow Maker, Zapping Ground, Secret Twin, Unexpected Betrayal, Spirit of the Sand |
+| later (secrets, shields, not reviewed) | Zapping Ground, Secret Twin, Unexpected Betrayal, Spirit of the Sand |
 
 ## Cards
 

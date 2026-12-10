@@ -82,7 +82,7 @@ const Damage = (function () {
       const s = { kind: 'damage', amount: d, orig: d, flags, source: ctx.self || null };
       if (flags.includes('temporary')) s.until = 'endOfTurn';
       add(st, h, s);
-      const ev = event(st, { type: 'damage', what: x, n: d, source: ctx.self || null, flags });
+      const ev = event(st, { type: 'damage', what: x, n: d, source: ctx.self || null, player: ctx.controller, flags });
       dealt(ctx, x, d);
       Triggers.lost(st, ev);
       k++;

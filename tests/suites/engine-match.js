@@ -26,8 +26,8 @@ Tests.add('engine-match', () => {
   // ---- built-in decks and checks
   const full = D.builtins()[0];
   eq(
-    'decks: Full Pool holds the whole pool',
-    [full.name, full.builtin, full.cards.length],
+    'decks: Full Pool holds the whole pool (extra deck units in the extra deck)',
+    [full.name, full.builtin, full.cards.length + full.extra.length],
     ['Full Pool', true, ids.length]
   );
   eq('decks: Full Pool is a legal deck', D.problem(full.cards, full.extra), null);

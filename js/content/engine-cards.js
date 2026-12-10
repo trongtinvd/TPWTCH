@@ -47,6 +47,23 @@ const EngineCards = (function () {
       name,
       Object.assign({ spellHp, summonHp: hp, defaultSpell: dflt('Slow', [['SummonEnchantment', null, 'main']]) }, o)
     );
+  // an extra deck unit: condition + what each material is (the fusion card does the rest)
+  const extra = (id, name, spellHp, power, hp, condition, materials, o) =>
+    card(
+      'extraDeckUnit',
+      id,
+      name,
+      Object.assign(
+        {
+          spellHp,
+          summonPower: power,
+          summonHp: hp,
+          defaultSpell: dflt('Slow', [['SummonUnit', null, 'main']]),
+          summonRule: { kind: 'rule', condition, materials },
+        },
+        o
+      )
+    );
   const sp = (id, name, speed, hp, effect, more) =>
     card('spell', id, name, { spellHp: hp, defaultSpell: dflt(speed, effect, more) });
   // The Vine: 4 times, the closest zone not holding it or a Vine: its main to the GY, a Vine there
@@ -82,14 +99,38 @@ const EngineCards = (function () {
   ];
   // fusions (owner 2026-12-10): the extra deck card is a target (revealed), its materials are picked at resolution among "from"
   const fusable = from => [
-    { name: 'fu', value: ['target', 'me', ['filter', ['cards', me, 'extra'], ['extraDeckRule', it, from]], n(1), 'required'] },
+    {
+      name: 'fu',
+      value: ['target', 'me', ['filter', ['cards', me, 'extra'], ['extraDeckRule', it, from]], n(1), 'required'],
+    },
   ];
   const fu = ['param', 'fu'],
     pay = (from, to) => ['move', ['materials', 'me', fu, from], to],
-    fusion = (from, to) => dflt('Quick', [['Then', pay(from, to), ['castFree', fu, 'both']]], { params: fusable(from) });
+    fusion = (from, to) =>
+      dflt('Quick', [['Then', pay(from, to), ['castFree', fu, 'both']]], { params: fusable(from) });
   const myDeck = ['cards', me, 'deck'],
     deadSummons = ['summons', 'me', 'gy', 'all'],
     handBoardDeck = ['union', ['cards', me, 'hand'], ['summons', 'me', 'board', 'all'], myDeck];
+  // a material that is a unit: a unit summon, or a Summon Unit card (hand, deck)
+  const mat = x => ['param', x],
+    unitMat = x => ['or', ['isUnit', mat(x)], ['isFrame', mat(x), 'summonUnit']];
+  // Widow Maker: target two adjacent foe main summons; the foe picks one of them: to the GY
+  const foeMains = ['summons', 'foe', 'board', 'main'],
+    nextTo = x => ['intersect', ['adjacent', x], foeMains],
+    widowPair = {
+      params: [
+        { name: 'x', value: ['target', 'me', ['filter', foeMains, ['count', nextTo(it)]], n(1), 'required'] },
+        { name: 'y', value: ['target', 'me', nextTo(['param', 'x']), n(1), 'required'] },
+      ],
+      effect: [['move', ['pick', 'foe', ['union', ['param', 'x'], ['param', 'y']], n(1)], 'gy']],
+    },
+    // foe main summons on the foe's side with another one next to them there (same row, or the other row of the column)
+    foeSide = ['zones', 'foe', 'any', 'any'],
+    crowded = [
+      'filter',
+      ['intersect', foeMains, ['summonsIn', foeSide, 'main']],
+      ['count', ['intersect', ['summonsIn', ['intersect', ['adjacent', ['zoneOf', it]], foeSide], 'main'], foeMains]],
+    ];
   // the stack object right below this one (Bolt)
   const under = ['nth', ['stackObjects', 'any'], ['subtract', ['stackPos', self], n(1)]];
   const sameColumn = (x, y) => ['equal', ['column', x], ['column', y]];
@@ -691,6 +732,50 @@ const EngineCards = (function () {
         }),
       ],
     }),
+    // ---- extra deck units
+    // Widow Maker 6/7 (owner 2026-12-10). Condition: any player lost life this game (paid life too). Materials: two units with the
+    // same printed power or HP. Enters / attacks: target two adjacent foe main summons: your foe puts one of them into the GY.
+    // A foe summon enters next to another one on the foe's side: target unit you control makes an extra attack
+    extra(
+      'widowmaker',
+      'Widow Maker',
+      3,
+      6,
+      7,
+      ['greaterThan', ['history', ['players', 'any'], 'lifeLost', 'game'], n(0)],
+      [
+        { name: 'a', where: unitMat('a') },
+        {
+          name: 'b',
+          where: [
+            'and',
+            unitMat('b'),
+            [
+              'or',
+              ['equal', ['printedPower', mat('b')], ['printedPower', mat('a')]],
+              ['equal', ['printedHp', mat('b')], ['printedHp', mat('a')]],
+            ],
+          ],
+        },
+      ],
+      {
+        trigger: [
+          trig(Object.assign({ name: 'Kiss', when: ['onEnter', self] }, widowPair)),
+          trig(Object.assign({ name: 'Bite', when: ['onAttack', self] }, widowPair)),
+          trig({
+            name: 'Web',
+            hp: 0,
+            when: ['onEnter', crowded],
+            effect: [
+              [
+                'attack',
+                ['target', 'me', ['filter', ['summons', 'me', 'board', 'main'], ['isUnit', it]], n(1), 'required'],
+              ],
+            ],
+          }),
+        ],
+      }
+    ),
   ];
   // fresh copies (a test or a game may not change the pool)
   const all = () => CARDS.map(c => NodeCatalog.importCard(c));
