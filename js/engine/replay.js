@@ -34,7 +34,8 @@ const Replay = (function () {
   function bad(rep) {
     if (!rep || rep.format !== FORMAT) return 'not a replay (format ' + (rep && rep.format) + ')';
     if (rep.version !== VERSION) return 'replay version ' + rep.version + ', this engine reads ' + VERSION;
-    if (!Array.isArray(rep.cards) || !Array.isArray(rep.decks) || !Array.isArray(rep.cmds)) return 'replay without cards, decks or cmds';
+    if (!Array.isArray(rep.cards) || !Array.isArray(rep.decks) || !Array.isArray(rep.cmds))
+      return 'replay without cards, decks or cmds';
     return null;
   }
   const load = rep => EngineLoader.load(rep.cards, rep.limits ? { limits: rep.limits } : undefined);
@@ -50,7 +51,9 @@ const Replay = (function () {
     const st = Board.newState(loaded, JSON.parse(JSON.stringify(rep.cfg)));
     // an Extra Deck Unit goes to the extra deck, everything else to the deck (bottom first)
     rep.decks.forEach((ids, p) =>
-      ids.forEach(id => Board.addCard(st, id, p, st.pool[id] && st.pool[id].frame === 'extraDeckUnit' ? 'extra' : 'deck'))
+      ids.forEach(id =>
+        Board.addCard(st, id, p, st.pool[id] && st.pool[id].frame === 'extraDeckUnit' ? 'extra' : 'deck')
+      )
     );
     Turn.begin(st);
     return st;
@@ -84,7 +87,9 @@ const Replay = (function () {
     const r = play(rep),
       was = rep.end.problem;
     if (!!r.problem !== !!was || (was && r.problem.step !== was.step))
-      return r.problem ? 'command ' + r.problem.step + ' ' + JSON.stringify(r.problem.cmd) + ': ' + r.problem.why : 'recorded problem at command ' + was.step + ' is gone';
+      return r.problem
+        ? 'command ' + r.problem.step + ' ' + JSON.stringify(r.problem.cmd) + ': ' + r.problem.why
+        : 'recorded problem at command ' + was.step + ' is gone';
     const h = hash(r.state);
     return h === rep.end.hash ? null : 'end state differs (hash ' + h + ', recorded ' + rep.end.hash + ')';
   }

@@ -42,7 +42,9 @@ const EngineTableLogic = (function () {
       case 'name':
         return 'Declare a card name:';
       case 'reorder':
-        return 'Put them back on top of ' + (a.whose === v.seat ? 'your' : "the foe's") + ' deck (first picked = the top):';
+        return (
+          'Put them back on top of ' + (a.whose === v.seat ? 'your' : "the foe's") + ' deck (first picked = the top):'
+        );
       case 'material':
         return 'Material ' + a.i + ' of ' + a.of + ' for ' + nameOf(v, a.card) + ':';
       default:

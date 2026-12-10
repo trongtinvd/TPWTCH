@@ -16,7 +16,8 @@ Tests.add('engine-combat', () => {
     self = ['self'],
     v = x => ['$v', x];
   const trig = (when, effect) => Object.assign(NodeCatalog.newSpell('trigger', 'summonUnit'), { when, effect });
-  const unit = (id, power, hp, trigger) => card(id, 'summonUnit', { summonPower: power, summonHp: hp, trigger: trigger || [] });
+  const unit = (id, power, hp, trigger) =>
+    card(id, 'summonUnit', { summonPower: power, summonHp: hp, trigger: trigger || [] });
   const spell = (id, speed, effect) => {
     const c = card(id, 'spell', { spellHp: 0 });
     Object.assign(c.defaultSpell, { speed, effect });
@@ -75,31 +76,66 @@ Tests.add('engine-combat', () => {
     f = put(st, 'u1', 1, 'z1f3');
   eq('attack: illegal outside combat', go(st, 0, 'attack', { obj: a }), 'step');
   eq('combat: entering is legal', go(st, 0, 'combat'), null);
-  eq('combat: one counter on each main summon the turn player controls (back row too)', [counters(st, a), counters(st, b)], [1, 1]);
-  eq('combat: none on a support or on the foe\'s summons', [counters(st, s), counters(st, f)], [0, 0]);
+  eq(
+    'combat: one counter on each main summon the turn player controls (back row too)',
+    [counters(st, a), counters(st, b)],
+    [1, 1]
+  );
+  eq("combat: none on a support or on the foe's summons", [counters(st, s), counters(st, f)], [0, 0]);
   const late = put(st, 'u1', 0, 'z0f4');
-  eq('combat: a summon entering after combat started gets none and cannot attack', [counters(st, late), go(st, 0, 'attack', { obj: late })], [0, 'counter']);
+  eq(
+    'combat: a summon entering after combat started gets none and cannot attack',
+    [counters(st, late), go(st, 0, 'attack', { obj: late })],
+    [0, 'counter']
+  );
   eq('attack: a support cannot attack', go(st, 0, 'attack', { obj: s }), 'attacker');
-  eq('attack: not the foe\'s summon', go(st, 0, 'attack', { obj: f }), 'attacker');
+  eq("attack: not the foe's summon", go(st, 0, 'attack', { obj: f }), 'attacker');
   eq('attack: not by the non-turn player', go(st, 1, 'attack', { obj: f }), 'turn');
 
   // ---- declaring: an attack object, the defender gets priority, the counter is spent
   eq('attack: legal with a counter', go(st, 0, 'attack', { obj: a }), null);
   const k = st.stack[0];
-  eq('attack: a stack object of type attack, source = the attacker, controlled by its controller', [st.objs[k].type, st.objs[k].source, st.objs[k].controller], ['attack', a, 0]);
-  eq('attack: the counter is spent; the defender gets priority', [counters(st, a), st.turn.priority, st.turn.passes], [0, 1, 0]);
-  eq('attack: stackObjects(attack) lists it; spell / ability / trigger do not', [attacks(st), run(st, ['stackObjects', 'ability']), run(st, ['stackObjects', 'trigger'])], [[k], [], []]);
-  check('attack: an attack event is logged (what = attacker, attack = the object)', st.events.some(e => e.type === 'attack' && e.what === a && e.attack === k));
+  eq(
+    'attack: a stack object of type attack, source = the attacker, controlled by its controller',
+    [st.objs[k].type, st.objs[k].source, st.objs[k].controller],
+    ['attack', a, 0]
+  );
+  eq(
+    'attack: the counter is spent; the defender gets priority',
+    [counters(st, a), st.turn.priority, st.turn.passes],
+    [0, 1, 0]
+  );
+  eq(
+    'attack: stackObjects(attack) lists it; spell / ability / trigger do not',
+    [attacks(st), run(st, ['stackObjects', 'ability']), run(st, ['stackObjects', 'trigger'])],
+    [[k], [], []]
+  );
+  check(
+    'attack: an attack event is logged (what = attacker, attack = the object)',
+    st.events.some(e => e.type === 'attack' && e.what === a && e.attack === k)
+  );
   eq('attack: normal attacks need an empty stack', go(st, 0, 'attack', { obj: b }), 'priority');
   eq('attack: no HP (stackHp 0)', run(st, ['stackHp', v(k)]), 0);
   pass2(st);
-  eq('attack resolves: the foe\'s front zone in that column is empty, so the foe takes the attacker\'s power', [life(st, 1), st.stack], [17, []]);
+  eq(
+    "attack resolves: the foe's front zone in that column is empty, so the foe takes the attacker's power",
+    [life(st, 1), st.stack],
+    [17, []]
+  );
   eq('attack: the object vanishes after resolving', at(st, k), 'none');
   eq('attack: no second attack without a counter', go(st, 0, 'attack', { obj: a }), 'counter');
-  eq('combat: back-row attacker; the turn player\'s own front zone does not absorb', [go(st, 0, 'attack', { obj: b }), pass2(st), life(st, 1)], [null, [null, null], 16]);
+  eq(
+    "combat: back-row attacker; the turn player's own front zone does not absorb",
+    [go(st, 0, 'attack', { obj: b }), pass2(st), life(st, 1)],
+    [null, [null, null], 16]
+  );
   eq('combat: ending combat ends the counters', [go(st, 0, 'endCombat'), counters(st, late)], [null, 0]);
   st.ap[0].push({ id: 'apx', turn: st.turn.n, spent: null }); // an extra action point for a second combat
-  eq('combat: a second combat gives new counters, so a summon can attack again', [go(st, 0, 'combat'), counters(st, a), go(st, 0, 'attack', { obj: a })], [null, 1, null]);
+  eq(
+    'combat: a second combat gives new counters, so a summon can attack again',
+    [go(st, 0, 'combat'), counters(st, a), go(st, 0, 'attack', { obj: a })],
+    [null, 1, null]
+  );
 
   // ---- damage down the column (Q20 trample)
   const column = (atk, front, back, cfg) => {
@@ -113,12 +149,28 @@ Tests.add('engine-combat', () => {
     return [g, x, fr, bk];
   };
   let [g, x, fr, bk] = column('u3', 'wall');
-  eq('trample: 3 power into a 3 HP main: it takes 3, stays at 0, nothing goes on', [hp(g, fr), at(g, fr), life(g, 1)], [0, 'board', 20]);
+  eq(
+    'trample: 3 power into a 3 HP main: it takes 3, stays at 0, nothing goes on',
+    [hp(g, fr), at(g, fr), life(g, 1)],
+    [0, 'board', 20]
+  );
   [g, x, fr] = column('u4', 'wall');
-  eq('trample: 4 power into 3 HP: it takes HP + 1 and dies, 1 goes on to the foe (Q20)', [at(g, fr), life(g, 1)], ['gy', 19]);
+  eq(
+    'trample: 4 power into 3 HP: it takes HP + 1 and dies, 1 goes on to the foe (Q20)',
+    [at(g, fr), life(g, 1)],
+    ['gy', 19]
+  );
   [g, x, fr, bk] = column('u5', 'wall', 'w0');
-  eq('trample: 5 power through 3 HP front (dies, 2 on) into 2 HP back (takes 2, lives at 0), the foe untouched', [at(g, fr), hp(g, bk), at(g, bk), life(g, 1)], ['gy', 0, 'board', 20]);
-  eq('combat damage: the combat flag, source = the attacker', dmg(g, bk).map(d => [d.amount, d.flags, d.source]), [[2, ['combat'], x]]);
+  eq(
+    'trample: 5 power through 3 HP front (dies, 2 on) into 2 HP back (takes 2, lives at 0), the foe untouched',
+    [at(g, fr), hp(g, bk), at(g, bk), life(g, 1)],
+    ['gy', 0, 'board', 20]
+  );
+  eq(
+    'combat damage: the combat flag, source = the attacker',
+    dmg(g, bk).map(d => [d.amount, d.flags, d.source]),
+    [[2, ['combat'], x]]
+  );
   [g, x, fr] = column('u1', 'sore');
   pass2(g);
   eq('combat damage: onDamaged(self, combat) triggers', [hp(g, fr), life(g, 1)], [4, 21]);
@@ -135,7 +187,11 @@ Tests.add('engine-combat', () => {
   eq('beneath: before resolving, the support has no HP', hp(st, under), 0);
   const underDmg = () => st.objs[under].statuses.filter(z => z.kind === 'damage').length;
   pass2(st);
-  eq('beneath: only the main takes damage (3, lives at 0); the support none, nothing goes on', [hp(st, top), underDmg(), at(st, under), life(st, 1)], [0, 0, 'board', 20]);
+  eq(
+    'beneath: only the main takes damage (3, lives at 0); the support none, nothing goes on',
+    [hp(st, top), underDmg(), at(st, under), life(st, 1)],
+    [0, 0, 'board', 20]
+  );
 
   // ---- zone HP is not hit by attacks (owner 2026-12-05)
   [st] = game();
@@ -152,10 +208,14 @@ Tests.add('engine-combat', () => {
     beyond = put(st, 'w0', 1, 'z1b1');
   run(st, ['gainControl', v(thief), me, 'leaves'], 0);
   go(st, 0, 'combat');
-  eq('foe side: a stolen summon in the foe\'s zone gets a counter', counters(st, thief), 1);
+  eq("foe side: a stolen summon in the foe's zone gets a counter", counters(st, thief), 1);
   go(st, 0, 'attack', { obj: thief });
   pass2(st);
-  eq('foe side: it hits the foe\'s back zone beyond it (2 HP: takes 3, dies, 1 goes on), never backward', [at(st, beyond), life(st, 1)], ['gy', 19]);
+  eq(
+    "foe side: it hits the foe's back zone beyond it (2 HP: takes 3, dies, 1 goes on), never backward",
+    [at(st, beyond), life(st, 1)],
+    ['gy', 19]
+  );
 
   // ---- stack HP: an attack is never hit or countered
   let ids;
@@ -167,7 +227,11 @@ Tests.add('engine-combat', () => {
   eq('hitStack: an attack is not hit (Blast cast in response)', go(st, 1, 'cast', { card: ids[1][0] }), null);
   pass2(st);
   check('hitStack: no stackDamage status on the attack', !st.objs[k2].statuses.some(z => z.kind === 'stackDamage'));
-  eq('hitStack: the attack is still there and not countered', [st.stack, st.events.some(e => e.type === 'countered' && e.what === k2)], [[k2], false]);
+  eq(
+    'hitStack: the attack is still there and not countered',
+    [st.stack, st.events.some(e => e.type === 'countered' && e.what === k2)],
+    [[k2], false]
+  );
   pass2(st);
   eq('hitStack: it resolves normally', life(st, 1), 17);
 
@@ -195,7 +259,11 @@ Tests.add('engine-combat', () => {
   const crier = put(st, 'crier', 0, 'z0f0');
   go(st, 0, 'combat');
   go(st, 0, 'attack', { obj: crier });
-  eq('onAttack: its trigger is on top of the attack', [st.stack.length, st.objs[st.stack[0]].type, st.objs[st.stack[1]].type], [2, 'trigger', 'attack']);
+  eq(
+    'onAttack: its trigger is on top of the attack',
+    [st.stack.length, st.objs[st.stack[0]].type, st.objs[st.stack[1]].type],
+    [2, 'trigger', 'attack']
+  );
   pass2(st);
   eq('onAttack: the trigger resolves first', [life(st, 0), life(st, 1), st.stack.length], [21, 20, 1]);
   pass2(st);
@@ -209,8 +277,15 @@ Tests.add('engine-combat', () => {
   const k4 = st.stack[1];
   eq('cancelAttack: cast in response', go(st, 1, 'cast', { card: ids[1][0] }), null);
   pass2(st);
-  eq('cancelAttack: the attack is gone, the trigger stays', [st.stack.length, at(st, k4), st.objs[st.stack[0]].type], [1, 'none', 'trigger']);
-  check('cancelAttack: logged', st.events.some(e => e.type === 'attackCancelled' && e.what === k4));
+  eq(
+    'cancelAttack: the attack is gone, the trigger stays',
+    [st.stack.length, at(st, k4), st.objs[st.stack[0]].type],
+    [1, 'none', 'trigger']
+  );
+  check(
+    'cancelAttack: logged',
+    st.events.some(e => e.type === 'attackCancelled' && e.what === k4)
+  );
   pass2(st);
   eq('cancelAttack: no damage to the foe; the trigger still resolved', [life(st, 1), life(st, 0)], [20, 21]);
 
@@ -223,7 +298,11 @@ Tests.add('engine-combat', () => {
   eq('extra attack: no counter left', counters(st, ex), 0);
   eq('extra attack: Again (Quick) cast in combat', go(st, 0, 'cast', { card: ids[0][0] }), null);
   pass2(st);
-  eq('extra attack: an attack object is on the stack, no counter spent', [attacks(st).length, st.objs[attacks(st)[0]].source], [1, ex]);
+  eq(
+    'extra attack: an attack object is on the stack, no counter spent',
+    [attacks(st).length, st.objs[attacks(st)[0]].source],
+    [1, ex]
+  );
   pass2(st);
   eq('extra attack: resolves', life(st, 1), 14);
   eq('extra attack: a summon not on the board makes none', run(st, ['attack', v('nope')]), 0);
@@ -239,7 +318,11 @@ Tests.add('engine-combat', () => {
   [g, x, fr] = column('u1', 'wall');
   eq('strike back: off by default', hp(g, x), 3);
   [g, x, fr] = column('u1', 'wall', null, { strikeBack: true });
-  eq('strike back: the defender deals its power (2) to the attacker at once, combat flag, source = the defender', [hp(g, x), dmg(g, x).map(d => [d.flags, d.source])], [1, [[['combat', 'strikeBack'], fr]]]);
+  eq(
+    'strike back: the defender deals its power (2) to the attacker at once, combat flag, source = the defender',
+    [hp(g, x), dmg(g, x).map(d => [d.flags, d.source])],
+    [1, [[['combat', 'strikeBack'], fr]]]
+  );
   [g, x, fr] = column('u4', 'wall', null, { strikeBack: true });
   eq('strike back: power read before it dies (it dies and still strikes back)', [at(g, fr), hp(g, x)], ['gy', 1]);
   [g, x] = column('u3', null, null, { strikeBack: true });

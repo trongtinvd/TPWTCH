@@ -20,7 +20,8 @@ const Combat = (function () {
   const isMain = o => Board.isSummon(o) && Board.onBoard(o) && o.place.role === 'main';
   const power = (st, id) => run(st, ['power', ['$v', id]]);
   const hp = (st, id) => run(st, ['hp', ['$v', id]]);
-  const can = (st, id) => Engine.truthy(Dict.need(Stats.live(st), 'canAttack')(Engine.ctx({ state: st }), [['$v', id]]));
+  const can = (st, id) =>
+    Engine.truthy(Dict.need(Stats.live(st), 'canAttack')(Engine.ctx({ state: st }), [['$v', id]]));
   R('canAttack', () => 1); // a dictionary check: a map can forbid it (cantAttack)
 
   // ---- attack counters: ordinary counters named "attack" (owner 2026-12-06: the game casts a spell that adds them, Vanguard
@@ -96,10 +97,14 @@ const Combat = (function () {
       hit = true;
       run(st, ['dealDamage', ['$v', m], ['value', deal], 'combat'], { controller: o.controller, self: o.source });
       if (deal > 0 && unit && isMain(st.objs[o.source]))
-        run(st, ['dealDamage', ['$v', o.source], ['value', back], ['$v', ['combat', 'strikeBack']]], { controller: Board.ctl(st, m), self: m });
+        run(st, ['dealDamage', ['$v', o.source], ['value', back], ['$v', ['combat', 'strikeBack']]], {
+          controller: Board.ctl(st, m),
+          self: m,
+        });
       left = left > h ? left - h : 0;
     }
-    if (left > 0 || !hit) run(st, ['dealDamage', ['$v', foe], ['value', left], 'combat'], { controller: o.controller, self: o.source });
+    if (left > 0 || !hit)
+      run(st, ['dealDamage', ['$v', foe], ['value', left], 'combat'], { controller: o.controller, self: o.source });
   }
 
   // ---- the attack command: turn player, combat step, open game state (empty stack), a main summon they control with a counter

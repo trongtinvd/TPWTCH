@@ -263,17 +263,29 @@ Tests.add('cardbuilder', () => {
   const sneaky = ['fallback', ['removeDamage', ['it'], ['value', 1]], ['SummonLesserUnit', 'tokU', null]];
   eq(
     'cb: a passive with an action inside is refused',
-    errs(C.checkSpell(sp('passive', [['buff', sneaky, 'power', ['value', 1]]], 'summonUnit'), [], [], { frame: 'summonUnit' })),
+    errs(
+      C.checkSpell(sp('passive', [['buff', sneaky, 'power', ['value', 1]]], 'summonUnit'), [], [], {
+        frame: 'summonUnit',
+      })
+    ),
     ['a passive can’t change the game: removeDamage', 'a passive can’t change the game: SummonLesserUnit']
   );
   eq(
     'cb: a trigger event with an action inside is refused',
-    errs(C.checkSpell(Object.assign(sp('trigger', [draw1], 'summonUnit'), { when: ['onEnter', sneaky] }), [], [], { frame: 'summonUnit' })),
+    errs(
+      C.checkSpell(Object.assign(sp('trigger', [draw1], 'summonUnit'), { when: ['onEnter', sneaky] }), [], [], {
+        frame: 'summonUnit',
+      })
+    ),
     ['a trigger event can’t change the game: removeDamage', 'a trigger event can’t change the game: SummonLesserUnit']
   );
   eq(
     'cb: a passive may hold actions that run later (replacement "instead")',
-    errs(C.checkSpell(sp('passive', [['replacement', ['onDraw', ['player', 'me']], draw1]], 'summonUnit'), [], [], { frame: 'summonUnit' })),
+    errs(
+      C.checkSpell(sp('passive', [['replacement', ['onDraw', ['player', 'me']], draw1]], 'summonUnit'), [], [], {
+        frame: 'summonUnit',
+      })
+    ),
     []
   );
   // parameters
@@ -303,7 +315,9 @@ Tests.add('cardbuilder', () => {
   eq('cb: a spell frame makes no summon', at('summon', ['gy'], 'spell'), [
     'a spell frame makes no summon: on must be card',
   ]);
-  eq('cb: in must name zones', at('card', [], 'spell'), ['in must list some of hand / board / support / gy / exile / deck']);
+  eq('cb: in must name zones', at('card', [], 'spell'), [
+    'in must list some of hand / board / support / gy / exile / deck',
+  ]);
   // ---- the frames
   for (const f of C.FRAMES) eq('cb: an empty ' + f + ' card has no error', errs(C.validateCard(card(f))), []);
   eq('cb: the frames', C.FRAMES, ['spell', 'summonEnchantment', 'summonUnit', 'extraDeckUnit']);

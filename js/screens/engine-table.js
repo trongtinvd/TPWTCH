@@ -64,7 +64,12 @@ const EngineTable = (function () {
     host.onSend((p, cmd) => {
       const v = host.view(p, { all: allShown() });
       lines.push(nameOf(p) + ': ' + L.label(v, cmd));
-      if (host.state.result) lines.push(L.turnLine(host.view(0, { all: true })).replace(/\byou\b/, nameOf(0)).replace(/\bfoe\b/, nameOf(1)));
+      if (host.state.result)
+        lines.push(
+          L.turnLine(host.view(0, { all: true }))
+            .replace(/\byou\b/, nameOf(0))
+            .replace(/\bfoe\b/, nameOf(1))
+        );
     });
   }
   // a live game: the given host, or a dev game of seeded random cards
@@ -117,7 +122,7 @@ const EngineTable = (function () {
     clearTimeout(timer);
     if (!rp || !rp.playing) return;
     timer = setTimeout(() => {
-      if (!stepFwd()) rp.playing = false, render();
+      if (!stepFwd()) ((rp.playing = false), render());
       else tick();
     }, SPEEDS[rp.speed]);
   }
@@ -155,7 +160,7 @@ const EngineTable = (function () {
     if (mode === 'watch') return; // a replay only views
     const why = host.send(seatNow(), cmd);
     note = why ? 'Refused: ' + L.reason(why) : '';
-    if (!why) (pick = []), (query = '');
+    if (!why) ((pick = []), (query = ''));
     if (host.state.result) save();
     render();
     botTurn();
@@ -176,7 +181,8 @@ const EngineTable = (function () {
       m = host.rep.meta || {};
     const rep = mode === 'watch' ? rp.rep : host.replay();
     a.href = URL.createObjectURL(new Blob([JSON.stringify(rep)], { type: 'application/json' }));
-    a.download = 'tpwtch-' + (m.kind || 'game') + '-seed' + (m.seed != null ? m.seed : seed) + '-' + rep.cmds.length + '.json';
+    a.download =
+      'tpwtch-' + (m.kind || 'game') + '-seed' + (m.seed != null ? m.seed : seed) + '-' + rep.cmds.length + '.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -186,7 +192,22 @@ const EngineTable = (function () {
       kinds = { bot: 'Vs Bot', self: 'Vs Self', botbot: 'Bot vs Bot', over: 'Take over', random: 'Random cards' },
       m = host.rep.meta || {};
     if (mode === 'watch') {
-      top.append(el('b', null, 'Replay · ' + (kinds[m.kind] || m.kind || '') + ' · ' + nameOf(0) + ' vs ' + nameOf(1) + ' · ' + rp.k + '/' + rp.rep.cmds.length));
+      top.append(
+        el(
+          'b',
+          null,
+          'Replay · ' +
+            (kinds[m.kind] || m.kind || '') +
+            ' · ' +
+            nameOf(0) +
+            ' vs ' +
+            nameOf(1) +
+            ' · ' +
+            rp.k +
+            '/' +
+            rp.rep.cmds.length
+        )
+      );
       const toggle = () => {
         rp.playing = !rp.playing;
         if (rp.playing && rp.k >= rp.rep.cmds.length) goTo(0);
@@ -200,7 +221,10 @@ const EngineTable = (function () {
         btn(rp.playing ? '⏸' : '▶', toggle, 'et-go'),
         btn('▶|', () => ((rp.playing = false), stepFwd())),
         btn('⏭', () => ((rp.playing = false), goTo(rp.rep.cmds.length))),
-        btn('Speed ' + ['½', '1', '2', '8'][rp.speed] + '×', () => ((rp.speed = (rp.speed + 1) % SPEEDS.length), render(), tick())),
+        btn(
+          'Speed ' + ['½', '1', '2', '8'][rp.speed] + '×',
+          () => ((rp.speed = (rp.speed + 1) % SPEEDS.length), render(), tick())
+        ),
         btn('Seen as ' + nameOf(rp.seat), () => ((rp.seat = 1 - rp.seat), render())),
         btn('Take over vs Bot', () => takeOver('bot')),
         btn('Take over vs Self', () => takeOver('self')),
@@ -209,7 +233,12 @@ const EngineTable = (function () {
       return top;
     }
     const title = opts.host
-      ? (kinds[m.kind] || 'Game') + ' · ' + nameOf(0) + ' vs ' + nameOf(1) + (mode === 'self' && !v.result ? ' · ' + nameOf(v.seat) + ' to act' : '')
+      ? (kinds[m.kind] || 'Game') +
+        ' · ' +
+        nameOf(0) +
+        ' vs ' +
+        nameOf(1) +
+        (mode === 'self' && !v.result ? ' · ' + nameOf(v.seat) + ' to act' : '')
       : 'New engine (dev) · seed ' + seed + ' · ' + (mode === 'bot' ? 'Vs random bot' : 'Vs self, P' + (v.seat + 1));
     top.append(el('b', null, title), btn(opts.host ? 'Leave' : 'Exit', close));
     if (!v.result) top.append(btn('Surrender', () => confirm('Surrender this game?') && send({ t: 'surrender' })));
@@ -271,13 +300,7 @@ const EngineTable = (function () {
       box = el('div', 'et-panel et-choice');
     if (c.waiting) return (box.appendChild(el('div', null, 'Waiting for the foe to choose…')), box);
     const n = c.n;
-    box.appendChild(
-      el(
-        'b',
-        null,
-        L.choiceTitle(v, c, L.wants(c))
-      )
-    );
+    box.appendChild(el('b', null, L.choiceTitle(v, c, L.wants(c))));
     // the cards the effect showed before asking (L4: The Librarian)
     (c.shown || []).forEach(id => {
       const o = v.objs[id];
@@ -310,7 +333,11 @@ const EngineTable = (function () {
       show();
     }
     box.appendChild(opts);
-    const go = btn('Send (' + pick.length + '/' + L.wants(c) + ')', () => send({ t: 'answer', ids: pick.slice() }), 'et-go');
+    const go = btn(
+      'Send (' + pick.length + '/' + L.wants(c) + ')',
+      () => send({ t: 'answer', ids: pick.slice() }),
+      'et-go'
+    );
     go.disabled = !L.ready(c, pick.length);
     box.appendChild(go);
     if (c.cancel) box.appendChild(btn('Cancel', () => send({ t: 'cancel' })));
@@ -356,7 +383,8 @@ const EngineTable = (function () {
     if (note) left.appendChild(el('div', 'et-note', note));
     if (v.choice) left.appendChild(choicePanel(v));
     const gen = el('div', 'et-acts');
-    if (!mine && !v.result && host.waitingFor() != null) gen.appendChild(el('span', 'et-wait', 'Waiting for ' + nameOf(host.waitingFor()) + '…'));
+    if (!mine && !v.result && host.waitingFor() != null)
+      gen.appendChild(el('span', 'et-wait', 'Waiting for ' + nameOf(host.waitingFor()) + '…'));
     acts.general.forEach(cmd => gen.appendChild(btn(L.label(v, cmd), () => send(cmd), 'et-go')));
     left.appendChild(gen);
     // hands: the seat's own; every hand when all is shown (Vs Self, replays)
@@ -427,7 +455,9 @@ const EngineTable = (function () {
       if (!v.known[p].length) continue;
       const det = el('details', 'et-panel');
       det.open = true;
-      det.appendChild(el('summary', null, (p === v.seat ? 'Your' : "Foe's") + ' deck: known cards (' + v.known[p].length + ')'));
+      det.appendChild(
+        el('summary', null, (p === v.seat ? 'Your' : "Foe's") + ' deck: known cards (' + v.known[p].length + ')')
+      );
       v.known[p].forEach(k => {
         const d = objLine(v, k.id, acts);
         if (k.pos) d.appendChild(el('span', 'et-dim', ' #' + k.pos + ' from the top'));

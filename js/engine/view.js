@@ -11,13 +11,22 @@ const EngineView = (function () {
     return (h >>> 0).toString(16).padStart(8, '0');
   }
   // a hidden card's place: no deck end, nothing else
-  const stubOf = (st, seat, o) => ({ id: 'h' + fnv(st.cfg.seed + ':' + seat + ':' + o.id), type: 'card', hidden: true, owner: o.owner, place: { at: o.place.at } });
+  const stubOf = (st, seat, o) => ({
+    id: 'h' + fnv(st.cfg.seed + ':' + seat + ':' + o.id),
+    type: 'card',
+    hidden: true,
+    owner: o.owner,
+    place: { at: o.place.at },
+  });
   // can seat see this object? Board, stack, GY, exile: yes. Hand, extra: the owner. Deck: nobody (counts only), except its owner
   // a card with a spell that works in the deck. A card revealed to the seat: yes, while it stays there
   function visible(o, seat, all) {
     if (all) return true;
     const at = o.place.at;
-    if ((at === 'deck' || at === 'hand' || at === 'extra') && o.statuses.some(s => s.kind === 'revealed' && s.to.includes(seat)))
+    if (
+      (at === 'deck' || at === 'hand' || at === 'extra') &&
+      o.statuses.some(s => s.kind === 'revealed' && s.to.includes(seat))
+    )
       return true;
     if (at === 'deck') return !!o.fromDeck && o.owner === seat;
     if (at === 'hand' || at === 'extra') return o.owner === seat;
@@ -58,12 +67,15 @@ const EngineView = (function () {
     }
     return texts.get(c);
   }
-  const spellText = (st, ref) => EngineText.spell(Stats.spellAt(st, ref), Stats.spellCard(st, ref), { pool: Object.values(st.pool) }).text;
+  const spellText = (st, ref) =>
+    EngineText.spell(Stats.spellAt(st, ref), Stats.spellCard(st, ref), { pool: Object.values(st.pool) }).text;
   // a summon whose spells changed (infected): the spells it has now
   function changedText(st, o) {
     const refs = ['activate', 'trigger', 'passive'].flatMap(k => Stats.spellsOf(st, o, k).map(e => e.ref));
     try {
-      return [Board.label(o), 'Its spells were changed. It has now:'].concat(refs.length ? refs.map(r => spellText(st, r)) : ['no spells']).join('\n');
+      return [Board.label(o), 'Its spells were changed. It has now:']
+        .concat(refs.length ? refs.map(r => spellText(st, r)) : ['no spells'])
+        .join('\n');
     } catch (e) {
       return '(no text: ' + ((e && e.message) || e) + ')';
     }
@@ -85,12 +97,14 @@ const EngineView = (function () {
   function scrub(st, seat, all, x) {
     if (typeof x === 'string') return st.objs[x] ? ref(st, seat, all, x) : x;
     if (Array.isArray(x)) return x.map(y => scrub(st, seat, all, y));
-    if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, y]) => [k, scrub(st, seat, all, y)]));
+    if (x && typeof x === 'object')
+      return Object.fromEntries(Object.entries(x).map(([k, y]) => [k, scrub(st, seat, all, y)]));
     return x;
   }
   const statusesOf = (st, seat, all, o) => scrub(st, seat, all, clone(o.statuses || []));
   // the declared targets of a stack object, with hidden ids as stubs
-  const targetsOf = (st, seat, all, o) => (o.stackObj && o.stackObj.decl ? o.stackObj.decl.map(ids => ids.map(x => ref(st, seat, all, x))) : []);
+  const targetsOf = (st, seat, all, o) =>
+    o.stackObj && o.stackObj.decl ? o.stackObj.decl.map(ids => ids.map(x => ref(st, seat, all, x))) : [];
   // an id as this seat may name it: a hidden object's stub id, anything else as it is
   function ref(st, seat, all, x) {
     const o = typeof x === 'string' ? st.objs[x] : null;
@@ -104,20 +118,50 @@ const EngineView = (function () {
     if (o.type === 'card') {
       if (!visible(o, seat, all)) return stubOf(st, seat, o);
       const c = st.pool[o.cardId] || {},
-        v = { id: o.id, type: 'card', owner: o.owner, controller: ctl, cardId: o.cardId, name: nameOf(st, o), frame: o.printed.frame };
-      Object.assign(v, { types: o.printed.types.slice(), art: o.printed.art, place, statuses: statusesOf(st, seat, all, o), text: textOf(st, o.cardId) });
+        v = {
+          id: o.id,
+          type: 'card',
+          owner: o.owner,
+          controller: ctl,
+          cardId: o.cardId,
+          name: nameOf(st, o),
+          frame: o.printed.frame,
+        };
+      Object.assign(v, {
+        types: o.printed.types.slice(),
+        art: o.printed.art,
+        place,
+        statuses: statusesOf(st, seat, all, o),
+        text: textOf(st, o.cardId),
+      });
       v.spellHp = c.spellHp || 0;
       v.speed = (c.defaultSpell || {}).speed || null;
       v.abilities = abilitiesOf(st, o);
-      if (o.printed.frame !== 'spell') v.printed = { power: o.printed.frame === 'summonEnchantment' ? null : c.summonPower, hp: c.summonHp };
-      if (o.place.at === 'stack') Object.assign(v, { stackHp: run(st, ['stackHp', ['$v', o.id]]), targets: targetsOf(st, seat, all, o) });
+      if (o.printed.frame !== 'spell')
+        v.printed = { power: o.printed.frame === 'summonEnchantment' ? null : c.summonPower, hp: c.summonHp };
+      if (o.place.at === 'stack')
+        Object.assign(v, { stackHp: run(st, ['stackHp', ['$v', o.id]]), targets: targetsOf(st, seat, all, o) });
       return v;
     }
     if (o.type === 'summon' && o.place.at === 'board' && clouded(st, seat, all, o.id)) return cloudStub(st, seat, o);
     if (o.type === 'summon') {
       const main = o.place.at === 'board' && o.place.role === 'main',
-        v = { id: o.id, type: 'summon', owner: o.owner, controller: ctl, cardId: o.source.cardId, name: nameOf(st, o), kind: o.printed.kind };
-      Object.assign(v, { types: o.printed.types.slice(), art: o.printed.art, lesser: o.lesser, place, statuses: statusesOf(st, seat, all, o) });
+        v = {
+          id: o.id,
+          type: 'summon',
+          owner: o.owner,
+          controller: ctl,
+          cardId: o.source.cardId,
+          name: nameOf(st, o),
+          kind: o.printed.kind,
+        };
+      Object.assign(v, {
+        types: o.printed.types.slice(),
+        art: o.printed.art,
+        lesser: o.lesser,
+        place,
+        statuses: statusesOf(st, seat, all, o),
+      });
       v.printed = { power: o.printed.power, hp: o.printed.hp };
       v.suppressed = !main; // no stats (Q58)
       v.abilities = abilitiesOf(st, o);
@@ -142,7 +186,11 @@ const EngineView = (function () {
         text = null;
       }
     }
-    return Object.assign(v, { text, stackHp: run(st, ['stackHp', ['$v', o.id]]), targets: targetsOf(st, seat, all, o) });
+    return Object.assign(v, {
+      text,
+      stackHp: run(st, ['stackHp', ['$v', o.id]]),
+      targets: targetsOf(st, seat, all, o),
+    });
   }
   // an ability from under a cloud seems to come from what made the cloud: the visible main summons of that player whose passive
   // maps visibleTo (King Eye), else "a cloud"
@@ -192,7 +240,9 @@ const EngineView = (function () {
       st.deck[p].flatMap((id, i) => {
         const o = st.objs[id];
         if (!visible(o, seat, false)) return [];
-        return [{ id: add(id), pos: o.statuses.some(s => s.kind === 'revealed' && s.to.includes(seat)) ? i + 1 : null }];
+        return [
+          { id: add(id), pos: o.statuses.some(s => s.kind === 'revealed' && s.to.includes(seat)) ? i + 1 : null },
+        ];
       })
     );
     if (all) piles.deck = [0, 1].map(p => st.deck[p].map(add));
@@ -228,13 +278,26 @@ const EngineView = (function () {
     const view = {
       seat,
       ver: st.ver,
-      turn: { n: t.n, player: t.player, step: t.step, priority: t.priority, window: clone(t.window || null), combats: t.combats || 0 },
+      turn: {
+        n: t.n,
+        player: t.player,
+        step: t.step,
+        priority: t.priority,
+        window: clone(t.window || null),
+        combats: t.combats || 0,
+      },
       order: st.turn ? Turn.order(st, 8) : [], // the turns to come, the current one first
       result: clone(st.result),
       players: [0, 1].map(p => ({
         life: Damage.life(st, p),
         ap: st.ap ? Turn.ap(st, p) : 0,
-        counts: { hand: st.hand[p].length, deck: st.deck[p].length, extra: st.extra[p].length, gy: st.gy[p].length, exile: st.exile[p].length },
+        counts: {
+          hand: st.hand[p].length,
+          deck: st.deck[p].length,
+          extra: st.extra[p].length,
+          gy: st.gy[p].length,
+          exile: st.exile[p].length,
+        },
         stops: all || p === seat ? clone(st.stops ? st.stops[p] : null) : null,
         statuses: statusesOf(st, seat, all, st.players[p]),
       })),
@@ -250,11 +313,20 @@ const EngineView = (function () {
     const peek = x => {
       const r = ref(st, seat, all, x),
         o = typeof x === 'string' ? st.objs[x] : null;
-      if (o && o.type === 'card' && (!objs[r] || objs[r].hidden)) objs[r] = Object.assign(objView(st, seat, true, o), { id: r });
+      if (o && o.type === 'card' && (!objs[r] || objs[r].hidden))
+        objs[r] = Object.assign(objView(st, seat, true, o), { id: r });
       return r;
     };
     if (c && (all || c.player === seat))
-      view.choice = { player: c.player, min: c.min, n: c.n, cancel: Stack.canCancel(st), options: c.options.map(peek), about: scrub(st, seat, all, aboutOf(st, c)), shown: (c.shown || []).map(peek) };
+      view.choice = {
+        player: c.player,
+        min: c.min,
+        n: c.n,
+        cancel: Stack.canCancel(st),
+        options: c.options.map(peek),
+        about: scrub(st, seat, all, aboutOf(st, c)),
+        shown: (c.shown || []).map(peek),
+      };
     else if (c) view.choice = { player: c.player, waiting: true };
     return view;
   }
@@ -266,7 +338,8 @@ const EngineView = (function () {
     for (const t of ['pass', 'draw', 'combat', 'endCombat', 'endTurn']) ok({ t });
     for (const id of st.hand[p]) ok({ t: 'cast', card: id });
     for (const o of Object.values(st.objs)) {
-      if ((o.type !== 'card' && o.type !== 'summon') || o.place.at === 'none' || (o.place.at === 'deck' && !o.fromDeck)) continue;
+      if ((o.type !== 'card' && o.type !== 'summon') || o.place.at === 'none' || (o.place.at === 'deck' && !o.fromDeck))
+        continue;
       if (o.type === 'card' && o.owner !== p) continue;
       const list = Stack.activates(st, o);
       for (let i = 0; i < list.length; i++) ok({ t: 'activate', obj: o.id, i });

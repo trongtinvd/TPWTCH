@@ -9,7 +9,8 @@ Tests.add('engine-control', () => {
     c.name = id;
     return Object.assign(c, more);
   };
-  const trig = (frame, when, more) => Object.assign(NodeCatalog.newSpell('trigger', frame), { when, effect: [['value', 1]] }, more);
+  const trig = (frame, when, more) =>
+    Object.assign(NodeCatalog.newSpell('trigger', frame), { when, effect: [['value', 1]] }, more);
   const pas = (frame, effect) => Object.assign(NodeCatalog.newSpell('passive', frame), { effect });
   const play = () => Object.assign(NodeCatalog.newSpell('default'), { effect: [['value', 1]] });
   const pool = EngineLoader.load([
@@ -20,7 +21,11 @@ Tests.add('engine-control', () => {
       summonHp: 3,
       passive: [pas('summonUnit', [['buff', ['summons', 'foe', 'board', 'main'], 'power', ['value', -1]]])],
     }),
-    card('dawn', 'summonUnit', { summonPower: 1, summonHp: 1, trigger: [trig('summonUnit', ['onTurnStart', ['player', 'me']])] }),
+    card('dawn', 'summonUnit', {
+      summonPower: 1,
+      summonHp: 1,
+      trigger: [trig('summonUnit', ['onTurnStart', ['player', 'me']])],
+    }),
     card('hare', 'summonUnit', {
       summonPower: 1,
       summonHp: 1,
@@ -56,11 +61,19 @@ Tests.add('engine-control', () => {
     eq('control: gainControl returns 1', steal(st, w, 1), 1);
     eq('control: the new controller', ctl(st, w), 1);
     eq('control: the owner stays', run(st, ['owner', v(w)]), 0);
-    eq('control: it stays in its zone (owner 2026-12-05)', st.objs[w].place, { at: 'board', zone: 'z0f2', role: 'main' });
+    eq('control: it stays in its zone (owner 2026-12-05)', st.objs[w].place, {
+      at: 'board',
+      zone: 'z0f2',
+      role: 'main',
+    });
     eq('control: summons(me) of the new controller has it', mine(st, 1), [w]);
     eq('control: summons(me) of the owner lost it', mine(st, 0), []);
     eq('control: already controlled by that player = 0', steal(st, w, 1), 0);
-    eq('control: it is a `controller` map status', st.objs[w].statuses.map(s => [s.kind, s.name, s.until]), [['map', 'controller', 'leaves']]);
+    eq(
+      'control: it is a `controller` map status',
+      st.objs[w].statuses.map(s => [s.kind, s.name, s.until]),
+      [['map', 'controller', 'leaves']]
+    );
     run(st, ['move', v(w), 'gy']);
     eq('control: leaving the board ends it', ctl(st, w), 0);
     eq('control: the statuses are gone', st.objs[w].statuses, []);
@@ -129,11 +142,15 @@ Tests.add('engine-control', () => {
     eq('shift: the old zone is empty', [st.zones.z0f2.main, st.zones.z0f2.supports], [null, []]);
     eq('shift: nothing died', st.gy[0], []);
     // the main first, then the supports bottom first (each goes on top of the new pile, so the order is kept)
-    eq('shift: one board -> board move each, as shift', st.events.slice(evs).map(e => [e.what, e.from.zone, e.to.zone, e.as]), [
-      [h, 'z0f2', 'z0f3', 'shift'],
-      [s1, 'z0f2', 'z0f3', 'shift'],
-      [s2, 'z0f2', 'z0f3', 'shift'],
-    ]);
+    eq(
+      'shift: one board -> board move each, as shift',
+      st.events.slice(evs).map(e => [e.what, e.from.zone, e.to.zone, e.as]),
+      [
+        [h, 'z0f2', 'z0f3', 'shift'],
+        [s1, 'z0f2', 'z0f3', 'shift'],
+        [s2, 'z0f2', 'z0f3', 'shift'],
+      ]
+    );
     eq('shift: statuses stay (still on the board)', run(st, ['hp', v(h)]), 0);
     eq('shift: onMove(self, board, board) fires; onEnter / onLeave do not', take(st), [[h, 0, 0]]);
   }
@@ -165,8 +182,15 @@ Tests.add('engine-control', () => {
   {
     const st = fresh(),
       w = unit(st, 'wolf', 0, 'z0f2');
-    eq('closestZone: the nearest, ties all in set order', run(st, ['closestZone', v('z0f0'), v(['z0f4', 'z0f2', 'z0b1'])]), ['z0f2', 'z0b1']);
-    eq('closestZone: from a summon = from its zone', run(st, ['closestZone', v(w), v(['z0f0', 'z1f2', 'z0b2'])]), ['z1f2', 'z0b2']);
+    eq(
+      'closestZone: the nearest, ties all in set order',
+      run(st, ['closestZone', v('z0f0'), v(['z0f4', 'z0f2', 'z0b1'])]),
+      ['z0f2', 'z0b1']
+    );
+    eq('closestZone: from a summon = from its zone', run(st, ['closestZone', v(w), v(['z0f0', 'z1f2', 'z0b2'])]), [
+      'z1f2',
+      'z0b2',
+    ]);
     eq('closestZone: an empty set = empty', run(st, ['closestZone', v(w), v([])]), []);
     run(st, ['move', v(w), 'gy']);
     eq('closestZone: from a summon off the board = empty', run(st, ['closestZone', v(w), v(['z0f0'])]), []);

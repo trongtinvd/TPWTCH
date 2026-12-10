@@ -93,7 +93,13 @@
       late = id => +(mats[id] != null && (Board.obj(ctx.state, id) || { place: {} }).place.role === 'main');
     let n = 0;
     for (const id of Targets.touch(ctx, set(ctx, a[0])).sort((x, y) => late(x) - late(y))) {
-      n += Board.move(ctx, id, to, 'effect', mats[id] != null ? { as: 'material', pays: mats[id], job: ctx.job.id } : undefined);
+      n += Board.move(
+        ctx,
+        id,
+        to,
+        'effect',
+        mats[id] != null ? { as: 'material', pays: mats[id], job: ctx.job.id } : undefined
+      );
       delete mats[id];
     }
     return n ? 1 : 0;
@@ -114,7 +120,12 @@
     let k = 0;
     for (const p of touched(ctx, a[0])) {
       if (n < 1) continue;
-      const ids = Targets.choose(ctx, p, st.hand[p].filter(id => Board.isCard(st.objs[id])), n);
+      const ids = Targets.choose(
+        ctx,
+        p,
+        st.hand[p].filter(id => Board.isCard(st.objs[id])),
+        n
+      );
       for (const id of ids) k += Board.move(ctx, id, 'gy', 'effect', 'discard');
     }
     return k ? 1 : 0;
@@ -192,7 +203,11 @@
       state = ctx.ev(a[2]);
     return zonesInOrder(st).filter(k => {
       const z = st.zones[k];
-      return (p == null || z.owner === p) && (row === 'any' || z.row === row) && (state === 'any' || !z.main === (state === 'empty'));
+      return (
+        (p == null || z.owner === p) &&
+        (row === 'any' || z.row === row) &&
+        (state === 'any' || !z.main === (state === 'empty'))
+      );
     });
   });
   // zones next to the zones, or summons standing next to the summons (both players), without the objects themselves
@@ -212,13 +227,31 @@
     const xs = set(ctx, a[0]);
     return xs.length && xs.every(x => test(ctx.state, Board.obj(ctx.state, x), x, ctx, a)) ? 1 : 0;
   };
-  R('isSummon', every((st, o) => Board.isSummon(o)));
-  R('isLesser', every((st, o) => Board.isSummon(o) && o.lesser));
-  R('isUnit', every((st, o) => Board.isSummon(o) && o.printed.kind === 'unit'));
+  R(
+    'isSummon',
+    every((st, o) => Board.isSummon(o))
+  );
+  R(
+    'isLesser',
+    every((st, o) => Board.isSummon(o) && o.lesser)
+  );
+  R(
+    'isUnit',
+    every((st, o) => Board.isSummon(o) && o.printed.kind === 'unit')
+  );
   // isFrame(what, frame): every object is a card of that frame (spell, summonUnit, summonEnchantment, extraDeckUnit)
-  R('isFrame', every((st, o, x, ctx, a) => Board.isCard(o) && o.printed.frame === ctx.ev(a[1])));
-  R('isEnchantment', every((st, o) => Board.isSummon(o) && o.printed.kind === 'enchantment'));
-  R('isIn', every((st, o, x, ctx, a) => !!o && o.place.at === ctx.ev(a[1])));
+  R(
+    'isFrame',
+    every((st, o, x, ctx, a) => Board.isCard(o) && o.printed.frame === ctx.ev(a[1]))
+  );
+  R(
+    'isEnchantment',
+    every((st, o) => Board.isSummon(o) && o.printed.kind === 'enchantment')
+  );
+  R(
+    'isIn',
+    every((st, o, x, ctx, a) => !!o && o.place.at === ctx.ev(a[1]))
+  );
   const zoneOf = (ctx, a) => {
     const st = ctx.state,
       x = set(ctx, a[0])[0];
@@ -252,13 +285,17 @@
   // summon's row (rowFor), either player's side; zone = the allowed zones (empty = any). The spell's controller picks. 1 / 0
   R('shift', (ctx, a) => {
     const st = ctx.state,
-      o = Targets.touch(ctx, set(ctx, a[0])).map(x => Board.obj(st, x)).find(x => Board.isSummon(x) && Board.onBoard(x));
+      o = Targets.touch(ctx, set(ctx, a[0]))
+        .map(x => Board.obj(st, x))
+        .find(x => Board.isSummon(x) && Board.onBoard(x));
     if (!o || o.place.role !== 'main') return 0;
     const allowed = set(ctx, a[1]),
       row = Board.rule(ctx, 'rowFor', o.printed.kind);
     const options = set(ctx, ['adjacent', ['$v', [o.place.zone]]]).filter(k => {
       const z = st.zones[k];
-      return !!z && !z.main && z.row === row && Board.rule(ctx, 'zoneUsable', k) && (!allowed.length || allowed.includes(k));
+      return (
+        !!z && !z.main && z.row === row && Board.rule(ctx, 'zoneUsable', k) && (!allowed.length || allowed.includes(k))
+      );
     });
     if (!options.length) return 0;
     const [zone] = choose(ctx, ctx.controller, options, 1);
@@ -271,7 +308,9 @@
       p = playersOf(ctx, a[1])[0],
       until = ctx.ev(a[2]) || 'leaves';
     if (p == null) return 0;
-    const ids = set(ctx, a[0]).filter(x => Board.isSummon(Board.obj(st, x)) && Board.onBoard(Board.obj(st, x)) && Board.ctl(ctx, x) !== p);
+    const ids = set(ctx, a[0]).filter(
+      x => Board.isSummon(Board.obj(st, x)) && Board.onBoard(Board.obj(st, x)) && Board.ctl(ctx, x) !== p
+    );
     if (!ids.length) return 0;
     return Dict.need(Dict.BASE, 'addMap')(ctx, [['$v', ids], 'controller', ['$v', p], until]);
   });

@@ -210,11 +210,19 @@ Tests.add('engine-damage', () => {
     zw = unit(st, 'wolf', 0, z);
   const zhp = (st, more) => ['addMap', v([z]), 'hp', ['add', ['prev'], ['value', more]], 'never'];
   eq('zone HP: none by default (hp 0, maxHp 0)', [hp(st, z), run(st, ['maxHp', v(z)])], [0, 0]);
-  eq('zone HP: a zone without a bar takes no damage', [dmg(st, z, 2), st.events.filter(e => e.what === z).length], [0, 0]);
+  eq(
+    'zone HP: a zone without a bar takes no damage',
+    [dmg(st, z, 2), st.events.filter(e => e.what === z).length],
+    [0, 0]
+  );
   eq('zone HP: addMap hp on a zone gives the bar', [run(st, zhp(st, 4)), hp(st, z)], [1, 4]);
   eq('zone HP: a zone has no power', run(st, ['power', v(z)]), 0);
   eq('zone HP: dealDamage hits the bar, not the summon in it', [dmg(st, z, 3), hp(st, z), hp(st, zw)], [1, 1, 2]);
-  eq('zone HP: damage event names the zone', st.events.filter(e => e.type === 'damage').map(e => e.what), [z]);
+  eq(
+    'zone HP: damage event names the zone',
+    st.events.filter(e => e.type === 'damage').map(e => e.what),
+    [z]
+  );
   run(st, zhp(st, 2));
   eq('zone HP: a second effect adds to the same bar', hp(st, z), 3);
   dmg(st, z, 8);
@@ -225,7 +233,11 @@ Tests.add('engine-damage', () => {
   );
   eq('zone HP: removeDamage heals the bar', [run(st, ['removeDamage', v(z), ['value', 5]]), hp(st, z)], [1, 0]);
   dmg(st, z, 2, 'temporary');
-  eq('zone HP: temporary damage ends at end of turn', [hp(st, z), Board.expire(st, 'endOfTurn') > 0, hp(st, z)], [-2, true, 0]);
+  eq(
+    'zone HP: temporary damage ends at end of turn',
+    [hp(st, z), Board.expire(st, 'endOfTurn') > 0, hp(st, z)],
+    [-2, true, 0]
+  );
   run(st, ['move', v(zw), 'gy']);
   eq('zone HP: the bar stays when the summons leave', hp(st, z), 0);
   st = fresh();

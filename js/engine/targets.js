@@ -17,7 +17,13 @@ const Targets = (function () {
     if (options.length <= n || !ctx.choose) return options.slice(0, n);
     return [...new Set(ctx.choose(chooser, options, n, about, min) || [])].filter(x => options.includes(x)).slice(0, n);
   }
-  const check = (ctx, name, x) => Engine.truthy(Dict.need(ctx.dict, name)(ctx, [['$v', ctx.self || null], ['$v', x]]));
+  const check = (ctx, name, x) =>
+    Engine.truthy(
+      Dict.need(ctx.dict, name)(ctx, [
+        ['$v', ctx.self || null],
+        ['$v', x],
+      ])
+    );
   const legal = (ctx, xs) => xs.filter(x => check(ctx, 'legalTarget', x));
   // ---- engine checks: base = 1 (shields come later, owner); maps change them (taunt, "can't be targeted", "unaffected")
   R('legalTarget', () => 1);
@@ -70,7 +76,8 @@ const Targets = (function () {
   R('self', ctx => (ctx.self == null ? [] : [ctx.self]));
   R('it', ctx => (ctx.it == null ? [] : [ctx.it]));
   // it = the current object; outer = the it of the all / filter / any around this one (Patch70)
-  const each = (ctx, x) => Engine.withFields(ctx, { it: x, outers: (ctx.outers || []).concat([ctx.it == null ? null : ctx.it]) });
+  const each = (ctx, x) =>
+    Engine.withFields(ctx, { it: x, outers: (ctx.outers || []).concat([ctx.it == null ? null : ctx.it]) });
   R('outer', ctx => {
     const o = ctx.outers && ctx.outers[ctx.outers.length - 1];
     return o == null ? [] : [o];
@@ -87,7 +94,11 @@ const Targets = (function () {
     const b = set(ctx, a[1]);
     return set(ctx, a[0]).filter(x => b.includes(x));
   });
-  R('filter', (ctx, a) => set(ctx, a[0]).filter(x => (ctx.watch ? Known.each(ctx, c => each(c, x).ev(a[1])) : Engine.truthy(each(ctx, x).ev(a[1])))));
+  R('filter', (ctx, a) =>
+    set(ctx, a[0]).filter(x =>
+      ctx.watch ? Known.each(ctx, c => each(c, x).ev(a[1])) : Engine.truthy(each(ctx, x).ev(a[1]))
+    )
+  );
   // all: "do" once per object; 1 if any run was truthy
   R('all', (ctx, a) => set(ctx, a[0]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[1])) ? 1 : k), 0));
   const pick = (ctx, w, from, n) => choose(ctx, who(ctx, ctx.ev(w)), set(ctx, from), Math.floor(Engine.num(ctx.ev(n))));
@@ -100,7 +111,11 @@ const Targets = (function () {
       from = legal(ctx, set(ctx, a[1]));
     if (ctx.targets && ctx.targets.has(node)) return resolve(ctx, ctx.targets.get(node), from);
     const p = who(ctx, ctx.ev(a[0]));
-    return resolve(ctx, choose(ctx, p, cloudOptions(ctx, p, from), Math.floor(Engine.num(ctx.ev(a[2]))), undefined, minOf(a[3])), from);
+    return resolve(
+      ctx,
+      choose(ctx, p, cloudOptions(ctx, p, from), Math.floor(Engine.num(ctx.ev(a[2]))), undefined, minOf(a[3])),
+      from
+    );
   });
   // ---- declare: every target node of the spell (params, condition, cost, effect; every branch), in tree order. Returns
   // {targets: Map(node -> ids), list: [{node, ids}]} for runSpell's ctx.targets, or null when a required target has no legal option
@@ -126,7 +141,9 @@ const Targets = (function () {
     const c = Engine.ctx(ctx),
       targets = new Map(),
       list = [],
-      named = new Map((spell.params || []).filter(p => Array.isArray(p.value) && p.value[0] === 'target').map(p => [p.value, p.name]));
+      named = new Map(
+        (spell.params || []).filter(p => Array.isArray(p.value) && p.value[0] === 'target').map(p => [p.value, p.name])
+      );
     c.params = Object.assign({}, c.params);
     c.targets = targets;
     for (const t of nodesOf(spell, ctx.modes)) {
@@ -159,7 +176,10 @@ const Targets = (function () {
   // ask the chooser one mode of a choose node now; -1 if none can be chosen
   function askMode(ctx, t) {
     const p = who(ctx, ctx.ev(t[1])),
-      opts = t.slice(2).map((m, i) => (modeOpen(ctx, m, p) ? 'mode' + (i + 1) : null)).filter(Boolean);
+      opts = t
+        .slice(2)
+        .map((m, i) => (modeOpen(ctx, m, p) ? 'mode' + (i + 1) : null))
+        .filter(Boolean);
     if (!opts.length) return -1;
     const [ans] = choose(ctx, p, opts, 1, { kind: 'mode' });
     return ans ? +ans.slice(4) - 1 : -1;
@@ -179,7 +199,8 @@ const Targets = (function () {
         list.push(i);
         if (i < 0) return (bad = !given);
         map.set(t, i);
-        if (given ? (givenDuds || []).includes(list.length - 1) : !modeOk(c, t[2 + i])) duds.push({ node: t, at: list.length - 1 });
+        if (given ? (givenDuds || []).includes(list.length - 1) : !modeOk(c, t[2 + i]))
+          duds.push({ node: t, at: list.length - 1 });
         return walk(t[2 + i]);
       }
       t.slice(1).forEach(walk);
@@ -193,7 +214,8 @@ const Targets = (function () {
   R('choose', (ctx, a) => {
     const t = ctx.node,
       i = ctx.modes && ctx.modes.has(t) ? ctx.modes.get(t) : askMode(ctx, t); // not from the stack (a test): ask now
-    const dud = ctx.modes && ctx.modes.has(t) ? (ctx.duds || []).some(d => d.node === t) : i >= 0 && !modeOk(ctx, a[1 + i]);
+    const dud =
+      ctx.modes && ctx.modes.has(t) ? (ctx.duds || []).some(d => d.node === t) : i >= 0 && !modeOk(ctx, a[1 + i]);
     return dud || i < 0 || i >= a.length - 1 ? 0 : ctx.ev(modeDo(a[1 + i]));
   });
   // can p see x (a zone or a summon on the board; anything else: yes)

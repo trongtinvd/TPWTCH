@@ -47,7 +47,12 @@ const Stack = (function () {
     let i = 0;
     return (w, options, n, about, min) => {
       if (i < answers.length) return answers[i++];
-      throw { need: Object.assign({ player: w == null ? fallback : w, options: options.slice(), n, min: min == null ? n : min }, about ? { about } : {}) };
+      throw {
+        need: Object.assign(
+          { player: w == null ? fallback : w, options: options.slice(), n, min: min == null ? n : min },
+          about ? { about } : {}
+        ),
+      };
     };
   }
   // run a step on st; a reason (string) or a need restores st. Returns null, a reason, or {need}
@@ -62,14 +67,18 @@ const Stack = (function () {
         // the cards this step revealed to the chooser go with the question: the state goes back to before the step
         const rng = st.rng,
           drew = st.events.slice(s.n).some(x => x.type === 'move' && x.from && x.from.at === 'deck');
-        const known = () => Object.values(st.objs).filter(o => o.statuses.some(x => x.kind === 'revealed' && x.to.includes(e.need.player))).map(o => o.id),
+        const known = () =>
+            Object.values(st.objs)
+              .filter(o => o.statuses.some(x => x.kind === 'revealed' && x.to.includes(e.need.player)))
+              .map(o => o.id),
           seen = known();
         restore(st, s);
         const before = known(),
           shown = seen.filter(id => !before.includes(id));
         if (shown.length) e.need.shown = shown;
         // the question tells its chooser something they could not know: a cast cannot be taken back after it (cancel)
-        const secret = id => !!st.objs[id] && Board.isCard(st.objs[id]) && !EngineView.visible(st.objs[id], e.need.player);
+        const secret = id =>
+          !!st.objs[id] && Board.isCard(st.objs[id]) && !EngineView.visible(st.objs[id], e.need.player);
         e.need.told = rng !== st.rng || drew || shown.concat(e.need.options).some(secret);
         return e;
       }
@@ -98,7 +107,8 @@ const Stack = (function () {
     if (o.stackObj && o.stackObj.event) ctx.event = o.stackObj.event; // a trigger reads the event it matched
     return ctx;
   }
-  const targetsOf = (sp, decl, modes) => new Map(Targets.nodesOf(sp, modes).map((t, i) => [t, (decl && decl[i]) || []]));
+  const targetsOf = (sp, decl, modes) =>
+    new Map(Targets.nodesOf(sp, modes).map((t, i) => [t, (decl && decl[i]) || []]));
   // fix nodes of a spell (cond, cost, effect, params), in tree order: read once when it is put on the stack (after the targets,
   // before the costs), stored as numbers in stackObj.fixed; ctx.fixed maps each node to its number at resolution (Patch70)
   function fixNodes(sp) {
@@ -137,7 +147,9 @@ const Stack = (function () {
   R('stackHp', (ctx, a) =>
     set(ctx, a[0]).reduce((k, id) => {
       const o = Board.obj(ctx.state, id);
-      return onStack(o) ? k + baseHp(ctx.state, o) - o.statuses.reduce((d, s) => d + (s.kind === 'stackDamage' ? s.amount : 0), 0) : k;
+      return onStack(o)
+        ? k + baseHp(ctx.state, o) - o.statuses.reduce((d, s) => d + (s.kind === 'stackDamage' ? s.amount : 0), 0)
+        : k;
     }, 0)
   );
   // hitStack(what, n): damage to stack objects (1 if any was hit). Attacks are not hit
@@ -146,7 +158,10 @@ const Stack = (function () {
       n = Math.floor(Engine.num(ctx.ev(a[1])));
     if (n <= 0) return 0;
     let k = 0;
-    for (const id of Targets.touch(ctx, set(ctx, a[0]).filter(x => onStack(Board.obj(st, x)) && !noHp(Board.obj(st, x))))) {
+    for (const id of Targets.touch(
+      ctx,
+      set(ctx, a[0]).filter(x => onStack(Board.obj(st, x)) && !noHp(Board.obj(st, x)))
+    )) {
       const d = Damage.damageTo(ctx, id, n);
       if (d <= 0) continue;
       Board.addStatus(st, id, { kind: 'stackDamage', amount: d, source: ctx.self || null });
@@ -199,7 +214,11 @@ const Stack = (function () {
     if (!d) return 'target';
     const decl = Targets.nodesOf(sp, m.modes).map(t => d.targets.get(t) || []);
     // targeting a card in an extra deck reveals it to both players (owner 2026-12-10)
-    Board.reveal(ctx.state, decl.flat().filter(x => (Board.obj(ctx.state, x) || { place: {} }).place.at === 'extra'), [0, 1]);
+    Board.reveal(
+      ctx.state,
+      decl.flat().filter(x => (Board.obj(ctx.state, x) || { place: {} }).place.at === 'extra'),
+      [0, 1]
+    );
     ctx.targets = targetsOf(sp, decl, m.modes);
     ctx.params = d.params;
     const fixed = fixNodes(sp).map(t => Engine.num(Engine.run(t[1], ctx)));
@@ -250,7 +269,11 @@ const Stack = (function () {
         cx = { state: st, controller: p, self: id, card: { cardId: o.cardId, owner: o.owner }, choose: ctx.choose },
         so = settle(c.defaultSpell, cx, skip);
       if (typeof so === 'string') continue;
-      if (!Board.move(cx, id, 'stack', 'effect', ctx.job ? { as: 'cast', job: ctx.job.id } : 'cast') || o.place.at !== 'stack') continue;
+      if (
+        !Board.move(cx, id, 'stack', 'effect', ctx.job ? { as: 'cast', job: ctx.job.id } : 'cast') ||
+        o.place.at !== 'stack'
+      )
+        continue;
       o.stackObj = so;
       so.cast = castSeq(st, id);
       log(st, { type: 'cast', what: id, player: p, free: true });
@@ -267,7 +290,8 @@ const Stack = (function () {
       src = st.objs[t.self],
       about = { self: t.self, index: t.index },
       ask = choose;
-    choose = (w, opts, n, ab, min) => ask(w, opts, n, Object.assign({ trigger: Object.assign({ spell: t.spell }, about) }, ab), min); // every question says which trigger asks
+    choose = (w, opts, n, ab, min) =>
+      ask(w, opts, n, Object.assign({ trigger: Object.assign({ spell: t.spell }, about) }, ab), min); // every question says which trigger asks
     if (sp.may) {
       const a = choose(t.controller, ['yes', 'no'], 1, { kind: 'may' });
       if (!a || a[0] !== 'yes') return log(st, Object.assign({ type: 'triggerFailed', why: 'may' }, about));
@@ -275,7 +299,14 @@ const Stack = (function () {
     const s = snap(st),
       ctx = { state: st, controller: t.controller, self: t.self, event: t.event, choose };
     if (Board.isCard(src)) ctx.card = { cardId: src.cardId, owner: src.owner };
-    const id = Board.addAbility(Engine.ctx({ state: st, controller: t.controller }), t.self, t.index, t.controller, 'trigger', t.spell),
+    const id = Board.addAbility(
+        Engine.ctx({ state: st, controller: t.controller }),
+        t.self,
+        t.index,
+        t.controller,
+        'trigger',
+        t.spell
+      ),
       r = onto(st, t.controller, st.objs[id], sp, ctx, 'trigger');
     if (!r) return;
     restore(st, s);
@@ -289,7 +320,11 @@ const Stack = (function () {
       let order = g;
       if (g.length > 1) {
         const opts = g.map((_, i) => 't' + i),
-          ans = choose(p, opts, g.length, { kind: 'order', triggers: g.map(t => ({ self: t.self, index: t.index, spell: t.spell })) }) || [],
+          ans =
+            choose(p, opts, g.length, {
+              kind: 'order',
+              triggers: g.map(t => ({ self: t.self, index: t.index, spell: t.spell })),
+            }) || [],
           picked = [...new Set(ans)].filter(x => opts.includes(x));
         order = picked.concat(opts.filter(x => !picked.includes(x))).map(x => g[+x.slice(1)]);
       }
@@ -327,7 +362,8 @@ const Stack = (function () {
     const id = st.stack[0],
       o = st.objs[id];
     const fizzled = !!(o.stackObj && o.stackObj.fizzles);
-    if (o.type === 'attack') Combat.resolve(st, o); // combat.js
+    if (o.type === 'attack')
+      Combat.resolve(st, o); // combat.js
     else if (!fizzled) {
       const sp = spellOf(st, o),
         ctx = runCtx(st, o, choose);
@@ -425,7 +461,14 @@ const Stack = (function () {
       st.choice = null;
       log(st, { type: 'answer', player: p, ids: cmd.ids });
       const r = run(st, c.step, c.answers.concat([cmd.ids]), c.fixed);
-      if (r) log(st, { type: 'castFailed', player: c.step.p, kind: c.step.kind, card: c.step.cmd.card || c.step.cmd.obj, why: r });
+      if (r)
+        log(st, {
+          type: 'castFailed',
+          player: c.step.p,
+          kind: c.step.kind,
+          card: c.step.cmd.card || c.step.cmd.obj,
+          why: r,
+        });
       if (c.step.kind === 'resolve' && !st.choice) Turn.afterResolve(st);
     },
   });

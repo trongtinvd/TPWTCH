@@ -31,7 +31,8 @@ const Stats = (function () {
   // ---- base stats (the sum for a set). maxHp = printed hp; hp (current) is in damage.js
   const base = stat => (ctx, a) =>
     set(ctx, a[0]).reduce(
-      (s, id) => s + (hasStat(ctx.state, id, stat) && !Board.isZone(ctx.state, id) ? ctx.state.objs[id].printed[stat] || 0 : 0),
+      (s, id) =>
+        s + (hasStat(ctx.state, id, stat) && !Board.isZone(ctx.state, id) ? ctx.state.objs[id].printed[stat] || 0 : 0),
       0
     );
   R('power', base('power'));
@@ -40,7 +41,14 @@ const Stats = (function () {
   const statPassive = f => (ctx, a) => {
     const stat = ctx.ev(a[1]);
     if (!STATS.includes(stat)) return 0;
-    return { map: mapName(stat), fn: perObject(stat, () => set(ctx, a[0]), prevV => f(prevV, Engine.num(ctx.ev(a[2])))) };
+    return {
+      map: mapName(stat),
+      fn: perObject(
+        stat,
+        () => set(ctx, a[0]),
+        prevV => f(prevV, Engine.num(ctx.ev(a[2])))
+      ),
+    };
   };
   // passiveMap(what, name, to): while the passive works, the function "name" gives "to" for the objects / zones of "what" (read
   // live); prev inside "to" = the older meaning (King Eye: visibleTo). A call is changed when its first argument holds one of them
@@ -63,8 +71,14 @@ const Stats = (function () {
       },
     };
   });
-  R('buff', statPassive((p, n) => p + n));
-  R('setBase', statPassive((p, n) => n));
+  R(
+    'buff',
+    statPassive((p, n) => p + n)
+  );
+  R(
+    'setBase',
+    statPassive((p, n) => n)
+  );
   // rename(what, name) / cantAttack(what): the name / canAttack of one of the objects (read live) while the passive works
   const onePassive = (name, value) => (ctx, a) => ({
     map: name,
@@ -73,8 +87,14 @@ const Stats = (function () {
       return x != null && set(ctx, a[0]).includes(x) ? value(ctx, a) : prev(c, args);
     },
   });
-  R('rename', onePassive('name', (ctx, a) => ctx.ev(a[1])));
-  R('cantAttack', onePassive('canAttack', () => 0));
+  R(
+    'rename',
+    onePassive('name', (ctx, a) => ctx.ev(a[1]))
+  );
+  R(
+    'cantAttack',
+    onePassive('canAttack', () => 0)
+  );
   // ---- the spells of an object (Avatar of Rabies, owner 2026-12-10): named by references "cardId:activate|trigger|passive:index"
   // into the frozen pool, so a trigger or ability on the stack keeps its spell whatever happens to its source.
   // spellsOf(x) = the references x has now: its card's printed spells, changed by the spellsOf map statuses on x (addMap: newest
@@ -86,13 +106,18 @@ const Stats = (function () {
     const c = st.pool[cardId];
     if (!c) return NONE;
     if (!lists.has(c))
-      lists.set(c, Object.fromEntries(LISTS.map(k => [k, (c[k] || []).map((sp, i) => ({ ref: cardId + ':' + k + ':' + i, sp }))])));
+      lists.set(
+        c,
+        Object.fromEntries(LISTS.map(k => [k, (c[k] || []).map((sp, i) => ({ ref: cardId + ':' + k + ':' + i, sp }))]))
+      );
     return lists.get(c);
   }
   const refsOf = p => LISTS.flatMap(k => p[k].map(e => e.ref));
   const cardIdOf = o => (Board.isSummon(o) ? o.source.cardId : Board.isCard(o) ? o.cardId : null);
   R('printedSpells', (ctx, a) => (ctx.state ? refsOf(printedOf(ctx.state, ctx.ev(a[0]))) : []));
-  R('spellsOf', (ctx, a) => set(ctx, a[0]).flatMap(x => refsOf(printedOf(ctx.state, cardIdOf(Board.obj(ctx.state, x))))));
+  R('spellsOf', (ctx, a) =>
+    set(ctx, a[0]).flatMap(x => refsOf(printedOf(ctx.state, cardIdOf(Board.obj(ctx.state, x)))))
+  );
   // a reference -> its spell / its card; null for anything else
   function spellAt(st, ref) {
     const [cardId, kind, i] = String(ref).split(':');
@@ -135,7 +160,14 @@ const Stats = (function () {
     if (typeof name !== 'string' || !name || name[0] === '$' || !UNTIL.includes(until)) return 0;
     let n = 0;
     for (const x of Targets.touch(ctx, set(ctx, a[0]))) {
-      const s = { kind: 'map', name, to: a[2], params: Object.assign({}, ctx.params), controller: ctx.controller, until };
+      const s = {
+        kind: 'map',
+        name,
+        to: a[2],
+        params: Object.assign({}, ctx.params),
+        controller: ctx.controller,
+        until,
+      };
       if (until === 'never') s.keep = true;
       if (Board.isZone(st, x)) Board.addZoneStatus(st, x, s);
       else if ((x === 0 || x === 1) && st.players) {
@@ -208,7 +240,8 @@ const Stats = (function () {
       for (const s of z.statuses) if (s.kind === 'map') layers.push({ seq: s.seq, holder: z.key, s });
     }
     for (const o of Object.values(st.objs))
-      if (o.place.at !== 'none') for (const s of o.statuses) if (s.kind === 'map') layers.push({ seq: s.seq, holder: o.id, s });
+      if (o.place.at !== 'none')
+        for (const s of o.statuses) if (s.kind === 'map') layers.push({ seq: s.seq, holder: o.id, s });
     if (st.players)
       st.players.forEach((pl, p) => {
         for (const s of pl.statuses) if (s.kind === 'map') layers.push({ seq: s.seq, holder: p, s });
@@ -228,7 +261,8 @@ const Stats = (function () {
             self: L.o.id,
             card: { cardId: L.o.source.cardId, owner: L.o.owner },
           }).results;
-        for (const e of entries) if (e && typeof e === 'object' && e.map && e.fn) d = Dict.extend(d, { name: e.map, fn: e.fn });
+        for (const e of entries)
+          if (e && typeof e === 'object' && e.map && e.fn) d = Dict.extend(d, { name: e.map, fn: e.fn });
       }
     } finally {
       building = null;

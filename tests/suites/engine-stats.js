@@ -13,7 +13,9 @@ Tests.add('engine-stats', () => {
   const pool = EngineLoader.load([
     card('wolf', 'summonUnit', { summonPower: 3, summonHp: 2 }),
     card('wall', 'summonEnchantment', { summonHp: 5 }),
-    card('bolt', 'spell', { defaultSpell: Object.assign(NodeCatalog.newSpell('default'), { effect: [['note', 'x']] }) }),
+    card('bolt', 'spell', {
+      defaultSpell: Object.assign(NodeCatalog.newSpell('default'), { effect: [['note', 'x']] }),
+    }),
     // +1 power to every own main summon
     card('drum', 'summonEnchantment', { summonHp: 1, passive: [passive(['buff', mine, 'power', ['value', 1]])] }),
     // own main summons have 5 power
@@ -31,8 +33,14 @@ Tests.add('engine-stats', () => {
       choose: (w, o, n) => o.slice(0, n),
     });
   const ench = (st, id, p) =>
-    Engine.run(['SummonEnchantment', null, 'main'], { state: st, controller: p, card: { cardId: id, owner: p }, choose: (w, o, n) => o.slice(0, n) });
-  const run = (st, tree, p, extra) => Engine.run(tree, Object.assign({ state: st, controller: p == null ? 0 : p }, extra));
+    Engine.run(['SummonEnchantment', null, 'main'], {
+      state: st,
+      controller: p,
+      card: { cardId: id, owner: p },
+      choose: (w, o, n) => o.slice(0, n),
+    });
+  const run = (st, tree, p, extra) =>
+    Engine.run(tree, Object.assign({ state: st, controller: p == null ? 0 : p }, extra));
   const v = x => ['$v', x];
   const pw = (st, id) => run(st, ['power', v(id)]);
   const hp = (st, id) => run(st, ['hp', v(id)]);
@@ -79,7 +87,10 @@ Tests.add('engine-stats', () => {
   st = fresh();
   const z = cast(st, 'wolf', 0);
   const main = ench(st, 'wall', 0);
-  run(st, ['SummonEnchantment', v([st.objs[main].place.zone]), 'support'], 0, { card: { cardId: 'drum', owner: 0 }, choose: (w2, o, n) => o.slice(0, n) });
+  run(st, ['SummonEnchantment', v([st.objs[main].place.zone]), 'support'], 0, {
+    card: { cardId: 'drum', owner: 0 },
+    choose: (w2, o, n) => o.slice(0, n),
+  });
   eq('passive: a support’s passive is suppressed', pw(st, z), 3);
 
   // ---- addMap / prev (statuses that map a function, newest wins with the passives)
@@ -88,7 +99,11 @@ Tests.add('engine-stats', () => {
   const dbl = ['addMap', v([m]), 'power', ['multiply', ['prev'], ['value', 2]], 'endOfTurn'];
   eq('addMap: returns 1', run(st, dbl), 1);
   eq('addMap: power x2', pw(st, m), 6);
-  eq('addMap: the status', [st.objs[m].statuses[0].kind, st.objs[m].statuses[0].name, st.objs[m].statuses[0].until], ['map', 'power', 'endOfTurn']);
+  eq(
+    'addMap: the status',
+    [st.objs[m].statuses[0].kind, st.objs[m].statuses[0].name, st.objs[m].statuses[0].until],
+    ['map', 'power', 'endOfTurn']
+  );
   ench(st, 'drum', 0);
   eq('order: x2 then +1 = 3 x 2 + 1', pw(st, m), 7);
   st = fresh();
@@ -117,7 +132,11 @@ Tests.add('engine-stats', () => {
   eq('addMap: summoning sees it (skips the zone)', st.objs[cast(st, 'wolf', 0)].place.zone, 'z0f1');
   eq('addMap: other zones untouched', Engine.call({ state: st }, 'zoneUsable', ['z0f2']), true);
   eq('addMap: an empty set does nothing (0)', run(st, ['addMap', v([]), 'power', ['prev'], 'never']), 0);
-  eq('addMap: an engine internal ($v) cannot be mapped (0)', run(st, ['addMap', v(['z0f1']), '$v', ['value', 0], 'never']), 0);
+  eq(
+    'addMap: an engine internal ($v) cannot be mapped (0)',
+    run(st, ['addMap', v(['z0f1']), '$v', ['value', 0], 'never']),
+    0
+  );
 
   st = fresh();
   const k = Board.addCard(st, 'bolt', 0, 'hand'),
@@ -125,9 +144,17 @@ Tests.add('engine-stats', () => {
   run(st, ['addMap', v([k]), 'cardDest', ['value', 'exile'], 'never']);
   run(st, ['addMap', v([l]), 'cardDest', ['value', 'exile'], 'leaves']);
   run(st, ['move', v([k, l]), 'gy']);
-  eq('addMap: cardDest per card ("never" keeps it, it follows the card)', [st.objs[k].place.at, st.objs[l].place.at, st.objs[k].statuses.length], ['exile', 'exile', 1]);
+  eq(
+    'addMap: cardDest per card ("never" keeps it, it follows the card)',
+    [st.objs[k].place.at, st.objs[l].place.at, st.objs[k].statuses.length],
+    ['exile', 'exile', 1]
+  );
   run(st, ['move', v([k, l]), 'hand']);
-  eq('addMap: "leaves" ended with the first move, "never" still sends to exile', [st.objs[k].place.at, st.objs[l].place.at], ['exile', 'hand']);
+  eq(
+    'addMap: "leaves" ended with the first move, "never" still sends to exile',
+    [st.objs[k].place.at, st.objs[l].place.at],
+    ['exile', 'hand']
+  );
 
   // ---- the game dictionary
   st = fresh();
@@ -137,7 +164,11 @@ Tests.add('engine-stats', () => {
   run(st, ['addMap', v([g]), 'power', ['prev'], 'never']);
   check('dict: rebuilt after a change', Stats.dict(st) !== d1);
   eq('dict: Engine.run without a dict uses the game dictionary', run(st, ['power', v([g])]), 3);
-  eq('dict: an explicit dict is kept (base: no statuses)', run(st, ['addMap', v([g]), 'power', ['value', 9], 'never']) && run(st, ['power', v([g])], 0, { dict: Dict.BASE }), 3);
+  eq(
+    'dict: an explicit dict is kept (base: no statuses)',
+    run(st, ['addMap', v([g]), 'power', ['value', 9], 'never']) && run(st, ['power', v([g])], 0, { dict: Dict.BASE }),
+    3
+  );
   eq('dict: and with the game dictionary', pw(st, g), 9);
   const seqs = st.objs[g].statuses.map(s => s.seq);
   check('statuses: each gets the next game clock seq', seqs[1] > seqs[0] && seqs[0] > st.objs[g].seq);
@@ -147,11 +178,15 @@ Tests.add('engine-stats', () => {
   const bad = (name, to) => {
     const c2 = card('t', 'spell');
     c2.defaultSpell.effect = [['addMap', ['summons', 'me', 'board', 'main'], name, to || ['prev'], 'endOfTurn']];
-    return NodeCatalog.validateCard(c2).filter(p => p.level === 'error').map(p => p.msg);
+    return NodeCatalog.validateCard(c2)
+      .filter(p => p.level === 'error')
+      .map(p => p.msg);
   };
   eq('validate: addMap on a value node', bad('power'), []);
   eq('validate: addMap on an engine rule', bad('zoneUsable'), []);
-  eq('validate: addMap never remaps Math', bad('add'), ['addMap: an outside map cannot remap add (Math, Flow and Meta only inside map)']);
+  eq('validate: addMap never remaps Math', bad('add'), [
+    'addMap: an outside map cannot remap add (Math, Flow and Meta only inside map)',
+  ]);
   eq('validate: nor Flow / Meta', [bad('Then').length, bad('param').length], [1, 1]);
   eq('validate: an unknown name', bad('nope'), ['addMap: unknown function "nope"']);
 });

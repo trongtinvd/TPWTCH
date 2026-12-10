@@ -37,7 +37,8 @@ const Turn = (function () {
   // their `race` statuses in list order: {kind:'race', stat, amount} adds, {..., set} replaces
   function raceStat(st, race, p, k) {
     let v = race[p][k];
-    for (const s of st.players[p].statuses) if (s.kind === 'race' && s.stat === k) v = s.set != null ? s.set : v + (s.amount || 0);
+    for (const s of st.players[p].statuses)
+      if (s.kind === 'race' && s.stat === k) v = s.set != null ? s.set : v + (s.amount || 0);
     return v;
   }
   const raceOf = (st, p) => (st.race ? Object.fromEntries(RACE.map(k => [k, raceStat(st, st.race, p, k)])) : null);
@@ -62,15 +63,24 @@ const Turn = (function () {
       sp = raceStat(st, race, q, 'speed');
     race[q].distance += sp;
     race[q].speed += raceStat(st, race, q, 'acceleration');
-    if (out) log(st, { type: 'raceAdvanced', player: q, by: sp, distance: raceStat(st, race, q, 'distance'), speed: raceStat(st, race, q, 'speed') });
+    if (out)
+      log(st, {
+        type: 'raceAdvanced',
+        player: q,
+        by: sp,
+        distance: raceStat(st, race, q, 'distance'),
+        speed: raceStat(st, race, q, 'speed'),
+      });
     return p;
   }
-  const nextPlayer = (st, last) => (st.race ? pick(st, st.race, last, true) : last == null ? st.cfg.first : other(last));
+  const nextPlayer = (st, last) =>
+    st.race ? pick(st, st.race, last, true) : last == null ? st.cfg.first : other(last);
   // the next n turns, the current one first: a projection on a copy of the race (no state change)
   function order(st, n) {
     const out = [{ turn: st.turn.n, player: st.turn.player }],
       race = st.race && clone(st.race);
-    for (let i = 1, p = st.turn.player; i < n; i++) out.push({ turn: st.turn.n + i, player: (p = race ? pick(st, race, p, false) : other(p)) });
+    for (let i = 1, p = st.turn.player; i < n; i++)
+      out.push({ turn: st.turn.n + i, player: (p = race ? pick(st, race, p, false) : other(p)) });
     return out;
   }
 
@@ -165,7 +175,17 @@ const Turn = (function () {
     st.stops = clone(c.stops || STOPS_DEFAULT);
     st.race = c.race ? clone(c.race) : null;
     st.ap = [[], []];
-    st.turn = { n: 0, player: null, step: null, combats: 0, ending: false, window: null, due: null, priority: null, passes: 0 };
+    st.turn = {
+      n: 0,
+      player: null,
+      step: null,
+      combats: 0,
+      ending: false,
+      window: null,
+      due: null,
+      priority: null,
+      passes: 0,
+    };
     for (const p of [0, 1]) draw(st, p, c.hand, 'deal');
     startTurn(st, nextPlayer(st, null));
     flow(st);
@@ -279,8 +299,14 @@ const Turn = (function () {
       },
     },
     // the end (RULES "Victory"): surrender / leave any time, the other player wins
-    surrender: { why: st => (st.result ? 'over' : null), run: (st, p) => Board.decide(st, { winner: other(p), why: 'surrender' }) },
-    leave: { why: st => (st.result ? 'over' : null), run: (st, p) => Board.decide(st, { winner: other(p), why: 'left' }) },
+    surrender: {
+      why: st => (st.result ? 'over' : null),
+      run: (st, p) => Board.decide(st, { winner: other(p), why: 'surrender' }),
+    },
+    leave: {
+      why: st => (st.result ? 'over' : null),
+      run: (st, p) => Board.decide(st, { winner: other(p), why: 'left' }),
+    },
     // both players continue = the same game goes on, the result stays what it is
     continue: {
       why: (st, p) => (!st.result ? 'result' : (st.goOn || []).includes(p) ? 'over' : null),
@@ -293,7 +319,12 @@ const Turn = (function () {
   // the game is decided and not continued by both players: nothing but continue is legal
   const over = st => !!st.result && (st.goOn || []).length < 2;
   // a request says everything it means (owner 2026-12-10): t, every field of its command, no other field, the right types
-  const TYPES = { string: x => typeof x === 'string', boolean: x => typeof x === 'boolean', int: Number.isInteger, list: Array.isArray };
+  const TYPES = {
+    string: x => typeof x === 'string',
+    boolean: x => typeof x === 'boolean',
+    int: Number.isInteger,
+    list: Array.isArray,
+  };
   function shape(c, cmd) {
     const f = c.fields || {};
     return Object.keys(f).every(k => TYPES[f[k]](cmd[k])) && Object.keys(cmd).every(k => k === 't' || k in f);
@@ -317,5 +348,23 @@ const Turn = (function () {
   }
   // more commands (stack.js: cast, activate, answer, cancel): {fields: {name: type}, why, run}
   const command = (name, def) => (CMD[name] = def);
-  return { STOPS, STOPS_DEFAULT, begin, act, why, over, ap, spendAP, gainAP, raceOf, order, flow, openFor, added, afterResolve, command, resolver: null };
+  return {
+    STOPS,
+    STOPS_DEFAULT,
+    begin,
+    act,
+    why,
+    over,
+    ap,
+    spendAP,
+    gainAP,
+    raceOf,
+    order,
+    flow,
+    openFor,
+    added,
+    afterResolve,
+    command,
+    resolver: null,
+  };
 })();

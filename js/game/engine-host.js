@@ -6,7 +6,14 @@ const EngineHost = (function () {
   const clone = x => JSON.parse(JSON.stringify(x));
   // o: {cards: source cards, loaded?: loaded cards (skips the loader), decks: [[ids], [ids]], cfg, limits?, meta?}
   function create(o) {
-    const rep = Replay.make({ cards: o.cards, limits: o.limits || null, cfg: o.cfg || {}, decks: o.decks, cmds: [], meta: o.meta || {} });
+    const rep = Replay.make({
+      cards: o.cards,
+      limits: o.limits || null,
+      cfg: o.cfg || {},
+      decks: o.decks,
+      cmds: [],
+      meta: o.meta || {},
+    });
     const loaded = o.loaded || null,
       st = Replay.setup(rep, loaded),
       listeners = [];
@@ -17,7 +24,8 @@ const EngineHost = (function () {
       // hidden cards) are turned back into real ids first, so the screen can send what its view shows
       send(p, cmd) {
         let why;
-        if (cmd && Array.isArray(cmd.ids)) cmd = Object.assign({}, cmd, { ids: cmd.ids.map(x => EngineView.real(st, p, x)) });
+        if (cmd && Array.isArray(cmd.ids))
+          cmd = Object.assign({}, cmd, { ids: cmd.ids.map(x => EngineView.real(st, p, x)) });
         try {
           why = Turn.act(st, p, cmd);
         } catch (e) {
@@ -53,7 +61,14 @@ const EngineHost = (function () {
     if (pl.errors.length) throw new Error('random cards did not load: ' + pl.errors.slice(0, 3).join('; '));
     const ids = Object.keys(pl.cards).filter(id => !pl.cards[id].token);
     const decks = [0, 1].map(p => Array.from({ length: o.deck }, (_, i) => ids[(i * 7 + p * 3 + seed) % ids.length]));
-    return create({ cards: pl.source, loaded: pl.cards, limits: pl.limits, decks, cfg: Object.assign({ seed }, o.cfg), meta: { kind: 'random', seed } });
+    return create({
+      cards: pl.source,
+      loaded: pl.cards,
+      limits: pl.limits,
+      decks,
+      cfg: Object.assign({ seed }, o.cfg),
+      meta: { kind: 'random', seed },
+    });
   }
   return { create, fuzz };
 })();

@@ -23,7 +23,19 @@ const Board = (function () {
             statuses: [],
             spells: [], // spells granted to the zone by other spells
           };
-    const st = { ver: 0, seq: 0, nextId: 1, nextCard: 1, pool: pool || {}, zones, objs: {}, stack: [], events: [], pending: [], made: {} };
+    const st = {
+      ver: 0,
+      seq: 0,
+      nextId: 1,
+      nextCard: 1,
+      pool: pool || {},
+      zones,
+      objs: {},
+      stack: [],
+      events: [],
+      pending: [],
+      made: {},
+    };
     st.cfg = Object.assign({ life: 20, seed: 1 }, cfg);
     st.rng = st.cfg.seed >>> 0; // the seeded random generator's state (a plain number, so the state stays JSON)
     st.players = [{ statuses: [] }, { statuses: [] }]; // life, damage and paid statuses (js/engine/damage.js)
@@ -44,7 +56,11 @@ const Board = (function () {
   const placeName = pl => (pl.at === 'board' ? pl.zone + ' ' + pl.role : pl.end ? pl.at + ' ' + pl.end : pl.at);
   const pileOf = (st, o, at) => (at === 'stack' ? st.stack : PILES.includes(at) ? st[at][o.owner] : null);
   // a rule a map can change: the current dictionary's meaning, values passed as they are (not cached: some rules act)
-  const rule = (ctx, name, ...values) => Dict.need(ctx.dict || Dict.BASE, name)(ctx, values.map(v => ['$v', v]));
+  const rule = (ctx, name, ...values) =>
+    Dict.need(ctx.dict || Dict.BASE, name)(
+      ctx,
+      values.map(v => ['$v', v])
+    );
   const gameDict = st => (typeof Stats !== 'undefined' ? Stats.live(st) : Dict.BASE); // board passives and map statuses
   const baseCtx = (st, dict) => Engine.withDict({ state: st, params: {} }, dict || gameDict(st));
 
@@ -123,7 +139,8 @@ const Board = (function () {
     return moveTo(ctx, o, { at: 'board', zone, role }, by || 'effect');
   }
   // a move destination by name: gy, exile, hand, extra, stack, deckTop, deckBottom
-  const dest = to => (to === 'deckTop' ? { at: 'deck', end: 'top' } : to === 'deckBottom' ? { at: 'deck', end: 'bottom' } : { at: to });
+  const dest = to =>
+    to === 'deckTop' ? { at: 'deck', end: 'top' } : to === 'deckBottom' ? { at: 'deck', end: 'bottom' } : { at: to };
   // move(what, to). A Summon: gy / exile only; hand and deck do nothing (owner ruling 2026-12-05: the move did not happen).
   // A card: any pile of its owner, or the stack; where it really goes is the cardDest rule. Already there = 0.
   function move(ctx, id, to, by, as) {
@@ -164,7 +181,12 @@ const Board = (function () {
     const st = ctx.state,
       o = obj(st, id);
     if (!isSummon(o) || !onBoard(o) || o.place.role !== 'main' || !st.zones[zone] || zone === o.place.zone) return 0;
-    const list = [o].concat(st.zones[o.place.zone].supports.slice().reverse().map(x => st.objs[x])), // bottom support first: unshift keeps the order
+    const list = [o].concat(
+        st.zones[o.place.zone].supports
+          .slice()
+          .reverse()
+          .map(x => st.objs[x])
+      ), // bottom support first: unshift keeps the order
       lookBack = new Map(list.map(x => [x.id, x.place])),
       evs = list.map((x, i) => prepare(st, x, { at: 'board', zone, role: i ? 'support' : 'main' }, 'effect', 'shift'));
     if (T()) evs.forEach(ev => T().before(st, ev, lookBack));
@@ -196,7 +218,8 @@ const Board = (function () {
       place: { at: pile },
     };
     // a spell of it works in the deck (Depth Sea Fusion): its owner always knows about it (js/engine/view.js)
-    if ([].concat(c.activate || [], c.trigger || []).some(sp => sp.on !== 'summon' && (sp.in || []).includes('deck'))) o.fromDeck = true;
+    if ([].concat(c.activate || [], c.trigger || []).some(sp => sp.on !== 'summon' && (sp.in || []).includes('deck')))
+      o.fromDeck = true;
     st.objs[o.id] = o;
     st[pile][owner].push(o.id);
     touch(st);
@@ -248,7 +271,13 @@ const Board = (function () {
     st.made[cardId] = o.no;
     st.objs[o.id] = o;
     if (under) moveTo(ctx, st.objs[under], { at: 'board', zone, role: 'support' }, 'effect', 'cover');
-    moveTo(ctx, o, { at: 'board', zone, role }, 'effect', Object.assign({ player: controller }, under ? { over: under } : {}));
+    moveTo(
+      ctx,
+      o,
+      { at: 'board', zone, role },
+      'effect',
+      Object.assign({ player: controller }, under ? { over: under } : {})
+    );
     o.seq = st.seq;
     return o.id;
   }
@@ -298,7 +327,16 @@ const Board = (function () {
   function addAbility(ctx, source, index, controller, type, spell) {
     const st = ctx.state,
       t = type || 'ability',
-      o = { id: 'a' + (st.nextAbility = (st.nextAbility || 0) + 1), type: t, owner: controller, controller, source, index, statuses: [], place: { at: 'none' } };
+      o = {
+        id: 'a' + (st.nextAbility = (st.nextAbility || 0) + 1),
+        type: t,
+        owner: controller,
+        controller,
+        source,
+        index,
+        statuses: [],
+        place: { at: 'none' },
+      };
     if (spell) o.spell = spell;
     st.objs[o.id] = o;
     moveTo(ctx, o, { at: 'stack' }, 'rule', t === 'ability' ? 'activate' : t);
@@ -395,7 +433,12 @@ const Board = (function () {
   // a set oldest first: objects in one pile (or the stack) by position; anything else by the move that put it there (setup = 0),
   // ties keep the set order
   function byAge(st, ids) {
-    const places = new Set(ids.map(id => { const o = obj(st, id); return o && o.place ? o.place.at + (o.place.at === 'stack' ? '' : '/' + o.owner) : '?'; }));
+    const places = new Set(
+      ids.map(id => {
+        const o = obj(st, id);
+        return o && o.place ? o.place.at + (o.place.at === 'stack' ? '' : '/' + o.owner) : '?';
+      })
+    );
     let key;
     if (places.size === 1 && ids.every(id => age(st, id) != null)) key = id => age(st, id);
     else {
@@ -403,12 +446,46 @@ const Board = (function () {
       for (const e of st.events) if (e.type === 'move') last[e.what] = e.seq;
       key = id => last[id] || 0;
     }
-    return ids.map((id, i) => [key(id), i, id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+    return ids
+      .map((id, i) => [key(id), i, id])
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+      .map(x => x[2]);
   }
   return {
     decide,
-    random, shuffle, age, byAge,
-    PILES, newState, zoneKey, isZone, obj, isCard, isSummon, onBoard, suppressed, placeName, rule,
-    place, move, moveAll, addAbility, vanish, shiftPile, ctl, distance, summon, rise, label, reveal, lastMove, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
+    random,
+    shuffle,
+    age,
+    byAge,
+    PILES,
+    newState,
+    zoneKey,
+    isZone,
+    obj,
+    isCard,
+    isSummon,
+    onBoard,
+    suppressed,
+    placeName,
+    rule,
+    place,
+    move,
+    moveAll,
+    addAbility,
+    vanish,
+    shiftPile,
+    ctl,
+    distance,
+    summon,
+    rise,
+    label,
+    reveal,
+    lastMove,
+    addCard,
+    fromTop,
+    addStatus,
+    addZoneStatus,
+    expire,
+    neighbours,
   };
 })();

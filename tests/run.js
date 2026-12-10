@@ -37,7 +37,9 @@ vm.createContext(sandbox);
 const listed = re => [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(re)].map(m => m[1]);
 const simFiles = listed(/<script src="(js\/sim\/[^"]+)">/g);
 if (!simFiles.length) throw new Error('no js/sim/*.js scripts found in index.html');
-const testFiles = testFile ? ['tests/harness.js', 'tests/fuzz.js', testFile, 'tests/selftest.js'] : listed(/<script src="(tests\/[^"]+)">/g);
+const testFiles = testFile
+  ? ['tests/harness.js', 'tests/fuzz.js', testFile, 'tests/selftest.js']
+  : listed(/<script src="(tests\/[^"]+)">/g);
 if (!testFiles.length) throw new Error('no tests/*.js scripts found in index.html');
 const scripts = [
   'js/core/camera-config.js', // the camera config (pure normalize)
@@ -115,7 +117,9 @@ if (flag('--replay')) {
   );
   const e = r.end || {};
   console.log(
-    (r.why ? 'MISMATCH ' + file + ': ' + r.why : 'replay ok: ' + file + ', ' + e.steps + ' commands in ' + r.ms + ' ms, end ' + e.hash) +
+    (r.why
+      ? 'MISMATCH ' + file + ': ' + r.why
+      : 'replay ok: ' + file + ', ' + e.steps + ' commands in ' + r.ms + ' ms, end ' + e.hash) +
       (e.result ? '\nresult: ' + JSON.stringify(e.result) : '') +
       (r.meta && r.meta.problem ? '\nrecorded problem: ' + r.meta.problem : '')
   );

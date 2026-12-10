@@ -34,14 +34,16 @@ const Fuzz = (function () {
   // leaves: nodes with no required slot (what a slot gets once the tree is deep enough)
   // shallow: every required slot takes a type that has leaves (deep slots: actions, passives, events, args)
   const isLeaf = d => d.args.every(a => a.kind !== 'slot' || a.opt || a.rest);
-  const shallow = d => d.args.every(a => a.kind !== 'slot' || a.opt || !['action', 'passive', 'event', 'arg'].includes(a.t));
+  const shallow = d =>
+    d.args.every(a => a.kind !== 'slot' || a.opt || !['action', 'passive', 'event', 'arg'].includes(a.t));
   const WEIGHT = { effect: 6, summon: 2, function: 3, set: 3, value: 3, math: 2, meta: 1, passive: 4, event: 4 };
   const MAX_DEPTH = 3;
 
   function gen(r, type, depth, ctx) {
     // simple, common shapes first: a small number, a player
     if (type === 'num' && (depth >= MAX_DEPTH || r.chance(0.5))) return ['value', r.int(-1, 4)];
-    if (type === 'player' && (depth >= MAX_DEPTH || r.chance(0.7))) return ['player', r.pick(['me', 'foe', 'active', 'nonActive'])];
+    if (type === 'player' && (depth >= MAX_DEPTH || r.chance(0.7)))
+      return ['player', r.pick(['me', 'foe', 'active', 'nonActive'])];
     let cands = nodes().filter(d => NodeCatalog.accepts(type, d.ret));
     if (type === 'action') cands = cands.filter(d => d.ret === 'action'); // statements are actions (a bare number is legal, dull)
     if (!ctx.trigger) cands = cands.filter(d => d.id !== 'eventObj' && d.id !== 'eventAmount');
@@ -57,10 +59,11 @@ const Fuzz = (function () {
     const total = cands.reduce((s, d) => s + (WEIGHT[d.cat] || 1), 0);
     let x = r() * total,
       d = cands[0];
-    for (const c of cands) if ((x -= WEIGHT[c.cat] || 1) < 0) {
-      d = c;
-      break;
-    }
+    for (const c of cands)
+      if ((x -= WEIGHT[c.cat] || 1) < 0) {
+        d = c;
+        break;
+      }
     return build(r, d, depth, ctx);
   }
   function lit(r, d, a, ctx) {
@@ -83,7 +86,8 @@ const Fuzz = (function () {
       if (a.kind === 'enum') out.push(r.pick(a.opts));
       else if (a.kind === 'lit') out.push(lit(r, d, a, ctx));
       else if (a.opt && r.chance(0.5)) out.push(null);
-      else if (d.id === 'repeat' && a.n === 'times') out.push(['value', r.int(0, 3)]); // no huge loops from math
+      else if (d.id === 'repeat' && a.n === 'times')
+        out.push(['value', r.int(0, 3)]); // no huge loops from math
       else out.push(gen(r, a.t, depth + 1, ctx));
     }
     if (d.id === 'map' || d.id === 'addMap') {
@@ -153,7 +157,7 @@ const Fuzz = (function () {
     const add = (id, frame, token) => {
       for (let i = 0; i < 20; i++) {
         const c = card(r, id, frame, ctx, token);
-        if (playable(c)) return cards.push(c), c;
+        if (playable(c)) return (cards.push(c), c);
         stats.refused++;
       }
       return null;
@@ -186,7 +190,8 @@ const Fuzz = (function () {
       const c = st.choice;
       // n options in a random order. Several tries (one wrong pick must not look like a dead end), and now and then fewer where allowed
       for (let i = 0; i < 8; i++) out.push({ t: 'answer', ids: r.shuffle(c.options).slice(0, c.n) });
-      if (c.min < c.n && r.chance(0.2)) out.push({ t: 'answer', ids: r.shuffle(c.options).slice(0, r.int(c.min, c.n - 1)) });
+      if (c.min < c.n && r.chance(0.2))
+        out.push({ t: 'answer', ids: r.shuffle(c.options).slice(0, r.int(c.min, c.n - 1)) });
       return out;
     }
     for (const t of ['pass', 'draw', 'combat', 'endCombat', 'endTurn']) out.push({ t });
@@ -198,7 +203,18 @@ const Fuzz = (function () {
     }
     return out;
   }
-  const W = { pass: 4, endTurn: 1, endCombat: 2, combat: 2, draw: 1, cast: 3, activate: 2, attack: 3, answer: 1, cancel: 0.5 };
+  const W = {
+    pass: 4,
+    endTurn: 1,
+    endCombat: 2,
+    combat: 2,
+    draw: 1,
+    cast: 3,
+    activate: 2,
+    attack: 3,
+    answer: 1,
+    cancel: 0.5,
+  };
   // a random legal command: candidates tried in a weighted random order until one is legal (null = nobody can act)
   function next(st, r) {
     let left = [];
@@ -208,10 +224,11 @@ const Fuzz = (function () {
       const total = left.reduce((s, m) => s + W[m.cmd.t], 0);
       let x = r() * total,
         i = left.length - 1;
-      for (let k = 0; k < left.length; k++) if ((x -= W[left[k].cmd.t]) < 0) {
-        i = k;
-        break;
-      }
+      for (let k = 0; k < left.length; k++)
+        if ((x -= W[left[k].cmd.t]) < 0) {
+          i = k;
+          break;
+        }
       const m = left[i];
       if (!Turn.why(st, m.p, m.cmd)) return m;
       left.splice(i, 1);
@@ -235,7 +252,8 @@ const Fuzz = (function () {
         for (const id of st[pile][p]) {
           note(id, pile + p);
           const o = st.objs[id];
-          if (o && (o.place.at !== pile || o.owner !== p)) bad.push(id + ' listed in ' + pile + p + ' but placed ' + JSON.stringify(o.place) + ' owner ' + o.owner);
+          if (o && (o.place.at !== pile || o.owner !== p))
+            bad.push(id + ' listed in ' + pile + p + ' but placed ' + JSON.stringify(o.place) + ' owner ' + o.owner);
         }
     for (const id of st.stack) {
       note(id, 'stack');
@@ -260,7 +278,8 @@ const Fuzz = (function () {
         cards++;
         if (at === 'board' || at === 'none') bad.push('card ' + o.id + ' at ' + at);
       } else if (o.type === 'summon') {
-        if (!['board', 'gy', 'exile', 'none'].includes(at)) bad.push('summon ' + o.id + ' at ' + at + ' (Summons: board, GY, exile only)');
+        if (!['board', 'gy', 'exile', 'none'].includes(at))
+          bad.push('summon ' + o.id + ' at ' + at + ' (Summons: board, GY, exile only)');
         if (o.lesser && at !== 'board' && at !== 'none') bad.push('Lesser Summon ' + o.id + ' at ' + at);
       } else if (at !== 'stack' && at !== 'none') bad.push(o.type + ' ' + o.id + ' at ' + at + ' (stack only)');
     }
@@ -278,8 +297,10 @@ const Fuzz = (function () {
     if (![0, 1].includes(t.player)) bad.push('turn player ' + t.player);
     if (![0, 1].includes(t.priority)) bad.push('priority ' + t.priority);
     if (!STEPS.includes(t.step)) bad.push('step ' + t.step);
-    if (st.choice && (![0, 1].includes(st.choice.player) || !Array.isArray(st.choice.options))) bad.push('bad choice ' + JSON.stringify(st.choice));
-    for (const p of [0, 1]) if (st.ap[p].some(x => x.spent && !x.spent.why)) bad.push('action point spent with no reason');
+    if (st.choice && (![0, 1].includes(st.choice.player) || !Array.isArray(st.choice.options)))
+      bad.push('bad choice ' + JSON.stringify(st.choice));
+    for (const p of [0, 1])
+      if (st.ap[p].some(x => x.spent && !x.spent.why)) bad.push('action point spent with no reason');
     return bad;
   }
   // the state as JSON without the pool; the event log (append-only) only by its length, so the cost stays flat as the game grows
@@ -306,7 +327,10 @@ const Fuzz = (function () {
     // res.replay (not enumerable, built on first read): the game as a replay (js/engine/replay.js), a failed game up to the command
     // that failed. Played and sealed when read, so a run that exports nothing pays nothing.
     let sealed = null;
-    Object.defineProperty(res, 'replay', { enumerable: false, get: () => sealed || (rep ? (sealed = Replay.seal(rep, { loaded: pl.cards })) : null) });
+    Object.defineProperty(res, 'replay', {
+      enumerable: false,
+      get: () => sealed || (rep ? (sealed = Replay.seal(rep, { loaded: pl.cards })) : null),
+    });
     const fail = (why, detail) => {
       Object.defineProperty(res, 'state', { value: st, enumerable: false }); // the state at the failure (for a closer look)
       if (rep) rep.meta.problem = why + (detail ? ': ' + detail : '');
@@ -317,8 +341,17 @@ const Fuzz = (function () {
     if (!deckIds.length) return fail('no deck cards');
     const none = { opp: {}, own: {} },
       cfg = { seed, stops: r.chance(0.5) ? [none, none] : undefined, strikeBack: r.chance(0.3) };
-    const decks = [0, 1].map(p => Array.from({ length: o.deck }, (_, i) => deckIds[(i * 7 + p * 3 + seed) % deckIds.length]));
-    rep = Replay.make({ cards: pl.source, limits: pl.limits, cfg, decks, cmds: res.cmds, meta: { kind: 'fuzz', seed, opts: o } });
+    const decks = [0, 1].map(p =>
+      Array.from({ length: o.deck }, (_, i) => deckIds[(i * 7 + p * 3 + seed) % deckIds.length])
+    );
+    rep = Replay.make({
+      cards: pl.source,
+      limits: pl.limits,
+      cfg,
+      decks,
+      cmds: res.cmds,
+      meta: { kind: 'fuzz', seed, opts: o },
+    });
     const setup = () => Replay.setup(rep, pl.cards);
     try {
       st = setup();
@@ -333,9 +366,16 @@ const Fuzz = (function () {
       try {
         m = next(st, r);
       } catch (e) {
-        return fail('threw while checking commands', e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e));
+        return fail(
+          'threw while checking commands',
+          e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e)
+        );
       }
-      if (!m) return fail('stuck: no legal command for either player', JSON.stringify({ turn: st.turn, choice: st.choice, stack: st.stack, pending: st.pending }));
+      if (!m)
+        return fail(
+          'stuck: no legal command for either player',
+          JSON.stringify({ turn: st.turn, choice: st.choice, stack: st.stack, pending: st.pending })
+        );
       const before = snap(st),
         t0 = Date.now();
       res.cmds.push(m);
@@ -344,7 +384,10 @@ const Fuzz = (function () {
         const why = Turn.act(st, m.p, m.cmd);
         if (why) return fail('legal command refused', JSON.stringify(m) + ' -> ' + why);
       } catch (e) {
-        return fail('threw on ' + JSON.stringify(m), e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e));
+        return fail(
+          'threw on ' + JSON.stringify(m),
+          e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e)
+        );
       }
       if (Date.now() - t0 > o.ms) return fail('slow command', JSON.stringify(m) + ' took ' + (Date.now() - t0) + ' ms');
       if (snap(st) === before && m.cmd.t !== 'setStop') return fail('legal command changed nothing', JSON.stringify(m));

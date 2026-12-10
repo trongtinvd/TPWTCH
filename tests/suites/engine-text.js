@@ -247,7 +247,9 @@ Tests.add('engine-text', () => {
     ['Trigger, HP 1: When one of the foe summons is dealt combat damage, deal that amount damage to that summon.']
   );
   // a target parameter is written in full once; value steps of Then read as "If .."
-  const once = sp('default', [['Then', ['count', ['param', 'x']], ['move', ['param', 'x'], 'exile'], ['gainLife', me, v(1)]]]);
+  const once = sp('default', [
+    ['Then', ['count', ['param', 'x']], ['move', ['param', 'x'], 'exile'], ['gainLife', me, v(1)]],
+  ]);
   once.params = [{ name: 'x', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], v(1), 'required'] }];
   eq(
     'text: a target parameter in full once, then "that summon"; a value step = If',

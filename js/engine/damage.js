@@ -59,12 +59,26 @@ const Damage = (function () {
   });
   // damageTo(what, n): how much of n damage (or stack damage) the object / player takes; a map changes it (Quick Intuition: 0)
   R('damageTo', (ctx, a) => Engine.num(ctx.ev(a[1])));
-  const damageTo = (ctx, x, n) => Math.floor(Engine.num(Dict.need(ctx.dict, 'damageTo')(ctx, [['$v', [x]], ['$v', n]])));
+  const damageTo = (ctx, x, n) =>
+    Math.floor(
+      Engine.num(
+        Dict.need(ctx.dict, 'damageTo')(ctx, [
+          ['$v', [x]],
+          ['$v', n],
+        ])
+      )
+    );
   // dealtDamage(source, to, n): called right after each damage an object deals (nodes, attacks, strike backs), also when it was 0
   // (owner 2026-12-10); base = nothing. A passive maps it (Avatar of Rabies: Infect)
   R('dealtDamage', () => 0);
   const dealt = (ctx, x, n) =>
-    ctx.self == null ? 0 : Dict.need(ctx.dict, 'dealtDamage')(ctx, [['$v', [ctx.self]], ['$v', [x]], ['$v', n]]);
+    ctx.self == null
+      ? 0
+      : Dict.need(ctx.dict, 'dealtDamage')(ctx, [
+          ['$v', [ctx.self]],
+          ['$v', [x]],
+          ['$v', n],
+        ]);
   // ---- actions: 1 if anything happened
   R('dealDamage', (ctx, a) => {
     const st = ctx.state,

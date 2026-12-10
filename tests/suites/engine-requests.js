@@ -27,9 +27,19 @@ Tests.add('engine-requests', () => {
     spell('maybe', hit(aimAt(2, 'optional'))),
     spell('toss', [['draw', me, num(1)]], { cost: [['discard', me, num(1)]] }), // a question for the cost
     spell('both', hit(aimAt(1, 'required')), { cost: [['discard', me, num(1)]] }), // a target, then a cost
-    spell('loot', [['draw', me, num(1)]], { cost: [['draw', me, num(1)], ['discard', me, num(1)]] }), // the cost draws first
+    spell('loot', [['draw', me, num(1)]], {
+      cost: [
+        ['draw', me, num(1)],
+        ['discard', me, num(1)],
+      ],
+    }), // the cost draws first
     spell('spy', [['move', ['target', 'me', ['cards', foe, 'hand'], num(1), 'required'], 'gy']]), // shows the foe's hand
-    spell('tax', [['draw', me, num(1)]], { cost: [['discard', foe, num(1)], ['discard', me, num(1)]] }), // the foe answers first
+    spell('tax', [['draw', me, num(1)]], {
+      cost: [
+        ['discard', foe, num(1)],
+        ['discard', me, num(1)],
+      ],
+    }), // the foe answers first
     spell('two', fromHand('me').concat(fromHand('me'))), // two questions at resolution
     spell('hurt', [['payLife', me, num(99)]]),
     card('grunt', 'summonUnit', { summonPower: 1, summonHp: 2 }),
@@ -85,7 +95,11 @@ Tests.add('engine-requests', () => {
   refused('player: only 0 and 1', st, 2, [[{ t: 'surrender' }, 'player']]);
 
   // ---- answers: exactly what was asked
-  eq('answer: the cast is approved and asks for its target', [go(st, 0, 'cast', { card: aim }), st.choice.min, st.choice.n], [null, 1, 1]);
+  eq(
+    'answer: the cast is approved and asks for its target',
+    [go(st, 0, 'cast', { card: aim }), st.choice.min, st.choice.n],
+    [null, 1, 1]
+  );
   refused('answer', st, 0, [
     [{ t: 'answer', ids: 'x' }, 'shape'],
     [{ t: 'answer', ids: [] }, 'answerCount'],
@@ -93,7 +107,11 @@ Tests.add('engine-requests', () => {
     [{ t: 'answer', ids: ['garbage'] }, 'answerOption'],
     [{ t: 'answer', ids: [fill] }, 'answerOption'],
   ]);
-  eq('answer: a legal one goes through', [go(st, 0, 'answer', { ids: [u[1]] }), st.objs[aim].stackObj.decl], [null, [[u[1]]]]);
+  eq(
+    'answer: a legal one goes through',
+    [go(st, 0, 'answer', { ids: [u[1]] }), st.objs[aim].stackObj.decl],
+    [null, [[u[1]]]]
+  );
   [st, ids, u] = game(['aim2'], [], 3);
   go(st, 0, 'cast', { card: ids[0][0] });
   refused('answer: two targets', st, 0, [
@@ -109,7 +127,11 @@ Tests.add('engine-requests', () => {
   [st, ids, u] = game(['both', 'filler', 'filler'], [], 2);
   eq('steps: cast', [go(st, 0, 'cast', { card: ids[0][0] }), st.choice.options], [null, u]);
   eq('steps: target', [go(st, 0, 'answer', { ids: [u[0]] }), st.choice.options], [null, ids[0].slice(1)]);
-  eq('steps: cost, then it is on the stack', [go(st, 0, 'answer', { ids: [ids[0][1]] }), st.choice, st.stack, at(st, ids[0][1])], [null, null, [ids[0][0]], 'gy']);
+  eq(
+    'steps: cost, then it is on the stack',
+    [go(st, 0, 'answer', { ids: [ids[0][1]] }), st.choice, st.stack, at(st, ids[0][1])],
+    [null, null, [ids[0][0]], 'gy']
+  );
   [st, ids] = game(['two', 'filler', 'filler', 'filler']);
   go(st, 0, 'cast', { card: ids[0][0] });
   go(st, 1, 'pass');
@@ -118,16 +140,28 @@ Tests.add('engine-requests', () => {
   eq('steps: no cancel at resolution', go(st, 0, 'cancel'), 'cancel');
   go(st, 0, 'answer', { ids: [ids[0][1]] });
   eq('steps: the second question', st.choice.options, ids[0].slice(2));
-  eq('steps: done', [go(st, 0, 'answer', { ids: [ids[0][2]] }), st.choice, st.stack, st.hand[0]], [null, null, [], [ids[0][3]]]);
+  eq(
+    'steps: done',
+    [go(st, 0, 'answer', { ids: [ids[0][2]] }), st.choice, st.stack, st.hand[0]],
+    [null, null, [], [ids[0][3]]]
+  );
 
   // ---- cancel: the caster takes the cast back while it still asks, nothing paid
   [st, ids, u] = game(['both', 'filler', 'filler'], [], 2);
   const turn0 = JSON.stringify(st.turn);
   go(st, 0, 'cast', { card: ids[0][0] });
   go(st, 0, 'answer', { ids: [u[0]] });
-  eq('cancel: shown to the caster', [EngineView.see(st, 0).choice.cancel, EngineView.see(st, 1).choice], [true, { player: 0, waiting: true }]);
+  eq(
+    'cancel: shown to the caster',
+    [EngineView.see(st, 0).choice.cancel, EngineView.see(st, 1).choice],
+    [true, { player: 0, waiting: true }]
+  );
   eq('cancel: not by the foe', go(st, 1, 'cancel'), 'choice');
-  eq('cancel: as before the cast', [go(st, 0, 'cancel'), st.choice, st.stack, st.hand[0], JSON.stringify(st.turn)], [null, null, [], ids[0], turn0]);
+  eq(
+    'cancel: as before the cast',
+    [go(st, 0, 'cancel'), st.choice, st.stack, st.hand[0], JSON.stringify(st.turn)],
+    [null, null, [], ids[0], turn0]
+  );
   eq('cancel: it can be cast again', [go(st, 0, 'cast', { card: ids[0][0] }), !!st.choice], [null, true]);
   // not once the cast showed something hidden (a free look) or the foe answered for it
   const locked = (name, hand0, hand1) => {
@@ -137,7 +171,11 @@ Tests.add('engine-requests', () => {
       eq(name + ': not while the foe answers', go(s, 0, 'cancel'), 'choice');
       go(s, 1, 'answer', { ids: [s.choice.options[0]] });
     }
-    eq(name + ': no cancel', [s.choice.player, go(s, 0, 'cancel'), EngineView.see(s, 0).choice.cancel], [0, 'cancel', false]);
+    eq(
+      name + ': no cancel',
+      [s.choice.player, go(s, 0, 'cancel'), EngineView.see(s, 0).choice.cancel],
+      [0, 'cancel', false]
+    );
   };
   locked('cancel after a draw', ['loot', 'filler']);
   locked("cancel after seeing the foe's hand", ['spy'], ['filler', 'filler']);
@@ -146,15 +184,27 @@ Tests.add('engine-requests', () => {
   // ---- the end: surrender and leave any time; then every command is refused until both continue
   [st, ids, u] = game(['aim'], [], 2);
   go(st, 0, 'cast', { card: ids[0][0] });
-  eq('surrender: during a choice, by either player', [go(st, 1, 'surrender'), st.result], [null, { winner: 0, why: 'surrender' }]);
+  eq(
+    'surrender: during a choice, by either player',
+    [go(st, 1, 'surrender'), st.result],
+    [null, { winner: 0, why: 'surrender' }]
+  );
   eq('end: an event says so', st.events[st.events.length - 1].type, 'gameOver');
   refused('end: over', st, 0, [
     [{ t: 'answer', ids: [u[0]] }, 'over'],
     [{ t: 'surrender' }, 'over'],
     [{ t: 'cancel' }, 'over'],
   ]);
-  eq('continue: one player is not enough', [go(st, 0, 'continue'), go(st, 0, 'answer', { ids: [u[0]] }), go(st, 0, 'continue')], [null, 'over', 'over']);
-  eq('continue: both = the same game goes on, the result stays', [go(st, 1, 'continue'), go(st, 0, 'answer', { ids: [u[0]] }), st.result.why], [null, null, 'surrender']);
+  eq(
+    'continue: one player is not enough',
+    [go(st, 0, 'continue'), go(st, 0, 'answer', { ids: [u[0]] }), go(st, 0, 'continue')],
+    [null, 'over', 'over']
+  );
+  eq(
+    'continue: both = the same game goes on, the result stays',
+    [go(st, 1, 'continue'), go(st, 0, 'answer', { ids: [u[0]] }), st.result.why],
+    [null, null, 'surrender']
+  );
   eq('continue: the decided game is not decided again', [go(st, 1, 'surrender'), st.result.winner], ['over', 0]);
   [st] = game([]);
   eq('continue: only after the end', go(st, 0, 'continue'), 'result');
@@ -163,5 +213,9 @@ Tests.add('engine-requests', () => {
   go(st, 0, 'cast', { card: ids[0][0] });
   go(st, 1, 'pass');
   go(st, 0, 'pass');
-  eq('life: the end by life says so too', [st.result, st.events.filter(e => e.type === 'gameOver').length, go(st, 0, 'endTurn')], [{ winner: 1, why: 'life' }, 1, 'over']);
+  eq(
+    'life: the end by life says so too',
+    [st.result, st.events.filter(e => e.type === 'gameOver').length, go(st, 0, 'endTurn')],
+    [{ winner: 1, why: 'life' }, 1, 'over']
+  );
 });

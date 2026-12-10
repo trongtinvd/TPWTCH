@@ -24,8 +24,11 @@ Tests.add('engine-view', () => {
         json = JSON.stringify(v);
       if (JSON.stringify(JSON.parse(json)) !== json) plain.push(i);
       for (const id of hiddenIds(st, seat)) if (json.includes('"' + id + '"')) leaks.push(i + ':' + seat + ':' + id);
-      for (const o of Object.values(v.objs)) if (o.hidden && Object.keys(o).sort().join() !== STUB.join()) stubs.push(i + ':' + o.id);
-      for (const p of [0, 1]) if (v.piles.hand[p].length !== st.hand[p].length || v.players[p].counts.deck !== st.deck[p].length) counts.push(i);
+      for (const o of Object.values(v.objs))
+        if (o.hidden && Object.keys(o).sort().join() !== STUB.join()) stubs.push(i + ':' + o.id);
+      for (const p of [0, 1])
+        if (v.piles.hand[p].length !== st.hand[p].length || v.players[p].counts.deck !== st.deck[p].length)
+          counts.push(i);
       if (st.choice && (st.choice.player === seat) === !!v.choice.waiting) choices.push(i + ':' + seat);
       st.hand[1 - seat].forEach((id, k) => {
         const s = v.piles.hand[1 - seat][k];
@@ -47,20 +50,35 @@ Tests.add('engine-view', () => {
     a = EngineView.see(s0, 0),
     b = EngineView.see(s0, 1);
   const own = a.piles.hand[0].map(id => a.objs[id]);
-  check('view: own hand has names and card text', own.length > 0 && own.every(o => o.name && typeof o.text === 'string' && !o.hidden));
-  check('view: foe hand as stubs', a.piles.hand[1].every(id => a.objs[id].hidden));
-  check('view: stub ids differ per seat', a.piles.hand[1].every(id => !b.piles.hand[1].includes(id)));
+  check(
+    'view: own hand has names and card text',
+    own.length > 0 && own.every(o => o.name && typeof o.text === 'string' && !o.hidden)
+  );
+  check(
+    'view: foe hand as stubs',
+    a.piles.hand[1].every(id => a.objs[id].hidden)
+  );
+  check(
+    'view: stub ids differ per seat',
+    a.piles.hand[1].every(id => !b.piles.hand[1].includes(id))
+  );
   eq('view: decks are counts, no deck list', [a.piles.deck, a.players[0].counts.deck], [undefined, s0.deck[0].length]);
   eq('view: other seat stops not shown', [!!a.players[0].stops, a.players[1].stops], [true, null]);
   const all = EngineView.see(s0, 0, { all: true });
-  check('view: all shows both hands and decks', all.piles.hand[1].every(id => !all.objs[id].hidden) && all.piles.deck[1].length === s0.deck[1].length);
+  check(
+    'view: all shows both hands and decks',
+    all.piles.hand[1].every(id => !all.objs[id].hidden) && all.piles.deck[1].length === s0.deck[1].length
+  );
   eq('view: turn and life', [a.turn.n, a.turn.step, a.players[0].life], [s0.turn.n, s0.turn.step, Damage.life(s0, 0)]);
 
   // ---- summons: live stats for mains, none when suppressed; stack objects with stack HP and targets
   const end = Replay.play(rep).state,
     ve = EngineView.see(end, 0, { all: true }),
     sums = Object.values(ve.objs).filter(o => o.type === 'summon');
-  check('view: main summons have hp, suppressed ones none', sums.every(o => (o.suppressed ? o.hp === null && o.power === null : typeof o.hp === 'number')));
+  check(
+    'view: main summons have hp, suppressed ones none',
+    sums.every(o => (o.suppressed ? o.hp === null && o.power === null : typeof o.hp === 'number'))
+  );
 
   // ---- actions: every listed command is legal; on a game where someone can act, someone has one
   let bad = [],

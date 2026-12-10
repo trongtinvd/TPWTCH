@@ -12,8 +12,25 @@ Tests.add('engine-fuzz', () => {
   const r = Fuzz.rng(f.seed),
     p = Fuzz.pool(r, 20);
   check('fuzz: a random pool loads', !p.errors.length, p.errors.slice(0, 3).join('; '));
-  check('fuzz: the validator refuses under half the random cards', p.stats.refused < 22, p.stats.refused + ' refused for 22 kept');
+  check(
+    'fuzz: the validator refuses under half the random cards',
+    p.stats.refused < 22,
+    p.stats.refused + ' refused for 22 kept'
+  );
   const out = Fuzz.run(f.games, f.seed, undefined, f.each);
   for (const g of out.failed) check('fuzz seed ' + g.seed + ' (step ' + g.steps + ')', false, g.problem.slice(0, 400));
-  check('fuzz: ' + out.games + ' games from seed ' + f.seed + ', ' + out.steps + ' commands, ' + out.ended + ' ended, ' + out.failed.length + ' failed', !out.failed.length);
+  check(
+    'fuzz: ' +
+      out.games +
+      ' games from seed ' +
+      f.seed +
+      ', ' +
+      out.steps +
+      ' commands, ' +
+      out.ended +
+      ' ended, ' +
+      out.failed.length +
+      ' failed',
+    !out.failed.length
+  );
 });

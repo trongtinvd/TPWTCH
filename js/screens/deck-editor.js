@@ -115,7 +115,8 @@ const DeckEditor = (function () {
     im.alt = d.name;
     insp.querySelector('.art').appendChild(im);
     insp.querySelector('h3').textContent = d.name;
-    insp.querySelector('.meta').textContent = (d.type === 'creature' ? 'Unit' : TYPES[d.type].label) + (d.type === 'spell' ? ' \u00b7 ' + d.timing : '');
+    insp.querySelector('.meta').textContent =
+      (d.type === 'creature' ? 'Unit' : TYPES[d.type].label) + (d.type === 'spell' ? ' \u00b7 ' + d.timing : '');
     insp.querySelector('.stats').innerHTML = statsOf(d)
       .split(' \u00b7 ')
       .map(x => '<span class="stat">' + x + '</span>')

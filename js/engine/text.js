@@ -85,7 +85,7 @@ const EngineText = (function () {
       if (!a) return '';
       if (a.kind === 'enum') return (words[name] || {})[n[i + 1]] ?? n[i + 1];
       if (a.kind === 'lit')
-        return mode === 'name' ? cardName(ctx, n[i + 1]) : (words[name] || {})[n[i + 1]] ?? String(n[i + 1] ?? '');
+        return mode === 'name' ? cardName(ctx, n[i + 1]) : ((words[name] || {})[n[i + 1]] ?? String(n[i + 1] ?? ''));
       if (a.rest) return body(n.slice(i + 1).flatMap(x => stmts([x], ctx)));
       const val = n[i + 1];
       if (val == null) return alt != null ? alt : EMPTY;
@@ -95,7 +95,11 @@ const EngineText = (function () {
         subj = ph;
         subjName = name;
         subj.form =
-          (mode === 'each' && !(ph.noEach && !ph.single)) || mode === 'one' ? 'single' : ph.you || (ph.sg != null && !ph.single) ? 'plural' : 'single';
+          (mode === 'each' && !(ph.noEach && !ph.single)) || mode === 'one'
+            ? 'single'
+            : ph.you || (ph.sg != null && !ph.single)
+              ? 'plural'
+              : 'single';
       }
       return s;
     };
@@ -269,7 +273,9 @@ const EngineText = (function () {
         N = R(cnt, ctx),
         of = ' of ' + choice(chooser) + ' choice';
       if (S.members && N.lit === 1)
-        return Object.assign(one('one of ' + S.pl + ' (' + choice(chooser) + ' choice)', null, S.noun), { noEach: true });
+        return Object.assign(one('one of ' + S.pl + ' (' + choice(chooser) + ' choice)', null, S.noun), {
+          noEach: true,
+        });
       if (N.lit === 1) return Object.assign(one('1 ' + (S.sg || text(S)) + of, null, S.noun), { noEach: true });
       return {
         sg: (S.sg || text(S)) + of,
@@ -295,7 +301,8 @@ const EngineText = (function () {
     },
     nth: (n, ctx) => {
       const S = R(n[1], ctx),
-        top = n[1] && n[1][0] === 'cards' && n[1][2] === 'deck' && JSON.stringify(n[2]) === JSON.stringify(['count', n[1]]);
+        top =
+          n[1] && n[1][0] === 'cards' && n[1][2] === 'deck' && JSON.stringify(n[2]) === JSON.stringify(['count', n[1]]);
       if (top) return one('the top card of ' + fmt(R(n[1][1], ctx), 'poss') + ' deck', null, 'card');
       return one('the ' + (S.sg || text(S)) + ' at position ' + fmt(R(n[2], ctx), 'num'), null, S.noun);
     },
@@ -333,7 +340,9 @@ const EngineText = (function () {
     addMap: (n, ctx) => {
       if (n[2] !== 'spellsOf') return viaTemplate(n, ctx);
       const until = { endOfTurn: ' until end of turn', leaves: ' until it leaves the board' }[n[4]] || '';
-      return { sents: [up(fmt(R(n[1], ctx), 'each')) + ' loses all its spells and has ' + fmt(R(n[3], ctx), 'bare') + until] };
+      return {
+        sents: [up(fmt(R(n[1], ctx), 'each')) + ' loses all its spells and has ' + fmt(R(n[3], ctx), 'bare') + until],
+      };
     },
     // a map on something the game does: what happens then ("as usual" = the older meaning)
     passiveMap: (n, ctx) => {
@@ -344,7 +353,14 @@ const EngineText = (function () {
     },
     materials: (n, ctx) => {
       const C = R(n[2], ctx),
-        t = 'the materials of ' + fmt(C, 'each') + ' (' + (n[1] === 'foe' ? "your foe's" : 'your') + ' choice among ' + fmt(R(n[3], ctx), 'pl') + ')';
+        t =
+          'the materials of ' +
+          fmt(C, 'each') +
+          ' (' +
+          (n[1] === 'foe' ? "your foe's" : 'your') +
+          ' choice among ' +
+          fmt(R(n[3], ctx), 'pl') +
+          ')';
       return { sg: t, pl: t, noun: 'material', single: false, noEach: true };
     },
     materialsOf: (n, ctx) => set(['material', 'materials'], '', 'used to summon ' + fmt(R(n[1], ctx), 'each')),
@@ -364,7 +380,8 @@ const EngineText = (function () {
     multiply: ops(' × '),
     min: words(' and ', 'the lowest of '),
     max: words(' and ', 'the highest of '),
-    and: (n, ctx) => num(list(n.slice(1).map(x => (Array.isArray(x) && x[0] === 'or' ? '(' + cond(x, ctx) + ')' : cond(x, ctx))))),
+    and: (n, ctx) =>
+      num(list(n.slice(1).map(x => (Array.isArray(x) && x[0] === 'or' ? '(' + cond(x, ctx) + ')' : cond(x, ctx))))),
     or: (n, ctx) =>
       num(
         n
@@ -402,7 +419,14 @@ const EngineText = (function () {
     },
     all: (n, ctx) => {
       const S = R(n[1], ctx),
-        lead = S.sg == null ? 'For ' + text(S) : S.noEach ? 'For each of ' + text(S) : S.single ? 'For ' + S.sg : 'For each ' + S.sg;
+        lead =
+          S.sg == null
+            ? 'For ' + text(S)
+            : S.noEach
+              ? 'For each of ' + text(S)
+              : S.single
+                ? 'For ' + S.sg
+                : 'For each ' + S.sg;
       return { sents: [lead + ': ' + body(stmts([n[2]], ctx))] };
     },
     any: (n, ctx) => {
@@ -415,7 +439,16 @@ const EngineText = (function () {
     },
     choose: (n, ctx) => {
       const who = n[1] === 'foe' ? 'Your foe chooses one' : 'Choose one';
-      return { sents: [who + ' — ' + n.slice(2).map(m => body(stmts([m], ctx))).join(' • ')] };
+      return {
+        sents: [
+          who +
+            ' — ' +
+            n
+              .slice(2)
+              .map(m => body(stmts([m], ctx)))
+              .join(' • '),
+        ],
+      };
     },
     mode: (n, ctx) => ({ sents: [fmt(R(n[1], ctx), 'bare') + ': ' + body(stmts([n[2]], ctx))] }),
     repeat: (n, ctx) => {
@@ -454,7 +487,8 @@ const EngineText = (function () {
     },
     fallback: (n, ctx) => {
       const a = R(n[1], ctx);
-      if (ctx.acts && a.sents) return { sents: a.sents.concat(stmts([n[2]], ctx).map(x => 'If that did not happen, ' + low(x))) };
+      if (ctx.acts && a.sents)
+        return { sents: a.sents.concat(stmts([n[2]], ctx).map(x => 'If that did not happen, ' + low(x))) };
       return a.empty ? R(n[2], ctx) : a;
     },
     arg: (n, ctx) => num(n[1] + ' = ' + fmt(R(n[2], ctx), 'bare')),
