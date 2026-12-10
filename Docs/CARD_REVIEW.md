@@ -64,12 +64,13 @@ Patch78: The Vine (+ Vine token `vinetoken`). A zone set named by the card lets 
 
 Patch79: King Eye. Passive node `passiveMap(what, name, to)` (a map while the passive works; `what` read live). Engine functions `visibleTo(what)` (the players who can see it; base both) and `resolveTarget(x, from)`. King Eye: `passiveMap(your other zones + the summons in them, visibleTo, players(me))`. Seat views (`EngineView`) show a hidden zone as `cloud: true` with nothing in it; hidden summons are stubs; an ability from under a cloud shows King Eye as its source. A chooser targeting a set that holds board things gets every hidden zone in place of what stands there (every cloud, so nothing leaks); at resolution a cloud passes to the main summon there if legal, else its first legal support, else nothing. Claude's choices to confirm: clouds only change targeting (`target`), not `pick`; there is no per-seat event log yet, so log hiding waits for it.
 
+Patch80: Shieldguard. Role `top` on `SummonUnit` / `SummonEnchantment`; nodes `covered(what)` (read from the enter event), `rise(what)`, `lastPower(what)`; `onDamaged(.., attack)` (not a strike back); `column` / `row` of an attack on the stack = its attacker's. `mainLeft` is called with one set (the main that left, its zone) and looked up before the main leaves. A `passiveMap` on a function that acts (`mainLeft`, an action node) may hold actions in its "to". An ability used from hand shows its card to both players (the stack is public). Card text: a target parameter is written in full once; a value step of `Then` reads "If ..". Claude's choices to confirm: the Shieldguard card goes to the GY when Swap In resolves (countered or the attack gone: it stays in hand); spell HP 3 (random 0-3).
+
 Waiting for a node or a fix:
 
 | Needs | Cards |
 | ----- | ----- |
 | `extraDeckRule` (read / check an extra deck card's summon rule and materials) | Underworld / Depth Sea Fusion, Biology Cultivator |
-| `replacement` | Shieldguard |
 | a `spellsOf` map | Avatar of Rabies |
 | look / declare name (not designed) | L4: The Librarian |
 | later (secrets, shields, not reviewed) | Widow Maker, Zapping Ground, Secret Twin, Unexpected Betrayal, Spirit of the Sand |

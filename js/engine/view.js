@@ -100,7 +100,7 @@ const EngineView = (function () {
     const src = st.objs[o.source],
       sv = src ? ref(st, seat, all, src.id) : null,
       hid = src && src.type === 'summon' && src.place.at === 'board' && clouded(st, seat, all, src.id),
-      shown = src && !hid && (src.type !== 'card' || visible(src, seat, all)),
+      shown = src && !hid, // the stack is public: an ability used from hand or deck says which card it is
       v = { id: o.id, type: o.type, owner: o.owner, controller: o.controller, source: sv, index: o.index, place };
     v.name = shown ? src.printed.name : hid ? cloudSource(st, seat, src) : 'Hidden card';
     if (o.type === 'attack') return Object.assign(v, { zone: o.stackObj ? o.stackObj.zone : null });

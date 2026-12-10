@@ -3,7 +3,7 @@
 // or a player; life = start + gained - damage - paid. Deaths and losses are checked by Damage.check (state-based), not by the nodes.
 const Damage = (function () {
   const R = Dict.register;
-  const FLAGS = ['nonLethal', 'temporary', 'combat'];
+  const FLAGS = ['nonLethal', 'temporary', 'combat', 'strikeBack']; // strikeBack: combat damage dealt back by the rule
   const HP_KINDS = ['damage', 'life', 'paid'];
   const set = (ctx, x) => {
     const v = ctx.ev(x);

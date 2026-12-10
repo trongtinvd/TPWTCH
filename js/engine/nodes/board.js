@@ -30,6 +30,7 @@
       const z = st.zones[k];
       if (!z || !Board.rule(ctx, 'zoneUsable', k)) return false;
       if (role === 'support') return !!z.main && (named || z.owner === p);
+      if (role === 'top') return named || (z.owner === p && z.row === row); // on top of the main there, if any
       return !z.main && (named || (z.owner === p && z.row === row));
     };
     const options = (named ? zones : Object.keys(st.zones)).filter(fits);
@@ -216,7 +217,13 @@
     const st = ctx.state,
       x = set(ctx, a[0])[0];
     if (Board.isZone(st, x)) return st.zones[x];
-    const o = Board.obj(st, x);
+    let o = Board.obj(st, x);
+    // an attack on the stack: where its attacker stands, or stood (Shieldguard: the column under attack)
+    if (o && o.type === 'attack') {
+      const src = st.objs[o.source];
+      if (Board.onBoard(src) && src.place.role === 'main') o = src;
+      else return (o.stackObj && st.zones[o.stackObj.zone]) || null;
+    }
     return Board.onBoard(o) ? st.zones[o.place.zone] : null;
   };
   R('row', (ctx, a) => {
@@ -284,6 +291,27 @@
       if (role !== 'main') out.push(...z.supports);
     }
     return out;
+  });
+  // covered(what): the summon each one was summoned on top of when it last entered (role top), from the game's events
+  R('covered', (ctx, a) => {
+    const st = ctx.state;
+    return set(ctx, a[0]).flatMap(x => {
+      const e = Board.lastMove(st, x, m => m.from.at !== 'board' && m.to.at === 'board');
+      return e && e.over ? [e.over] : [];
+    });
+  });
+  // rise(what): supports become the main of their zone, if it has none. 1 / 0
+  R('rise', (ctx, a) => Targets.touch(ctx, set(ctx, a[0])).reduce((k, x) => (Board.rise(ctx, x) ? 1 : k), 0));
+  // lastPower(what): power now; off the board, the power each one had when it left it (the sum)
+  R('lastPower', (ctx, a) => {
+    const st = ctx.state;
+    return set(ctx, a[0]).reduce((s, x) => {
+      const o = Board.obj(st, x);
+      if (!Board.isSummon(o)) return s;
+      if (Board.onBoard(o)) return s + ctx.ev(['power', ['$v', x]]);
+      const e = Board.lastMove(st, x, m => m.from.at === 'board' && m.to.at !== 'board');
+      return s + ((e && e.power) || 0);
+    }, 0);
   });
   // closestZone(from, set): the zones of the set nearest to "from" (a zone, or a summon's zone) on the grid; ties: all, in set order
   R('closestZone', (ctx, a) => {

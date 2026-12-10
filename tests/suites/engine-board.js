@@ -148,7 +148,7 @@ Tests.add('engine-board', () => {
   const shieldguard = Dict.extend(Dict.BASE, {
     name: 'mainLeft',
     fn: (c, args) => {
-      const z = c.state.zones[c.ev(args[0])];
+      const z = c.state.zones[c.ev(args[0])[1]]; // [the main that left, its zone]
       return z.supports.length ? Board.place(c.state, z.supports[0], z.key, 'main', 'rule') : 0;
     },
   });

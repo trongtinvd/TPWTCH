@@ -246,6 +246,14 @@ Tests.add('engine-text', () => {
     trig.trigger.map(s => EngineText.spell(s, trig).text),
     ['Trigger, HP 1: When one of the foe summons is dealt combat damage, deal that amount damage to that summon.']
   );
+  // a target parameter is written in full once; value steps of Then read as "If .."
+  const once = sp('default', [['Then', ['count', ['param', 'x']], ['move', ['param', 'x'], 'exile'], ['gainLife', me, v(1)]]]);
+  once.params = [{ name: 'x', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], v(1), 'required'] }];
+  eq(
+    'text: a target parameter in full once, then "that summon"; a value step = If',
+    EngineText.spell(once, card('spell')).text,
+    'If target foe main summon is still legal, exile that summon. Then gain 1 life.'
+  );
   eq('text: turn events', ex(['onTurnStart', foe]), "At the start of your foe's turn");
   eq(
     'text: replacement',

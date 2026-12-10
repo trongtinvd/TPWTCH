@@ -51,15 +51,15 @@ const NodeCatalog = (function () {
       'summon',
       'action',
       'Summon unit',
-      [S('zone', 'set', { opt: true }), E('role', ['main', 'support'])],
-      'Summons this card’s unit in a zone picked from the set (empty = an empty front zone). Summon Unit / Extra Deck Unit frames only.'
+      [S('zone', 'set', { opt: true }), E('role', ['main', 'support', 'top'])],
+      'Summons this card’s unit in a zone picked from the set (empty = an empty front zone). Role top: on top of the main there, which goes beneath it. Summon Unit / Extra Deck Unit frames only.'
     ),
     N(
       'SummonEnchantment',
       'summon',
       'action',
       'Summon enchantment',
-      [S('zone', 'set', { opt: true }), E('role', ['main', 'support'])],
+      [S('zone', 'set', { opt: true }), E('role', ['main', 'support', 'top'])],
       'Summons this card’s enchantment in a zone picked from the set (empty = an empty back zone). Summon Enchantment frame only.'
     ),
     N(
@@ -136,6 +136,14 @@ const NodeCatalog = (function () {
       'Shift',
       [S('what', 'obj'), S('zone', 'set', { opt: true })],
       'Moves a main summon and its supports (same order) to an adjacent zone with no main in its row, either side; zone = allowed zones (empty = any). Nothing dies.'
+    ),
+    N(
+      'rise',
+      'effect',
+      'action',
+      'Rise to main',
+      [S('what', 'set')],
+      'A support becomes the main summon of its zone if the zone has none. It keeps its damage and statuses and does not enter.'
     ),
     N(
       'gainControl',
@@ -297,8 +305,8 @@ const NodeCatalog = (function () {
       'event',
       'event',
       'is damaged',
-      [S('what', 'set'), E('by', ['any', 'combat', 'effect'])],
-      'When one of the objects takes damage.'
+      [S('what', 'set'), E('by', ['any', 'combat', 'effect', 'attack'])],
+      'When one of the objects takes damage (attack = combat damage from an attack, not a strike back).'
     ),
     N('onTurnStart', 'event', 'event', 'turn starts', [S('whose', 'player')], 'At the start of the player’s turn.'),
     N('onTurnEnd', 'event', 'event', 'turn ends', [S('whose', 'player')], 'At the end of the player’s turn.'),
@@ -420,6 +428,14 @@ const NodeCatalog = (function () {
       'summons in',
       [S('zones', 'set'), E('role', ['all', 'main', 'support'])],
       'The summons standing in those zones (the main first, then its supports).'
+    ),
+    N(
+      'covered',
+      'set',
+      'set',
+      'covered by',
+      [S('what', 'set')],
+      'The summon each object was summoned on top of (role top) when it last entered.'
     ),
     N('players', 'set', 'set', 'players', [E('who', ['me', 'foe', 'any'])], 'The players as a set (any = you and your foe).'),
     N(
@@ -577,6 +593,14 @@ const NodeCatalog = (function () {
     ),
     N('life', 'value', 'num', 'life of', [S('who', 'player')], 'The player’s life.'),
     N('power', 'value', 'num', 'power of', [S('what', 'set')], 'Power (the sum for several), rounded down.'),
+    N(
+      'lastPower',
+      'value',
+      'num',
+      'last power of',
+      [S('what', 'set')],
+      'Power; for a summon that left the board, the power it had when it left.'
+    ),
     N('hp', 'value', 'num', 'HP of', [S('what', 'set')], 'Current HP (the sum for several).'),
     N('stackPos', 'value', 'num', 'stack position', [S('what', 'set')], 'Position on the stack, bottom = 1; -1 if not on the stack.'),
     N('stackHp', 'value', 'num', 'stack HP of', [S('what', 'set')], 'The stack HP of stack objects.'),
@@ -745,11 +769,11 @@ const NodeCatalog = (function () {
   const TEXT = {
     SummonUnit: {
       t: 'Summon this unit{role} {zone:in|in an empty front zone}',
-      words: { role: { main: '', support: ' as a support summon' } },
+      words: { role: { main: '', support: ' as a support summon', top: ' on top' } },
     },
     SummonEnchantment: {
       t: 'Summon this enchantment{role} {zone:in|in an empty back zone}',
-      words: { role: { main: '', support: ' as a support summon' } },
+      words: { role: { main: '', support: ' as a support summon', top: ' on top' } },
     },
     SummonLesserUnit: 'Summon a Lesser {cardId:name} {zone:in|in an empty front zone}',
     SummonLesserEnchantment: 'Summon a Lesser {cardId:name} {zone:in|in an empty back zone}',
@@ -771,6 +795,7 @@ const NodeCatalog = (function () {
         board: 'Return {what:each} to the board under your control',
       },
     },
+    rise: 'Make {what:each} the main summon of its zone',
     shift: 'Shift {what} to an adjacent zone{zone:among|}',
     gainControl: { t: '{who} [gain|gains] control of {what:each}{until}', words: { until: UNTIL } },
     addCounter: 'Put {n} {kind} counter{n:s} on {to:each}',
@@ -825,7 +850,7 @@ const NodeCatalog = (function () {
     onDamaged: {
       lead: 'When',
       t: '{what:one} [are|is|be] dealt {by}damage',
-      words: { by: { any: '', combat: 'combat ', effect: 'effect ' } },
+      words: { by: { any: '', combat: 'combat ', effect: 'effect ', attack: 'attack ' } },
     },
     onTurnStart: { lead: 'At', t: 'the start of {whose:poss} turn' },
     onTurnEnd: { lead: 'At', t: 'the end of {whose:poss} turn' },
@@ -996,6 +1021,12 @@ const NodeCatalog = (function () {
   // a condition reads the game, it never changes it: no action node anywhere inside. Passives and trigger events neither (owner
   // 2026-12-05: they are read again and again; fuzz seed 53), except in the slots that hold statements run later (LATER)
   const LATER = { replacement: ['instead'], replaceSpell: ['with'], extendSpell: ['also'] };
+  // ... and the "to" of a passiveMap on a function that acts itself (an action node, or an engine function that does something):
+  // it runs when the game calls that function, not when the passive is read (Shieldguard, Avatar of Rabies, owner 2026-12-10)
+  const ACTS = ['mainLeft'];
+  const runsLater = (n, d, a) =>
+    (LATER[d.id] || []).includes(a.n) ||
+    (d.id === 'passiveMap' && a.n === 'to' && (ACTS.includes(n[2]) || (byId[n[2]] || {}).ret === 'action'));
   function checkPure(node, path, out, what) {
     const visit = (n, p) => {
       if (!Array.isArray(n) || typeof n[0] !== 'string') return;
@@ -1004,7 +1035,7 @@ const NodeCatalog = (function () {
       if (d.ret === 'action') out.push({ path: p, level: 'error', msg: (what || 'a condition') + ' can’t change the game: ' + d.id });
       for (let i = 1; i < n.length; i++) {
         const a = argAt(d, i);
-        if (a && a.kind === 'slot' && !(LATER[d.id] || []).includes(a.n)) visit(n[i], p.concat(i));
+        if (a && a.kind === 'slot' && !runsLater(n, d, a)) visit(n[i], p.concat(i));
       }
     };
     visit(node, path);

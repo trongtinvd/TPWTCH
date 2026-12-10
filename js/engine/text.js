@@ -130,6 +130,13 @@ const EngineText = (function () {
     return ph.single ? ph.sg : 'that ' + (ph.noun || 'object');
   }
 
+  // a number read as yes / no: count(set) = "there is a ..."; a declared target = "... is still legal"
+  function cond(n, ctx) {
+    if (!Array.isArray(n) || n[0] !== 'count' || !Array.isArray(n[1])) return fmt(R(n, ctx), 'bare');
+    const S = R(n[1], ctx);
+    if (S.sg == null) return fmt(R(n, ctx), 'bare');
+    return S.single ? S.sg + ' is still legal' : 'there is ' + art(S.sg);
+  }
   // statements -> sentences
   const stmts = (list, ctx) => (list || []).flatMap(x => (x == null ? [] : sents(R(x, ctx))));
 
@@ -140,7 +147,10 @@ const EngineText = (function () {
     const id = n[0],
       f = CODE[id];
     if (f) return f(n, ctx);
-    const d = NodeCatalog.byId[id];
+    return viaTemplate(n, ctx);
+  }
+  function viaTemplate(n, ctx) {
+    const d = NodeCatalog.byId[n[0]];
     if (!d || !d.text) return num(NodeCatalog.toText(n));
     if (d.cat === 'event') {
       const e = event(n, ctx);
@@ -209,7 +219,7 @@ const EngineText = (function () {
       return { t: p + ' controller', poss: p + " controller's", single: true };
     },
     eventAmount: () => num('that amount', { simple: true }),
-    prev: () => num('the previous value', { simple: true }),
+    prev: (n, ctx) => (ctx.acts ? { sents: [] } : num('the previous value', { simple: true })),
     unmap: () => ({ t: 'nothing, once', single: true }),
     eventObj: (n, ctx) =>
       n[1] === 'source'
@@ -268,7 +278,7 @@ const EngineText = (function () {
     },
     filter: (n, ctx) => {
       const S = R(n[1], ctx),
-        w = ' where ' + fmt(R(n[2], Object.assign({}, ctx, { itPh: null })), 'bare');
+        w = ' where ' + cond(n[2], Object.assign({}, ctx, { itPh: null }));
       return Object.assign({}, S, { sg: (S.sg || text(S)) + w, pl: (S.pl || text(S)) + w });
     },
     adjacent: (n, ctx) => {
@@ -299,12 +309,21 @@ const EngineText = (function () {
       const adj = { all: '', main: 'main ', support: 'support ' }[n[2]] || '';
       return set([adj + 'summon', adj + 'summons'], '', 'in ' + fmt(R(n[1], ctx), 'each'));
     },
+    covered: (n, ctx) => one('the summon covered by ' + fmt(R(n[1], ctx), 'each'), null, 'summon'),
+    // a map on something the game does: what happens then ("as usual" = the older meaning)
+    passiveMap: (n, ctx) => {
+      const lead = { mainLeft: 'When {} leaves the board: ' }[n[2]];
+      if (!lead) return viaTemplate(n, ctx);
+      const ph = R(n[3], Object.assign({}, ctx, { acts: true }));
+      return { sents: [lead.replace('{}', fmt(R(n[1], ctx), 'each')) + body(sents(ph))] };
+    },
     closestZone: (n, ctx) => {
       const S = R(n[2], ctx),
         w = ' closest to ' + fmt(R(n[1], ctx), 'each');
       return { sg: (S.sg || text(S)) + w, pl: (S.pl || text(S)) + w, noun: S.noun, single: false };
     },
     power: stat('power'),
+    lastPower: stat('last power'),
     hp: stat('HP'),
     stackHp: stat('stack HP'),
     add: ops(' + '),
@@ -312,7 +331,7 @@ const EngineText = (function () {
     multiply: ops(' × '),
     min: words(' and ', 'the lowest of '),
     max: words(' and ', 'the highest of '),
-    and: (n, ctx) => num(list(n.slice(1).map(x => fmt(R(x, ctx), 'bare')))),
+    and: (n, ctx) => num(list(n.slice(1).map(x => cond(x, ctx)))),
     or: (n, ctx) =>
       num(
         n
@@ -324,19 +343,26 @@ const EngineText = (function () {
     // flow: sentences
     Then: (n, ctx) => {
       const out = [];
-      n.slice(1).forEach((x, i) => {
+      let ifs = []; // value steps: the steps after them run only if they are truthy
+      n.slice(1).forEach(x => {
+        const d = Array.isArray(x) && NodeCatalog.byId[x[0]];
+        if (d && d.ret === 'num') return ifs.push(cond(x, ctx));
         const isForce = Array.isArray(x) && x[0] === 'force',
           ss = stmts([isForce ? x[1] : x], ctx);
         if (!ss.length) return;
-        if (out.length) ss[0] = (isForce ? 'Then, in any case, ' : 'Then ') + low(ss[0]);
+        if (ifs.length && !isForce) {
+          ss[0] = (out.length ? 'Then if ' : 'If ') + ifs.join(' and ') + ', ' + low(ss[0]);
+          ifs = [];
+        } else if (out.length) ss[0] = (isForce ? 'Then, in any case, ' : 'Then ') + low(ss[0]);
         else if (isForce) ss[0] = 'In any case, ' + low(ss[0]);
         out.push(...ss);
       });
+      if (ifs.length) out.push((out.length ? 'Then check that ' : 'Check that ') + ifs.join(' and '));
       return { sents: out };
     },
     Combine: (n, ctx) => ({ sents: stmts(n.slice(1), ctx) }),
     if: (n, ctx) => {
-      const out = ['If ' + fmt(R(n[1], ctx), 'bare') + ', ' + body(stmts([n[2]], ctx))];
+      const out = ['If ' + cond(n[1], ctx) + ', ' + body(stmts([n[2]], ctx))];
       const e = stmts([n[3]], ctx);
       if (e.length) out.push('Otherwise, ' + body(e));
       return { sents: out };
@@ -381,11 +407,20 @@ const EngineText = (function () {
       if (ctx.matIt === name) return one('it', 'its', 'material');
       if (ctx.materials && ctx.materials.includes(name)) return one('material "' + name + '"', null, 'material');
       const p = (ctx.params || []).find(x => x.name === name);
-      if (p && p.value != null) return R(p.value, Object.assign({}, ctx, { args: null }));
+      if (p && p.value != null) {
+        // a declared target is written in full once, then "that summon"
+        const isTarget = Array.isArray(p.value) && p.value[0] === 'target',
+          ph = isTarget && ctx.seen && ctx.seen[name];
+        if (ph) return one('that ' + ph.noun, null, ph.noun);
+        const full = R(p.value, Object.assign({}, ctx, { args: null }));
+        if (isTarget && full.single && ctx.seen) ctx.seen[name] = full;
+        return full;
+      }
       return Object.assign(one('the "' + name + '" parameter'), { empty: true });
     },
     fallback: (n, ctx) => {
       const a = R(n[1], ctx);
+      if (ctx.acts && a.sents) return { sents: a.sents.concat(stmts([n[2]], ctx).map(x => 'If that did not happen, ' + low(x))) };
       return a.empty ? R(n[2], ctx) : a;
     },
     arg: (n, ctx) => num(n[1] + ' = ' + fmt(R(n[2], ctx), 'bare')),
@@ -403,6 +438,7 @@ const EngineText = (function () {
       const inner = Object.assign({}, ctx, {
         args,
         params: c.defaultSpell.params,
+        seen: {},
         depth: d + 1,
         materials: null,
         matIt: null,
@@ -432,6 +468,7 @@ const EngineText = (function () {
       pool,
       self: o.self || (spell && spell.on) || 'card',
       params: spell ? spell.params : null,
+      seen: {}, // the target parameters already written in full
       materials: mats,
       depth: 0,
     };
@@ -479,11 +516,11 @@ const EngineText = (function () {
           ' ' +
           e.clause +
           ', ' +
-          (s.cond ? 'if ' + fmt(R(s.cond, ctx), 'bare') + ', ' : '') +
+          (s.cond ? 'if ' + cond(s.cond, ctx) + ', ' : '') +
           (s.may ? (SUBJECT.test(main) ? 'you may: ' : 'you may ') : '') +
           main;
       } else {
-        b = (s.cond ? 'If ' + fmt(R(s.cond, ctx), 'bare') + ': ' : '') + main;
+        b = (s.cond ? 'If ' + cond(s.cond, ctx) + ': ' : '') + main;
         if (s.speed && s.speed !== 'Slow') b = s.speed + '. ' + up(b);
       }
     }

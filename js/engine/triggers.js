@@ -94,6 +94,7 @@ const Triggers = (function () {
       by = ctx.ev(a[1]);
     if (e.type !== 'damage' || !set(ctx, a[0]).includes(e.what)) return 0;
     const combat = (e.flags || []).includes('combat');
+    if (by === 'attack') return +(combat && !e.flags.includes('strikeBack')); // an attack hit it (not a strike back)
     return by === 'combat' ? +combat : by === 'effect' ? +!combat : 1;
   });
   R('onAttack', (ctx, a) => (evt(ctx).type === 'attack' && set(ctx, a[0]).includes(evt(ctx).what) ? 1 : 0));

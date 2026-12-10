@@ -239,7 +239,7 @@ Tests.add('engine-combat', () => {
   [g, x, fr] = column('u1', 'wall');
   eq('strike back: off by default', hp(g, x), 3);
   [g, x, fr] = column('u1', 'wall', null, { strikeBack: true });
-  eq('strike back: the defender deals its power (2) to the attacker at once, combat flag, source = the defender', [hp(g, x), dmg(g, x).map(d => [d.flags, d.source])], [1, [[['combat'], fr]]]);
+  eq('strike back: the defender deals its power (2) to the attacker at once, combat flag, source = the defender', [hp(g, x), dmg(g, x).map(d => [d.flags, d.source])], [1, [[['combat', 'strikeBack'], fr]]]);
   [g, x, fr] = column('u4', 'wall', null, { strikeBack: true });
   eq('strike back: power read before it dies (it dies and still strikes back)', [at(g, fr), hp(g, x)], ['gy', 1]);
   [g, x] = column('u3', null, null, { strikeBack: true });

@@ -90,7 +90,7 @@ const Combat = (function () {
         back = st.cfg.strikeBack ? power(st, m) : 0; // read before it may die
       run(st, ['dealDamage', ['$v', m], ['value', deal], 'combat'], { controller: o.controller, self: o.source });
       if (back > 0 && isMain(st.objs[o.source]))
-        run(st, ['dealDamage', ['$v', o.source], ['value', back], 'combat'], { controller: Board.ctl(st, m), self: m });
+        run(st, ['dealDamage', ['$v', o.source], ['value', back], ['$v', ['combat', 'strikeBack']]], { controller: Board.ctl(st, m), self: m });
       left = left > h ? left - h : 0;
     }
     if (left > 0) run(st, ['dealDamage', ['$v', foe], ['value', left], 'combat'], { controller: o.controller, self: o.source });

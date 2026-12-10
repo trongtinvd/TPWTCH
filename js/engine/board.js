@@ -68,14 +68,18 @@ const Board = (function () {
     else pile.push(o.id);
   }
   // the one place change. to: {at: board, zone, role} | {at: gy / exile / hand / extra / stack} | {at: deck, end: top / bottom} |
-  // {at: none} (vanished). by: rule / effect / cost / setup. as: what the move was (draw, mill, cast), kept on the event
+  // {at: none} (vanished). by: rule / effect / cost / setup. as: what the move was (draw, mill, cast), kept on the event;
+  // an object = several fields to keep on it ({as, over})
   // Triggers (stage 7) match each move twice: before it (look-back) and after it. pre = an event made by prepare whose
   // "before" look is already done (a batch, moveAll)
   const T = () => (typeof Triggers !== 'undefined' ? Triggers : null);
   function prepare(st, o, to, by, as) {
     if (o.lesser && to.at !== 'board') to = { at: 'none' }; // a Lesser Summon only exists on the board
     const ev = { type: 'move', what: o.id, from: o.place, to, by, seq: ++st.seq };
-    if (as) ev.as = as;
+    if (as) Object.assign(ev, typeof as === 'string' ? { as } : as);
+    // a main unit leaving the board: its power as it last was (lastPower: Retaliate after its death, Q24)
+    if (isSummon(o) && o.printed.kind === 'unit' && o.place.role === 'main' && to.at !== 'board')
+      ev.power = Engine.run(['power', ['$v', o.id]], { state: st });
     return ev;
   }
   function moveTo(ctx, o, to, by, as, pre) {
@@ -84,6 +88,11 @@ const Board = (function () {
       from = o.place,
       wasMain = from.at === 'board' && from.role === 'main';
     to = ev.to;
+    // look-back: what "the main left" means is looked up while the main is still there, so its own passive counts (Shieldguard)
+    const mainLeft =
+      wasMain && ev.as !== 'shift' && !(to.at === 'board' && to.zone === from.zone)
+        ? Dict.need(ctx.dict || Dict.BASE, 'mainLeft')
+        : null; // a shift takes its supports along
     if (!pre && T()) T().before(st, ev);
     lift(st, o);
     if (from.at === 'board' && to.at !== 'board') o.statuses = []; // leaving the board ends every status
@@ -97,7 +106,7 @@ const Board = (function () {
     touch(st);
     st.events.push(ev);
     if (T()) T().after(st, ev);
-    if (wasMain && ev.as !== 'shift' && !(to.at === 'board' && to.zone === from.zone)) rule(ctx, 'mainLeft', from.zone); // a shift takes its supports along
+    if (mainLeft) mainLeft(ctx, [['$v', [o.id, from.zone]]]);
     return 1;
   }
   // a summon somewhere on the board. Role main: the zone has no main. Role support: the zone has a main (goes on top of the supports).
@@ -200,6 +209,8 @@ const Board = (function () {
   }
   // a new Summon object from a pool card; enters with one move from nowhere. null if the zone cannot take it
   // anyRow: a zone named by the card (summon nodes) may be in either row (owner 2026-12-06, The Vine)
+  // role top (Shieldguard, owner 2026-12-09): the new summon is the main; a main already there goes beneath it, on top of the
+  // supports (as: cover; it does not leave the board, mainLeft is not run). The enter event keeps it as "over"
   function summon(ctx, cardId, owner, controller, zone, role, lesser, anyRow) {
     const st = ctx.state,
       c = st.pool[cardId];
@@ -225,13 +236,33 @@ const Board = (function () {
         lesser: !!lesser,
         seq: 0,
       };
+    const top = role === 'top';
+    if (top) role = 'main';
     if (!anyRow && role === 'main' && st.zones[zone] && st.zones[zone].row !== rule(ctx, 'rowFor', kind)) return null;
-    if (!canStand(ctx, o, zone, role)) return null;
+    const under = top && st.zones[zone] ? st.zones[zone].main : null;
+    if (under ? !rule(ctx, 'zoneUsable', zone) : !canStand(ctx, o, zone, role)) return null;
     st.nextId++;
     st.objs[o.id] = o;
-    moveTo(ctx, o, { at: 'board', zone, role }, 'effect');
+    if (under) moveTo(ctx, st.objs[under], { at: 'board', zone, role: 'support' }, 'effect', 'cover');
+    moveTo(ctx, o, { at: 'board', zone, role }, 'effect', under ? { over: under } : null);
     o.seq = st.seq;
     return o.id;
+  }
+  // a support becomes the main of its zone, which has none (Shieldguard, owner 2026-12-09): it keeps its statuses and does not
+  // enter (board to board, as: rise); the other supports stay beneath it
+  function rise(ctx, id) {
+    const st = ctx.state,
+      o = obj(st, id);
+    if (!isSummon(o) || !onBoard(o) || o.place.role !== 'support' || st.zones[o.place.zone].main) return 0;
+    return moveTo(ctx, o, { at: 'board', zone: o.place.zone, role: 'main' }, 'effect', 'rise');
+  }
+  // the last move of an object that passes the test, or null
+  function lastMove(st, id, test) {
+    for (let i = st.events.length - 1; i >= 0; i--) {
+      const e = st.events[i];
+      if (e.type === 'move' && e.what === id && test(e)) return e;
+    }
+    return null;
   }
   // stage 10b: an activated ability as a stack object (ids a1..); it exists only on the stack and vanishes when it leaves
   // an activated ability (type ability) or a trigger (type trigger, stage 10c) as a stack object a1, a2 ...
@@ -287,10 +318,11 @@ const Board = (function () {
   });
   R('zoneUsable', (ctx, a) => !ctx.state.zones[ctx.ev(a[0])].statuses.some(s => s.kind === 'unusable'));
   R('rowFor', (ctx, a) => (ctx.ev(a[0]) === 'enchantment' ? 'back' : 'front'));
-  // the zone's main left (Q57): its supports die, top first (summons to the GY, Lesser Summons vanish)
+  // the zone's main left (Q57): its supports die, top first (summons to the GY, Lesser Summons vanish). Called with one set: the
+  // main that left and its zone, so a map on either changes it
   R('mainLeft', (ctx, a) => {
     const st = ctx.state,
-      z = st.zones[ctx.ev(a[0])];
+      z = st.zones[[].concat(ctx.ev(a[0])).find(x => isZone(st, x))];
     let n = 0;
     for (const id of z.supports.slice()) n += moveTo(ctx, st.objs[id], { at: 'gy' }, 'rule');
     return n;
@@ -345,6 +377,6 @@ const Board = (function () {
   return {
     random, shuffle, age, byAge,
     PILES, newState, zoneKey, isZone, obj, isCard, isSummon, onBoard, suppressed, placeName, rule,
-    place, move, moveAll, addAbility, vanish, shiftPile, ctl, distance, summon, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
+    place, move, moveAll, addAbility, vanish, shiftPile, ctl, distance, summon, rise, lastMove, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
   };
 })();

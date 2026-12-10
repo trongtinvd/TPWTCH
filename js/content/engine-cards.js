@@ -67,6 +67,19 @@ const EngineCards = (function () {
   ];
   // King Eye's clouds: each of your zones but its own
   const clouds = ['except', ['zones', 'me', 'any', 'any'], ['zoneOf', self]];
+  // your main summons in a column with a foe attack on the stack (Shieldguard)
+  const underAttack = [
+    'filter',
+    ['summons', 'me', 'board', 'main'],
+    [
+      'count',
+      [
+        'filter',
+        ['stackObjects', 'attack'],
+        ['and', ['equal', ['controller', it], foe], ['equal', ['column', it], ['column', ['outer']]]],
+      ],
+    ],
+  ];
   // the stack object right below this one (Bolt)
   const under = ['nth', ['stackObjects', 'any'], ['subtract', ['stackPos', self], n(1)]];
   const sameColumn = (x, y) => ['equal', ['column', x], ['column', y]];
@@ -537,6 +550,42 @@ const EngineCards = (function () {
         pas({
           name: 'Black Clouds',
           effect: [['passiveMap', ['union', clouds, ['summonsIn', clouds, 'all']], 'visibleTo', ['players', 'me']]],
+        }),
+      ],
+    }),
+    // Shieldguard 5/15 (owner 2026-12-09/10). Swap In (the card, from hand): Fast, target your main summon in a column with a foe
+    // attack on the stack: summoned on top of it, the card goes to the GY. Cover: when this leaves, the summon it covered becomes
+    // the main instead of dying. Retaliate (a trigger): an attack deals it damage: its power (the last one if it died) to the attacker
+    unit('shieldguard', 'Shieldguard', 3, 5, 15, {
+      activate: [
+        act({
+          name: 'Swap In',
+          speed: 'Fast',
+          on: 'card',
+          in: ['hand'],
+          params: [{ name: 'mine', value: ['target', 'me', underAttack, n(1), 'required'] }],
+          effect: [
+            [
+              'Then',
+              ['isIn', self, 'hand'],
+              ['count', ['param', 'mine']],
+              ['SummonUnit', ['zoneOf', ['param', 'mine']], 'top'],
+              ['move', self, 'gy'],
+            ],
+          ],
+        }),
+      ],
+      trigger: [
+        trig({
+          name: 'Retaliate',
+          when: ['onDamaged', self, 'attack'],
+          effect: [['dealDamage', ['eventObj', 'source'], ['lastPower', self], 'normal']],
+        }),
+      ],
+      passive: [
+        pas({
+          name: 'Cover',
+          effect: [['passiveMap', self, 'mainLeft', ['fallback', ['rise', ['covered', self]], ['prev']]]],
         }),
       ],
     }),

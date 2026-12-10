@@ -1,0 +1,221 @@
+// engine-pool2.js - more old cards on the new engine (js/content/engine-cards.js): Shieldguard, Avatar of Rabies, the fusions, Biology
+// Cultivator, Widow Maker, L4: The Librarian (owner rulings 2026-12-09/10), played through real commands.
+Tests.add('engine-pool2', () => {
+  const { eq, check } = Tests.ctx;
+  const num = x => ['value', x];
+  const filler = Object.assign(NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'spell'), {
+    id: 'filler',
+    name: 'filler',
+    spellHp: 1,
+  });
+  filler.defaultSpell.effect = [['draw', ['player', 'me'], num(1)]];
+  // a plain unit (no spells), to attack with and be hit
+  const brute = Object.assign(NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'summonUnit'), {
+    id: 'brute',
+    name: 'Brute',
+    summonPower: 6,
+    summonHp: 20,
+  });
+  const pool = EngineLoader.load(EngineCards.all().concat([filler, brute]));
+  eq('pool 2: every card loads', pool.errors, []);
+
+  const none = { opp: {}, own: {} };
+  // a begun game: decks of fillers, no stops; hands hold only the cards given (the opening hand goes to the GY)
+  const game = (hand0, hand1) => {
+    const st = Board.newState(pool.cards, { stops: [none, none] });
+    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
+    Turn.begin(st);
+    for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
+    const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
+    return [st, ids];
+  };
+  const go = (st, p, t, more) => Turn.act(st, p, Object.assign({ t }, more));
+  // answer every pending choice (pick: options -> ids, default the first ones), then both players pass until the stack is empty
+  const settle = (st, pick) => {
+    for (let i = 0; i < 50 && (st.choice || st.stack.length); i++) {
+      if (st.choice)
+        go(st, st.choice.player, 'answer', { ids: (pick || (o => o))(st.choice.options).slice(0, st.choice.n) });
+      else go(st, st.turn.priority, 'pass');
+    }
+    return st;
+  };
+  const cast = (st, p, id) => go(st, p, 'cast', { card: id });
+  const run = (st, n, p) => Engine.run(n, { state: st, controller: p || 0 });
+  const life = (st, p) => run(st, ['life', ['$v', p]]);
+  const hp = (st, id) => run(st, ['hp', ['$v', id]]);
+  const power = (st, id) => run(st, ['power', ['$v', id]]);
+  const at = (st, id) => Board.placeName(st.objs[id].place);
+  const mains = (st, p) => run(st, ['summons', 'me', 'board', 'main'], p);
+  // a summon of a pool card put by the rules (no stack), in a zone
+  const put = (st, cardId, p, zone) => {
+    const s = Board.summon(Engine.ctx({ state: st, controller: p }), cardId, p, p, zone, 'main');
+    Turn.flow(st);
+    return s;
+  };
+
+  // ---- Shieldguard 5/15 (owner 2026-12-09/10). Swap In: Fast, from hand, only while a foe attack is on the stack in a column where
+  // you have a main summon: summoned on top of it. Leaves: the summon it covered becomes the main. Retaliate: a trigger
+  const yes = o => (o.includes('yes') ? ['yes'] : o),
+    no = o => (o.includes('no') ? ['no'] : o);
+  let st, ids;
+  const attackCtr = (st, id) => run(st, ['counters', ['$v', [id]], ['string', 'attack']]);
+  const pass2 = st => (go(st, st.turn.priority, 'pass'), go(st, st.turn.priority, 'pass'));
+  // player 1's Brute (6/20) attacks player 0's column 2, where an Archer stands
+  const attacked = (hand, atkId) => {
+    const [g, h] = game(hand || ['shieldguard']);
+    const mine = put(g, 'archer', 0, 'z0f2'),
+      other = put(g, 'archer', 0, 'z0f0');
+    go(g, 0, 'endTurn');
+    const a = put(g, atkId || 'brute', 1, 'z1f2');
+    settle(g, no);
+    go(g, 1, 'combat');
+    return { g, h: h[0], mine, other, a, hit: () => go(g, 1, 'attack', { obj: a }) };
+  };
+  let w = attacked();
+  check('Shieldguard: no attack on the stack: Swap In refused', go(w.g, 0, 'activate', { obj: w.h[0], i: 0 }) !== null);
+  w.hit();
+  eq(
+    'Shieldguard: the attack is on the stack: Swap In (the only legal target: the main in that column)',
+    [go(w.g, 0, 'activate', { obj: w.h[0], i: 0 }), w.g.choice, at(w.g, w.h[0])],
+    [null, null, 'hand']
+  );
+  eq(
+    'Shieldguard: the ability of a card in hand is public on the stack',
+    EngineView.see(w.g, 1).objs[w.g.stack[0]].name,
+    'Shieldguard'
+  );
+  const evs0 = w.g.events.length;
+  pass2(w.g);
+  const guard = w.g.zones.z0f2.main;
+  eq(
+    'Shieldguard: summoned on top: the Archer is beneath, the card is in the GY',
+    [w.g.objs[guard].source.cardId, w.g.zones.z0f2.supports, at(w.g, w.h[0]), at(w.g, w.mine)],
+    ['shieldguard', [w.mine], 'gy', 'z0f2 support']
+  );
+  check(
+    'Shieldguard: the covered summon did not leave the board',
+    !w.g.events.slice(evs0).some(e => e.type === 'move' && e.what === w.mine && e.to.at !== 'board')
+  );
+  eq('Shieldguard: covered = the summon it was put on', run(w.g, ['covered', ['$v', [guard]]]), [w.mine]);
+  eq('Shieldguard: enters mid-combat with no attack counter', attackCtr(w.g, guard), 0);
+  const hp0 = hp(w.g, w.a);
+  pass2(w.g); // the attack resolves
+  eq(
+    'Shieldguard: takes the 6; Retaliate is a trigger on the stack, nothing dealt yet',
+    [hp(w.g, guard), w.g.stack.length, w.g.objs[w.g.stack[0]].type, hp(w.g, w.a)],
+    [9, 1, 'trigger', hp0]
+  );
+  settle(w.g);
+  eq('Shieldguard: Retaliate deals its power (5) to the attacker', hp(w.g, w.a), hp0 - 5);
+  // the cover: Shieldguard leaves, the Archer rises with its damage and statuses, and does not enter
+  run(w.g, ['addCounter', ['$v', [w.mine]], ['string', 'mark'], num(1)]);
+  const low = run(w.g, ['SummonLesserUnit', 'drummer', null], 0); // (an unrelated summon: the board goes on)
+  check('Shieldguard fixture: a Drummer', !!low);
+  const evs1 = w.g.events.length;
+  run(w.g, ['move', ['$v', [guard]], 'gy']);
+  const since = w.g.events.slice(evs1);
+  eq(
+    'Shieldguard leaves: the covered summon becomes the main, keeps its statuses, gets no attack counter',
+    [
+      w.g.zones.z0f2.main,
+      w.g.zones.z0f2.supports,
+      run(w.g, ['counters', ['$v', [w.mine]], ['string', 'mark']]),
+      attackCtr(w.g, w.mine),
+    ],
+    [w.mine, [], 1, 0]
+  );
+  check(
+    'Shieldguard: rising is no enter (board to board, as: rise)',
+    since.some(e => e.what === w.mine && e.as === 'rise' && e.from.at === 'board') &&
+      !since.some(e => e.what === w.mine && e.from.at !== 'board')
+  );
+  // rising keeps damage; other supports stay beneath; a second support is not chosen instead
+  w = attacked(['shieldguard']);
+  run(w.g, ['dealDamage', ['$v', [w.mine]], num(1), 'normal']);
+  w.hit();
+  go(w.g, 0, 'activate', { obj: w.h[0], i: 0 });
+  pass2(w.g);
+  const g3 = w.g.zones.z0f2.main,
+    sup = Board.summon(Engine.ctx({ state: w.g, controller: 0 }), 'archer', 0, 0, 'z0f2', 'support');
+  eq('Shieldguard: a later support lies above the Archer', w.g.zones.z0f2.supports, [sup, w.mine]);
+  run(w.g, ['dealDamage', ['$v', [g3]], num(16), 'normal']);
+  Damage.check(w.g);
+  eq(
+    'Shieldguard dies: the tracked summon rises with its damage, the other support stays beneath',
+    [at(w.g, g3), w.g.zones.z0f2.main, w.g.zones.z0f2.supports, hp(w.g, w.mine)],
+    ['gy', w.mine, [sup], 1]
+  );
+  // the tracked summon is gone: the default rule (Q57)
+  w = attacked();
+  w.hit();
+  go(w.g, 0, 'activate', { obj: w.h[0], i: 0 });
+  pass2(w.g);
+  const g4 = w.g.zones.z0f2.main,
+    sup4 = Board.summon(Engine.ctx({ state: w.g, controller: 0 }), 'archer', 0, 0, 'z0f2', 'support');
+  run(w.g, ['move', ['$v', [w.mine]], 'gy']);
+  run(w.g, ['move', ['$v', [g4]], 'gy']);
+  eq(
+    'Shieldguard: the tracked summon is gone: its other supports die',
+    [w.g.zones.z0f2.main, at(w.g, sup4)],
+    [null, 'gy']
+  );
+  // killed by the attack: Retaliate still works with its last power (Q24)
+  w = attacked();
+  run(w.g, ['addMap', ['$v', [w.a]], 'power', num(16), 'never']);
+  w.hit();
+  go(w.g, 0, 'activate', { obj: w.h[0], i: 0 });
+  pass2(w.g);
+  const g5 = w.g.zones.z0f2.main,
+    hp5 = hp(w.g, w.a);
+  pass2(w.g);
+  eq('Shieldguard: 16 damage kills it, the Archer is the main', [at(w.g, g5), w.g.zones.z0f2.main], ['gy', w.mine]);
+  settle(w.g);
+  eq('Shieldguard: Retaliate after its death: its last power', hp(w.g, w.a), hp5 - 5);
+  // the attack is gone before Swap In resolves: the target is illegal, the card stays in hand
+  w = attacked();
+  w.hit();
+  go(w.g, 0, 'activate', { obj: w.h[0], i: 0 });
+  run(w.g, ['cancelAttack', ['stackObjects', 'attack']]);
+  settle(w.g);
+  eq(
+    'Shieldguard: the attack was cancelled: nothing happens, the card stays in hand',
+    [w.g.zones.z0f2.main, at(w.g, w.h[0])],
+    [w.mine, 'hand']
+  );
+  // used twice on the stack: only one Shieldguard
+  w = attacked();
+  w.hit();
+  go(w.g, 0, 'activate', { obj: w.h[0], i: 0 });
+  go(w.g, 1, 'pass');
+  go(w.g, 0, 'activate', { obj: w.h[0], i: 0 });
+  settle(w.g);
+  eq(
+    'Shieldguard: activated twice from hand: one summon',
+    Object.values(w.g.objs).filter(o => o.type === 'summon' && o.source.cardId === 'shieldguard').length,
+    1
+  );
+  // Retaliate only when attacked: not by effects, not by strike back
+  [st] = game();
+  const g6 = put(st, 'shieldguard', 0, 'z0f1'),
+    e6 = put(st, 'brute', 1, 'z1f1');
+  run(st, ['dealDamage', ['$v', [g6]], num(2), 'normal'], 1);
+  eq('Shieldguard: effect damage: no Retaliate', st.pending.length, 0);
+  st.cfg.strikeBack = true;
+  go(st, 0, 'combat');
+  go(st, 0, 'attack', { obj: g6 });
+  pass2(st);
+  eq(
+    'Shieldguard attacks, the strike back hits it: no Retaliate',
+    [hp(st, g6), hp(st, e6), st.stack.length],
+    [7, 15, 0]
+  );
+  // cast normally: an ordinary 5/15 with nothing beneath
+  [st, ids] = game(['shieldguard']);
+  cast(st, 0, ids[0][0]);
+  settle(st);
+  eq(
+    'Shieldguard: cast: a 5/15 covering nothing',
+    mains(st, 0).map(x => [power(st, x), hp(st, x), run(st, ['covered', ['$v', [x]]])]),
+    [[5, 15, []]]
+  );
+});
