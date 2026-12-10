@@ -41,6 +41,9 @@ The interpreter for the card data in `CARD_DATA.md`. Spec = `CARD_DATA.md` + `RU
 | `js/engine/text.js` | Card text (built 2026-12-06): `EngineText.card / spell / expr` print plain English from the card data (templates in the catalog; details in CARD_DATA.md "Validation and text"). Reads only card data and a pool, never a game state. |
 | `js/engine/stats.js` | Stage 4, Stats (built): the live game dictionary (board passives and map statuses, newest wins), `power`, `maxHp` (HP changes map it), `buff`, `setBase`, `addMap`, `prev`. |
 | `js/engine/damage.js` | Stage 5, Damage and life (built): damage statuses, current `hp` = `maxHp` - damage, `life`, `dealDamage`, `removeDamage`, `gainLife`, `payLife`, the state-based death and loss check `Damage.check`. |
+| `js/engine/nodes/fusion.js` | Extra deck rules: `extraDeckRule`, `materials`, `materialsOf`, printed stats (Patch82) |
+| `js/engine/nodes/history.js` | `history(who, kind, scope)` from the event log (Patch83) |
+| `js/engine/nodes/look.js` | `reveal`, `revealTo`, `lookReorder`, `declareName` (Patch84) |
 | `js/engine/board.js` | Stage 2, Board (built): zone and Summon objects, places, the one place change `moveTo` (one `move` event each: what, from, to, by, seq), suppression; rules `zoneUsable`, `rowFor`, `mainLeft` as dictionary functions. Board nodes (Summon*, `move`, `summons`, `zones`, `adjacent`, board values) in `nodes/board.js`. Cards (stage 3): card objects, piles, draw, mill. |
 
 **Build stages** (one patch each, named by what they add; renamed 2026-12-05 from "step 1 / 2a / 2b part 1 / 2b part 2a"):

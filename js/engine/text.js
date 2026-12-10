@@ -294,7 +294,9 @@ const EngineText = (function () {
       };
     },
     nth: (n, ctx) => {
-      const S = R(n[1], ctx);
+      const S = R(n[1], ctx),
+        top = n[1] && n[1][0] === 'cards' && n[1][2] === 'deck' && JSON.stringify(n[2]) === JSON.stringify(['count', n[1]]);
+      if (top) return one('the top card of ' + fmt(R(n[1][1], ctx), 'poss') + ' deck', null, 'card');
       return one('the ' + (S.sg || text(S)) + ' at position ' + fmt(R(n[2], ctx), 'num'), null, S.noun);
     },
     except: (n, ctx) => {
@@ -400,7 +402,7 @@ const EngineText = (function () {
     },
     all: (n, ctx) => {
       const S = R(n[1], ctx),
-        lead = S.sg == null ? 'For ' + text(S) : S.noEach ? 'For each of ' + text(S) : 'For each ' + S.sg;
+        lead = S.sg == null ? 'For ' + text(S) : S.noEach ? 'For each of ' + text(S) : S.single ? 'For ' + S.sg : 'For each ' + S.sg;
       return { sents: [lead + ': ' + body(stmts([n[2]], ctx))] };
     },
     any: (n, ctx) => {
@@ -421,6 +423,7 @@ const EngineText = (function () {
         times = N.lit != null ? N.lit + ' time' + (N.lit === 1 ? '' : 's') : '(' + text(N) + ') times';
       return { sents: ['Repeat ' + times + ': ' + body(stmts([n[2]], ctx))] };
     },
+    loop: (n, ctx) => ({ sents: [up(body(stmts([n[1]], ctx))) + '; if all of that happened, repeat this'] }),
     force: (n, ctx) => {
       const ss = stmts([n[1]], ctx);
       if (ss.length) ss[0] = 'In any case, ' + low(ss[0]);

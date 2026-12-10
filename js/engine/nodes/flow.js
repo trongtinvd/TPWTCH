@@ -1,4 +1,4 @@
-// flow.js - card engine v2: Then, Combine, if, repeat, force, note. A statement's value says whether it happened (truthy).
+// flow.js - card engine v2: Then, Combine, if, repeat, loop, force, note. A statement's value says whether it happened (truthy).
 (function () {
   const R = Dict.register,
     t = Engine.truthy,
@@ -25,6 +25,15 @@
     const times = Math.floor(n(ctx.ev(a[0])));
     let ok = 0;
     for (let i = 0; i < times; i++) if (t(ctx.ev(a[1]))) ok++;
+    return ok;
+  });
+  // loop: runs "do" again and again until it is falsy; returns how many runs were truthy. At most LOOP_MAX runs in one spell,
+  // loops inside loops together (a deck holds at most 100 cards)
+  const LOOP_MAX = 100;
+  R('loop', (ctx, a) => {
+    const job = ctx.job || {};
+    let ok = 0;
+    while ((job.loops = (job.loops || 0) + 1) <= LOOP_MAX && t(ctx.ev(a[0]))) ok++;
     return ok;
   });
   R('force', (ctx, a) => ctx.ev(a[0]));

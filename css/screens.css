@@ -704,6 +704,12 @@
   font: inherit;
   cursor: pointer;
 }
+.et-search {
+  display: block;
+  margin: 4px 2px;
+  padding: 3px 8px;
+  font: inherit;
+}
 .et-small {
   padding: 1px 6px;
   font-size: 11px;

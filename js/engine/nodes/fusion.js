@@ -87,7 +87,9 @@
       const o = Board.obj(ctx.state, x),
         c = Board.isCard(o) && ctx.state.pool[o.cardId];
       if (Board.isSummon(o)) return s + (o.printed[stat] || 0);
-      return c && c.frame !== 'spell' && !(stat === 'power' && c.frame === 'summonEnchantment') ? s + (c[field] || 0) : s;
+      return c && c.frame !== 'spell' && !(stat === 'power' && c.frame === 'summonEnchantment')
+        ? s + (c[field] || 0)
+        : s;
     }, 0);
   R('printedPower', printed('power', 'summonPower'));
   R('printedHp', printed('hp', 'summonHp'));

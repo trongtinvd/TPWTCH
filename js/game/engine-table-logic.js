@@ -22,6 +22,7 @@ const EngineTableLogic = (function () {
   // a choice option as words: an object's name, a zone, a player, yes / no
   function optionLabel(v, x) {
     if (typeof x === 'number') return x === v.seat ? 'you' : 'foe';
+    if (String(x).startsWith('name:')) return x.slice(5); // a declared card name
     if (v.objs[x]) return nameOf(v, x);
     if (v.zones[x]) return zoneName(v, x);
     return nameOf(v, String(x));
@@ -35,9 +36,13 @@ const EngineTableLogic = (function () {
       case 'may':
         return 'Use this trigger?';
       case 'sayYes':
-        return 'Yes or no?';
+        return (v.objs[a.it] && v.objs[a.it].name ? v.objs[a.it].name + ': yes' : 'Yes') + ' or no?';
       case 'mode':
         return 'Choose a mode';
+      case 'name':
+        return 'Declare a card name:';
+      case 'reorder':
+        return 'Put them back on top of ' + (a.whose === v.seat ? 'your' : "the foe's") + ' deck (first picked = the top):';
       case 'material':
         return 'Material ' + a.i + ' of ' + a.of + ' for ' + nameOf(v, a.card) + ':';
       default:

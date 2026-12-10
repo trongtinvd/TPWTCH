@@ -210,6 +210,30 @@ const NodeCatalog = (function () {
       [S('who', 'player')],
       'The player enters a combat now, no action point (only in their own turn, from main or right after a combat).'
     ),
+    N(
+      'revealTo',
+      'effect',
+      'action',
+      'Look at',
+      [S('who', 'player'), S('what', 'set')],
+      'Reveals the cards to that player only, while they stay where they are (a shuffle ends it in a deck).'
+    ),
+    N(
+      'lookReorder',
+      'effect',
+      'action',
+      'Look and reorder',
+      [S('who', 'player'), S('whose', 'player'), S('n', 'num')],
+      'The player looks at the top n cards of a deck and puts them back on top in any order. They stay revealed to that player.'
+    ),
+    N(
+      'declareName',
+      'effect',
+      'action',
+      'Declare a card name',
+      [S('who', 'player')],
+      'The player names any card of the game. Read it with "declared name".'
+    ),
     N('reveal', 'effect', 'action', 'Reveal', [S('what', 'set')], 'Reveals the cards to both players.'),
     N('shuffle', 'effect', 'action', 'Shuffle deck', [S('who', 'player')], 'Shuffles the player’s deck.'),
     N(
@@ -375,6 +399,14 @@ const NodeCatalog = (function () {
       [S('times', 'num'), S('do', 'action')],
       'Runs "do" n times (values read again each time).'
     ),
+    N(
+      'loop',
+      'function',
+      'action',
+      'loop',
+      [S('do', 'action')],
+      'Runs "do" again and again until it is falsy (at most 100 runs in one spell).'
+    ),
     // ---- Sets & targets
     N('self', 'set', 'obj', 'self', [], 'The card or summon this spell is on.'),
     N('it', 'set', 'obj', 'it', [], 'The current object of all / any / filter.'),
@@ -402,6 +434,14 @@ const NodeCatalog = (function () {
       'cast free',
       [S('cards', 'set'), E('ignore', ['none', 'cost', 'cond', 'both'])],
       'Each card is cast by its owner from where it is, on top of the stack (it can be answered), ignoring its cost and / or condition.'
+    ),
+    N(
+      'castFreeBy',
+      'effect',
+      'action',
+      'cast free by',
+      [S('who', 'player'), S('cards', 'set'), E('ignore', ['none', 'cost', 'cond', 'both'])],
+      'Like cast free, but that player casts and controls the cards, whoever owns them.'
     ),
     N('outer', 'set', 'obj', 'outer it', [], 'The current object of the all / any / filter around this one (its "it").'),
     N('union', 'set', 'set', 'union', [R('sets', 'set')], 'Every object of the sets, each once.'),
@@ -650,6 +690,7 @@ const NodeCatalog = (function () {
     N('counters', 'value', 'num', 'counters on', [S('what', 'set'), S('kind', 'str')], 'Counters of a kind (the sum).'),
     N('count', 'value', 'num', 'count', [S('set', 'set')], 'How many objects are in the set.'),
     N('name', 'value', 'str', 'name of', [S('what', 'obj')], 'The object’s name (after rename wrappers).'),
+    N('declaredName', 'value', 'str', 'declared name', [], 'The card name declared last in this spell.'),
     N('combats', 'value', 'num', 'combats', [S('who', 'player')], 'How many combats the player entered this turn.'),
     N('sayYes', 'value', 'num', 'says yes', [S('who', 'player')], 'The player answers yes (1) or no (0), when it is read.'),
     N(
@@ -858,6 +899,14 @@ const NodeCatalog = (function () {
       t: 'Cast {cards:each} for free{ignore}',
       words: { ignore: { none: '', cost: ', ignoring its cost', cond: ', ignoring its condition', both: ', ignoring its cost and condition' } },
     },
+    castFreeBy: {
+      t: '{who} [cast|casts] {cards:each} for free{ignore}',
+      words: { ignore: { none: '', cost: ', ignoring its cost', cond: ', ignoring its condition', both: ', ignoring its cost and condition' } },
+    },
+    revealTo: '{who} [look|looks] at {what:each}',
+    lookReorder: '{who} [look|looks] at the top {n} card{n:s} of {whose:poss} deck and [put|puts] them back on top in any order',
+    declareName: '{who} [declare|declares] a card name',
+    declaredName: 'the declared name',
     isFrame: {
       t: '{what} [are|is] {frame} card',
       words: { frame: { spell: 'a spell', summonUnit: 'a Summon Unit', summonEnchantment: 'a Summon Enchantment', extraDeckUnit: 'an Extra Deck Unit' } },

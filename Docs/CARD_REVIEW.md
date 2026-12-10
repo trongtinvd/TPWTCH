@@ -72,11 +72,12 @@ Patch82: Underworld Fusion, Depth Sea Fusion, Biology Cultivator. Nodes `extraDe
 
 Patch83: Widow Maker. Nodes `history` (every catalog kind, plus `lifeLost`; `js/engine/nodes/history.js`), `intersect(a, b)`. `Targets.declare` sets a parameter that is a target as soon as it is chosen (later targets, `fix` and costs read it). Claude's choices to confirm: if one of the two targeted summons is gone or moved away before the trigger resolves, the other one is safe (full recheck, owner 2026-12-05; the old game still sent the one left); spell HP 3 (random 0-3).
 
+Patch84: L4: The Librarian. Nodes `reveal`, `revealTo(who, what)`, `lookReorder(who, whose, n)`, `declareName(who)` + `declaredName()` (`js/engine/nodes/look.js`), `loop(do)` (until falsy, at most 100 runs in one spell), `castFreeBy(who, cards, ignore)`. A choice asked mid-spell carries the cards shown before it (`choice.shown`). Fixed: a status in a seat view no longer names a hidden card by its real id. Claude's choices to confirm: "no" or an uncastable hit ends the loop; a Heaven and Sun **card** used as material (Depth Sea, from hand or deck) counts like its summon; spell HP 3 (random 0-3).
+
 Waiting for a node or a fix:
 
 | Needs | Cards |
 | ----- | ----- |
-| look / declare name (not designed) | L4: The Librarian |
 | later (secrets, shields, not reviewed) | Zapping Ground, Secret Twin, Unexpected Betrayal, Spirit of the Sand |
 
 ## Cards

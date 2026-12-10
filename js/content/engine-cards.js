@@ -114,6 +114,9 @@ const EngineCards = (function () {
   // a material that is a unit: a unit summon, or a Summon Unit card (hand, deck)
   const mat = x => ['param', x],
     unitMat = x => ['or', ['isUnit', mat(x)], ['isFrame', mat(x), 'summonUnit']];
+  // the top card of the foe's deck (L4: The Librarian)
+  const foeDeck = ['cards', foe, 'deck'],
+    foeTop = ['nth', foeDeck, ['count', foeDeck]];
   // Widow Maker: target two adjacent foe main summons; the foe picks one of them: to the GY
   const foeMains = ['summons', 'foe', 'board', 'main'],
     nextTo = x => ['intersect', ['adjacent', x], foeMains],
@@ -773,6 +776,63 @@ const EngineCards = (function () {
               ],
             ],
           }),
+        ],
+      }
+    ),
+    // L4: The Librarian 10/10 (owner 2026-12-10). Condition: each player drew 8 or more cards this game (not the opening hand).
+    // Materials: a unit and an enchantment. Enters, if Heaven and Sun was a material: look at the top 3 cards of the foe's deck, put
+    // them back in any order. Enters: declare a card name, look at the foe's top card: if it has that name you may cast it free (you
+    // control it), and again; a miss, a "no" or a card that cannot be cast ends it. Your turn starts: draw 1
+    extra(
+      'librarian',
+      'L4: The Librarian',
+      3,
+      10,
+      10,
+      [
+        'and',
+        ['greaterThan', ['history', me, 'draws', 'game'], n(7)],
+        ['greaterThan', ['history', foe, 'draws', 'game'], n(7)],
+      ],
+      [
+        { name: 'a', where: unitMat('a') },
+        { name: 'b', where: ['or', ['isEnchantment', mat('b')], ['isFrame', mat('b'), 'summonEnchantment']] },
+      ],
+      {
+        trigger: [
+          trig({
+            name: 'Foreseen Pages',
+            hp: 5,
+            when: ['onEnter', self],
+            cond: [
+              'count',
+              ['filter', ['materialsOf', self], ['sameText', ['name', it], ['string', 'Heaven and Sun']]],
+            ],
+            effect: [['lookReorder', me, foe, n(3)]],
+          }),
+          trig({
+            name: 'Name the Page',
+            hp: 10,
+            when: ['onEnter', self],
+            effect: [
+              [
+                'loop',
+                [
+                  'all',
+                  foeTop,
+                  [
+                    'Then',
+                    ['declareName', me],
+                    ['revealTo', me, it],
+                    ['sameText', ['name', it], ['declaredName']],
+                    ['sayYes', me],
+                    ['castFreeBy', me, it, 'both'],
+                  ],
+                ],
+              ],
+            ],
+          }),
+          trig({ name: 'Study', when: ['onTurnStart', me], effect: [['draw', me, n(1)]] }),
         ],
       }
     ),

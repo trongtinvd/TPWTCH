@@ -16,6 +16,7 @@ const EngineTable = (function () {
     names = ['Player 1', 'Player 2'],
     rp = null, // watch: {rep, k (commands shown), playing, speed, seat}
     saved = false, // this game's replay is saved
+    query = '', // the search text of a long choice (declare a card name)
     pick = [], // the options picked so far for the pending choice, in click order
     lines = [], // the log: what each accepted command did, as words
     info = null, // the inspected object's id
@@ -154,7 +155,7 @@ const EngineTable = (function () {
     if (mode === 'watch') return; // a replay only views
     const why = host.send(seatNow(), cmd);
     note = why ? 'Refused: ' + why : '';
-    if (!why) pick = [];
+    if (!why) (pick = []), (query = '');
     if (host.state.result) save();
     render();
     botTurn();
@@ -277,7 +278,14 @@ const EngineTable = (function () {
         L.choiceTitle(v, c, n)
       )
     );
-    const opts = el('div', 'et-opts');
+    // the cards the effect showed before asking (L4: The Librarian)
+    (c.shown || []).forEach(id => {
+      const o = v.objs[id];
+      if (!o) return;
+      box.append(el('div', 'et-name', 'You see: ' + o.name), el('div', 'et-text', o.text || ''));
+    });
+    const opts = el('div', 'et-opts'),
+      list = []; // [button, label] for the search box
     c.options.forEach(x => {
       const i = pick.indexOf(x),
         b = btn(
@@ -291,7 +299,16 @@ const EngineTable = (function () {
           i >= 0 ? 'et-on' : ''
         );
       opts.appendChild(b);
+      list.push([b, L.optionLabel(v, x).toLowerCase()]);
     });
+    if (c.options.length > 12) {
+      const s = el('input', 'et-search'),
+        show = () => list.forEach(([b, t]) => (b.hidden = !t.includes(query.trim().toLowerCase())));
+      Object.assign(s, { type: 'search', placeholder: 'Search…', value: query });
+      s.oninput = () => ((query = s.value), show());
+      box.appendChild(s);
+      show();
+    }
     box.appendChild(opts);
     box.appendChild(
       btn('Send (' + pick.length + '/' + n + ')', () => send({ t: 'answer', ids: pick.slice() }), 'et-go')

@@ -59,7 +59,13 @@ const Stack = (function () {
       return r || null;
     } catch (e) {
       if (e && e.need) {
+        // the cards this step revealed to the chooser go with the question: the state goes back to before the step
+        const known = () => Object.values(st.objs).filter(o => o.statuses.some(x => x.kind === 'revealed' && x.to.includes(e.need.player))).map(o => o.id),
+          seen = known();
         restore(st, s);
+        const before = known(),
+          shown = seen.filter(id => !before.includes(id));
+        if (shown.length) e.need.shown = shown;
         return e;
       }
       throw e;
@@ -215,15 +221,22 @@ const Stack = (function () {
   // cannot be undone mid-way): a card whose cond / mode / target / cost fails stays where it was (costs paid before the failing
   // one stay paid). Priority is not moved: after the resolving spell the turn player gets it as usual. 1 if any card was cast
   const IGNORE = { none: {}, cost: { cost: true }, cond: { cond: true }, both: { cost: true, cond: true } };
-  R('castFree', (ctx, a) => {
+  // castFreeBy(who, cards, ignore): the same, cast by that player whoever owns the card (L4: The Librarian, owner 2026-12-10): they
+  // control the spell and its summons; the owner stays the owner (its card and summons go to the owner's GY)
+  R('castFree', (ctx, a) => freeCast(ctx, a[0], a[1], null));
+  R('castFreeBy', (ctx, a) => {
+    const p = set(ctx, a[0])[0];
+    return p === 0 || p === 1 ? freeCast(ctx, a[1], a[2], p) : 0;
+  });
+  function freeCast(ctx, cards, ignore, by) {
     const st = ctx.state,
-      skip = IGNORE[ctx.ev(a[1])] || {};
+      skip = IGNORE[ctx.ev(ignore)] || {};
     let k = 0;
-    for (const id of Targets.touch(ctx, set(ctx, a[0]))) {
+    for (const id of Targets.touch(ctx, set(ctx, cards))) {
       const o = Board.obj(st, id),
         c = o && Board.isCard(o) && cardOf(st, o);
       if (!c || o.place.at === 'stack' || o.place.at === 'none') continue;
-      const p = o.owner,
+      const p = by == null ? o.owner : by,
         cx = { state: st, controller: p, self: id, card: { cardId: o.cardId, owner: o.owner }, choose: ctx.choose },
         so = settle(c.defaultSpell, cx, skip);
       if (typeof so === 'string') continue;
@@ -234,7 +247,7 @@ const Stack = (function () {
       k = 1;
     }
     return k;
-  });
+  }
   // ---- triggers (stage 10c, owner 2026-12-05): the pending ones go on the stack whenever a player would get priority. The turn
   // player's go on first, then the other player's (they resolve first); a player with two or more orders them (answer = resolve
   // order, first resolves first; missing ones follow in pending order). Each one: may (yes / no by its controller), then like an

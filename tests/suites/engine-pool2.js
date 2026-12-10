@@ -762,4 +762,191 @@ Tests.add('engine-pool2', () => {
     mains(st, 0).map(x => [st.objs[x].printed.name, power(st, x), hp(st, x)]),
     [['Widow Maker', 6, 7]]
   );
+
+  // ---- L4: The Librarian 10/10 (owner 2026-12-10)
+  [st] = game();
+  const l4c = Board.addCard(st, 'librarian', 0, 'extra'),
+    lm = ['archer', 'charm', 'heal'].map(id => Board.addCard(st, id, 0, 'hand')),
+    l4rule = () => ruleMet(st, l4c, ['$v', lm]);
+  for (const p of [0, 1]) for (let i = 0; i < 6; i++) Board.addCard(st, 'filler', p, 'deck');
+  run(st, ['draw', ['player', 'me'], num(7)], 0); // 1 drawn in the draw phase
+  run(st, ['draw', ['player', 'foe'], num(7)], 0);
+  eq('L4: 8 and 7 cards drawn: no', [hist(st, 'me', 'draws'), hist(st, 'foe', 'draws'), l4rule()], [8, 7, 0]);
+  run(st, ['draw', ['player', 'foe'], num(1)], 0);
+  eq('L4: each drew 8, the opening hand not counted: yes', l4rule(), 1);
+  eq(
+    'L4: needs a unit and an enchantment',
+    [ruleMet(st, l4c, ['$v', [lm[0], lm[2]]]), ruleMet(st, l4c, ['$v', [lm[1], lm[2]]])],
+    [0, 0]
+  );
+  // a foe deck with these cards on top (the first = the top), L4 put on the board by a run of Depth Sea Fusion
+  const library = (tops, enchId) => {
+    const [g, h] = game(['depthfusion']);
+    Board.addCard(g, 'librarian', 0, 'extra');
+    const mine = [put(g, 'archer', 0, 'z0f4')];
+    g.pending = [];
+    mine.push(Board.summon(Engine.ctx({ state: g, controller: 0 }), enchId || 'charm', 0, 0, 'z0b4', 'main'));
+    g.pending = [];
+    for (const p of [0, 1]) {
+      for (let i = 0; i < 12; i++) Board.addCard(g, 'filler', p, 'deck');
+      run(g, ['draw', ['player', 'me'], num(8)], p);
+    }
+    const ids = tops.map(id => Board.addCard(g, id, 1, 'deck'));
+    g.deck[1] = ids.concat(g.deck[1].filter(x => !ids.includes(x)));
+    g.ver++;
+    cast(g, 0, h[0][0]);
+    pass2(g);
+    while (g.choice && g.choice.about.kind === 'material')
+      go(g, 0, 'answer', { ids: [mine.find(x => g.choice.options.includes(x))] });
+    return { g, ids, mine, l4: () => mains(g, 0).find(x => g.objs[x].source.cardId === 'librarian') };
+  };
+  // plays on until L4 asks something ("order" answered in the printed order), or the stack is empty
+  const until = (g, kind) => {
+    for (let i = 0; i < 40 && (g.choice || g.stack.length); i++) {
+      const a = g.choice && g.choice.about;
+      if (a && a.kind === kind) return true;
+      if (g.choice) go(g, g.choice.player, 'answer', { ids: g.choice.options.slice(0, g.choice.n) });
+      else go(g, g.turn.priority, 'pass');
+    }
+    return false;
+  };
+
+  const name = x => ['name:' + x];
+  let q = library(['archer', 'heal', 'zap', 'scout']);
+  check('L4: its enter trigger asks for a name', until(q.g, 'name'));
+  const l4 = q.l4();
+  eq(
+    'L4: made from a unit and an enchantment, 10/10',
+    [power(q.g, l4), hp(q.g, l4), run(q.g, ['materialsOf', ['$v', [l4]]]).sort()],
+    [10, 10, q.mine.slice().sort()]
+  );
+  check('L4: no Heaven and Sun: nothing to reorder', !q.g.events.some(e => e.type === 'reorder'));
+  const nameView = EngineView.see(q.g, 0);
+  eq(
+    'L4: the table: title and labels of the names',
+    [EngineTableLogic.choiceTitle(nameView, nameView.choice, 1), EngineTableLogic.optionLabel(nameView, 'name:Archer')],
+    ['Declare a card name:', 'Archer']
+  );
+  const nameOpts = q.g.choice.options;
+  eq(
+    'L4: any card of the pool can be named, no tokens, each name once',
+    [
+      q.g.choice.player,
+      nameOpts.includes('name:L4: The Librarian'),
+      nameOpts.includes('name:Drummer'),
+      new Set(nameOpts).size,
+    ],
+    [0, true, false, nameOpts.length]
+  );
+  go(q.g, 0, 'answer', { ids: name('Archer') });
+  const qv = EngineView.see(q.g, 0);
+  eq(
+    'L4: a hit: "cast it?", and the card looked at is shown with the question',
+    [q.g.choice.about.kind, qv.choice.shown.map(x => qv.objs[x].name)],
+    ['sayYes', ['Archer']]
+  );
+  eq('L4: the table asks about that card', EngineTableLogic.choiceTitle(qv, qv.choice, 1), 'Archer: yes or no?');
+  check('L4: the foe is not shown it', !JSON.stringify(EngineView.see(q.g, 1)).includes('"shown"'));
+  go(q.g, 0, 'answer', { ids: ['yes'] });
+  eq('L4: again: the next name', q.g.choice.about.kind, 'name');
+  go(q.g, 0, 'answer', { ids: name('Scout') });
+  eq(
+    'L4: a miss ends it: the Archer is cast, Heal stays on top, revealed to you only',
+    [at(q.g, q.ids[0]), q.g.deck[1][0], EngineView.see(q.g, 0).known[1], EngineView.see(q.g, 1).known[1]],
+    ['stack', q.ids[1], [{ id: q.ids[1], pos: 1 }], []]
+  );
+  eq('L4: the foe’s Archer is cast by you', [q.g.objs[q.ids[0]].owner, q.g.objs[q.ids[0]].controller], [1, 0]);
+  settle(q.g);
+  const stolen = mains(q.g, 0).find(x => q.g.objs[x].source.cardId === 'archer');
+  eq(
+    'L4: its summon is yours on your side, owned by the foe; the card is in the foe’s GY',
+    [
+      q.g.objs[stolen].owner,
+      Board.ctl(q.g, stolen),
+      q.g.zones[q.g.objs[stolen].place.zone].owner,
+      q.g.gy[1].includes(q.ids[0]),
+    ],
+    [1, 0, 0, true]
+  );
+  run(q.g, ['move', ['$v', [stolen]], 'gy']);
+  check('L4: that summon dies into the foe’s GY', q.g.gy[1].includes(stolen));
+  run(q.g, ['shuffle', ['player', 'foe']], 0);
+  eq('L4: a shuffle ends what you knew', EngineView.see(q.g, 0).known[1], []);
+  // "no" ends it; a card that cannot be cast ends it and stays
+  q = library(['archer', 'heal']);
+  until(q.g, 'name');
+  go(q.g, 0, 'answer', { ids: name('Archer') });
+  go(q.g, 0, 'answer', { ids: ['no'] });
+  eq('L4: "no": the card stays on top, no further question', [q.g.deck[1][0], q.g.choice], [q.ids[0], null]);
+  q = library(['infinitywall', 'heal']);
+  until(q.g, 'name');
+  go(q.g, 0, 'answer', { ids: name('Infinity Wall') });
+  go(q.g, 0, 'answer', { ids: ['yes'] });
+  eq(
+    'L4: no legal target: it cannot be cast, stays on top, the loop ends',
+    [q.g.deck[1][0], q.g.choice],
+    [q.ids[0], null]
+  );
+  // a spell cast this way works for you
+  q = library(['zap', 'heal']);
+  const foeLife = life(q.g, 1);
+  until(q.g, 'name');
+  go(q.g, 0, 'answer', { ids: name('Zap') });
+  go(q.g, 0, 'answer', { ids: ['yes'] });
+  go(q.g, 0, 'answer', { ids: name('Zap') });
+  settle(q.g);
+  eq('L4: the foe’s Zap hits the foe', [life(q.g, 1), life(q.g, 0)], [foeLife - 1, 20]);
+  // with Heaven and Sun: look at 3 and put them back in any order, then name them
+  q = library(['heal', 'zap', 'archer', 'scout'], 'heavensun');
+  check('L4: with Heaven and Sun: the reorder is asked', until(q.g, 'reorder'));
+  const rv = EngineView.see(q.g, 0);
+  eq(
+    'L4: you see the top 3',
+    [q.g.choice.player, rv.choice.options.map(x => rv.objs[x].name)],
+    [0, ['Heal', 'Zap', 'Archer']]
+  );
+  go(q.g, 0, 'answer', { ids: [q.ids[2], q.ids[0]] });
+  const order = [q.ids[2], q.ids[0], q.ids[1], q.ids[3]];
+  eq('L4: the order given (first = the top), one left out follows', q.g.deck[1].slice(0, 4), order);
+  eq(
+    'L4: they stay revealed to you in the deck, with their places',
+    EngineView.see(q.g, 0).known[1],
+    order.slice(0, 3).map((id, i) => ({ id, pos: i + 1 }))
+  );
+  eq('L4: the foe knows nothing', EngineView.see(q.g, 1).known[1], []);
+  until(q.g, 'name');
+  go(q.g, 0, 'answer', { ids: name('Archer') });
+  eq('L4: a card you already knew can be named and cast', q.g.choice.about.kind, 'sayYes');
+  // your turn starts: draw 1 (with the draw phase: 2)
+  go(q.g, 0, 'answer', { ids: ['no'] });
+  settle(q.g);
+  go(q.g, 0, 'endTurn');
+  settle(q.g);
+  const h0 = q.g.hand[0].length;
+  go(q.g, 1, 'endTurn');
+  settle(q.g);
+  eq('L4: the start of your turn: draws 1, then the draw phase', [q.g.turn.player, q.g.hand[0].length - h0], [0, 2]);
+  // ---- a status never names a card the seat cannot see (found by the fuzz views)
+  [st] = game();
+  const src = Board.addCard(st, 'heal', 1, 'hand');
+  Engine.run(['dealDamage', ['player', 'foe'], num(1), 'normal'], { state: st, controller: 1, self: src });
+  eq(
+    'view: the source of a status is a stub id when the card is hidden',
+    [0, 1].map(p => JSON.stringify(EngineView.see(st, p)).includes('"' + src + '"')),
+    [false, true]
+  );
+  // ---- loop, reveal, lookReorder on their own
+  [st] = game();
+  eq('loop: at most 100 runs', run(st, ['loop', ['note', '']]), 100);
+  eq('loop: ends at the first falsy run', run(st, ['loop', ['mill', ['player', 'me'], num(3)]], 0), 2); // 6 cards left
+  eq(
+    'lookReorder: an empty deck = nothing',
+    run(st, ['lookReorder', ['player', 'foe'], ['player', 'me'], num(3)], 0),
+    0
+  );
+  const rh = Board.addCard(st, 'heal', 1, 'hand');
+  run(st, ['reveal', ['$v', [rh]]], 0);
+  eq('reveal: a card in hand is known to both until it moves', EngineView.see(st, 0).objs[rh].name, 'Heal');
+  run(st, ['move', ['$v', [rh]], 'deckTop'], 0);
+  eq('reveal: ends with the move', EngineView.see(st, 0).known[1], []);
 });

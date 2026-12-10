@@ -75,7 +75,15 @@ const EngineView = (function () {
       return null;
     }
   };
-  const statusesOf = o => clone(o.statuses || []);
+  // data with object ids in it (a status's source and parameters, what a choice is about) as this seat may see it: the id of an
+  // object it cannot see is the stub id
+  function scrub(st, seat, all, x) {
+    if (typeof x === 'string') return st.objs[x] ? ref(st, seat, all, x) : x;
+    if (Array.isArray(x)) return x.map(y => scrub(st, seat, all, y));
+    if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, y]) => [k, scrub(st, seat, all, y)]));
+    return x;
+  }
+  const statusesOf = (st, seat, all, o) => scrub(st, seat, all, clone(o.statuses || []));
   // the declared targets of a stack object, with hidden ids as stubs
   const targetsOf = (st, seat, all, o) => (o.stackObj && o.stackObj.decl ? o.stackObj.decl.map(ids => ids.map(x => ref(st, seat, all, x))) : []);
   // an id as this seat may name it: a hidden object's stub id, anything else as it is
@@ -92,7 +100,7 @@ const EngineView = (function () {
       if (!visible(o, seat, all)) return stubOf(st, seat, o);
       const c = st.pool[o.cardId] || {},
         v = { id: o.id, type: 'card', owner: o.owner, controller: ctl, cardId: o.cardId, name: o.printed.name, frame: o.printed.frame };
-      Object.assign(v, { types: o.printed.types.slice(), art: o.printed.art, place, statuses: statusesOf(o), text: textOf(st, o.cardId) });
+      Object.assign(v, { types: o.printed.types.slice(), art: o.printed.art, place, statuses: statusesOf(st, seat, all, o), text: textOf(st, o.cardId) });
       v.spellHp = c.spellHp || 0;
       if (o.place.at === 'stack') Object.assign(v, { stackHp: run(st, ['stackHp', ['$v', o.id]]), targets: targetsOf(st, seat, all, o) });
       return v;
@@ -101,7 +109,7 @@ const EngineView = (function () {
     if (o.type === 'summon') {
       const main = o.place.at === 'board' && o.place.role === 'main',
         v = { id: o.id, type: 'summon', owner: o.owner, controller: ctl, cardId: o.source.cardId, name: Board.label(o), kind: o.printed.kind };
-      Object.assign(v, { types: o.printed.types.slice(), art: o.printed.art, lesser: o.lesser, place, statuses: statusesOf(o) });
+      Object.assign(v, { types: o.printed.types.slice(), art: o.printed.art, lesser: o.lesser, place, statuses: statusesOf(st, seat, all, o) });
       v.printed = { power: o.printed.power, hp: o.printed.hp };
       v.suppressed = !main; // no stats (Q58)
       v.power = main && o.printed.kind === 'unit' ? run(st, ['power', ['$v', o.id]]) : null;
@@ -183,7 +191,7 @@ const EngineView = (function () {
           column: z.column,
           main: z.main ? add(z.main) : null,
           supports: z.supports.map(add),
-          statuses: clone(z.statuses),
+          statuses: statusesOf(st, seat, all, z),
           spells: z.spells.length,
         };
     const stack = st.stack.map(add),
@@ -198,7 +206,7 @@ const EngineView = (function () {
         ap: st.ap ? Turn.ap(st, p) : 0,
         counts: { hand: st.hand[p].length, deck: st.deck[p].length, extra: st.extra[p].length, gy: st.gy[p].length, exile: st.exile[p].length },
         stops: all || p === seat ? clone(st.stops ? st.stops[p] : null) : null,
-        statuses: clone(st.players[p].statuses),
+        statuses: statusesOf(st, seat, all, st.players[p]),
       })),
       piles,
       known,
@@ -216,7 +224,7 @@ const EngineView = (function () {
       return r;
     };
     if (c && (all || c.player === seat))
-      view.choice = { player: c.player, n: c.n, options: c.options.map(peek), about: clone(c.about || null) };
+      view.choice = { player: c.player, n: c.n, options: c.options.map(peek), about: scrub(st, seat, all, clone(c.about || null)), shown: (c.shown || []).map(peek) };
     else if (c) view.choice = { player: c.player, waiting: true };
     return view;
   }
