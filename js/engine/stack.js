@@ -187,8 +187,11 @@ const Stack = (function () {
   }
   // settle a spell for the stack: condition (once), modes, targets, fixed numbers, costs. A stackObj, or a reason.
   // skip: {cond, cost} (castFree's ignore)
-  function settle(sp, ctx, skip) {
-    if (!(skip && skip.cond) && sp.cond != null && !Engine.truthy(Engine.run(sp.cond, ctx))) return 'cond';
+  // tried (a player's own cast / activation): a condition that fails only because of something that player cannot see does not
+  // refuse it, else the refusal would tell them (Scout facing a cloud). It is paid for and fizzles at resolution (owner 2026-12-11)
+  function settle(sp, ctx, skip, tried) {
+    const fails = !(skip && skip.cond) && sp.cond != null && !Engine.truthy(Engine.run(sp.cond, ctx));
+    if (fails && !(tried && Known.hidden(sp.cond, ctx, ctx.controller))) return 'cond';
     const m = Targets.modes(sp, ctx);
     if (!m) return 'mode';
     ctx.modes = m.modes;
@@ -205,6 +208,8 @@ const Stack = (function () {
     const so = { decl };
     if (fixed.length) so.fixed = fixed;
     if (m.list.length) so.modes = m.list;
+    if (m.duds.length) so.duds = m.duds.map(d => d.at);
+    if (fails) so.fizzles = true;
     if (ctx.event) so.event = ctx.event;
     return so;
   }
@@ -212,7 +217,7 @@ const Stack = (function () {
   const castSeq = (st, id) => Board.lastMove(st, id, e => e.to.at === 'stack').seq;
   // condition (once, the object already on the stack), modes, targets, costs; then the checks, the event and priority
   function onto(st, p, o, sp, ctx, type) {
-    const so = settle(sp, ctx);
+    const so = settle(sp, ctx, null, type !== 'trigger');
     if (typeof so === 'string') return so;
     o.stackObj = so;
     if (type === 'cast') so.cast = castSeq(st, o.id);
@@ -321,11 +326,13 @@ const Stack = (function () {
   function resolveTop(st, choose) {
     const id = st.stack[0],
       o = st.objs[id];
+    const fizzled = !!(o.stackObj && o.stackObj.fizzles);
     if (o.type === 'attack') Combat.resolve(st, o); // combat.js
-    else {
+    else if (!fizzled) {
       const sp = spellOf(st, o),
         ctx = runCtx(st, o, choose);
-      const m = Targets.modes(sp, ctx, (o.stackObj && o.stackObj.modes) || []);
+      const m = Targets.modes(sp, ctx, (o.stackObj && o.stackObj.modes) || [], (o.stackObj && o.stackObj.duds) || []);
+      ctx.duds = m ? m.duds : [];
       ctx.modes = m ? m.modes : new Map();
       ctx.targets = targetsOf(sp, o.stackObj && o.stackObj.decl, ctx.modes);
       ctx.fixed = fixedOf(sp, o.stackObj && o.stackObj.fixed);
@@ -333,7 +340,7 @@ const Stack = (function () {
     }
     if (onStack(o)) leave(st, o, 'resolve');
     else delete o.stackObj;
-    log(st, { type: 'resolve', what: id });
+    log(st, Object.assign({ type: 'resolve', what: id }, fizzled ? { fizzled } : null));
     check(st);
     return null;
   }

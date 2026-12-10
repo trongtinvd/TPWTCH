@@ -14,7 +14,9 @@ const Engine = (function () {
       outer = ctx.node;
     ctx.node = tree; // the node being run (target looks up its declared choice by it)
     try {
-      return f(ctx, tree.slice(1));
+      const out = f(ctx, tree.slice(1));
+      if (ctx.watch) ctx.watch.note(tree, out, ctx); // does it read something hidden? (js/engine/known.js)
+      return out;
     } finally {
       ctx.node = outer;
     }

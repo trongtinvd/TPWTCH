@@ -34,12 +34,13 @@ const Targets = (function () {
     return (Array.isArray(v) ? v : [v]).includes(p);
   };
   // the options a chooser gets for a target: board things they cannot see become the hidden zones (clouds), only when the
-  // set holds something on the board or a zone (a target among cards in hand never shows clouds)
-  function cloudOptions(ctx, p, from) {
+  // set holds something on the board or a zone (a target among cards in hand never shows clouds), or could (board: the set takes in
+  // hidden zones, js/engine/known.js)
+  function cloudOptions(ctx, p, from, board) {
     if ((p !== 0 && p !== 1) || noClouds(ctx)) return from;
     const st = ctx.state,
       boardish = x => Board.isZone(st, x) || Board.onBoard(Board.obj(st, x));
-    if (!st || !st.zones || !from.some(boardish)) return from;
+    if (!st || !st.zones || (!board && !from.some(boardish))) return from;
     const hidden = Object.keys(st.zones).filter(k => !sees(ctx, k, p));
     if (!hidden.length) return from;
     const shown = from.filter(x => !boardish(x) || sees(ctx, x, p));
@@ -86,7 +87,7 @@ const Targets = (function () {
     const b = set(ctx, a[1]);
     return set(ctx, a[0]).filter(x => b.includes(x));
   });
-  R('filter', (ctx, a) => set(ctx, a[0]).filter(x => Engine.truthy(each(ctx, x).ev(a[1]))));
+  R('filter', (ctx, a) => set(ctx, a[0]).filter(x => (ctx.watch ? Known.each(ctx, c => each(c, x).ev(a[1])) : Engine.truthy(each(ctx, x).ev(a[1])))));
   // all: "do" once per object; 1 if any run was truthy
   R('all', (ctx, a) => set(ctx, a[0]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[1])) ? 1 : k), 0));
   const pick = (ctx, w, from, n) => choose(ctx, who(ctx, ctx.ev(w)), set(ctx, from), Math.floor(Engine.num(ctx.ev(n))));
@@ -131,7 +132,7 @@ const Targets = (function () {
     for (const t of nodesOf(spell, ctx.modes)) {
       const p = who(c, c.ev(t[1])),
         real = legal(c, set(c, t[2])),
-        from = cloudOptions(c, p, real),
+        from = offer(c, p, t[2], real),
         n = Math.floor(Engine.num(c.ev(t[3])));
       if (t[4] !== 'optional' && n > 0 && !from.length) return null;
       const ids = choose(c, p, from, n, undefined, minOf(t[4]));
@@ -141,23 +142,35 @@ const Targets = (function () {
     }
     return { targets, list, params: c.params };
   }
+  // what a chooser may target: the real options; with clouds about, everything they cannot rule out from what they see, so the
+  // options never tell what a cloud hides (Infinity Wall's full column). A wrong guess is dropped at resolution
+  function offer(c, p, tree, real) {
+    if ((p !== 0 && p !== 1) || noClouds(c)) return real;
+    const w = Known.watch(c, p, true),
+      maybe = legal(c, set(w.ctx, tree));
+    return cloudOptions(c, p, w.seen.any ? maybe : real, w.seen.board);
+  }
   // ---- modes (gap decision 2, owner 2026-12-05): choose(who, mode ..) is settled when the spell is put on the stack. A mode is
   // mode(cond, do) (offered only when cond is truthy then) or a bare statement (always offered). Options are 'mode1' ..
   const modeOk = (ctx, m) => !(Array.isArray(m) && m[0] === 'mode') || Engine.truthy(ctx.ev(m[1]));
+  // a mode whose condition fails only because of something its chooser cannot see is offered too, and does nothing (a dud)
+  const modeOpen = (ctx, m, p) => modeOk(ctx, m) || ((p === 0 || p === 1) && Known.hidden(m[1], ctx, p));
   const modeDo = m => (Array.isArray(m) && m[0] === 'mode' ? m[2] : m);
   // ask the chooser one mode of a choose node now; -1 if none can be chosen
   function askMode(ctx, t) {
-    const opts = t.slice(2).map((m, i) => (modeOk(ctx, m) ? 'mode' + (i + 1) : null)).filter(Boolean);
+    const p = who(ctx, ctx.ev(t[1])),
+      opts = t.slice(2).map((m, i) => (modeOpen(ctx, m, p) ? 'mode' + (i + 1) : null)).filter(Boolean);
     if (!opts.length) return -1;
-    const [ans] = choose(ctx, who(ctx, ctx.ev(t[1])), opts, 1, { kind: 'mode' });
+    const [ans] = choose(ctx, p, opts, 1, { kind: 'mode' });
     return ans ? +ans.slice(4) - 1 : -1;
   }
   // the choose nodes of a spell decided in tree order (a choose inside an unchosen mode is skipped). given: stored indexes (the
-  // stack object) = rebuild the map; none = ask. Returns {modes: Map, list: [index]} or null when a choose has no mode to offer
-  function modes(spell, opts, given) {
+  // stack object) = rebuild the map; none = ask. Returns {modes: Map, list: [index], duds: [node]} (givenDuds: their places in list) or null when a choose has no mode to offer
+  function modes(spell, opts, given, givenDuds) {
     const c = Engine.ctx(Object.assign({ params: {} }, opts)),
       map = new Map(),
-      list = [];
+      list = [],
+      duds = [];
     let bad = false;
     const walk = t => {
       if (bad || !Array.isArray(t)) return;
@@ -166,6 +179,7 @@ const Targets = (function () {
         list.push(i);
         if (i < 0) return (bad = !given);
         map.set(t, i);
+        if (given ? (givenDuds || []).includes(list.length - 1) : !modeOk(c, t[2 + i])) duds.push({ node: t, at: list.length - 1 });
         return walk(t[2 + i]);
       }
       t.slice(1).forEach(walk);
@@ -173,13 +187,14 @@ const Targets = (function () {
     for (const p of spell.params || []) walk(p.value);
     walk(spell.cond);
     for (const k of ['cost', 'effect']) (spell[k] || []).forEach(walk);
-    return bad ? null : { modes: map, list };
+    return bad ? null : { modes: map, list, duds };
   }
   R('mode', (ctx, a) => ctx.ev(a[1])); // run on its own (outside a choose): just its statement
   R('choose', (ctx, a) => {
     const t = ctx.node,
       i = ctx.modes && ctx.modes.has(t) ? ctx.modes.get(t) : askMode(ctx, t); // not from the stack (a test): ask now
-    return i < 0 || i >= a.length - 1 ? 0 : ctx.ev(modeDo(a[1 + i]));
+    const dud = ctx.modes && ctx.modes.has(t) ? (ctx.duds || []).some(d => d.node === t) : i >= 0 && !modeOk(ctx, a[1 + i]);
+    return dud || i < 0 || i >= a.length - 1 ? 0 : ctx.ev(modeDo(a[1 + i]));
   });
   // can p see x (a zone or a summon on the board; anything else: yes)
   const seen = (st, x, p) => noClouds(Engine.ctx({ state: st })) || sees(Engine.ctx({ state: st }), x, p);
