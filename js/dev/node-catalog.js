@@ -318,7 +318,7 @@ const NodeCatalog = (function () {
       [S('what', 'set'), L('name', 'str')],
       'The objects’ name is this name.'
     ),
-    N('cantAttack', 'passive', 'passive', 'Can’t attack', [S('what', 'set')], 'The objects can’t attack.'),
+    N('cantAttack', 'passive', 'passive', 'Can’t attack', [S('what', 'set')], 'The objects can’t attack, by an effect neither.'),
     // ---- Trigger events
     N('onEnter', 'event', 'event', 'enters the board', [S('what', 'set')], 'When one of the objects enters the board.'),
     N('onLeave', 'event', 'event', 'leaves the board', [S('what', 'set')], 'When one of the objects leaves the board.'),

@@ -644,7 +644,11 @@ Tests.add('engine-pool', () => {
   put(st, 'archer', 1, 'z1f1');
   put(st, 'archer', 1, 'z1f2');
   const spear = () => EngineView.actions(st, 0).filter(a => a.t === 'activate' && a.obj === vg).length;
-  eq('Vanguard: no counter outside combat: refused when sent', [go(st, 0, 'activate', { obj: vg, i: 0 }), spear()], ['cost', 0]);
+  eq(
+    'Vanguard: no counter outside combat: refused when sent',
+    [go(st, 0, 'activate', { obj: vg, i: 0 }), spear()],
+    ['cost', 0]
+  );
   go(st, 0, 'combat');
   eq('Vanguard: in combat with its counter: offered', spear(), 1);
   // a cloud could hide anything: what the foe of King Eye may try never depends on what is under the clouds
@@ -652,7 +656,9 @@ Tests.add('engine-pool', () => {
   Object.assign(probe.defaultSpell, {
     speed: 'Quick',
     params: [{ name: 't', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'] }],
-    cost: [['payLife', ['player', 'me'], ['count', ['filter', ['param', 't'], ['greaterThan', ['power', ['it']], num(7)]]]]],
+    cost: [
+      ['payLife', ['player', 'me'], ['count', ['filter', ['param', 't'], ['greaterThan', ['power', ['it']], num(7)]]]],
+    ],
     effect: [['draw', ['player', 'me'], num(1)]],
   });
   const probes = EngineLoader.load(EngineCards.all().concat([filler, probe]));

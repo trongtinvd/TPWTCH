@@ -257,4 +257,99 @@ Tests.add('engine-more-nodes', () => {
     [run(g2, ['castFree', ['$v', [wc]], 'both']), run(g2, ['castFree', ['$v', [w]], 'both'])],
     [0, 0]
   );
+
+  // ---- nodes of the catalog that had no engine meaning (Patch88): hasType, rename, cantAttack, win
+  const pas = (id, effect, more) =>
+    card(
+      id,
+      'summonUnit',
+      Object.assign(
+        {
+          summonPower: 1,
+          summonHp: 5,
+          passive: [Object.assign(NodeCatalog.newSpell('passive', 'summonUnit'), { effect })],
+        },
+        more
+      )
+    );
+  const all2 = ['summons', 'any', 'board', 'main'],
+    P = EngineLoader.load([
+      card('beast', 'summonUnit', { name: 'Beast', types: ['Beast', 'Cat'], summonPower: 2, summonHp: 2 }),
+      card('rock', 'summonUnit', { name: 'Rock', summonPower: 2, summonHp: 2 }),
+      card('filler', 'spell', {
+        spellHp: 1,
+        defaultSpell: Object.assign(NodeCatalog.newSpell('default'), { effect: [['draw', me, num(1)]] }),
+      }),
+      pas('namer', [['rename', foes, 'Nobody']]),
+      pas('namer2', [['rename', ['filter', all2, ['sameText', ['name', ['it']], ['string', 'Nobody']]], 'Somebody']]),
+      pas('calm', [['cantAttack', foes]]),
+    ]);
+  eq('missing nodes fixture: loads', P.errors, []);
+  const fresh = () => {
+    const gm = Board.newState(P.cards, { stops: [none, none] });
+    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(gm, 'filler', p, 'deck');
+    Turn.begin(gm);
+    return gm;
+  };
+  let gm = fresh();
+  const cat = unit(gm, 'beast', 0, 'z0f0'),
+    rock = unit(gm, 'rock', 0, 'z0f1');
+  const type = (ids, t) => run(gm, ['hasType', ['$v', ids], t]);
+  eq(
+    'hasType: one object, any of its types',
+    [type([cat], 'Beast'), type([cat], 'Cat'), type([rock], 'Beast')],
+    [1, 1, 0]
+  );
+  eq('hasType: every object must have it; none = 0', [type([cat, rock], 'Beast'), type([], 'Beast')], [0, 0]);
+  const cc = Board.addCard(gm, 'beast', 0, 'hand');
+  eq(
+    'hasType: a card too; a player or a zone has none',
+    [type([cc], 'Cat'), type([0], 'Cat'), type(['z0f0'], 'Cat')],
+    [1, 0, 0]
+  );
+
+  // rename: a map on name, newest wins; the view shows it
+  const nm = id => run(gm, ['name', ['$v', [id]]]);
+  const namer = unit(gm, 'namer', 1, 'z1f0');
+  eq('rename: its foes are named that, nobody else', [nm(cat), nm(rock), nm(namer)], ['Nobody', 'Nobody', 'namer']);
+  eq(
+    'rename: both seats see the new name',
+    [0, 1].map(p => EngineView.see(gm, p).objs[cat].name),
+    ['Nobody', 'Nobody']
+  );
+  unit(gm, 'namer2', 1, 'z1f1');
+  eq('rename: a newer one reads the older one', nm(cat), 'Somebody');
+  run(gm, ['move', ['$v', [namer]], 'gy']);
+  eq('rename: ends with its source', [nm(cat), EngineView.see(gm, 1).objs[cat].name], ['Beast', 'Beast']);
+  const cat2 = unit(gm, 'beast', 0, 'z0f2');
+  eq('rename: none = the numbered label as before', EngineView.see(gm, 0).objs[cat2].name, 'Beast #2');
+
+  // cantAttack: neither the attack command nor an effect's attack
+  gm = fresh();
+  const a1 = unit(gm, 'rock', 0, 'z0f1'),
+    calm = unit(gm, 'calm', 1, 'z1f4');
+  Turn.act(gm, 0, { t: 'combat' });
+  eq('cantAttack: the attack command is refused', Turn.act(gm, 0, { t: 'attack', obj: a1 }), 'cannot');
+  eq('cantAttack: an effect cannot make it attack', [run(gm, ['attack', ['$v', [a1]]]), gm.stack], [0, []]);
+  eq('cantAttack: others can', run(gm, ['attack', ['$v', [calm]]], 1), 1);
+  gm = fresh();
+  const a2 = unit(gm, 'rock', 0, 'z0f1'),
+    calm2 = unit(gm, 'calm', 1, 'z1f4');
+  Turn.act(gm, 0, { t: 'combat' });
+  run(gm, ['move', ['$v', [calm2]], 'gy']);
+  eq('cantAttack: ends with its source', Turn.act(gm, 0, { t: 'attack', obj: a2 }), null);
+
+  // win: at once; the first result stays; both = a draw
+  gm = fresh();
+  eq('win: the player wins', [run(gm, ['win', me], 1), gm.result], [1, { winner: 1, why: 'effect' }]);
+  eq('win: a decided game stays decided', [run(gm, ['win', me], 0), gm.result.winner], [0, 1]);
+  eq('win: no more commands', Turn.act(gm, 0, { t: 'endTurn' }), 'over');
+  gm = fresh();
+  run(gm, ['win', ['players', 'any']]);
+  eq('win: both at once = a draw', gm.result, { winner: null, why: 'effect' });
+  gm = fresh();
+  run(gm, ['payLife', me, num(30)]);
+  run(gm, ['win', me]);
+  Damage.check(gm);
+  eq('win: before the life check of the same spell: the win stands', gm.result.winner, 0);
 });

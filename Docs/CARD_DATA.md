@@ -200,7 +200,7 @@ Enum choices are written `a/b`.
 | `extendSpell(what: set, spell: "str", also: action ..)`         | passive | The named spell of the objects also does these statements after its own.            |
 | `replacement(if: event, instead: action ..)`                    | passive | If the event would happen, these statements happen instead.                         |
 | `rename(what: set, name: "str")`                                | passive | The objects’ name is this name.                                                     |
-| `cantAttack(what: set)`                                         | passive | The objects can’t attack.                                                           |
+| `cantAttack(what: set)`                                         | passive | The objects can’t attack, by an effect neither.                                     |
 
 **Trigger event** (What a trigger spell waits for (its "when" slot))
 

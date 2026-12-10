@@ -20,7 +20,7 @@ const Combat = (function () {
   const isMain = o => Board.isSummon(o) && Board.onBoard(o) && o.place.role === 'main';
   const power = (st, id) => run(st, ['power', ['$v', id]]);
   const hp = (st, id) => run(st, ['hp', ['$v', id]]);
-  const live = st => Dict.need(Stats.live(st), 'canAttack');
+  const can = (st, id) => Engine.truthy(Dict.need(Stats.live(st), 'canAttack')(Engine.ctx({ state: st }), [['$v', id]]));
   R('canAttack', () => 1); // a dictionary check: a map can forbid it (cantAttack)
 
   // ---- attack counters: ordinary counters named "attack" (owner 2026-12-06: the game casts a spell that adds them, Vanguard
@@ -50,10 +50,10 @@ const Combat = (function () {
     Triggers.emit(st, { type: 'attack', what: id, attack: k, player: p });
     return k;
   }
-  // attack(attacker): extra attacks made by an effect, no counter needed (1 if any was declared)
+  // attack(attacker): extra attacks made by an effect, no counter needed (1 if any was declared); cantAttack stops these too
   R('attack', (ctx, a) => {
     const st = ctx.state,
-      ids = set(ctx, a[0]).filter(x => isMain(Board.obj(st, x)));
+      ids = set(ctx, a[0]).filter(x => isMain(Board.obj(st, x)) && can(st, x));
     for (const id of ids) declare(st, id);
     return ids.length ? 1 : 0;
   });
@@ -109,7 +109,7 @@ const Combat = (function () {
     if (st.turn.step !== 'combat') return 'step';
     const o = Board.obj(st, cmd.obj);
     if (!isMain(o) || Board.ctl(st, o.id) !== p) return 'attacker';
-    if (!Engine.truthy(live(st)(Engine.ctx({ state: st }), [['$v', o.id]]))) return 'cannot';
+    if (!can(st, o.id)) return 'cannot';
     return attackCounters(st, o.id) > 0 ? null : 'counter';
   }
   Turn.command('attack', {

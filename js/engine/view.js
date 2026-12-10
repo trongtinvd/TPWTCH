@@ -75,6 +75,11 @@ const EngineView = (function () {
       return null;
     }
   };
+  // the name shown: the numbered label (Board.label), or the new name while a map changes it (rename)
+  function nameOf(st, o) {
+    const n = run(st, ['name', ['$v', [o.id]]]);
+    return n == null || n === o.printed.name ? Board.label(o) : n;
+  }
   // data with object ids in it (a status's source and parameters, what a choice is about) as this seat may see it: the id of an
   // object it cannot see is the stub id
   function scrub(st, seat, all, x) {
@@ -99,7 +104,7 @@ const EngineView = (function () {
     if (o.type === 'card') {
       if (!visible(o, seat, all)) return stubOf(st, seat, o);
       const c = st.pool[o.cardId] || {},
-        v = { id: o.id, type: 'card', owner: o.owner, controller: ctl, cardId: o.cardId, name: o.printed.name, frame: o.printed.frame };
+        v = { id: o.id, type: 'card', owner: o.owner, controller: ctl, cardId: o.cardId, name: nameOf(st, o), frame: o.printed.frame };
       Object.assign(v, { types: o.printed.types.slice(), art: o.printed.art, place, statuses: statusesOf(st, seat, all, o), text: textOf(st, o.cardId) });
       v.spellHp = c.spellHp || 0;
       if (o.place.at === 'stack') Object.assign(v, { stackHp: run(st, ['stackHp', ['$v', o.id]]), targets: targetsOf(st, seat, all, o) });
@@ -108,7 +113,7 @@ const EngineView = (function () {
     if (o.type === 'summon' && o.place.at === 'board' && clouded(st, seat, all, o.id)) return cloudStub(st, seat, o);
     if (o.type === 'summon') {
       const main = o.place.at === 'board' && o.place.role === 'main',
-        v = { id: o.id, type: 'summon', owner: o.owner, controller: ctl, cardId: o.source.cardId, name: Board.label(o), kind: o.printed.kind };
+        v = { id: o.id, type: 'summon', owner: o.owner, controller: ctl, cardId: o.source.cardId, name: nameOf(st, o), kind: o.printed.kind };
       Object.assign(v, { types: o.printed.types.slice(), art: o.printed.art, lesser: o.lesser, place, statuses: statusesOf(st, seat, all, o) });
       v.printed = { power: o.printed.power, hp: o.printed.hp };
       v.suppressed = !main; // no stats (Q58)
@@ -123,7 +128,7 @@ const EngineView = (function () {
       hid = src && src.type === 'summon' && src.place.at === 'board' && clouded(st, seat, all, src.id),
       shown = src && !hid, // the stack is public: an ability used from hand or deck says which card it is
       v = { id: o.id, type: o.type, owner: o.owner, controller: o.controller, source: sv, index: o.index, place };
-    v.name = shown ? Board.label(src) : hid ? cloudSource(st, seat, src) : 'Hidden card';
+    v.name = shown ? nameOf(st, src) : hid ? cloudSource(st, seat, src) : 'Hidden card';
     if (o.type === 'attack') return Object.assign(v, { zone: o.stackObj ? o.stackObj.zone : null });
     let text = null;
     if (shown) {

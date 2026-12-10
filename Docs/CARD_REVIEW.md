@@ -74,6 +74,8 @@ Patch83: Widow Maker. Nodes `history` (every catalog kind, plus `lifeLost`; `js/
 
 Patch84: L4: The Librarian. Nodes `reveal`, `revealTo(who, what)`, `lookReorder(who, whose, n)`, `declareName(who)` + `declaredName()` (`js/engine/nodes/look.js`), `loop(do)` (until falsy, at most 100 runs in one spell), `castFreeBy(who, cards, ignore)`. A choice asked mid-spell carries the cards shown before it (`choice.shown`). Fixed: a status in a seat view no longer names a hidden card by its real id. Claude's choices to confirm: "no" or an uncastable hit ends the loop; a Heaven and Sun **card** used as material (Depth Sea, from hand or deck) counts like its summon; spell HP 3 (random 0-3).
 
+Patch86-88: the random bot uses the activate spells of summons; a cast or activation that no pick can make work is refused when sent (RULES.md "Stack"); nodes `hasType` (printed types, every object, none = 0), `rename` and `cantAttack` (maps on `name` / `canAttack` while the passive works), `win`. Claude's choices to confirm: `cantAttack` also stops attacks made by an effect (`attack`); a renamed summon is shown under its new name without its number; `win` decides at once (a life loss later in the same spell does not change it), both players = a draw.
+
 Waiting for a node or a fix:
 
 | Needs | Cards |

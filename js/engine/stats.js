@@ -65,6 +65,16 @@ const Stats = (function () {
   });
   R('buff', statPassive((p, n) => p + n));
   R('setBase', statPassive((p, n) => n));
+  // rename(what, name) / cantAttack(what): the name / canAttack of one of the objects (read live) while the passive works
+  const onePassive = (name, value) => (ctx, a) => ({
+    map: name,
+    fn: (c, args, prev) => {
+      const x = set(c, args[0])[0];
+      return x != null && set(ctx, a[0]).includes(x) ? value(ctx, a) : prev(c, args);
+    },
+  });
+  R('rename', onePassive('name', (ctx, a) => ctx.ev(a[1])));
+  R('cantAttack', onePassive('canAttack', () => 0));
   // ---- the spells of an object (Avatar of Rabies, owner 2026-12-10): named by references "cardId:activate|trigger|passive:index"
   // into the frozen pool, so a trigger or ability on the stack keeps its spell whatever happens to its source.
   // spellsOf(x) = the references x has now: its card's printed spells, changed by the spellsOf map statuses on x (addMap: newest

@@ -335,6 +335,13 @@
     const o = Board.obj(ctx.state, set(ctx, a[0])[0]);
     return (o && o.printed && o.printed.name) || '';
   });
+  // hasType(what, type): 1 if every object has the printed type (none = 0)
+  R('hasType', (ctx, a) => {
+    const ids = set(ctx, a[0]),
+      type = ctx.ev(a[1]),
+      has = x => ((Board.obj(ctx.state, x) || {}).printed || { types: [] }).types.includes(type);
+    return ids.length && ids.every(has) ? 1 : 0;
+  });
   R('owner', player('owner'));
   R('controller', player('controller'));
 })();

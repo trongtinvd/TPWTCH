@@ -30,6 +30,14 @@
     for (const p of ps) for (let i = 0; i < n; i++) Turn.spendAP(st, p, ctx.self || 'effect');
     return 1;
   });
+  // ---- win(who): the game is decided at once (the rest of the spell still runs); already decided = 0; both players = a draw
+  R('win', (ctx, a) => {
+    const st = ctx.state,
+      ps = players(ctx, a[0]);
+    if (!ps.length || st.result) return 0;
+    Board.decide(st, { winner: ps.length === 2 ? null : ps[0], why: 'effect' });
+    return 1;
+  });
   // ---- sayYes(player): the player answers yes (1) or no (0); nobody to ask = yes
   R('sayYes', (ctx, a) => {
     const p = players(ctx, a[0])[0];
