@@ -26,6 +26,24 @@ const EngineTableLogic = (function () {
     if (v.zones[x]) return zoneName(v, x);
     return nameOf(v, String(x));
   }
+  // what a pending choice asks for
+  function choiceTitle(v, c, n) {
+    const a = c.about || {};
+    switch (a.kind) {
+      case 'order':
+        return 'Order the triggers (first picked resolves first)';
+      case 'may':
+        return 'Use this trigger?';
+      case 'sayYes':
+        return 'Yes or no?';
+      case 'mode':
+        return 'Choose a mode';
+      case 'material':
+        return 'Material ' + a.i + ' of ' + a.of + ' for ' + nameOf(v, a.card) + ':';
+      default:
+        return 'Choose ' + n + ':';
+    }
+  }
   // a command as a button label
   function label(v, cmd) {
     switch (cmd.t) {
@@ -105,5 +123,5 @@ const EngineTableLogic = (function () {
       (t.window ? ' · window' : '')
     );
   }
-  return { FINGERS, zoneName, optionLabel, label, short, group, rows, turnLine };
+  return { FINGERS, zoneName, optionLabel, choiceTitle, label, short, group, rows, turnLine };
 })();

@@ -23,7 +23,7 @@ const Board = (function () {
             statuses: [],
             spells: [], // spells granted to the zone by other spells
           };
-    const st = { ver: 0, seq: 0, nextId: 1, nextCard: 1, pool: pool || {}, zones, objs: {}, stack: [], events: [], pending: [] };
+    const st = { ver: 0, seq: 0, nextId: 1, nextCard: 1, pool: pool || {}, zones, objs: {}, stack: [], events: [], pending: [], made: {} };
     st.cfg = Object.assign({ life: 20, seed: 1 }, cfg);
     st.rng = st.cfg.seed >>> 0; // the seeded random generator's state (a plain number, so the state stays JSON)
     st.players = [{ statuses: [] }, { statuses: [] }]; // life, damage and paid statuses (js/engine/damage.js)
@@ -195,6 +195,8 @@ const Board = (function () {
       statuses: [],
       place: { at: pile },
     };
+    // a spell of it works in the deck (Depth Sea Fusion): its owner always knows about it (js/engine/view.js)
+    if ([].concat(c.activate || [], c.trigger || []).some(sp => sp.on !== 'summon' && (sp.in || []).includes('deck'))) o.fromDeck = true;
     st.objs[o.id] = o;
     st[pile][owner].push(o.id);
     touch(st);
@@ -234,18 +236,38 @@ const Board = (function () {
         place: { at: 'none' },
         lesser: !!lesser,
         seq: 0,
+        no: (st.made[cardId] || 0) + 1, // the how many-th summon of this card this game (label: "Archer #2")
       };
+    if (ctx.cast) o.cast = ctx.cast; // the cast that made it (materialsOf)
     const top = role === 'top';
     if (top) role = 'main';
     if (!anyRow && role === 'main' && st.zones[zone] && st.zones[zone].row !== rule(ctx, 'rowFor', kind)) return null;
     const under = top && st.zones[zone] ? st.zones[zone].main : null;
     if (under ? !rule(ctx, 'zoneUsable', zone) : !canStand(ctx, o, zone, role)) return null;
     st.nextId++;
+    st.made[cardId] = o.no;
     st.objs[o.id] = o;
     if (under) moveTo(ctx, st.objs[under], { at: 'board', zone, role: 'support' }, 'effect', 'cover');
     moveTo(ctx, o, { at: 'board', zone, role }, 'effect', under ? { over: under } : null);
     o.seq = st.seq;
     return o.id;
+  }
+  // the name shown for an object (owner 2026-12-10): every summon of a card after the first one this game is numbered, Lesser ones
+  // too. The name node (card texts, "named Vine") reads the printed name
+  const label = o => (isSummon(o) && o.no > 1 ? o.printed.name + ' #' + o.no : o.printed ? o.printed.name : '');
+  // cards in a hand, a deck or an extra deck revealed to players while they stay there (a status: it ends with any move)
+  function reveal(st, ids, players) {
+    let k = 0;
+    for (const id of ids) {
+      const o = obj(st, id);
+      if (!isCard(o) || !['hand', 'deck', 'extra'].includes(o.place.at)) continue;
+      const to = players.filter(p => !o.statuses.some(s => s.kind === 'revealed' && s.to.includes(p)));
+      if (!to.length) continue;
+      addStatus(st, id, { kind: 'revealed', to });
+      st.events.push({ type: 'reveal', what: id, to, seq: ++st.seq });
+      k = 1;
+    }
+    return k;
   }
   // a support becomes the main of its zone, which has none (Shieldguard, owner 2026-12-09): it keeps its statuses and does not
   // enter (board to board, as: rise); the other supports stay beneath it
@@ -340,6 +362,7 @@ const Board = (function () {
     const st = ctx.state,
       d = st.deck[p];
     if (!d || !d.length) return 0;
+    for (const id of d) st.objs[id].statuses = st.objs[id].statuses.filter(s => s.kind !== 'revealed'); // nobody knows where they are now
     for (let i = d.length - 1; i > 0; i--) {
       const j = Math.floor(random(st) * (i + 1));
       [d[i], d[j]] = [d[j], d[i]];
@@ -378,6 +401,6 @@ const Board = (function () {
   return {
     random, shuffle, age, byAge,
     PILES, newState, zoneKey, isZone, obj, isCard, isSummon, onBoard, suppressed, placeName, rule,
-    place, move, moveAll, addAbility, vanish, shiftPile, ctl, distance, summon, rise, lastMove, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
+    place, move, moveAll, addAbility, vanish, shiftPile, ctl, distance, summon, rise, label, reveal, lastMove, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,
   };
 })();

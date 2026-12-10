@@ -95,7 +95,7 @@ const EngineText = (function () {
         subj = ph;
         subjName = name;
         subj.form =
-          mode === 'each' || mode === 'one' ? 'single' : ph.you || (ph.sg != null && !ph.single) ? 'plural' : 'single';
+          (mode === 'each' && !(ph.noEach && !ph.single)) || mode === 'one' ? 'single' : ph.you || (ph.sg != null && !ph.single) ? 'plural' : 'single';
       }
       return s;
     };
@@ -329,6 +329,12 @@ const EngineText = (function () {
       const ph = R(n[3], Object.assign({}, ctx, { acts: n[2] }));
       return { sents: [lead.replace('{}', fmt(R(n[1], ctx), 'each')) + body(sents(ph))] };
     },
+    materials: (n, ctx) => {
+      const C = R(n[2], ctx),
+        t = 'the materials of ' + fmt(C, 'each') + ' (' + (n[1] === 'foe' ? "your foe's" : 'your') + ' choice among ' + fmt(R(n[3], ctx), 'pl') + ')';
+      return { sg: t, pl: t, noun: 'material', single: false, noEach: true };
+    },
+    materialsOf: (n, ctx) => set(['material', 'materials'], '', 'used to summon ' + fmt(R(n[1], ctx), 'each')),
     closestZone: (n, ctx) => {
       const S = R(n[2], ctx),
         w = ' closest to ' + fmt(R(n[1], ctx), 'each');
@@ -336,6 +342,8 @@ const EngineText = (function () {
     },
     power: stat('power'),
     lastPower: stat('last power'),
+    printedPower: stat('printed power'),
+    printedHp: stat('printed HP'),
     hp: stat('HP'),
     stackHp: stat('stack HP'),
     add: ops(' + '),
@@ -473,7 +481,7 @@ const EngineText = (function () {
       pool = {};
     for (const c of o.pool || []) if (c && c.id) pool[c.id] = c;
     const mats =
-      card && card.frame === 'extraDeckUnit' && card.summonRule
+      card && card.frame === 'extraDeckUnit' && card.summonRule && spell && spell.kind === 'rule'
         ? (card.summonRule.materials || []).map(m => m.name)
         : null;
     return {
@@ -499,6 +507,7 @@ const EngineText = (function () {
     support: 'beneath a main summon',
     gy: 'in the GY',
     exile: 'in exile',
+    deck: 'in the deck',
   };
   function spell(s, card, opts) {
     const ctx = context(opts, card, s),

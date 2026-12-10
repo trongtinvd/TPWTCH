@@ -299,11 +299,11 @@ Tests.add('cardbuilder', () => {
   eq('cb: a card is never on the board', at('card', ['board'], 'summonUnit'), [
     'a card is never on the board (the summon is)',
   ]);
-  eq('cb: a summon is never in hand', at('summon', ['hand'], 'summonUnit'), ['a summon is never in hand']);
+  eq('cb: a summon is never in hand', at('summon', ['hand'], 'summonUnit'), ['a summon is never in hand or deck']);
   eq('cb: a spell frame makes no summon', at('summon', ['gy'], 'spell'), [
     'a spell frame makes no summon: on must be card',
   ]);
-  eq('cb: in must name zones', at('card', [], 'spell'), ['in must list some of hand / board / support / gy / exile']);
+  eq('cb: in must name zones', at('card', [], 'spell'), ['in must list some of hand / board / support / gy / exile / deck']);
   // ---- the frames
   for (const f of C.FRAMES) eq('cb: an empty ' + f + ' card has no error', errs(C.validateCard(card(f))), []);
   eq('cb: the frames', C.FRAMES, ['spell', 'summonEnchantment', 'summonUnit', 'extraDeckUnit']);
@@ -338,29 +338,26 @@ Tests.add('cardbuilder', () => {
     errs(C.validateCard(card('summonUnit', { defaultSpell: sp('default', [draw1, ['SummonUnit', null, 'main']]) }))),
     ['the default spell of this frame starts with SummonUnit (more statements may follow)']
   );
+  const slots = [
+    { name: 'a', where: ['isUnit', ['param', 'a']] },
+    { name: 'b', where: ['equal', ['printedHp', ['param', 'b']], ['printedHp', ['param', 'a']]] },
+  ];
   eq(
-    'cb: the extra deck default spell is free (Then(Combine(..), SummonUnit()))',
-    nErr(
-      card('extraDeckUnit', {
-        defaultSpell: sp('default', [
-          [
-            'Then',
-            ['Combine', ['move', ['param', 'a'], 'exile'], ['move', ['param', 'b'], 'gy']],
-            ['SummonUnit', null, 'main'],
-          ],
-        ]),
-        summonRule: Object.assign(C.newSpell('rule'), {
-          materials: [
-            { name: 'a', where: ['and', ['isSummon', ['param', 'a']], ['isIn', ['param', 'a'], 'gy']] },
-            {
-              name: 'b',
-              where: ['and', ['isUnit', ['param', 'b']], ['greaterThan', ['power', ['param', 'b']], ['value', 5]]],
-            },
-          ],
-        }),
-      })
-    ),
+    'cb: the summon rule says what the materials are; a slot reads the one before it',
+    nErr(card('extraDeckUnit', { summonRule: Object.assign(C.newSpell('rule'), { materials: slots }) })),
     0
+  );
+  eq(
+    'cb: the extra deck default spell is just the summon: no material parameters (owner 2026-12-10)',
+    errs(
+      C.validateCard(
+        card('extraDeckUnit', {
+          defaultSpell: sp('default', [['move', ['param', 'a'], 'exile']]),
+          summonRule: Object.assign(C.newSpell('rule'), { materials: slots }),
+        })
+      )
+    ),
+    ['the default spell of this frame starts with SummonUnit (more statements may follow)', 'unknown parameter "a"']
   );
   eq(
     'cb: SummonUnit needs a unit frame',

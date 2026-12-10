@@ -42,7 +42,7 @@ const NodeCatalog = (function () {
   const R = (n, t) => ({ n, kind: 'slot', t, rest: true });
   const WHO = ['me', 'foe', 'any'],
     PILES = ['hand', 'deck', 'gy', 'exile', 'extra'],
-    MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'board'],
+    MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'board', 'extra'],
     STATS = ['power', 'hp'];
   const NODES = [
     // ---- Summon. The card is never the summon: these make a new Summon object
@@ -445,6 +445,22 @@ const NodeCatalog = (function () {
       [L('cardId', 'str')],
       'The printed activate, trigger and passive spells of the card with this id (for a map on spellsOf; union with the previous value = add them).'
     ),
+    N(
+      'materials',
+      'set',
+      'set',
+      'materials',
+      [E('chooser', ['me', 'foe']), S('card', 'set'), S('from', 'set')],
+      'The chooser picks one object of "from" per material slot of the extra deck card (at resolution). Empty if its summon rule is not met.'
+    ),
+    N(
+      'materialsOf',
+      'set',
+      'set',
+      'materials of',
+      [S('what', 'set')],
+      'The objects that were the materials of the cast that made the summon (read from the game’s history).'
+    ),
     N('players', 'set', 'set', 'players', [E('who', ['me', 'foe', 'any'])], 'The players as a set (any = you and your foe).'),
     N(
       'player',
@@ -608,6 +624,16 @@ const NodeCatalog = (function () {
       'last power of',
       [S('what', 'set')],
       'Power; for a summon that left the board, the power it had when it left.'
+    ),
+    N('printedPower', 'value', 'num', 'printed power of', [S('what', 'set')], 'The printed power of summons and summon cards, anywhere.'),
+    N('printedHp', 'value', 'num', 'printed HP of', [S('what', 'set')], 'The printed HP of summons and summon cards, anywhere.'),
+    N(
+      'extraDeckRule',
+      'value',
+      'num',
+      'summon rule met',
+      [S('card', 'set'), S('from', 'set')],
+      '1 if the extra deck card’s condition holds and every material slot can be filled with a different object of "from".'
     ),
     N('hp', 'value', 'num', 'HP of', [S('what', 'set')], 'Current HP (the sum for several).'),
     N('stackPos', 'value', 'num', 'stack position', [S('what', 'set')], 'Position on the stack, bottom = 1; -1 if not on the stack.'),
@@ -809,8 +835,10 @@ const NodeCatalog = (function () {
         deckBottom: "Put {what:each} on the bottom of [their|its] owner's deck",
         exile: 'Exile {what:each}',
         board: 'Return {what:each} to the board under your control',
+        extra: "Return {what:each} to [their|its] owner's extra deck",
       },
     },
+    extraDeckRule: '{card:poss} summon rule is met with {from:pl}',
     rise: 'Make {what:each} the main summon of its zone',
     shift: 'Shift {what} to an adjacent zone{zone:among|}',
     gainControl: { t: '{who} [gain|gains] control of {what:each}{until}', words: { until: UNTIL } },
@@ -822,8 +850,8 @@ const NodeCatalog = (function () {
       words: { ignore: { none: '', cost: ', ignoring its cost', cond: ', ignoring its condition', both: ', ignoring its cost and condition' } },
     },
     isFrame: {
-      t: '{what} [are|is] a {frame} card',
-      words: { frame: { spell: 'spell', summonUnit: 'Summon Unit', summonEnchantment: 'Summon Enchantment', extraDeckUnit: 'Extra Deck Unit' } },
+      t: '{what} [are|is] {frame} card',
+      words: { frame: { spell: 'a spell', summonUnit: 'a Summon Unit', summonEnchantment: 'a Summon Enchantment', extraDeckUnit: 'an Extra Deck Unit' } },
     },
     hasWrapper: { t: '{what} [have|has] {kind}', words: { kind: { damage: 'damage', paid: 'paid life', life: 'gained life', map: 'a map', counter: 'a counter' } } },
     hitStack: 'Reduce the stack HP of {what:each} by {n}',
@@ -1073,9 +1101,9 @@ const NodeCatalog = (function () {
   const SUMMON_FRAMES = ['summonEnchantment', 'summonUnit', 'extraDeckUnit'],
     POWER_FRAMES = ['summonUnit', 'extraDeckUnit'],
     TOKEN_FRAMES = ['summonEnchantment', 'summonUnit'], // a token frame = a Lesser Summon, not deckable
-    LOCKED = { summonEnchantment: 'SummonEnchantment', summonUnit: 'SummonUnit' }, // the default spell is locked to this node
+    LOCKED = { summonEnchantment: 'SummonEnchantment', summonUnit: 'SummonUnit', extraDeckUnit: 'SummonUnit' }, // the default spell is locked to this node
     ON = ['card', 'summon', 'both'],
-    IN = ['hand', 'board', 'support', 'gy', 'exile']; // support = under a zone's main summon (suspended there)
+    IN = ['hand', 'board', 'support', 'gy', 'exile', 'deck']; // support = under a zone's main summon (suspended there)
   // where a frame's array spells live by default (summon frame: on the summon, on the board; spell frame: on the card, in hand)
   const whereFor = frame =>
     SUMMON_FRAMES.includes(frame) ? { on: 'summon', in: ['board'] } : { on: 'card', in: ['hand'] };
@@ -1093,7 +1121,8 @@ const NodeCatalog = (function () {
     },
     trigger: { label: 'Trigger spell', stmt: 'action', when: true, hp: true, may: true, params: true, where: true },
     passive: { label: 'Passive spell', stmt: 'passive', noStack: true, where: true },
-    rule: { label: 'Summon rule', rule: true }, // extra deck unit: condition + one predicate per material slot
+    // extra deck unit: condition + one predicate per material slot: WHAT it is (the fusion card says from where and what happens to it)
+    rule: { label: 'Summon rule', rule: true },
   };
   const LISTS = { activate: 'activate', trigger: 'trigger', passive: 'passive' }; // card field -> label
   function newSpell(kind, frame) {
@@ -1115,7 +1144,7 @@ const NodeCatalog = (function () {
     return s;
   }
   const lockedEffect = f => (LOCKED[f] ? [[LOCKED[f], null, 'main']] : null);
-  const defaultEffect = f => lockedEffect(f) || (f === 'extraDeckUnit' ? [['SummonUnit', null, 'main']] : []);
+  const defaultEffect = f => lockedEffect(f) || [];
   const emptyCard = () => ({
     v: 2,
     frame: 'spell',
@@ -1148,10 +1177,10 @@ const NodeCatalog = (function () {
     return c;
   }
   const ID_RE = /^[A-Za-z_]\w*$/;
-  // the parameter names a spell can read with param(name)
+  // the parameter names a spell can read with param(name): its own; in a summon rule, the material slots
   function paramNames(c, s) {
     const out = (s.params || []).map(p => p.name);
-    if (c && c.frame === 'extraDeckUnit' && (s.kind === 'default' || s.kind === 'rule'))
+    if (c && c.frame === 'extraDeckUnit' && s.kind === 'rule')
       for (const m of (c.summonRule && c.summonRule.materials) || []) out.push(m.name);
     return out;
   }
@@ -1238,8 +1267,8 @@ const NodeCatalog = (function () {
       else {
         if (s.on === 'card' && (s.in.includes('board') || s.in.includes('support')))
           out.push({ path: path.concat('in'), level: 'error', msg: 'a card is never on the board (the summon is)' });
-        if (s.on === 'summon' && s.in.includes('hand'))
-          out.push({ path: path.concat('in'), level: 'error', msg: 'a summon is never in hand' });
+        if (s.on === 'summon' && (s.in.includes('hand') || s.in.includes('deck')))
+          out.push({ path: path.concat('in'), level: 'error', msg: 'a summon is never in hand or deck' });
       }
     }
     if (s.cond != null) refs(s.cond, path.concat('cond'));

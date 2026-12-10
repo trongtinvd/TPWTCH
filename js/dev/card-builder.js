@@ -394,7 +394,7 @@ const CardBuilder = (function () {
       el(
         'div',
         'cb-hint',
-        'Conditions only read the game. Each material slot is a parameter of the default spell: param(a).'
+        'Conditions only read the game. "where" says what the material is: param(a); a slot may read the slots before it. The fusion card says where materials come from and what happens to them.'
       )
     );
   }

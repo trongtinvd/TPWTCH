@@ -16,7 +16,25 @@ Tests.add('engine-pool2', () => {
     summonPower: 6,
     summonHp: 20,
   });
-  const pool = EngineLoader.load(EngineCards.all().concat([filler, brute]));
+  // an extra deck unit: from life 15 or less; two units with the same printed power
+  const mat = x => ['param', x],
+    aUnit = x => ['or', ['isUnit', mat(x)], ['isFrame', mat(x), 'summonUnit']];
+  const hydra = Object.assign(NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'extraDeckUnit'), {
+    id: 'hydra',
+    name: 'Hydra',
+    summonPower: 8,
+    summonHp: 8,
+    spellHp: 1,
+    summonRule: {
+      kind: 'rule',
+      condition: ['lessThan', ['life', ['player', 'me']], num(16)],
+      materials: [
+        { name: 'a', where: aUnit('a') },
+        { name: 'b', where: ['and', aUnit('b'), ['equal', ['printedPower', mat('b')], ['printedPower', mat('a')]]] },
+      ],
+    },
+  });
+  const pool = EngineLoader.load(EngineCards.all().concat([filler, brute, hydra]));
   eq('pool 2: every card loads', pool.errors, []);
 
   const none = { opp: {}, own: {} };
@@ -368,5 +386,226 @@ Tests.add('engine-pool2', () => {
         })
       ).some(e => e.level === 'error')
     )
+  );
+
+  // ---- fusions (owner 2026-12-10). Hydra: life 15 or less; two units with the same printed power
+  const die = (g, id, p) => {
+    const free = Object.values(g.zones).find(z => z.owner === p && z.row === 'front' && !z.main);
+    const s = put(g, id, p, free.key);
+    g.pending = [];
+    run(g, ['move', ['$v', [s]], 'gy']);
+    return s;
+  };
+  const pay5 = g => run(g, ['payLife', ['player', 'me'], num(5)], 0);
+  const fuGame = hand => {
+    const [g, h] = game(hand),
+      hy = Board.addCard(g, 'hydra', 0, 'extra');
+    return { g, h: h[0], hy };
+  };
+  const ruleMet = (g, hy, from) => run(g, ['extraDeckRule', ['$v', [hy]], from], 0);
+  const myGY = ['summons', 'me', 'gy', 'all'];
+  let u = fuGame(['underworldfusion']);
+  const a1 = die(u.g, 'archer', 0),
+    s1 = die(u.g, 'scout', 0);
+  eq('rule: the condition fails (life 20)', [ruleMet(u.g, u.hy, myGY), cast(u.g, 0, u.h[0])], [0, 'target']);
+  pay5(u.g);
+  eq('rule: no second unit of the same power', [ruleMet(u.g, u.hy, myGY), cast(u.g, 0, u.h[0])], [0, 'target']);
+  const a2 = die(u.g, 'archer', 0),
+    s2 = die(u.g, 'scout', 0);
+  eq(
+    'rule: one object never fills two slots, two Archers do',
+    [ruleMet(u.g, u.hy, ['$v', [a1]]), ruleMet(u.g, u.hy, ['$v', [a1, a2]])],
+    [0, 1]
+  );
+  eq('rule: the foe’s extra deck card is judged by the same rule, a spell never', ruleMet(u.g, u.h[0], myGY), 0);
+  check(
+    'fusion: before the cast the foe does not know the extra deck card',
+    EngineView.see(u.g, 1).piles.extra[0].every(x => EngineView.see(u.g, 1).objs[x].hidden)
+  );
+  eq(
+    'Underworld: cast: the extra deck card is the target, revealed to both, nothing paid yet',
+    [cast(u.g, 0, u.h[0]), EngineView.see(u.g, 1).objs[u.hy].name, at(u.g, a1)],
+    [null, 'Hydra', 'gy']
+  );
+  go(u.g, 1, 'pass');
+  go(u.g, 0, 'pass');
+  eq(
+    'Underworld: at resolution the caster picks material 1',
+    [u.g.choice.player, u.g.choice.about, u.g.choice.options],
+    [0, { kind: 'material', card: u.hy, i: 1, of: 2 }, [a1, s1, a2, s2]]
+  );
+  go(u.g, 0, 'answer', { ids: [s1] });
+  eq(
+    'Underworld: the only fitting second material is taken: both exiled, Hydra is cast',
+    [at(u.g, s1), at(u.g, s2), at(u.g, a1), at(u.g, u.hy)],
+    ['exile', 'exile', 'gy', 'stack']
+  );
+  settle(u.g);
+  const [hyd] = mains(u.g, 0);
+  eq(
+    'Underworld: Hydra 8/8; its card and the fusion in the GY',
+    [power(u.g, hyd), hp(u.g, hyd), at(u.g, u.hy), at(u.g, u.h[0])],
+    [8, 8, 'gy', 'gy']
+  );
+  eq('materialsOf: the two Scouts', run(u.g, ['materialsOf', ['$v', [hyd]]]), [s1, s2]);
+  // Undo Fusion
+  eq(
+    'Undo Fusion: exile this; Hydra’s card back to the extra deck',
+    [go(u.g, 0, 'activate', { obj: u.h[0], i: 0 }), at(u.g, u.h[0])],
+    [null, 'exile']
+  );
+  settle(u.g);
+  eq('Undo Fusion: done, hidden again', [at(u.g, u.hy), !!EngineView.see(u.g, 1).objs[u.hy]], ['extra', false]);
+  // a second Hydra: numbered, with its own materials only
+  const uf2 = Board.addCard(u.g, 'underworldfusion', 0, 'hand');
+  cast(u.g, 0, uf2);
+  settle(u.g);
+  const hyd2 = mains(u.g, 0).find(x => x !== hyd);
+  eq(
+    'numbering: the second summon of a card is "Hydra #2"',
+    [hyd, hyd2].map(x => EngineView.see(u.g, 1).objs[x].name),
+    ['Hydra', 'Hydra #2']
+  );
+  eq(
+    'materialsOf: each summon has its own',
+    [hyd, hyd2].map(x => run(u.g, ['materialsOf', ['$v', [x]]])),
+    [
+      [s1, s2],
+      [a1, a2],
+    ]
+  );
+  eq('numbering: the name node reads the printed name', run(u.g, ['name', ['$v', [hyd2]]]), 'Hydra');
+  // the rule is lost before it resolves: nothing is paid
+  u = fuGame(['underworldfusion']);
+  pay5(u.g);
+  const b1 = die(u.g, 'archer', 0),
+    b2 = die(u.g, 'archer', 0);
+  cast(u.g, 0, u.h[0]);
+  run(u.g, ['gainLife', ['player', 'me'], num(5)], 0);
+  settle(u.g);
+  eq(
+    'Underworld: the condition is lost in response: nothing paid, no Hydra',
+    [at(u.g, b1), at(u.g, b2), at(u.g, u.hy), at(u.g, u.h[0])],
+    ['gy', 'gy', 'extra', 'gy']
+  );
+  // the cards of dead summons do not count in the GY (only the summons): one Archer is one material
+  u = fuGame(['underworldfusion', 'archer']);
+  pay5(u.g);
+  cast(u.g, 0, u.h[1]);
+  settle(u.g);
+  run(u.g, ['move', ['$v', mains(u.g, 0)], 'gy']);
+  eq(
+    'Underworld: the Archer card and its dead summon are one material',
+    [at(u.g, u.h[1]), ruleMet(u.g, u.hy, myGY), cast(u.g, 0, u.h[0])],
+    ['gy', 0, 'target']
+  );
+  // ---- Depth Sea Fusion: hand + board + deck, to the GY
+  u = fuGame(['depthfusion', 'archer', 'heal']);
+  pay5(u.g);
+  eq('Depth Sea: one unit card in hand is not enough', cast(u.g, 0, u.h[0]), 'target');
+  const onB = put(u.g, 'archer', 0, 'z0f0'),
+    inD = Board.addCard(u.g, 'archer', 0, 'deck');
+  eq('Depth Sea: cast', cast(u.g, 0, u.h[0]), null);
+  go(u.g, 1, 'pass');
+  go(u.g, 0, 'pass');
+  const dv = EngineView.see(u.g, 0);
+  eq(
+    'Depth Sea: a card in hand, a summon and a card in the deck are offered, all named to the chooser',
+    [u.g.choice.options, dv.choice.options.map(x => dv.objs[x].name)],
+    [
+      [u.h[1], onB, inD],
+      ['Archer', 'Archer', 'Archer'],
+    ]
+  );
+  check('Depth Sea: the deck card is shown under a stub id', !JSON.stringify(dv).includes('"' + inD + '"'));
+  go(u.g, 0, 'answer', { ids: [onB] });
+  go(u.g, 0, 'answer', { ids: [inD] });
+  eq('Depth Sea: the materials go to the GY', [at(u.g, onB), at(u.g, inD), at(u.g, u.h[1])], ['gy', 'gy', 'hand']);
+  settle(u.g);
+  eq('Depth Sea: Hydra; its materials: the card, then the summon', run(u.g, ['materialsOf', ['$v', mains(u.g, 0)]]), [
+    inD,
+    onB, // a main moves last
+  ]);
+  // a main and its own support as materials: both count
+  u = fuGame(['depthfusion']);
+  pay5(u.g);
+  const top8 = put(u.g, 'archer', 0, 'z0f0'),
+    sup8 = Board.summon(Engine.ctx({ state: u.g, controller: 0 }), 'archer', 0, 0, 'z0f0', 'support');
+  cast(u.g, 0, u.h[0]);
+  settle(u.g);
+  eq(
+    'Depth Sea: a main and its support: both are its materials',
+    run(u.g, ['materialsOf', ['$v', mains(u.g, 0)]]).sort(),
+    [top8, sup8].sort()
+  );
+  // Recover: from the GY, and from the deck (its owner sees it there, the foe does not)
+  const ap8 = Turn.ap(u.g, 0);
+  eq(
+    'Recover: from the GY, 1 action point',
+    [go(u.g, 0, 'activate', { obj: u.h[0], i: 0 }), Turn.ap(u.g, 0)],
+    [null, ap8 - 1]
+  );
+  settle(u.g);
+  eq('Recover: back in hand', at(u.g, u.h[0]), 'hand');
+  [st] = game();
+  const inDeck = Board.addCard(st, 'depthfusion', 0, 'deck');
+  eq(
+    'Recover: the owner knows it is in the deck (not where), the foe does not',
+    [EngineView.see(st, 0).known[0], EngineView.see(st, 1).known[0]],
+    [[{ id: inDeck, pos: null }], []]
+  );
+  check(
+    'Recover: offered from the deck',
+    EngineView.actions(st, 0).some(c => c.t === 'activate' && c.obj === inDeck)
+  );
+  go(st, 0, 'activate', { obj: inDeck, i: 0 });
+  settle(st);
+  eq('Recover: from the deck to hand', at(st, inDeck), 'hand');
+  // ---- Biology Cultivator 4/9: enters: the materials from your deck to your hand, no summon
+  u = fuGame(['cultivator']);
+  pay5(u.g);
+  const d1 = Board.addCard(u.g, 'archer', 0, 'deck'),
+    d2 = Board.addCard(u.g, 'archer', 0, 'deck');
+  cast(u.g, 0, u.h[0]);
+  settle(u.g);
+  eq(
+    'Cultivator: both Archers to hand, Hydra stays (revealed), only the Cultivator is on the board',
+    [at(u.g, d1), at(u.g, d2), at(u.g, u.hy), EngineView.see(u.g, 1).objs[u.hy].name, mains(u.g, 0).length],
+    ['hand', 'hand', 'extra', 'Hydra', 1]
+  );
+  // what the Cultivator fetched is no material of a later Hydra
+  const df = Board.addCard(u.g, 'depthfusion', 0, 'hand'),
+    x1 = put(u.g, 'scout', 0, 'z0f3'),
+    x2 = put(u.g, 'scout', 0, 'z0f4');
+  cast(u.g, 0, df);
+  settle(u.g, o => (o.includes(x1) ? [x1] : o.includes(x2) ? [x2] : o));
+  const hydC = mains(u.g, 0).find(x => u.g.objs[x].source.cardId === 'hydra');
+  eq(
+    'materialsOf: not the cards a Cultivator fetched for the same extra deck card',
+    run(u.g, ['materialsOf', ['$v', [hydC]]]),
+    [x1, x2]
+  );
+  u = fuGame(['cultivator']);
+  cast(u.g, 0, u.h[0]);
+  settle(u.g);
+  eq(
+    'Cultivator: nothing can be made: the trigger is not put on the stack',
+    [mains(u.g, 0).length, u.g.events.some(e => e.type === 'triggerFailed' && e.why === 'target')],
+    [1, true]
+  );
+  // numbering counts every summon of the game, Lesser ones and both players'
+  [st] = game();
+  put(st, 'shieldarmy', 0, 'z0f0');
+  settle(st);
+  put(st, 'shieldarmy', 1, 'z1f0');
+  settle(st);
+  const nv = EngineView.see(st, 0);
+  eq(
+    'numbering: Shield Army and its Lesser copies, both players',
+    Object.values(nv.objs)
+      .filter(o => o.type === 'summon')
+      .map(o => o.name)
+      .sort(),
+    ['Shield Army', 'Shield Army #2', 'Shield Army #3', 'Shield Army #4', 'Shield Army #5', 'Shield Army #6']
   );
 });

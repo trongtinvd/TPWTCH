@@ -274,11 +274,7 @@ const EngineTable = (function () {
       el(
         'b',
         null,
-        (order
-          ? 'Order the triggers (first picked resolves first)'
-          : c.about && c.about.kind === 'may'
-            ? 'Use this trigger?'
-            : 'Choose ' + n) + (c.about && c.about.kind ? '' : ':')
+        L.choiceTitle(v, c, n)
       )
     );
     const opts = el('div', 'et-opts');
@@ -410,6 +406,19 @@ const EngineTable = (function () {
         ids.forEach(id => det.appendChild(objLine(v, id, acts)));
         right.appendChild(det);
       }
+    // deck cards this seat knows (looked at, or with a spell that works in the deck)
+    for (const p of [v.seat, 1 - v.seat]) {
+      if (!v.known[p].length) continue;
+      const det = el('details', 'et-panel');
+      det.open = true;
+      det.appendChild(el('summary', null, (p === v.seat ? 'Your' : "Foe's") + ' deck: known cards (' + v.known[p].length + ')'));
+      v.known[p].forEach(k => {
+        const d = objLine(v, k.id, acts);
+        if (k.pos) d.appendChild(el('span', 'et-dim', ' #' + k.pos + ' from the top'));
+        det.appendChild(d);
+      });
+      right.appendChild(det);
+    }
     const log = el('div', 'et-panel et-log');
     log.appendChild(el('b', null, 'Log (' + host.rep.cmds.length + ' commands)'));
     lines

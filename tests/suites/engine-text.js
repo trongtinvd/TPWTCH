@@ -264,18 +264,13 @@ Tests.add('engine-text', () => {
     name: 'Fusion',
     summonPower: 5,
     summonHp: 5,
-    defaultSpell: sp('default', [['Then', ['move', ['param', 'a'], 'exile'], ['SummonUnit', null, 'main']]]),
+    defaultSpell: sp('default', [['SummonUnit', null, 'main']]),
     summonRule: Object.assign(C.newSpell('rule'), {
       condition: ['greaterThan', ['history', me, 'draws', 'game'], v(7)],
       materials: [{ name: 'a', where: ['and', ['isSummon', ['param', 'a']], ['isIn', ['param', 'a'], 'gy']] }],
     }),
   });
   const ft = EngineText.card(fusion);
-  eq(
-    'text: extra deck default spell names the material',
-    ft.spells[0].text,
-    'Exile material "a". Then summon this unit in an empty front zone.'
-  );
   eq(
     'text: summon rule',
     ft.spells[1].text,

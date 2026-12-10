@@ -80,6 +80,16 @@ const EngineCards = (function () {
       ],
     ],
   ];
+  // fusions (owner 2026-12-10): the extra deck card is a target (revealed), its materials are picked at resolution among "from"
+  const fusable = from => [
+    { name: 'fu', value: ['target', 'me', ['filter', ['cards', me, 'extra'], ['extraDeckRule', it, from]], n(1), 'required'] },
+  ];
+  const fu = ['param', 'fu'],
+    pay = (from, to) => ['move', ['materials', 'me', fu, from], to],
+    fusion = (from, to) => dflt('Quick', [['Then', pay(from, to), ['castFree', fu, 'both']]], { params: fusable(from) });
+  const myDeck = ['cards', me, 'deck'],
+    deadSummons = ['summons', 'me', 'gy', 'all'],
+    handBoardDeck = ['union', ['cards', me, 'hand'], ['summons', 'me', 'board', 'all'], myDeck];
   // the stack object right below this one (Bolt)
   const under = ['nth', ['stackObjects', 'any'], ['subtract', ['stackPos', self], n(1)]];
   const sameColumn = (x, y) => ['equal', ['column', x], ['column', y]];
@@ -551,6 +561,50 @@ const EngineCards = (function () {
           name: 'Black Clouds',
           effect: [['passiveMap', ['union', clouds, ['summonsIn', clouds, 'all']], 'visibleTo', ['players', 'me']]],
         }),
+      ],
+    }),
+    // Underworld Fusion: Quick. Target an extra deck card whose summon rule is met with the summons in your GY: exile its materials,
+    // cast it free. Undo Fusion (GY, Fast): exile this; target extra deck card in your GY returns to the extra deck
+    card('spell', 'underworldfusion', 'Underworld Fusion', {
+      spellHp: 10,
+      defaultSpell: fusion(deadSummons, 'exile'),
+      activate: [
+        act({
+          name: 'Undo Fusion',
+          speed: 'Fast',
+          on: 'card',
+          in: ['gy'],
+          cost: [['move', self, 'exile']],
+          effect: [
+            [
+              'move',
+              ['target', 'me', ['filter', ['cards', me, 'gy'], ['isFrame', it, 'extraDeckUnit']], n(1), 'required'],
+              'extra',
+            ],
+          ],
+        }),
+      ],
+    }),
+    // Depth Sea Fusion: Quick. The same from your hand, board and deck, the materials go to the GY. Recover (deck or GY, Fast): spend
+    // an action point; this card to your hand
+    card('spell', 'depthfusion', 'Depth Sea Fusion', {
+      spellHp: 7,
+      defaultSpell: fusion(handBoardDeck, 'gy'),
+      activate: [
+        act({
+          name: 'Recover',
+          speed: 'Fast',
+          on: 'card',
+          in: ['deck', 'gy'],
+          cost: [['spendAP', me, n(1)]],
+          effect: [['move', self, 'hand']],
+        }),
+      ],
+    }),
+    // Biology Cultivator 4/9: enters: target an extra deck card whose summon rule is met with your deck: its materials to your hand
+    unit('cultivator', 'Biology Cultivator', 0, 4, 9, {
+      trigger: [
+        trig({ name: 'Cultivate', when: ['onEnter', self], params: fusable(myDeck), effect: [pay(myDeck, 'hand')] }),
       ],
     }),
     // Avatar of Rabies 3/7 (owner 2026-12-10). Prowl: any summon attacks: you may shift this. Bite Back: combat damage to this: 1

@@ -16,7 +16,7 @@ How cards are written in the Summons redesign (see `RULES.md`, Summons). Replace
 | **Spell**              | `id`, `name`, `types`, `art`, `spellHp`, `defaultSpell`, `activate[]`, `trigger[]`, `passive[]` | anything                                   |
 | **Summon Enchantment** | + `summonHp`, `token`                                                                           | starts with `SummonEnchantment` (back row) |
 | **Summon Unit**        | + `summonHp`, `summonPower`, `token`                                                            | starts with `SummonUnit` (front row)       |
-| **Extra Deck Unit**    | + `summonHp`, `summonPower`, `summonRule {condition, materials}`                                | free (normally ends in `SummonUnit`)       |
+| **Extra Deck Unit**    | + `summonHp`, `summonPower`, `summonRule {condition, materials}`                                | starts with `SummonUnit` (no payment)      |
 
 - `id`: hand-typed, unique, letters/digits/`_`, not starting with a digit. It is the capsule and Lesser Summon lookup key.
 - `art`: a `.png` or `.glb` path or link (empty allowed).
@@ -24,7 +24,10 @@ How cards are written in the Summons redesign (see `RULES.md`, Summons). Replace
 - **Locked default spell**: on Summon Unit / Enchantment frames it must start with the frame's Summon node; more statements may follow (War Drum).
 - `defaultSpell` runs when the card resolves. "Normal summon" = the default spell of a summon frame. Other ways to summon (Scheiren's "summon herself, send, mill") are separate activate spells.
 - **Lesser Summons** = a Summon Unit / Enchantment frame with `token: true`: not deckable, only made by `SummonLesserUnit(cardId)` / `SummonLesserEnchantment(cardId)`, looked up like a capsule. A non-token card of the same frame works too: a Lesser copy of it (P4, built Patch69).
-- **Extra Deck Unit**: `summonRule.condition` is a pure number expression (e.g. `and(greaterThan(history(me, draws, game), 7), lessThan(life(me), 10))`). `summonRule.materials` = one slot per material `{name, where}`, `where` a predicate on that slot (so the UI highlights legal picks per slot), e.g. `a: and(isSummon(param(a)), isIn(param(a), gy))`, `b: and(isUnit(param(b)), isIn(param(b), board), greaterThan(power(param(b)), 5))`. Material names are parameters of the default spell: `Then(Combine(move(param(a), exile), move(param(b), gy)), SummonUnit(_, main))`.
+- **Extra Deck Unit (owner 2026-12-10) [built, Patch82]**: `summonRule.condition` is a pure number expression (e.g. `greaterThan(history(me, draws, game), 7)`). `summonRule.materials` = one slot per material `{name, where}`; `where` says only **what** the material is (a predicate on `param(name)`; it may read the slots before it), e.g. `a: isUnit(param(a))`, `b: equal(printedHp(param(b)), printedHp(param(a)))`. The default spell is just `SummonUnit(_, main)`: no payment, no material parameters.
+- **Fusions**: the fusion card says where materials come from, who picks and what happens to them. `extraDeckRule(card, from)` = the condition holds and every slot can be filled with different objects of `from`. `materials(chooser, card, from)` = one pick per slot at resolution (only picks that can still be completed; empty when the rule is not met). Pattern: `fu = target(me, filter(cards(me, extra), extraDeckRule(it, FROM)), 1)`, `Then(move(materials(me, #fu, FROM), exile), castFree(#fu, both))`. Targeting a card in an extra deck reveals it to both players. The target is checked again at resolution: the rule lost = nothing is paid.
+- **Materials history**: the move of materials is marked `{as: material, pays, job}`, the cast made by the same spell carries the same `job`, the summon keeps its `cast`; `materialsOf(summon)` reads them, so each summon has only its own.
+- **Cards or summons as materials**: hands and decks hold cards, the board holds summons, the GY both. A rule that should take both says `or(isUnit(x), isFrame(x, summonUnit))`.
 
 ## Spells
 
@@ -40,7 +43,7 @@ Every spell has a structure; the builder shows only the fields of its kind.
   cost: [..],       // Cost; paid when put on the stack, kept if countered
   params: [{name, value}],   // real parameters, e.g. target = target(me, summons(foe, board, all), value(1), required)
   effect: [..],     // statements, read top to bottom
-  on: card|summon|both, in: [hand|board|support|gy|exile] }   // activate, trigger, passive
+  on: card|summon|both, in: [hand|board|support|gy|exile|deck] }   // activate, trigger, passive
 ```
 
 - **Where a spell works**: a summon frame's spells are loaded onto the Summon, a spell frame's onto the card. Defaults: summon frame `on: summon, in: [board]`; spell frame `on: card, in: [hand]`. A spell frame's spells must be `on: card`; a card is never `in: board`; a summon is never `in: hand` (validator errors).

@@ -28,8 +28,8 @@ const Fuzz = (function () {
   }
 
   // ---- random cards. Only nodes with an engine implementation are used (new nodes join the fuzz by themselves).
-  // Left out: param / arg (need declared parameters), prev (only inside a map's "to"), note (does nothing).
-  const SKIP = ['param', 'arg', 'prev', 'note'];
+  // Left out: param / arg (need declared parameters), prev / callArg (only inside a map's "to"), note (does nothing).
+  const SKIP = ['param', 'arg', 'prev', 'callArg', 'note'];
   const nodes = () => NodeCatalog.NODES.filter(n => Dict.BASE.table[n.id] && !SKIP.includes(n.id));
   // leaves: nodes with no required slot (what a slot gets once the tree is deep enough)
   // shallow: every required slot takes a type that has leaves (deep slots: actions, passives, events, args)

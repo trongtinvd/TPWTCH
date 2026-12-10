@@ -68,11 +68,12 @@ Patch80: Shieldguard. Role `top` on `SummonUnit` / `SummonEnchantment`; nodes `c
 
 Patch81: Avatar of Rabies. Engine functions `dealtDamage(source, to, n)`, `spellsOf(x)`; nodes `printedSpells(cardId)`, `callArg(i)` (argument i of the call a map changes; `arg` was taken by capsules). Spells are named by references (`avatar:trigger:0`) into the pool; pending triggers and stack abilities keep theirs. `passiveMap` on `spellsOf` is refused (which passives work depends on it): use `addMap`. Claude's choices to confirm: the infecting hit does not set off the victim's lost or gained "damaged" triggers (the old rule, RULES.md); an infected Shieldguard loses Cover, so the summon beneath dies with it; spell HP 0 (random 0-3).
 
+Patch82: Underworld Fusion, Depth Sea Fusion, Biology Cultivator. Nodes `extraDeckRule`, `materials`, `materialsOf`, `printedPower`, `printedHp` (`js/engine/nodes/fusion.js`); `move(.., extra)`; a spell's `in` may list `deck`. Claude's choices to confirm: Underworld takes only the **summons** in your GY, not the spent summon cards (else one Archer, card + dead summon, would pay both Widow Maker slots); Depth Sea takes supports and Lesser Summons too; leaving a material pick empty cancels the fusion (nothing paid); numbering counts both players' summons together; spell HP of the Cultivator 0 (random 0-3).
+
 Waiting for a node or a fix:
 
 | Needs | Cards |
 | ----- | ----- |
-| `extraDeckRule` (read / check an extra deck card's summon rule and materials) | Underworld / Depth Sea Fusion, Biology Cultivator |
 | look / declare name (not designed) | L4: The Librarian |
 | later (secrets, shields, not reviewed) | Widow Maker, Zapping Ground, Secret Twin, Unexpected Betrayal, Spirit of the Sand |
 

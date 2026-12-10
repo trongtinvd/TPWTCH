@@ -83,6 +83,7 @@ const Stack = (function () {
     const self = Board.isCard(o) ? o : st.objs[o.source],
       ctx = { state: st, controller: o.controller, self: self.id, choose };
     if (Board.isCard(self)) ctx.card = { cardId: self.cardId, owner: self.owner };
+    if (o.stackObj && o.stackObj.cast) ctx.cast = o.stackObj.cast; // its summons remember it (materialsOf)
     if (o.stackObj && o.stackObj.event) ctx.event = o.stackObj.event; // a trigger reads the event it matched
     return ctx;
   }
@@ -183,6 +184,8 @@ const Stack = (function () {
     const d = Targets.declare(sp, ctx);
     if (!d) return 'target';
     const decl = Targets.nodesOf(sp, m.modes).map(t => d.targets.get(t) || []);
+    // targeting a card in an extra deck reveals it to both players (owner 2026-12-10)
+    Board.reveal(ctx.state, decl.flat().filter(x => (Board.obj(ctx.state, x) || { place: {} }).place.at === 'extra'), [0, 1]);
     ctx.targets = targetsOf(sp, decl, m.modes);
     const fixed = fixNodes(sp).map(t => Engine.num(Engine.run(t[1], ctx)));
     ctx.fixed = fixedOf(sp, fixed);
@@ -193,11 +196,14 @@ const Stack = (function () {
     if (ctx.event) so.event = ctx.event;
     return so;
   }
+  // the clock of the move that put a card on the stack = its cast
+  const castSeq = (st, id) => Board.lastMove(st, id, e => e.to.at === 'stack').seq;
   // condition (once, the object already on the stack), modes, targets, costs; then the checks, the event and priority
   function onto(st, p, o, sp, ctx, type) {
     const so = settle(sp, ctx);
     if (typeof so === 'string') return so;
     o.stackObj = so;
+    if (type === 'cast') so.cast = castSeq(st, o.id);
     log(st, { type, what: o.id, player: p });
     check(st);
     if (type !== 'trigger') Turn.added(st, p); // a trigger: the player who would get priority keeps it (Turn.flow)
@@ -220,8 +226,9 @@ const Stack = (function () {
         cx = { state: st, controller: p, self: id, card: { cardId: o.cardId, owner: o.owner }, choose: ctx.choose },
         so = settle(c.defaultSpell, cx, skip);
       if (typeof so === 'string') continue;
-      if (!Board.move(cx, id, 'stack', 'effect', 'cast') || o.place.at !== 'stack') continue;
+      if (!Board.move(cx, id, 'stack', 'effect', ctx.job ? { as: 'cast', job: ctx.job.id } : 'cast') || o.place.at !== 'stack') continue;
       o.stackObj = so;
+      so.cast = castSeq(st, id);
       log(st, { type: 'cast', what: id, player: p, free: true });
       k = 1;
     }

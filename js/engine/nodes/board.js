@@ -58,8 +58,8 @@
   };
   R('SummonLesserUnit', lesser('summonUnit'));
   R('SummonLesserEnchantment', lesser('summonEnchantment'));
-  // move: 1 if anything moved (summons and cards; the stack and the extra deck are not move targets of a card text)
-  const MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'board'];
+  // move: 1 if anything moved (summons and cards; the stack is not a move target of a card text; extra: extra deck units only)
+  const MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'board', 'extra'];
   // to board: a Summon in a GY or exile comes back as a main summon of the spell's controller, in an empty usable zone of its row
   // (rowFor) the controller picks; cards and summons already on the board do nothing (gap decision 4, owner 2026-12-05)
   function revive(ctx, id) {
@@ -88,8 +88,14 @@
       for (const id of Targets.touch(ctx, set(ctx, a[0]))) k += revive(ctx, id);
       return k ? 1 : 0;
     }
+    // materials picked by this spell: their move is marked (fusion.js); the supports first (a main takes its supports along)
+    const mats = (ctx.job && ctx.job.materials) || {},
+      late = id => +(mats[id] != null && (Board.obj(ctx.state, id) || { place: {} }).place.role === 'main');
     let n = 0;
-    for (const id of Targets.touch(ctx, set(ctx, a[0]))) n += Board.move(ctx, id, to, 'effect');
+    for (const id of Targets.touch(ctx, set(ctx, a[0])).sort((x, y) => late(x) - late(y))) {
+      n += Board.move(ctx, id, to, 'effect', mats[id] != null ? { as: 'material', pays: mats[id], job: ctx.job.id } : undefined);
+      delete mats[id];
+    }
     return n ? 1 : 0;
   });
   // draw / mill: the top n cards of each player's deck, one move each (as: draw / mill); 1 if any card moved, fewer if the deck runs short
