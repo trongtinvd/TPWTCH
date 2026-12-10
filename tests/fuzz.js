@@ -193,8 +193,7 @@ const Fuzz = (function () {
     for (const id of st.hand[p]) out.push({ t: 'cast', card: id });
     for (const o of Object.values(st.objs)) {
       if (o.type !== 'card' && o.type !== 'summon') continue;
-      const c = st.pool[o.cardId];
-      for (let i = 0; c && i < (c.activate || []).length; i++) out.push({ t: 'activate', obj: o.id, i });
+      Stack.activates(st, o).forEach((_, i) => out.push({ t: 'activate', obj: o.id, i })); // the spells it has now (a summon's too)
       if (o.type === 'summon' && o.place.at === 'board') out.push({ t: 'attack', obj: o.id });
     }
     return out;
@@ -261,9 +260,8 @@ const Fuzz = (function () {
         cards++;
         if (at === 'board' || at === 'none') bad.push('card ' + o.id + ' at ' + at);
       } else if (o.type === 'summon') {
-        const lesser = st.pool[o.cardId] && st.pool[o.cardId].token;
         if (!['board', 'gy', 'exile', 'none'].includes(at)) bad.push('summon ' + o.id + ' at ' + at + ' (Summons: board, GY, exile only)');
-        if (lesser && at !== 'board' && at !== 'none') bad.push('Lesser Summon ' + o.id + ' at ' + at);
+        if (o.lesser && at !== 'board' && at !== 'none') bad.push('Lesser Summon ' + o.id + ' at ' + at);
       } else if (at !== 'stack' && at !== 'none') bad.push(o.type + ' ' + o.id + ' at ' + at + ' (stack only)');
     }
     if (cards !== cards0) bad.push('card count ' + cards + ', was ' + cards0);
