@@ -49,6 +49,28 @@ const EngineTableLogic = (function () {
         return 'Choose ' + n + ':';
     }
   }
+  // an engine error code as words (the engine only sends codes; the wording is the client's)
+  const REASONS = {
+    over: 'the game is over',
+    choice: 'a question must be answered first',
+    cancel: 'this can no longer be taken back',
+    answerCount: 'pick the number asked for',
+    answerOption: 'that is not one of the options',
+    answerTwice: 'each option only once',
+    turn: 'not your turn',
+    open: 'a response window is open',
+    priority: 'you do not have priority',
+    step: 'not in this step',
+    ap: 'not enough action points',
+    target: 'no legal target',
+    cost: 'the cost cannot be paid',
+    cond: 'its condition is not met',
+    once: 'already used this turn',
+  };
+  const reason = code => REASONS[code] || code;
+  // can the picks be sent as the answer? how many the choice wants, as words
+  const ready = (c, k) => k >= c.min && k <= c.n;
+  const wants = c => (c.min === c.n ? '' + c.n : c.min + ' to ' + c.n);
   // a command as a button label
   function label(v, cmd) {
     switch (cmd.t) {
@@ -68,6 +90,10 @@ const EngineTableLogic = (function () {
         return 'Activate ' + nameOf(v, cmd.obj) + ' #' + (cmd.i + 1);
       case 'attack':
         return 'Attack with ' + nameOf(v, cmd.obj);
+      case 'cancel':
+        return 'Cancel';
+      case 'surrender':
+        return 'Surrender';
       case 'answer':
         return 'Answer: ' + ((cmd.ids || []).map(x => optionLabel(v, x)).join(', ') || 'nothing');
       default:
@@ -128,5 +154,5 @@ const EngineTableLogic = (function () {
       (t.window ? ' · window' : '')
     );
   }
-  return { FINGERS, zoneName, optionLabel, choiceTitle, label, short, group, rows, turnLine };
+  return { FINGERS, zoneName, optionLabel, choiceTitle, label, short, group, rows, turnLine, reason, ready, wants };
 })();

@@ -41,13 +41,13 @@ const Stack = (function () {
     st.ver = ver + 1; // never reuse a version: cached values of the undone attempt must not come back
   }
   const copy = st => Object.assign(JSON.parse(snap(st).json), { pool: st.pool, events: st.events.slice() });
-  // answers in order; one missing = throw the need (who, options, n)
+  // answers in order; one missing = throw the need (who, options, n = the most, min = the fewest)
   // about (optional): what the choice is for, e.g. {kind: 'order', triggers} / {kind: 'may', trigger}
   function chooser(answers, fallback) {
     let i = 0;
-    return (w, options, n, about) => {
+    return (w, options, n, about, min) => {
       if (i < answers.length) return answers[i++];
-      throw { need: Object.assign({ player: w == null ? fallback : w, options: options.slice(), n }, about ? { about } : {}) };
+      throw { need: Object.assign({ player: w == null ? fallback : w, options: options.slice(), n, min: min == null ? n : min }, about ? { about } : {}) };
     };
   }
   // run a step on st; a reason (string) or a need restores st. Returns null, a reason, or {need}
@@ -60,12 +60,17 @@ const Stack = (function () {
     } catch (e) {
       if (e && e.need) {
         // the cards this step revealed to the chooser go with the question: the state goes back to before the step
+        const rng = st.rng,
+          drew = st.events.slice(s.n).some(x => x.type === 'move' && x.from && x.from.at === 'deck');
         const known = () => Object.values(st.objs).filter(o => o.statuses.some(x => x.kind === 'revealed' && x.to.includes(e.need.player))).map(o => o.id),
           seen = known();
         restore(st, s);
         const before = known(),
           shown = seen.filter(id => !before.includes(id));
         if (shown.length) e.need.shown = shown;
+        // the question tells its chooser something they could not know: a cast cannot be taken back after it (cancel)
+        const secret = id => !!st.objs[id] && Board.isCard(st.objs[id]) && !EngineView.visible(st.objs[id], e.need.player);
+        e.need.told = rng !== st.rng || drew || shown.concat(e.need.options).some(secret);
         return e;
       }
       throw e;
@@ -250,7 +255,7 @@ const Stack = (function () {
   }
   // ---- triggers (stage 10c, owner 2026-12-05): the pending ones go on the stack whenever a player would get priority. The turn
   // player's go on first, then the other player's (they resolve first); a player with two or more orders them (answer = resolve
-  // order, first resolves first; missing ones follow in pending order). Each one: may (yes / no by its controller), then like an
+  // order, first resolves first, every trigger named). Each one: may (yes / no by its controller), then like an
   // activate: cond once, targets, costs; a failure drops that trigger only (its own partial costs undone)
   function putTrigger(st, t, choose) {
     const sp = Triggers.spellOf(st, t),
@@ -337,11 +342,14 @@ const Stack = (function () {
     resolve: (st, s, choose) => resolveTop(st, choose),
     triggers: (st, s, choose) => putTriggers(st, choose),
   };
-  // run a step with answers; a need records st.choice (the state is as before the step). Returns null or a reason
-  function run(st, s, answers) {
+  // run a step with answers; a need records st.choice (the state is as before the step). Returns null or a reason. fixed: an earlier
+  // question of this step told the chooser something hidden or was the foe's, so the step can no longer be cancelled
+  function run(st, s, answers, fixed) {
     const r = attempt(st, () => STEPS[s.kind](st, s, chooser(answers, s.p)));
     if (r && r.need) {
-      st.choice = Object.assign({}, r.need, { step: s, answers });
+      const { told, ...need } = r.need;
+      st.choice = Object.assign(need, { step: s, answers });
+      if (fixed || told || need.player !== s.p) st.choice.fixed = true; // no cancel from here on
       log(st, { type: 'choice', player: r.need.player, n: r.need.n });
       return null;
     }
@@ -357,29 +365,49 @@ const Stack = (function () {
   const stepOf = (t, p, cmd) => ({ kind: t, p, cmd: { t, card: cmd.card, obj: cmd.obj, i: cmd.i } });
   for (const t of ['cast', 'activate'])
     Turn.command(t, {
-      why: (st, p, cmd) => why(st, stepOf(t, p, cmd), cmd.answers || []),
-      run: (st, p, cmd) => run(st, stepOf(t, p, cmd), cmd.answers || []),
+      fields: t === 'cast' ? { card: 'string' } : { obj: 'string', i: 'int' },
+      why: (st, p, cmd) => why(st, stepOf(t, p, cmd), []),
+      run: (st, p, cmd) => run(st, stepOf(t, p, cmd), []),
     });
   // an answer that makes a cast / activation fail is accepted: the step is undone (the state stays as before it, owner 2026-12-05,
   // fuzz seed 7: a choice, then a cost that cannot be paid, left every answer refused and the game stuck)
   const undoable = s => s.kind === 'cast' || s.kind === 'activate';
+  // an answer is options of the pending choice, each once, min to n of them
+  function badAnswer(c, ids) {
+    if (!ids.every(x => c.options.includes(x))) return 'answerOption';
+    if (new Set(ids).size < ids.length) return 'answerTwice';
+    return ids.length < c.min || ids.length > c.n ? 'answerCount' : null;
+  }
   Turn.command('answer', {
+    fields: { ids: 'list' },
     why(st, p, cmd) {
       const c = st.choice;
       if (!c || c.player !== p) return 'choice';
+      const bad = badAnswer(c, cmd.ids);
+      if (bad) return bad;
       const s = copy(st);
       s.choice = null;
-      const r = run(s, c.step, c.answers.concat([cmd.ids || []]));
+      const r = run(s, c.step, c.answers.concat([cmd.ids]));
       return r && undoable(c.step) ? null : r;
     },
     run(st, p, cmd) {
       const c = st.choice;
       st.choice = null;
-      log(st, { type: 'answer', player: p, ids: cmd.ids || [] });
-      const r = run(st, c.step, c.answers.concat([cmd.ids || []]));
+      log(st, { type: 'answer', player: p, ids: cmd.ids });
+      const r = run(st, c.step, c.answers.concat([cmd.ids]), c.fixed);
       if (r) log(st, { type: 'castFailed', player: c.step.p, kind: c.step.kind, card: c.step.cmd.card || c.step.cmd.obj, why: r });
       if (c.step.kind === 'resolve' && !st.choice) Turn.afterResolve(st);
     },
   });
-  return { resolve, check, spellOf, activates, baseHp, triggers };
+  // the caster takes a cast / activation back while it still asks them (the state is already as before it: nothing was paid)
+  const canCancel = st => !!st.choice && undoable(st.choice.step) && !st.choice.fixed;
+  Turn.command('cancel', {
+    why: (st, p) => (!st.choice || st.choice.player !== p ? 'choice' : canCancel(st) ? null : 'cancel'),
+    run(st, p) {
+      const s = st.choice.step;
+      st.choice = null;
+      log(st, { type: 'cancel', player: p, kind: s.kind, card: s.cmd.card || s.cmd.obj });
+    },
+  });
+  return { canCancel, resolve, check, spellOf, activates, baseHp, triggers };
 })();

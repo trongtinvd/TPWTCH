@@ -158,11 +158,15 @@ Spec: project doc `claude/SPEC_secret_cards.md`. Code: `js/sim/secrets.js`.
 - `Surrender` ends the game at once (the other player wins) and is allowed at any time, even during a choice. `Leave` is the same with the reason "left" (a player walking away from a running game).
 - The result is recorded **once** in `state.result = {winner, why, turn}` and never changes (`why`: life, surrender, left, effect). Play is not stopped by the Sim: the host shows the result dialog, and **Continue** (both players) just goes on with the same game, result unchanged. **Rematch** (both players) starts a new game at once. **Leave** returns to the menu; the other side's dialog disappears and its Exit button pulses.
 
+**Engine v2 (built, owner 2026-12-10):** once the game is decided no command is accepted until both players continue.
+
 ## Turn and action points [proto]
 
 **Engine v2 (stage 10a, owner rulings 2026-12-05, built):** no "main phase ended" stop and no deferred commands: Combat happens at once (point spent, combatStart window), End turn goes to the end step (end window). Stops: turn started, cards drawn, main started, combat started, combat ended, stack emptied (replaces "enter": summons only enter through a resolving spell, and enter triggers go on the stack), end; default on as the non-turn player: stack emptied and end. The Draw action is legal with an empty deck (draws what is left, no loss; a loss on an empty draw can come later as a map). The race stays, with the start dialog's toggle.
 
 **Engine v2 (stage 10b, owner rulings 2026-12-05, built):** after a spell or ability goes on the stack its controller's opponent gets priority first. A window stays open when something is cast in it: once the stack is empty, priority goes back to the player whose stage it is, and the window closes after they pass (no stack-emptied stop inside a window). Casting a card costs no action point (a card that should cost one prints `spendAP(me, 1)` in its cost). Slow: the turn player's main phase, empty stack, no window; Quick / Fast: whenever you hold priority.
+
+**Engine v2 (Patch85, owner 2026-12-10):** casting goes in steps: cast, then one answer per question (modes, targets, costs), then the spell is on the stack; questions at resolution are answered one by one too. An illegal answer is refused and nothing changes: a required target must be picked. The caster may cancel while the cast still asks them, nothing is paid (to confirm); not once the cast showed them something hidden (a draw, a hidden hand or deck, a random result) or the foe answered for it. Triggers and resolution cannot be cancelled.
 
 **Engine v2 (stage 10c, owner rulings 2026-12-05, built):** pending triggers go on the stack whenever a player would get priority. The turn player's go on first, so the other player's resolve first; each player orders their own. An optional (`may`) trigger is answered yes / no by its controller as it goes on the stack; its condition is checked once then; targets and costs as for an activated ability; a trigger that fails any of them is dropped.
 

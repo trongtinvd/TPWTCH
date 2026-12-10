@@ -7,7 +7,7 @@ Tests.add('engine-host', () => {
   eq('host: starts with no commands', h.rep.cmds.length, 0);
   check('host: someone is waiting at the start', h.waitingFor() === 0 || h.waitingFor() === 1);
   eq('host: a refused command is not recorded', [!!h.send(h.waitingFor(), { t: 'nonsense' }), h.rep.cmds.length], [true, 0]);
-  eq('host: a throwing command is refused, not thrown', /^threw|command|card/.test(h.send(0, { t: 'cast', card: {} }) || 'x'), true);
+  eq('host: a malformed command is refused, not thrown', h.send(0, { t: 'cast', card: {} }), 'shape');
   let sent = 0,
     heard = 0,
     stuck = [];

@@ -143,7 +143,7 @@ const Damage = (function () {
     }
     if (!st.result) {
       const lost = [0, 1].filter(p => life(st, p) <= -1 && !held(st.players[p]));
-      if (lost.length) st.result = { winner: lost.length === 2 ? null : 1 - lost[0], why: 'life' };
+      if (lost.length) Board.decide(st, { winner: lost.length === 2 ? null : 1 - lost[0], why: 'life' });
     }
     return died;
   }

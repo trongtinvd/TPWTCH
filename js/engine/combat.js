@@ -113,6 +113,7 @@ const Combat = (function () {
     return attackCounters(st, o.id) > 0 ? null : 'counter';
   }
   Turn.command('attack', {
+    fields: { obj: 'string' },
     why,
     run(st, p, cmd) {
       const o = st.objs[cmd.obj];

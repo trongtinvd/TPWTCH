@@ -905,9 +905,10 @@ Tests.add('engine-pool2', () => {
     [q.g.choice.player, rv.choice.options.map(x => rv.objs[x].name)],
     [0, ['Heal', 'Zap', 'Archer']]
   );
-  go(q.g, 0, 'answer', { ids: [q.ids[2], q.ids[0]] });
+  eq('L4: the whole order, nothing left out', go(q.g, 0, 'answer', { ids: [q.ids[2], q.ids[0]] }), 'answerCount');
+  go(q.g, 0, 'answer', { ids: [q.ids[2], q.ids[0], q.ids[1]] });
   const order = [q.ids[2], q.ids[0], q.ids[1], q.ids[3]];
-  eq('L4: the order given (first = the top), one left out follows', q.g.deck[1].slice(0, 4), order);
+  eq('L4: the order given (first = the top)', q.g.deck[1].slice(0, 4), order);
   eq(
     'L4: they stay revealed to you in the deck, with their places',
     EngineView.see(q.g, 0).known[1],

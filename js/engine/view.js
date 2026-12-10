@@ -224,7 +224,7 @@ const EngineView = (function () {
       return r;
     };
     if (c && (all || c.player === seat))
-      view.choice = { player: c.player, n: c.n, options: c.options.map(peek), about: scrub(st, seat, all, clone(c.about || null)), shown: (c.shown || []).map(peek) };
+      view.choice = { player: c.player, min: c.min, n: c.n, cancel: Stack.canCancel(st), options: c.options.map(peek), about: scrub(st, seat, all, clone(c.about || null)), shown: (c.shown || []).map(peek) };
     else if (c) view.choice = { player: c.player, waiting: true };
     return view;
   }
@@ -232,7 +232,7 @@ const EngineView = (function () {
   function actions(st, p) {
     const out = [],
       ok = cmd => !Turn.why(st, p, cmd) && out.push(cmd);
-    if (st.result || st.choice) return out;
+    if (Turn.over(st) || st.choice) return out;
     for (const t of ['pass', 'draw', 'combat', 'endCombat', 'endTurn']) ok({ t });
     for (const id of st.hand[p]) ok({ t: 'cast', card: id });
     for (const o of Object.values(st.objs)) {

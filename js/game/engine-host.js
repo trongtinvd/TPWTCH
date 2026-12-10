@@ -32,7 +32,7 @@ const EngineHost = (function () {
       view: (seat, opts) => EngineView.see(st, seat, opts),
       actions: p => EngineView.actions(st, p),
       // who must act now: the chooser of a pending choice, else the priority holder; null once the game is over
-      waitingFor: () => (st.result ? null : st.choice ? st.choice.player : st.turn.priority),
+      waitingFor: () => (Turn.over(st) ? null : st.choice ? st.choice.player : st.turn.priority),
       onSend: f => listeners.push(f),
       // the game so far as a sealed replay (a copy: the game goes on)
       replay: () => Replay.seal(clone(rep), loaded ? { loaded } : undefined),

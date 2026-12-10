@@ -183,14 +183,10 @@ const Fuzz = (function () {
     const out = [];
     if (st.choice) {
       if (st.choice.player !== p) return out;
-      const c = st.choice,
-        n = Math.min(c.n, c.options.length),
-        about = c.about && c.about.kind;
-      // order: a permutation of every option; others: n options. Several tries (one wrong pick must not look like a dead end),
-      // and now and then fewer than n
-      const k = about === 'order' ? c.options.length : n;
-      for (let i = 0; i < 8; i++) out.push({ t: 'answer', ids: r.shuffle(c.options).slice(0, k) });
-      if (k > 0 && r.chance(0.2)) out.push({ t: 'answer', ids: r.shuffle(c.options).slice(0, r.int(0, k - 1)) });
+      const c = st.choice;
+      // n options in a random order. Several tries (one wrong pick must not look like a dead end), and now and then fewer where allowed
+      for (let i = 0; i < 8; i++) out.push({ t: 'answer', ids: r.shuffle(c.options).slice(0, c.n) });
+      if (c.min < c.n && r.chance(0.2)) out.push({ t: 'answer', ids: r.shuffle(c.options).slice(0, r.int(c.min, c.n - 1)) });
       return out;
     }
     for (const t of ['pass', 'draw', 'combat', 'endCombat', 'endTurn']) out.push({ t });
@@ -203,11 +199,12 @@ const Fuzz = (function () {
     }
     return out;
   }
-  const W = { pass: 4, endTurn: 1, endCombat: 2, combat: 2, draw: 1, cast: 3, activate: 2, attack: 3, answer: 1 };
+  const W = { pass: 4, endTurn: 1, endCombat: 2, combat: 2, draw: 1, cast: 3, activate: 2, attack: 3, answer: 1, cancel: 0.5 };
   // a random legal command: candidates tried in a weighted random order until one is legal (null = nobody can act)
   function next(st, r) {
     let left = [];
     for (const p of [0, 1]) for (const cmd of candidates(st, p, r)) left.push({ p, cmd });
+    if (st.choice) left.push({ p: st.choice.player, cmd: { t: 'cancel' } }); // only here: the bot (candidates) never takes a cast back
     while (left.length) {
       const total = left.reduce((s, m) => s + W[m.cmd.t], 0);
       let x = r() * total,

@@ -61,6 +61,14 @@ Tests.add('engine-table', () => {
   );
   check('table: turn line names the step', /^Turn \d+ \((you|foe)\) · /.test(L.turnLine(v)));
   eq('table: game over line', L.turnLine({ seat: 0, result: { winner: 1, why: 'life' } }), 'Game over: foe won (life)');
+  // an answer is sent only when it is complete; error codes as words
+  eq(
+    'table: answer complete',
+    [0, 1, 2, 3].map(k => [L.ready({ min: 2, n: 2 }, k), L.ready({ min: 0, n: 2 }, k)].map(Number).join('')),
+    ['01', '01', '11', '00']
+  );
+  eq('table: how many', [L.wants({ min: 1, n: 1 }), L.wants({ min: 0, n: 2 })], ['1', '0 to 2']);
+  eq('table: reasons', [L.reason('ap'), L.reason('zzz')], ['not enough action points', 'zzz']);
   // grouping: object commands sit on their object
   const g = L.group([
     { t: 'pass' },
@@ -86,8 +94,7 @@ Tests.add('engine-table', () => {
       sv = hh.view(p);
     if (sv.choice && !sv.choice.waiting) {
       const c = sv.choice,
-        k = c.about && c.about.kind === 'order' ? c.options.length : Math.min(c.n, c.options.length),
-        ids = c.options.slice(0, k),
+        ids = c.options.slice(0, c.n),
         why = hh.send(p, { t: 'answer', ids });
       if (why) bad.push(why);
     } else if (!hh.randomStep(p, r)) hh.randomStep(1 - p, r);

@@ -51,7 +51,7 @@ Tests.add('engine-stack', () => {
     return [st, ids];
   };
   const go = (st, p, t, more) => Turn.act(st, p, Object.assign({ t }, more));
-  const cast = (st, p, id, answers) => go(st, p, 'cast', { card: id, answers });
+  const cast = (st, p, id) => go(st, p, 'cast', { card: id });
   const pass2 = st => [go(st, st.turn.priority, 'pass'), go(st, st.turn.priority, 'pass')];
   const life = (st, p) => Engine.run(['life', ['$v', p]], { state: st });
   const hp = (st, id) => Engine.run(['stackHp', ['$v', id]], { state: st });
@@ -152,7 +152,7 @@ Tests.add('engine-stack', () => {
   [st, [[aim]]] = game(['aim']);
   const u3 = unit(st, 1, 'z1f1');
   unit(st, 1, 'z1f2');
-  eq('target: answers can ride on the command', cast(st, 0, aim, [[u3]]), null);
+  eq('target: cast, then the answer', [cast(st, 0, aim), go(st, 0, 'answer', { ids: [u3] })], [null, null]);
   Board.move(Engine.ctx({ state: st, controller: 1 }), u3, 'gy');
   eq('target: gone at resolution = dropped, the step does nothing', [pass2(st), at(st, aim), st.result], [[null, null], 'gy', null]);
 

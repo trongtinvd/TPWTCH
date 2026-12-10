@@ -61,7 +61,7 @@
             fillable(ctx, r, from, i + 1, Object.assign({}, bound, { [m.name]: [x] }))
         ),
         about = { kind: 'material', card: r.id, i: i + 1, of: slots.length },
-        [x] = Targets.choose(ctx, p, options, 1, about);
+        [x] = Targets.choose(ctx, p, options, 1, about, 0); // none = the fusion is cancelled
       if (x == null) return [];
       out.push(x);
       bound = Object.assign({}, bound, { [m.name]: [x] });

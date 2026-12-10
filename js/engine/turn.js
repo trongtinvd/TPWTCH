@@ -271,26 +271,51 @@ const Turn = (function () {
     },
     // a player's own stop, any time: role opp (as the non-turn player) / own (as the turn player)
     setStop: {
+      fields: { role: 'string', kind: 'string', on: 'boolean' },
       why: (st, p, c) => (STOPS.includes(c.kind) && (c.role === 'opp' || c.role === 'own') ? null : 'stop'),
       run(st, p, c) {
-        st.stops[p][c.role][c.kind] = !!c.on;
+        st.stops[p][c.role][c.kind] = c.on;
         st.ver++;
       },
     },
+    // the end (RULES "Victory"): surrender / leave any time, the other player wins
+    surrender: { why: st => (st.result ? 'over' : null), run: (st, p) => Board.decide(st, { winner: other(p), why: 'surrender' }) },
+    leave: { why: st => (st.result ? 'over' : null), run: (st, p) => Board.decide(st, { winner: other(p), why: 'left' }) },
+    // both players continue = the same game goes on, the result stays what it is
+    continue: {
+      why: (st, p) => (!st.result ? 'result' : (st.goOn || []).includes(p) ? 'over' : null),
+      run(st, p) {
+        st.goOn = (st.goOn || []).concat(p);
+        log(st, { type: 'continue', player: p });
+      },
+    },
   };
+  // the game is decided and not continued by both players: nothing but continue is legal
+  const over = st => !!st.result && (st.goOn || []).length < 2;
+  // a request says everything it means (owner 2026-12-10): t, every field of its command, no other field, the right types
+  const TYPES = { string: x => typeof x === 'string', boolean: x => typeof x === 'boolean', int: Number.isInteger, list: Array.isArray };
+  function shape(c, cmd) {
+    const f = c.fields || {};
+    return Object.keys(f).every(k => TYPES[f[k]](cmd[k])) && Object.keys(cmd).every(k => k === 't' || k in f);
+  }
+  const ANY_TIME = ['answer', 'cancel', 'setStop', 'surrender', 'leave']; // legal kinds while a choice is pending
   function why(st, p, cmd) {
-    const c = cmd && CMD[cmd.t];
-    if (c && st.choice && cmd.t !== 'answer' && cmd.t !== 'setStop') return 'choice'; // a pending choice first
-    return c ? c.why(st, p, cmd) : 'command';
+    if (!cmd || typeof cmd !== 'object' || !Object.prototype.hasOwnProperty.call(CMD, cmd.t)) return 'command';
+    if (p !== 0 && p !== 1) return 'player';
+    const c = CMD[cmd.t];
+    if (!shape(c, cmd)) return 'shape';
+    if (cmd.t !== 'continue' && over(st)) return 'over';
+    if (st.choice && cmd.t !== 'continue' && !ANY_TIME.includes(cmd.t)) return 'choice'; // a pending choice first
+    return c.why(st, p, cmd);
   }
   function act(st, p, cmd) {
     const w = why(st, p, cmd);
     if (w) return w;
     CMD[cmd.t].run(st, p, cmd);
-    flow(st);
+    if (!['surrender', 'leave', 'continue'].includes(cmd.t)) flow(st);
     return null;
   }
-  // more commands (stack.js: cast, activate, answer)
+  // more commands (stack.js: cast, activate, answer, cancel): {fields: {name: type}, why, run}
   const command = (name, def) => (CMD[name] = def);
-  return { STOPS, STOPS_DEFAULT, begin, act, why, ap, spendAP, gainAP, raceOf, order, flow, openFor, added, afterResolve, command, resolver: null };
+  return { STOPS, STOPS_DEFAULT, begin, act, why, over, ap, spendAP, gainAP, raceOf, order, flow, openFor, added, afterResolve, command, resolver: null };
 })();

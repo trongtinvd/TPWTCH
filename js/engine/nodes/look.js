@@ -21,7 +21,7 @@
   R('reveal', (ctx, a) => show(ctx, hidden(ctx, a[0]), [0, 1]));
   R('revealTo', (ctx, a) => show(ctx, hidden(ctx, a[1]), players(ctx, a[0])));
   // lookReorder(who, whose, n): who sees the top n cards of the deck and puts them back in an order they pick (first = the top;
-  // cards left out follow in their old order). 1 if there was a card
+  // an answer names all of them). 1 if there was a card
   R('lookReorder', (ctx, a) => {
     const st = ctx.state,
       p = players(ctx, a[0])[0],

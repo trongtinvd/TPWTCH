@@ -217,8 +217,8 @@ Tests.add('engine-pool', () => {
   );
   eq(
     'Superbolt: a player (the only target left): the foe takes 20',
-    [go(st, 0, 'cast', { card: ids[0][1], answers: [[1]] }), life(settle(st), 1)],
-    [null, 0]
+    [cast(st, 0, ids[0][1]), go(st, 0, 'answer', { ids: [1] }), life(settle(st), 1)],
+    [null, null, 0]
   );
 
   // ---- GrainFall: Slow. Target player mills 10
@@ -228,7 +228,8 @@ Tests.add('engine-pool', () => {
   settle(st);
   eq('GrainFall: the first option is you: your deck mills 10', st.deck[0].length, Math.max(0, deckFoe - 10));
   [st, ids] = game(['grainfall']);
-  go(st, 0, 'cast', { card: ids[0][0], answers: [[1]] });
+  cast(st, 0, ids[0][0]);
+  go(st, 0, 'answer', { ids: [1] });
   eq(
     'GrainFall: target your foe: their deck mills 10',
     [st.choice, settle(st).deck[1].length],

@@ -269,6 +269,13 @@ const Board = (function () {
     }
     return k;
   }
+  // the end of the game: recorded once, never changed (RULES "Victory"). Turn.over: no more commands until both players continue
+  function decide(st, result) {
+    if (st.result) return;
+    st.result = result;
+    st.events.push(Object.assign({ type: 'gameOver', seq: ++st.seq }, result));
+    st.ver++;
+  }
   // a support becomes the main of its zone, which has none (Shieldguard, owner 2026-12-09): it keeps its statuses and does not
   // enter (board to board, as: rise); the other supports stay beneath it
   function rise(ctx, id) {
@@ -399,6 +406,7 @@ const Board = (function () {
     return ids.map((id, i) => [key(id), i, id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
   }
   return {
+    decide,
     random, shuffle, age, byAge,
     PILES, newState, zoneKey, isZone, obj, isCard, isSummon, onBoard, suppressed, placeName, rule,
     place, move, moveAll, addAbility, vanish, shiftPile, ctl, distance, summon, rise, label, reveal, lastMove, addCard, fromTop, addStatus, addZoneStatus, expire, neighbours,

@@ -154,7 +154,7 @@ const EngineTable = (function () {
   function send(cmd) {
     if (mode === 'watch') return; // a replay only views
     const why = host.send(seatNow(), cmd);
-    note = why ? 'Refused: ' + why : '';
+    note = why ? 'Refused: ' + L.reason(why) : '';
     if (!why) (pick = []), (query = '');
     if (host.state.result) save();
     render();
@@ -212,6 +212,7 @@ const EngineTable = (function () {
       ? (kinds[m.kind] || 'Game') + ' · ' + nameOf(0) + ' vs ' + nameOf(1) + (mode === 'self' && !v.result ? ' · ' + nameOf(v.seat) + ' to act' : '')
       : 'New engine (dev) · seed ' + seed + ' · ' + (mode === 'bot' ? 'Vs random bot' : 'Vs self, P' + (v.seat + 1));
     top.append(el('b', null, title), btn(opts.host ? 'Leave' : 'Exit', close));
+    if (!v.result) top.append(btn('Surrender', () => confirm('Surrender this game?') && send({ t: 'surrender' })));
     if (opts.host) {
       if (v.result && opts.remake) top.append(btn('Rematch', () => (save(), start(opts.remake())), 'et-go'));
       if (host.rep.cmds.length) top.append(btn('Watch replay', () => (save(), watch(host.replay(), 0))));
@@ -269,13 +270,12 @@ const EngineTable = (function () {
     const c = v.choice,
       box = el('div', 'et-panel et-choice');
     if (c.waiting) return (box.appendChild(el('div', null, 'Waiting for the foe to choose…')), box);
-    const order = c.about && c.about.kind === 'order',
-      n = order ? c.options.length : Math.min(c.n, c.options.length);
+    const n = c.n;
     box.appendChild(
       el(
         'b',
         null,
-        L.choiceTitle(v, c, n)
+        L.choiceTitle(v, c, L.wants(c))
       )
     );
     // the cards the effect showed before asking (L4: The Librarian)
@@ -310,9 +310,10 @@ const EngineTable = (function () {
       show();
     }
     box.appendChild(opts);
-    box.appendChild(
-      btn('Send (' + pick.length + '/' + n + ')', () => send({ t: 'answer', ids: pick.slice() }), 'et-go')
-    );
+    const go = btn('Send (' + pick.length + '/' + L.wants(c) + ')', () => send({ t: 'answer', ids: pick.slice() }), 'et-go');
+    go.disabled = !L.ready(c, pick.length);
+    box.appendChild(go);
+    if (c.cancel) box.appendChild(btn('Cancel', () => send({ t: 'cancel' })));
     return box;
   }
   function render() {
