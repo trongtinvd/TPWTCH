@@ -21,7 +21,12 @@ const EngineVs = (function () {
     saved = false,
     closing = false;
   const open_ = () => !!root;
-  const phone = () => innerWidth < PHONE_W || innerHeight > innerWidth;
+  // the frames' own box (the Card Builder's panel takes part of the window), else the window
+  const phone = () => {
+    const w = (root && root.clientWidth) || innerWidth,
+      h = (root && root.clientHeight) || innerHeight;
+    return w < PHONE_W || h > w;
+  };
   const autoSwitch = () => Settings.get('engineAutoSwitch') === true;
   const mkDiv = (cls, text) => {
     const d = document.createElement('div');
@@ -170,7 +175,7 @@ const EngineVs = (function () {
     );
     document.body.append(root, bar);
   }
-  // o: {mode: 'bot' | 'self', make: () => EngineHost (a new game: the first one and every rematch)}
+  // o: {mode: 'bot' | 'self', make: () => EngineHost (a new game: the first one and every rematch), onClose?: () => .. (closed, any way)}
   function open(o) {
     if (open_()) close();
     opts = o;
@@ -206,6 +211,7 @@ const EngineVs = (function () {
     root = bar = mgr = null;
     frames = [null, null];
     closing = false;
+    if (opts.onClose) opts.onClose();
   }
   return {
     open,

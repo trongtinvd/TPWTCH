@@ -14,8 +14,8 @@ const EngineHost = (function () {
       cmds: [],
       meta: o.meta || {},
     });
-    const loaded = o.loaded || null,
-      st = Replay.setup(rep, loaded),
+    let loaded = o.loaded || null;
+    const st = Replay.setup(rep, loaded),
       listeners = [];
     const host = {
       state: st, // read-only for tests and dev tools; the screen reads view()
@@ -44,6 +44,26 @@ const EngineHost = (function () {
       onSend: f => listeners.push(f),
       // the game so far as a sealed replay (a copy: the game goes on)
       replay: () => Replay.seal(clone(rep), loaded ? { loaded } : undefined),
+      // DEV ONLY (Card Builder "Add to hand", a game with cfg.dev): a builder card (its source JSON) joins the game's cards and goes
+      // to p's hand (devAdd). An unchanged card of the game keeps its id; a changed one (or one with no id) gets an id of its own,
+      // so the cards already in the game stay as they are. {id, why}: why = null, or the reason nothing happened
+      addCard(p, src) {
+        if (!st.cfg.dev) return { id: null, why: 'dev' };
+        const id = idFor(rep.cards, src);
+        let cards = rep.cards;
+        if (!rep.cards.some(c => c.id === id)) {
+          cards = rep.cards.concat([Object.assign(clone(src), { id })]);
+          const res = Replay.load({ cards, limits: rep.limits });
+          if (res.errors.length) return { id: null, why: 'does not load: ' + res.errors.slice(0, 3).join('; ') };
+          if (res.cards[id].token) return { id: null, why: 'card' };
+          // the game reads the new pool from now on (the other cards load the same as before) and the replay holds the card
+          rep.cards = cards;
+          loaded = res.cards;
+          st.pool = res.cards;
+        } else if (st.pool[id].token) return { id: null, why: 'card' };
+        const why = host.send(p, { t: 'devAdd', cardId: id });
+        return why ? { id: null, why } : { id, why: null };
+      },
       // a random legal command for p (the fuzz candidates, seeded by r): sent, returned; null if p has none
       randomStep(p, r) {
         const list = r.shuffle(Fuzz.candidates(st, p, r));
@@ -52,6 +72,31 @@ const EngineHost = (function () {
       },
     };
     return host;
+  }
+  // the id a builder card plays under: its own when the game has no card of that id or the very same card; else <id>_v2, _v3 ..
+  // (the first that is free or is this card); a card with no id: a new one (EngineCards.newId) from its name
+  const canon = x =>
+    Array.isArray(x)
+      ? x.map(canon)
+      : x && typeof x === 'object'
+        ? Object.fromEntries(
+            Object.keys(x)
+              .sort()
+              .map(k => [k, canon(x[k])])
+          )
+        : x;
+  const same = (a, b) =>
+    JSON.stringify(canon(Object.assign({}, a, { id: '' }))) === JSON.stringify(canon(Object.assign({}, b, { id: '' })));
+  function idFor(cards, src) {
+    const byId = id => cards.find(c => c.id === id),
+      base =
+        src.id ||
+        (typeof EngineCards !== 'undefined' ? EngineCards.newId(src.name || 'card') : 'builder_' + (cards.length + 1));
+    for (let k = 1; ; k++) {
+      const id = k === 1 ? base : base + '_v' + k,
+        c = byId(id);
+      if (!c || same(c, src)) return id;
+    }
   }
   // a game of seeded random cards (the fuzz pool): deck lists as the fuzz harness makes them. opts: {cards, deck, cfg}
   function fuzz(seed, opts) {
@@ -70,5 +115,5 @@ const EngineHost = (function () {
       meta: { kind: 'random', seed },
     });
   }
-  return { create, fuzz };
+  return { create, fuzz, idFor };
 })();

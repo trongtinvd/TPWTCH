@@ -4,7 +4,7 @@
 // js/screens/engine-menu.js.
 const EngineMatch = (function () {
   // o: {mode: 'self' | 'bot' | 'botbot', seed, decks: [deck, deck] ({name?, cards, extra}), names?, shuffle?,
-  //     cfg?: {life, hand, drawPhase, drawAction, strikeBack}, date?}
+  //     cfg?: {life, hand, drawPhase, drawAction, strikeBack, stops, dev}, date?}
   function create(o) {
     const pl = EngineDecks.pool(),
       seed = o.seed != null ? o.seed : 1,
@@ -14,6 +14,7 @@ const EngineMatch = (function () {
       cfg = { seed };
     for (const k of ['life', 'hand', 'drawPhase', 'drawAction']) if (c[k] != null) cfg[k] = c[k];
     if (c.strikeBack) cfg.strikeBack = true;
+    if (c.dev) cfg.dev = true; // the Card Builder's game: devAdd works (js/engine/turn.js)
     if (c.stops) cfg.stops = JSON.parse(JSON.stringify(c.stops)); // [seat 0, seat 1]: {opp: {kind: true}, own: {..}}
     return EngineHost.create({
       cards: pl.source,

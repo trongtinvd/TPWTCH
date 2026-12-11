@@ -96,6 +96,10 @@ const EngineTableLogic = (function () {
         return 'Cancel';
       case 'surrender':
         return 'Surrender';
+      case 'devAdd':
+        return cmd.cardId
+          ? 'Card Builder: added ' + (cmd.name || cmd.cardId) + ' to the hand'
+          : 'Card Builder: added a card';
       case 'answer':
         return 'Answer: ' + ((cmd.ids || []).map(x => optionLabel(v, x)).join(', ') || 'nothing');
       default:

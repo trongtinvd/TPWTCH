@@ -307,6 +307,18 @@ const Turn = (function () {
       why: st => (st.result ? 'over' : null),
       run: (st, p) => Board.decide(st, { winner: other(p), why: 'left' }),
     },
+    // DEV ONLY (Card Builder, owner 2026-12-11 "Add to hand"): a card of the game's cards into player p's hand (an extra deck unit:
+    // the extra deck), at any time, no event and no trigger; only in a game made with cfg.dev. The Builder's card joins the cards
+    // first (EngineHost.addCard), so a replay of the game has it
+    devAdd: {
+      fields: { cardId: 'string' },
+      why: (st, p, c) => (!st.cfg.dev ? 'dev' : !st.pool[c.cardId] || st.pool[c.cardId].token ? 'card' : null),
+      run(st, p, c) {
+        const x = st.pool[c.cardId],
+          id = Board.addCard(st, c.cardId, p, x.frame === 'extraDeckUnit' ? 'extra' : 'hand');
+        log(st, { type: 'devAdd', player: p, card: id });
+      },
+    },
     // both players continue = the same game goes on, the result stays what it is
     continue: {
       why: (st, p) => (!st.result ? 'result' : (st.goOn || []).includes(p) ? 'over' : null),
@@ -329,7 +341,7 @@ const Turn = (function () {
     const f = c.fields || {};
     return Object.keys(f).every(k => TYPES[f[k]](cmd[k])) && Object.keys(cmd).every(k => k === 't' || k in f);
   }
-  const ANY_TIME = ['answer', 'cancel', 'setStop', 'surrender', 'leave']; // legal kinds while a choice is pending
+  const ANY_TIME = ['answer', 'cancel', 'setStop', 'surrender', 'leave', 'devAdd']; // legal kinds while a choice is pending
   function why(st, p, cmd) {
     if (!cmd || typeof cmd !== 'object' || !Object.prototype.hasOwnProperty.call(CMD, cmd.t)) return 'command';
     if (p !== 0 && p !== 1) return 'player';

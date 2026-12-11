@@ -1,8 +1,10 @@
-// card-builder.js - DEV ONLY: the Card Builder. A Vs Self game with empty decks runs on the left; the builder panel sits on the right
+// card-builder.js - DEV ONLY: the Card Builder. A Vs Self game on the new engine (js/screens/engine-vs.js, two clients, the Full
+// Pool deck unshuffled for both, cfg.dev) runs on the left; the builder panel sits on the right
 // (phone: it slides over the game, the tab on its edge shows / hides it). Shown in the main menu only on a dev host (localhost,
 // 127.0.0.1, a file: page) or with ?dev in the address. Sections, top to bottom: 1 frame (Spell / Summon Enchantment / Summon Unit /
 // Extra Deck Unit), 2 frame panel, 3 spell builder (opens when a spell is selected), 4 nodes (by category), 5 actions. The card data and the node catalog are js/dev/node-catalog.js (pure, tested);
-// this file is only the DOM. Nothing here runs a card: "Add to hand" waits for the node engine (Docs/CARD_DATA.md).
+// this file is only the DOM. "Add to hand" gives the card to the game's manager (EngineManager.dev -> EngineHost.addCard -> the
+// devAdd command, suite engine-builder): it joins the game's cards and that player's hand, the game stays a replay.
 const CardBuilder = (function () {
   const C = NodeCatalog,
     DRAFT = 'tpw_cardBuilderDraft', // the card being edited survives a reload (Store = localStorage)
@@ -827,15 +829,21 @@ const CardBuilder = (function () {
   // ---- 5. actions
   function actionSection(b) {
     const row = el('div', 'cb-actions');
-    const add = btn(
-      'Add constructed spell to hand',
-      () => {},
-      'cb-go',
-      'Needs the node engine (Docs/CARD_DATA.md), not built yet'
-    );
-    add.disabled = true;
+    const game = typeof EngineVs !== 'undefined' && EngineVs.isOpen() && EngineVs.manager,
+      adds = [0, 1].map(seat => {
+        const b = btn(
+          'Add to ' + (game ? game.game.names[seat] : 'Player ' + (seat + 1)) + "'s hand",
+          () => addToHand(seat),
+          'cb-go',
+          card.frame === 'extraDeckUnit'
+            ? "Put this card in that player's extra deck"
+            : "Put this card in that player's hand (a changed card plays under an id of its own)"
+        );
+        b.disabled = !game || card.token;
+        return b;
+      });
     row.append(
-      add,
+      ...adds,
       btn('Export JSON', exportJson, '', 'Download the draft as JSON (also copied to the clipboard)'),
       btn('Load card', pickCard, '', 'Load an existing card, to change it or as a copy'),
       btn('Save card', saveCard, '', 'Write the card to its file in the cards folder (cards/<id>.json)'),
@@ -848,7 +856,9 @@ const CardBuilder = (function () {
       )
     );
     b.appendChild(row);
-    b.appendChild(el('div', 'cb-hint', '"Add to hand" waits for the node engine (Docs/CARD_DATA.md).'));
+    if (card.token) b.appendChild(el('div', 'cb-hint', 'A Lesser Summon (token) card never goes in a hand.'));
+    else if (!(typeof EngineVs !== 'undefined' && EngineVs.isOpen()))
+      b.appendChild(el('div', 'cb-hint', '"Add to hand" needs the game on the left (it has ended).'));
     // what is still wrong or missing
     const errs = problems.filter(e => e.level === 'error'),
       empty = problems.filter(e => e.level === 'empty');
@@ -936,6 +946,27 @@ const CardBuilder = (function () {
       box.append(q, list, r);
       if (matchMedia('(pointer: fine)').matches) setTimeout(() => q.focus(), 0); // a phone's keyboard would cover the list
     });
+  }
+  // the draft into a player's hand in the game on the left (an extra deck unit: the extra deck). It must be complete and load
+  // with the game's cards; a card changed from one already in the game plays under an id of its own (<id>_v2 ..)
+  function addToHand(seat) {
+    const m = typeof EngineVs !== 'undefined' && EngineVs.isOpen() && EngineVs.manager;
+    if (!m) return tell('No game is running: open the Card Builder again from the main menu.');
+    const c = C.exportCard(card),
+      missing = C.notReady(c);
+    if (missing.length)
+      return tell(
+        'Not added, the card is not complete: ' +
+          missing
+            .slice(0, 5)
+            .map(e => (e.path.length ? key(e.path) + ': ' : '') + e.msg)
+            .join('; ') +
+          (missing.length > 5 ? ' …' : '')
+      );
+    const r = m.dev(seat, c);
+    if (r.why) return tell('Not added: ' + r.why);
+    if (r.id !== (card.id || r.id))
+      tell('Added as ' + r.id + ': the game already has a different card with the id ' + card.id + '.');
   }
   async function saveCard() {
     const c = Object.assign(C.exportCard(card), { id: card.id || EngineCards.newId(card.name) }),
@@ -1121,8 +1152,21 @@ const CardBuilder = (function () {
     load();
     sel = null;
     slot = null;
-    // the game on the left: Vs Self with the (empty) Full Pool decks; constructed cards are added to a hand once the engine runs them
-    MenuUI.play({ mode: 'self', p1: builtinDecks()[0].name, p2: builtinDecks()[0].name, shuffle: false });
+    // the game on the left: Vs Self on the new engine, both players the Full Pool deck unshuffled, the dev command on (Add to hand)
+    const fp = EngineDecks.builtins()[0];
+    EngineVs.open({
+      mode: 'self',
+      make: () =>
+        EngineMatch.create({
+          mode: 'self',
+          decks: [fp, fp],
+          shuffle: false,
+          names: ['Player 1', 'Player 2'],
+          cfg: { dev: true },
+          date: Date.now(),
+        }),
+      onClose: detach, // Leave, Watch the replay: the panel goes with the game
+    });
     shown = true;
     root.hidden = false;
     document.documentElement.classList.add('cb-on');
@@ -1140,6 +1184,7 @@ const CardBuilder = (function () {
   }
   function close() {
     detach();
+    if (typeof EngineVs !== 'undefined') EngineVs.close();
     MenuUI.show();
   }
   return {

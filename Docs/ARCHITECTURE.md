@@ -59,8 +59,9 @@ Three parts that only exchange JSON. What is built is marked; the rest is the pl
 | `setStop` | `role`, `kind`, `on` (true / false) | `stop` |
 | `surrender` `leave` | none | `over` |
 | `continue` | none | `result` (not decided), `over` (already said) |
+| `devAdd` (DEV ONLY, Card Builder) | `cardId` (a card of the game's cards) | `dev` (not a cfg.dev game), `card` (unknown or a token) |
 
-While a question waits only `answer`, `cancel`, `setStop`, `surrender`, `leave` are legal (`choice`). After the end everything but `continue` is `over`; once both players continue the game goes on.
+While a question waits only `answer`, `cancel`, `setStop`, `surrender`, `leave`, `devAdd` are legal (`choice`). After the end everything but `continue` is `over`; once both players continue the game goes on.
 
 A question (`st.choice`): `player`, `options`, `min`, `n` (the most), `about`, `shown`; the seat view adds `cancel`. `min` = `n` except optional targets and fusion materials (0).
 

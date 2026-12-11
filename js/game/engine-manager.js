@@ -42,6 +42,11 @@ const EngineManager = (function () {
         if (c.card != null) c.card = id(c.card);
         if (c.obj != null) c.obj = id(c.obj);
         if (Array.isArray(c.ids)) c.ids = c.ids.map(id);
+        if (c.t === 'devAdd') {
+          // a hand is private: the owner's log names the card, the other seat only hears that a card was added
+          if (s === p) c.name = (host.state.pool[c.cardId] || {}).name || c.cardId;
+          else delete c.cardId;
+        }
         logs[s].push({ n, p, cmd: c });
       }
     });
@@ -105,6 +110,13 @@ const EngineManager = (function () {
         if (!EngineMatch.step(host, rng)) return false;
         changed(null);
         return true;
+      },
+      // DEV ONLY (the Card Builder, a game with cfg.dev): a builder card (source JSON) into seat s's hand, from the page, not from a
+      // client: {id, why} (EngineHost.addCard); both clients are sent the new state
+      dev(s, src) {
+        const r = host.addCard(s, src);
+        if (!r.why) changed(null);
+        return r;
       },
       // the page hears of every change (a bot to run, a game that ended)
       onChange: f => listeners.push(f),
