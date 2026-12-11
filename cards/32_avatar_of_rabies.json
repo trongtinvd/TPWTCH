@@ -4,7 +4,7 @@
   "id": "32_avatar_of_rabies",
   "name": "Avatar of Rabies",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/32_avatar_of_rabies.glb",
   "spellHp": 0,
   "summonHp": 7,
   "summonPower": 3,

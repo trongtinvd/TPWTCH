@@ -4,7 +4,7 @@
   "id": "10_superbolt",
   "name": "Superbolt",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/10_superbolt.glb",
   "spellHp": 3,
   "defaultSpell": {
     "kind": "default",

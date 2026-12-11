@@ -6,354 +6,188 @@ const CW = cssNum('--card-w', 1.6),
 const matCache = {},
   sideMat = new THREE.MeshStandardMaterial({ color: 0x1b1d24 });
 const effHp = c => Sim.hpOf(c) - (c.loc === 'board' ? Sim.totalDamage(c) : 0); // HP left after damage counters
-// ---- Simple 3D artwork: each card name maps to a small model, rendered once to a canvas ----
-const mk = (geo, color, x, y, z, rx, rz, em) => {
-  const m = new THREE.Mesh(
-    geo,
-    new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.15, emissive: em || 0 })
-  );
-  m.position.set(x || 0, y || 0, z || 0);
-  m.rotation.x = rx || 0;
-  m.rotation.z = rz || 0;
-  return m;
-};
-const Bx = (w, h, d) => new THREE.BoxGeometry(w, h, d),
-  Sp = r => new THREE.SphereGeometry(r, 20, 14),
-  Cl = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 18),
-  Cn = (r, h, s) => new THREE.ConeGeometry(r, h, s || 18),
-  Tr = (r, t, arc) => new THREE.TorusGeometry(r, t, 10, 32, arc || Math.PI * 2);
-const H = Math.PI / 2,
-  ring = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * Math.PI * 2));
-const SHAPES = {
-  superbolt: () => [
-    mk(Bx(0.45, 1, 0.2), 0x6fd3ff, 0.25, 0.6, 0, 0, 0.45, 0x113355),
-    mk(Bx(0.45, 1, 0.2), 0x6fd3ff, -0.1, -0.1, 0, 0, -0.45, 0x113355),
-    mk(Cn(0.3, 0.8), 0x6fd3ff, -0.4, -0.9, 0, 0, Math.PI, 0x113355),
-  ],
-  grainfall: () =>
-    [mk(Cl(0.5, 0.5, 0.15), 0x8b5a2b, 0, -0.6, 0)].concat(
-      ring(7, a => mk(Cn(0.08, 0.5, 8), 0xe0c36a, Math.cos(a) * 0.35, 0.1, Math.sin(a) * 0.35))
-    ),
-  blackhawk: () => [
-    mk(Sp(0.4), 0x20232b),
-    mk(Sp(0.22), 0x2c303a, 0.5, 0.3, 0),
-    mk(Cn(0.1, 0.3), 0xe0b341, 0.78, 0.28, 0, 0, -H),
-    mk(Bx(0.1, 0.9, 0.8), 0x14161c, -0.1, 0.2, 0.4, 0, 0.4),
-    mk(Bx(0.1, 0.9, 0.8), 0x14161c, -0.1, 0.2, -0.4, 0, 0.4),
-  ],
-  boltmaster: () => [
-    mk(Cl(0.3, 0.4, 0.9), 0x5b4a9a),
-    mk(Sp(0.27), 0xf0cfa8, 0, 0.72, 0),
-    mk(Cn(0.3, 0.5), 0x3a2f66, 0, 1.1, 0),
-    mk(Bx(0.18, 0.6, 0.1), 0xffe14d, 0.6, 0.2, 0, 0, 0.4, 0x665500),
-  ],
-  soldier: () => [
-    mk(Cl(0.3, 0.4, 0.9), 0xb8bfcc),
-    mk(Sp(0.27), 0xf0cfa8, 0, 0.72, 0),
-    mk(new THREE.SphereGeometry(0.3, 16, 10, 0, Math.PI * 2, 0, H), 0x6b7280, 0, 0.78, 0),
-    mk(Cl(0.03, 0.03, 2), 0x8b5a2b, 0.6, 0.2, 0),
-    mk(Cn(0.09, 0.3), 0xe8eef5, 0.6, 1.3, 0),
-  ],
-  knight: () => [
-    mk(Bx(0.8, 1, 0.5), 0xaab4c8),
-    mk(Bx(0.5, 0.45, 0.5), 0x8d98ad, 0, 0.85, 0),
-    mk(Cn(0.12, 0.45), 0xd4524f, 0, 1.3, 0),
-    mk(Bx(0.08, 0.7, 0.55), 0xe0b341, -0.5, 0.1, 0),
-    mk(Bx(0.08, 1.1, 0.08), 0xeef2f8, 0.55, 0.3, 0),
-    mk(Bx(0.35, 0.06, 0.08), 0x8b5a2b, 0.55, -0.2, 0),
-  ],
-  giant: () => [
-    mk(Bx(1.3, 1.4, 0.8), 0x9a7b5c),
-    mk(Sp(0.4), 0xe0b98f, 0, 1.1, 0),
-    mk(Cl(0.2, 0.2, 1.1), 0x9a7b5c, -0.85, 0.1, 0),
-    mk(Cl(0.2, 0.2, 1.1), 0x9a7b5c, 0.85, 0.1, 0),
-    mk(Cl(0.12, 0.22, 1.2), 0x6e4a26, 1.1, 0.7, 0),
-  ],
-  barrier: () => [
-    mk(Bx(0.5, 1.1, 0.2), 0x9b6b3a, -0.6, 0, 0),
-    mk(Bx(0.5, 1.3, 0.2), 0xa97a47, 0, 0.1, 0),
-    mk(Bx(0.5, 1.1, 0.2), 0x9b6b3a, 0.6, 0, 0),
-    mk(Bx(1.9, 0.18, 0.12), 0x6e4a26, 0, 0.15, 0.15),
-  ],
-  ward: () => [
-    mk(Cl(0.8, 0.8, 0.12), 0x4aa87a, 0, 0, 0, H),
-    mk(Tr(0.8, 0.07), 0xe0c36a),
-    mk(Sp(0.2), 0xe8e8f0, 0, 0, 0.1),
-  ],
-  aura: () => [
-    mk(Sp(0.35), 0xfff0a0, 0, 0, 0, 0, 0, 0x887733),
-    mk(Tr(0.7, 0.05), 0xffd86b, 0, 0, 0, H),
-    mk(Tr(0.95, 0.04), 0xffd86b, 0, 0, 0, 1.1),
-    mk(Tr(0.95, 0.04), 0xffd86b, 0, 0, 0, 0, 1.1),
-  ],
-  heal: () => [mk(Bx(0.5, 1.5, 0.5), 0xffffff), mk(Bx(1.5, 0.5, 0.5), 0xffffff)],
-  zap: () => [
-    mk(Bx(0.35, 0.9, 0.2), 0xffe14d, 0.2, 0.65, 0, 0, 0.45, 0x665500),
-    mk(Bx(0.35, 0.9, 0.2), 0xffe14d, -0.05, 0, 0, 0, -0.45, 0x665500),
-    mk(Cn(0.25, 0.7), 0xffe14d, -0.3, -0.7, 0, 0, Math.PI, 0x665500),
-  ],
-  archer: () => [
-    mk(Tr(0.9, 0.07, Math.PI), 0x8b5a2b, 0, 0, 0, 0, H),
-    mk(Cl(0.015, 0.015, 1.8), 0xeeeeee),
-    mk(Cl(0.03, 0.03, 1.6), 0xd8c8a8, 0.1, 0, 0, 0, H),
-    mk(Cn(0.08, 0.25), 0xdde3ea, 1, 0, 0, 0, -H),
-  ],
-  guard: () =>
-    [mk(Cl(0.5, 0.55, 1.4), 0x9aa3b5)].concat(
-      [
-        [1, 1],
-        [1, -1],
-        [-1, 1],
-        [-1, -1],
-      ].map(p => mk(Bx(0.25, 0.3, 0.25), 0x8a93a5, p[0] * 0.33, 0.85, p[1] * 0.33)),
-      [mk(Cl(0.4, 0.4, 0.08), 0xe0b341, 0, 0, 0.52, H)]
-    ),
-  wolf: () =>
-    [
-      mk(Bx(1.3, 0.55, 0.5), 0x8c929c),
-      mk(Bx(0.5, 0.45, 0.45), 0xa0a6b0, 0.85, 0.25, 0),
-      mk(Bx(0.3, 0.2, 0.25), 0x777c85, 1.15, 0.15, 0),
-      mk(Cn(0.1, 0.25), 0x6f747d, 0.8, 0.55, 0.15),
-      mk(Cn(0.1, 0.25), 0x6f747d, 0.8, 0.55, -0.15),
-      mk(Cn(0.1, 0.6), 0x8c929c, -0.85, 0.2, 0, 0, 1.2),
-    ].concat(
-      [
-        [1, 1],
-        [1, -1],
-        [-1, 1],
-        [-1, -1],
-      ].map(p => mk(Cl(0.08, 0.08, 0.5), 0x6f747d, p[0] * 0.45, -0.45, p[1] * 0.18))
-    ),
-  scout: () => [
-    mk(Cn(0.5, 1.3), 0x4d5a4a),
-    mk(Sp(0.22), 0xf0cfa8, 0, 0.8, 0),
-    mk(Cn(0.28, 0.45), 0x3b473a, 0, 0.95, 0),
-    mk(Bx(0.06, 0.7, 0.06), 0xeef2f8, 0.55, 0.1, 0, 0, -0.5),
-  ],
-  banner: () => [
-    mk(Cl(0.04, 0.04, 2.1), 0x8b5a2b, -0.5, 0, 0),
-    mk(Sp(0.09), 0xe0b341, -0.5, 1.1, 0),
-    mk(Bx(1, 0.7, 0.06), 0xd4524f, 0, 0.7, 0),
-  ],
-  trap: () =>
-    [mk(Cl(0.9, 0.9, 0.12), 0x6b6f78, 0, -0.3, 0), mk(Cl(0.25, 0.25, 0.08), 0xb8892b, 0, -0.2, 0)].concat(
-      ring(8, a => mk(Cn(0.1, 0.5, 8), 0xc8ccd6, Math.cos(a) * 0.6, 0.05, Math.sin(a) * 0.6))
-    ),
-  charm: () => [
-    mk(Tr(0.7, 0.04), 0xe0b341, 0, 0.3, 0),
-    mk(Sp(0.1), 0xe0b341, 0, -0.4, 0),
-    mk(new THREE.OctahedronGeometry(0.3), 0x6fd3ff, 0, -0.65, 0, 0, 0, 0x113344),
-  ],
-  bolt: () => [
-    mk(Cl(0.05, 0.05, 1.8), 0xd8c8a8, 0, 0, 0, 0, H),
-    mk(Cn(0.12, 0.4), 0xdde3ea, 1.1, 0, 0, 0, -H),
-    mk(Bx(0.35, 0.25, 0.03), 0xd4524f, -0.8, 0, 0),
-    mk(Bx(0.35, 0.03, 0.25), 0xd4524f, -0.8, 0, 0),
-  ],
-  mend: () => [
-    mk(Cl(0.5, 0.5, 0.6), 0xf4efe6, 0, 0, 0, H),
-    mk(Cl(0.51, 0.51, 0.12), 0xd4524f, 0, 0, 0, H),
-    mk(Bx(1.1, 0.04, 0.5), 0xf4efe6, 0.95, -0.48, 0),
-  ],
-  fireball: () =>
-    [mk(Sp(0.55), 0xff7a1a, 0, 0, 0, 0, 0, 0xaa3300), mk(Sp(0.35), 0xffd54a, 0, 0, 0, 0, 0, 0xaa8800)].concat(
-      ring(8, a => mk(Cn(0.22, 0.9), 0xff9a2a, Math.cos(a) * 0.75, Math.sin(a) * 0.75, 0, 0, a - H, 0x662200))
-    ),
-  rally: () => [
-    mk(Cl(0.08, 0.08, 1), 0xe0b341, -0.6, 0, 0, 0, H),
-    mk(Cl(0.65, 0.1, 1.1), 0xe0b341, 0.5, 0, 0, 0, -H),
-    mk(Sp(0.1), 0xe0b341, -1.1, 0, 0),
-  ],
-  hummingbird: () => [
-    mk(Sp(0.38), 0xd4363a),
-    mk(Sp(0.22), 0xe04a4a, 0.45, 0.3, 0),
-    mk(Cn(0.04, 0.55), 0x2a2a2a, 0.95, 0.3, 0, 0, -H),
-    mk(Bx(0.1, 0.9, 0.55), 0xb02a2e, -0.1, 0.35, 0.3, 0, 0.5),
-    mk(Bx(0.1, 0.9, 0.55), 0xb02a2e, -0.1, 0.35, -0.3, 0, 0.5),
-    mk(Cn(0.12, 0.6), 0x8f2226, -0.6, -0.15, 0, 0, H),
-  ],
-  infinitywall: () => [
-    mk(Bx(1.9, 1.3, 0.3), 0x7d8597),
-    mk(Bx(1.92, 0.05, 0.32), 0x4a5060, 0, 0.22, 0),
-    mk(Bx(1.92, 0.05, 0.32), 0x4a5060, 0, -0.22, 0),
-    mk(Tr(0.3, 0.07), 0x6fd3ff, -0.32, 0, 0.2, 0, 0, 0x113344),
-    mk(Tr(0.3, 0.07), 0x6fd3ff, 0.32, 0, 0.2, 0, 0, 0x113344),
-  ],
-  avatar: () => [
-    mk(Cl(0.45, 0.55, 1), 0x7b3f8f),
-    mk(Sp(0.4), 0x9a55b0, 0, 0.85, 0),
-    mk(Cn(0.07, 0.3), 0xffffff, 0.12, 0.5, 0.33, Math.PI),
-    mk(Cn(0.07, 0.3), 0xffffff, -0.12, 0.5, 0.33, Math.PI),
-    mk(Sp(0.06), 0xff3030, 0.15, 0.95, 0.34, 0, 0, 0xaa0000),
-    mk(Sp(0.06), 0xff3030, -0.15, 0.95, 0.34, 0, 0, 0xaa0000),
-  ],
-  bandages: () => [
-    mk(Cl(0.5, 0.5, 0.8), 0xf4efe6, 0, 0, 0, H),
-    mk(Cl(0.51, 0.51, 0.2), 0xd4524f, 0, 0, 0, H),
-    mk(Bx(1.2, 0.04, 0.45), 0xf4efe6, 0.95, -0.45, 0),
-  ],
-  blast: () => [
-    mk(Sp(0.65), 0x2a2d36, 0, -0.1, 0),
-    mk(Cl(0.05, 0.05, 0.5), 0x8b5a2b, 0.25, 0.7, 0, 0, -0.5),
-    mk(Sp(0.13), 0xffe14d, 0.42, 0.97, 0, 0, 0, 0xffaa00),
-  ],
-};
-SHAPES.wardrum = () => [
-  mk(Cl(0.6, 0.6, 0.7), 0x8b5a2b),
-  mk(Cl(0.62, 0.62, 0.1), 0xd4524f, 0, 0.4, 0),
-  mk(Cl(0.62, 0.62, 0.1), 0xd4524f, 0, -0.4, 0),
-  mk(Cl(0.04, 0.04, 0.9), 0xe0b341, 0.5, 0.9, 0, 0, 0.6),
-  mk(Cl(0.04, 0.04, 0.9), 0xe0b341, -0.5, 0.9, 0, 0, -0.6),
-];
-SHAPES['drummer-token'] = () => [
-  mk(Cl(0.3, 0.4, 0.9), 0xd4524f),
-  mk(Sp(0.27), 0xf0cfa8, 0, 0.72, 0),
-  mk(Cl(0.2, 0.2, 0.3), 0x8b5a2b, 0, 0.1, 0.45, H),
-];
-SHAPES.shark = () => [
-  mk(Sp(0.6), 0x5a7fa8),
-  mk(Cn(0.3, 0.8), 0x4a6f98, 0, 0.7, 0),
-  mk(Cn(0.25, 0.7), 0x5a7fa8, -0.9, 0, 0, 0, H),
-  mk(Cn(0.12, 0.4), 0xffffff, 0.55, -0.1, 0.15, Math.PI),
-  mk(Cn(0.12, 0.4), 0xffffff, 0.55, -0.1, -0.15, Math.PI),
-];
-SHAPES.intuition = () => [
-  mk(Sp(0.35), 0xffe14d, 0, 0, 0, 0, 0, 0x665500),
-  mk(Tr(0.7, 0.05), 0x6fd3ff, 0, 0, 0, H),
-  mk(Tr(0.9, 0.04), 0x6fd3ff, 0, 0, 0, 0, 1.1),
-];
-SHAPES.ambush = () => [
-  mk(Sp(0.55), 0x1b1d2e),
-  mk(Sp(0.1), 0xe8e8f0, 0.2, 0.15, 0.5, 0, 0, 0x444466),
-  mk(Sp(0.1), 0xe8e8f0, -0.2, 0.15, 0.5, 0, 0, 0x444466),
-  mk(Tr(0.8, 0.05, Math.PI), 0x7b5fd0, 0, -0.1, 0),
-];
-SHAPES.kingeye = () => [mk(Sp(0.7), 0xf2f2f2), mk(Sp(0.32), 0x7a2bd0, 0, 0, 0.52), mk(Sp(0.15), 0x000000, 0, 0, 0.8)];
-SHAPES.vine = () => [
-  mk(Cl(0.08, 0.14, 1.6), 0x3f8f3a),
-  mk(Sp(0.22), 0x5fbf4a, 0.35, 0.5, 0),
-  mk(Sp(0.2), 0x5fbf4a, -0.3, 0.1, 0),
-  mk(Sp(0.18), 0x4aa83e, 0.3, -0.4, 0),
-  mk(Tr(0.4, 0.05, Math.PI * 1.4), 0x2f6f2c, 0, -0.5, 0),
-];
-SHAPES['vine-token'] = SHAPES.vine;
-SHAPES.heavensun = () => [
-  mk(Sp(0.5), 0xffd54a, 0, 0.3, 0, 0, 0, 0xaa7700),
-  mk(Tr(0.8, 0.05), 0xffe9a0, 0, 0.3, 0, H),
-  mk(Cn(0.5, 0.7), 0x6fa8ff, 0, -0.6, 0),
-];
-SHAPES.parasite = () =>
-  [mk(Sp(0.35), 0x6b2f7a, 0, 0.2, 0)].concat(
-    ring(6, a => mk(Cl(0.04, 0.04, 0.8), 0x8a4a9a, Math.cos(a) * 0.4, -0.4, Math.sin(a) * 0.4))
-  );
-SHAPES.shieldguard = () => [
-  mk(Bx(1.1, 1.4, 0.15), 0x8d98ad),
-  mk(Bx(0.2, 1.5, 0.2), 0xe0b341),
-  mk(Bx(0.8, 0.2, 0.2), 0xe0b341, 0, 0.2, 0),
-];
-SHAPES.underworldfusion = () => [
-  mk(Tr(0.8, 0.07), 0x7b3fb8, 0, 0, 0, H),
-  mk(Sp(0.35), 0x2a1840, 0, 0, 0, 0, 0, 0x331155),
-  mk(Tr(0.55, 0.05), 0xc08cff),
-];
-SHAPES.depthfusion = () => [
-  mk(Tr(0.8, 0.07), 0x2a6fb8, 0, 0, 0, H),
-  mk(Sp(0.35), 0x1b3a5e, 0, 0, 0, 0, 0, 0x113355),
-  mk(Tr(0.55, 0.05), 0x6fd3ff),
-];
-SHAPES.cultivator = () =>
-  [
-    mk(Cl(0.5, 0.6, 0.5), 0x6e4a26, 0, -0.55, 0),
-    mk(Cl(0.07, 0.07, 1.1), 0x3f8f3a, 0, 0.05, 0),
-    mk(Sp(0.28), 0xf0a0d0, 0, 0.7, 0),
-  ].concat(ring(5, a => mk(Sp(0.1), 0xffe14d, Math.cos(a) * 0.36, 0.7, Math.sin(a) * 0.36)));
-SHAPES.widowmaker = () =>
-  [mk(Sp(0.45), 0x15161c), mk(Sp(0.25), 0x23242c, 0.5, 0.1, 0), mk(Bx(0.2, 0.2, 0.05), 0xd4363a, 0, 0, 0.45)].concat(
-    ring(8, a => mk(Cn(0.05, 0.8, 6), 0x15161c, Math.cos(a) * 0.65, -0.1, Math.sin(a) * 0.65, 0, Math.cos(a) * 1.2))
-  );
-SHAPES.librarian = () => [
-  mk(Bx(1.3, 0.18, 0.9), 0x6e3a8e, 0, -0.3, 0),
-  mk(Bx(1.2, 0.5, 0.8), 0xeee6d0, 0, 0, 0),
-  mk(Sp(0.22), 0xffe14d, 0, 0.55, 0, 0, 0, 0x665500),
-];
-SHAPES.spirit = () => [
-  mk(Sp(0.5), 0xe8f4ff, 0, 0, 0, 0, 0, 0x335577),
-  mk(Tr(0.8, 0.06), 0xd4524f),
-  mk(Tr(0.8, 0.06), 0x3f7fd8, 0, 0, 0, H),
-];
-// a card's entry in SHAPES: the shapes have the ids from before 2026-12-11; ability tokens reuse their source card's model
-const shapeKey = id => EngineCards.before(id.replace(/^tok-(.+)-\d+$/, '$1'));
+// ---- Card art: each card's `art` field (cards/<id>.json) names a GLB (or a PNG), owner 2026-12-11: the file is the only source,
+// he replaces it whenever he wants and any size fits (scaled to its bounding box). Every file is fetched once (Assets3D caches it)
+// before the menu opens (CardArt.preload in main.js); a card whose file is missing or still loading shows the "no art" placeholder,
+// and its pictures are redrawn when the file arrives (CardArt.onLoad).
+const CardArt = (function () {
+  const files = new Map(), // path -> {scene | img, bad, wait}
+    listeners = [],
+    again = {}, // path -> how often it was written again (forget): the url changes so no cache keeps the old file
+    OLD_TOKENS = { 'drummer-token': 'drummer', 'vine-token': 'vinetoken' }; // the old board's token ids
+  const isImg = p => /\.png(\?.*)?$/i.test(p);
+  // the art path of a card id: a new id, an id from before 2026-12-11, or an ability token "tok-<id>-<n>" (its card's art)
+  function pathOf(id) {
+    const raw = String(id || '').replace(/^tok-(.+)-\d+$/, '$1'),
+      c = typeof EngineCards !== 'undefined' ? EngineCards.get(EngineCards.current(OLD_TOKENS[raw] || raw)) : null;
+    return (c && c.art) || '';
+  }
+  // starts loading a file once; the promise settles when it is there or failed (never rejects)
+  function load(path) {
+    if (!path) return Promise.resolve(null);
+    if (files.has(path)) return files.get(path).wait;
+    const f = { scene: null, img: null, bad: false, wait: null },
+      url = again[path] ? path + (path.includes('?') ? '&' : '?') + 'v=' + again[path] : path;
+    files.set(path, f);
+    const done = () => {
+      listeners.forEach(fn => fn(path));
+      return f;
+    };
+    f.wait = isImg(path)
+      ? new Promise(ok => {
+          const i = new Image();
+          i.onload = () => ((f.img = i), ok(done()));
+          i.onerror = () => ((f.bad = true), console.warn('[art] ' + path + ' could not be loaded'), ok(done()));
+          i.src = url;
+        })
+      : typeof Assets3D === 'undefined'
+        ? Promise.resolve(((f.bad = true), f))
+        : Assets3D.loadModel(url).then(m => {
+            if (m && m.scene) f.scene = m.scene;
+            else f.bad = true; // Assets3D already warned
+            return done();
+          });
+    return f.wait;
+  }
+  // every file at once; resolves when all are there or failed, at the latest after ms
+  const preload = (paths, ms) =>
+    Promise.race([
+      Promise.all([...new Set(paths.filter(Boolean))].map(load)),
+      new Promise(ok => setTimeout(ok, ms || 8000)),
+    ]);
+  const state = path => {
+    const f = files.get(path);
+    return !path ? 'none' : !f ? 'new' : f.bad ? 'bad' : f.scene || f.img ? 'ok' : 'loading';
+  };
+  // the placeholder: a grey block with a question mark cut out of light, so a missing file is never mistaken for a model
+  function placeholder() {
+    const g = new THREE.Group(),
+      m = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 });
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m(0x6b7280));
+    box.rotation.set(0.35, 0.6, 0);
+    const q = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.07, 8, 20, Math.PI * 1.4), m(0xffb347));
+    q.position.set(0, 0.95, 0);
+    q.rotation.z = -0.6;
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), m(0xffb347));
+    dot.position.set(0, 0.55, 0);
+    g.add(box, q, dot);
+    g.userData.placeholder = true;
+    return g;
+  }
+  // a fresh copy of the model of a path (shared geometry and materials: never dispose them), or the placeholder
+  const model = path =>
+    state(path) === 'ok' && files.get(path).scene ? Assets3D.cloneScene(files.get(path).scene) : placeholder();
+  return {
+    pathOf,
+    load,
+    preload,
+    state,
+    model,
+    image: path => (state(path) === 'ok' ? files.get(path).img : null),
+    onLoad: f => listeners.push(f),
+    forget: path => {
+      files.delete(path); // the file was written again: fetch it anew
+      again[path] = (again[path] || 0) + 1;
+    },
+  };
+})();
 const artCache = {},
   artURLs = {};
 let artR = null,
   artScene = null,
   artCam = null;
+// the 2D picture of a card's art (lists, inspector, card faces): the model rendered once to a canvas, or the PNG itself
 function artCanvas(def) {
   if (artCache[def.id]) return artCache[def.id];
-  if (!artR) {
-    artR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    artR.setPixelRatio(1);
-    artR.setSize(256, 256);
-    artScene = new THREE.Scene();
-    artScene.add(new THREE.AmbientLight(0xffffff, 0.75));
-    const L = new THREE.DirectionalLight(0xffffff, 0.9);
-    L.position.set(2, 3, 4);
-    artScene.add(L);
-    artCam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-    artCam.position.set(0, 1.2, 5.4);
-    artCam.lookAt(0, 0, 0);
-  }
-  const key = shapeKey(def.id);
-  const inner = new THREE.Group();
-  (SHAPES[key] ? SHAPES[key]() : [mk(Sp(0.7), 0xcccccc)]).forEach(p => inner.add(p));
-  const bb = new THREE.Box3().setFromObject(inner),
-    r = bb.getSize(new THREE.Vector3()).length() / 2;
-  inner.position.sub(bb.getCenter(new THREE.Vector3()));
-  const pivot = new THREE.Group();
-  pivot.add(inner);
-  pivot.scale.setScalar(1.15 / r);
-  pivot.rotation.y = -0.55;
-  artScene.add(pivot);
-  artR.render(artScene, artCam);
-  artScene.remove(pivot);
-  const c = document.createElement('canvas');
+  const path = def.art || CardArt.pathOf(def.id),
+    st = CardArt.state(path),
+    c = document.createElement('canvas');
   c.width = c.height = 256;
-  c.getContext('2d').drawImage(artR.domElement, 0, 0);
-  return (artCache[def.id] = c);
+  if (st === 'new') CardArt.load(path);
+  const img = CardArt.image(path);
+  if (img) {
+    const k = Math.min(256 / img.width, 256 / img.height);
+    c.getContext('2d').drawImage(
+      img,
+      (256 - img.width * k) / 2,
+      (256 - img.height * k) / 2,
+      img.width * k,
+      img.height * k
+    );
+  } else {
+    if (!artR) {
+      artR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      artR.setPixelRatio(1);
+      artR.setSize(256, 256);
+      artScene = new THREE.Scene();
+      artScene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      const L = new THREE.DirectionalLight(0xffffff, 0.9);
+      L.position.set(2, 3, 4);
+      artScene.add(L);
+      artCam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+      artCam.position.set(0, 1.2, 5.4);
+      artCam.lookAt(0, 0, 0);
+    }
+    const inner = CardArt.model(path),
+      bb = new THREE.Box3().setFromObject(inner),
+      r = bb.getSize(new THREE.Vector3()).length() / 2 || 1;
+    inner.position.sub(bb.getCenter(new THREE.Vector3()));
+    const pivot = new THREE.Group();
+    pivot.add(inner);
+    pivot.scale.setScalar(1.15 / r);
+    pivot.rotation.y = inner.userData.placeholder ? 0 : -0.55;
+    artScene.add(pivot);
+    artR.render(artScene, artCam);
+    artScene.remove(pivot);
+    c.getContext('2d').drawImage(artR.domElement, 0, 0);
+  }
+  if (st === 'ok' || st === 'bad' || st === 'none') artCache[def.id] = c; // still loading: drawn again once it is there
+  return c;
 }
-const artURL = def => artURLs[def.id] || (artURLs[def.id] = artCanvas(def).toDataURL());
-// the card's 3D art as the character of the 3D side view (feet on the card, `size` m at its largest, the front facing +z)
-function artModel3D(def, size) {
-  const key = shapeKey(def.id),
-    inner = new THREE.Group();
-  (SHAPES[key] ? SHAPES[key]() : [mk(Sp(0.7), 0xcccccc)]).forEach(p => inner.add(p));
-  const bb = new THREE.Box3().setFromObject(inner),
-    sz = bb.getSize(new THREE.Vector3()),
-    c = bb.getCenter(new THREE.Vector3());
-  inner.position.set(-c.x, -bb.min.y, -c.z);
-  const g = new THREE.Group();
-  g.name = '__cardArt';
-  g.add(inner);
-  g.scale.setScalar((size || 0.9) / Math.max(sz.x, sz.y, sz.z, 1e-6));
-  g.userData.dispose = () =>
-    g.traverse(o => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) o.material.dispose();
-    });
-  return g;
-}
-// Pre-render all artwork once (cards + ability tokens), then release the second WebGL context
-DEFS.forEach(d => {
-  artCanvas(d);
-  (d.abilities || []).forEach((_, i) => artCanvas({ id: 'tok-' + d.id + '-' + i }));
-  (d.triggers || []).forEach((_, i) => artCanvas({ id: 'tok-' + d.id + '-' + (100 + i) }));
-  Object.values(d.tokens || {}).forEach(artCanvas);
+const artURL = def =>
+  artURLs[def.id] || (artCache[def.id] ? (artURLs[def.id] = artCanvas(def).toDataURL()) : artCanvas(def).toDataURL());
+// a file arrived: forget the pictures drawn without it
+CardArt.onLoad(() => {
+  for (const k in artCache) if (!CardArt.state(CardArt.pathOf(k)).match(/ok|bad|none/)) delete artCache[k];
 });
-if (artR) {
-  // no card (the redesign): the art renderer was never made
-  artR.dispose();
-  artR.forceContextLoss();
-  artR = null;
+// a card got another art file (Card Builder): its pictures and card faces are drawn again
+function forgetArt(id) {
+  delete artCache[id];
+  delete artURLs[id];
+  for (const k in matCache) if (k.startsWith(id + '|')) delete matCache[k];
+}
+// the Card Builder saved a card with other art: draw it again
+if (typeof EngineCards !== 'undefined') {
+  const arts = {};
+  EngineCards.onChange(() =>
+    EngineCards.ids().forEach(id => {
+      const a = CardArt.pathOf(id);
+      if (arts[id] !== undefined && arts[id] !== a) CardArt.load(a).then(() => forgetArt(id));
+      arts[id] = a;
+    })
+  );
+}
+// the card's 3D art as the character of the 3D side view (feet on the card, `size` m at its largest, the front facing +z). A file
+// still loading: the placeholder now, the model as soon as it arrives
+function artModel3D(def, size) {
+  const g = new THREE.Group(),
+    path = def.art || CardArt.pathOf(def.id);
+  g.name = '__cardArt';
+  const fill = () => {
+    g.children.slice().forEach(x => g.remove(x));
+    const inner = CardArt.model(path),
+      bb = new THREE.Box3().setFromObject(inner),
+      sz = bb.getSize(new THREE.Vector3()),
+      c = bb.getCenter(new THREE.Vector3()),
+      k = (size || 0.9) / Math.max(sz.x, sz.y, sz.z, 1e-6);
+    inner.position.set(-c.x * k, -bb.min.y * k, -c.z * k);
+    inner.scale.multiplyScalar(k);
+    g.add(inner);
+  };
+  fill();
+  if (CardArt.state(path) === 'new' || CardArt.state(path) === 'loading') CardArt.load(path).then(fill);
+  g.userData.dispose = () => {}; // the geometry and materials belong to the cached file
+  return g;
 }
 // ---- the card back (face-down cards, the bottom face of every card, decks): a framed emblem of a small house under a sky of rays ----
 function drawCardBack(g, w, h) {

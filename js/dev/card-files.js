@@ -3,7 +3,8 @@
 // new card. Anywhere else (a phone, Firefox) the files are downloaded, to be put in the cards folder by hand.
 const CardFiles = (function () {
   const DB = 'tpw_cardFiles';
-  let dir = null; // the folder handle
+  let dir = null, // the folder handle
+    root = null; // the project folder, when that was picked (a picked art file goes in its assets folder)
   const canWrite = () => typeof window.showDirectoryPicker === 'function';
   // a folder handle cannot go in localStorage: one entry in IndexedDB
   const store = (mode, run) =>
@@ -31,6 +32,7 @@ const CardFiles = (function () {
   // the folder to write to, asked for when it is not known yet (called from a click: the browser wants one). null = cancelled
   async function folder(pickAgain) {
     if (!dir && !pickAgain) dir = await store('readonly', s => s.get('cards')).catch(() => null);
+    if (!root && !pickAgain) root = await store('readonly', s => s.get('root')).catch(() => null);
     if (dir && !pickAgain && (await dir.requestPermission({ mode: 'readwrite' })) === 'granted') return dir;
     let h;
     try {
@@ -42,7 +44,9 @@ const CardFiles = (function () {
     const c = await cardsIn(h);
     if (!c) throw new Error('"' + h.name + '" is not the project folder or its cards folder (no cards/index.json)');
     dir = c;
+    root = c === h ? null : h;
     await store('readwrite', s => s.put(c, 'cards')).catch(() => {});
+    await store('readwrite', s => s.put(root, 'root')).catch(() => {});
     return dir;
   }
   async function write(d, name, text) {
@@ -52,7 +56,7 @@ const CardFiles = (function () {
   }
   function download(name, text) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.href = URL.createObjectURL(text instanceof Blob ? text : new Blob([text], { type: 'application/json' }));
     a.download = name;
     document.body.appendChild(a);
     a.click();
@@ -77,5 +81,21 @@ const CardFiles = (function () {
     if (!list.includes(card.id)) await write(d, 'index.json', EngineCards.indexJson(list.concat(card.id)));
     return 'saved';
   }
-  return { save, download, canWrite, pick: () => folder(true) };
+  // a picked art file (a File) written to its path in the project (assets/3dModels/cards/x.glb): 'saved', or 'downloaded' when the
+  // project folder is not known (a phone, or only the cards folder was picked), to be put there by hand
+  async function saveArt(path, file) {
+    const d = canWrite() ? await folder() : null;
+    if (!d || !root) {
+      download(path.split('/').pop(), file);
+      return 'downloaded';
+    }
+    if ((await root.requestPermission({ mode: 'readwrite' })) !== 'granted')
+      throw new Error('no permission for the project folder');
+    const parts = path.split('/');
+    let at = root;
+    for (const p of parts.slice(0, -1)) at = await at.getDirectoryHandle(p, { create: true });
+    await write(at, parts[parts.length - 1], file);
+    return 'saved';
+  }
+  return { save, saveArt, download, canWrite, pick: () => folder(true) };
 })();

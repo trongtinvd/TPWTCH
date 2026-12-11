@@ -4,7 +4,7 @@
   "id": "25_vanguard",
   "name": "Vanguard",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/25_vanguard.glb",
   "spellHp": 1,
   "summonHp": 3,
   "summonPower": 2,

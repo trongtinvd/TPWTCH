@@ -4,7 +4,7 @@
   "id": "23_double_summon",
   "name": "Double Summon",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/23_double_summon.glb",
   "spellHp": 1,
   "defaultSpell": {
     "kind": "default",

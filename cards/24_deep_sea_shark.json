@@ -4,7 +4,7 @@
   "id": "24_deep_sea_shark",
   "name": "Deep Sea Shark",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/24_deep_sea_shark.glb",
   "spellHp": 2,
   "summonHp": 4,
   "summonPower": 6,

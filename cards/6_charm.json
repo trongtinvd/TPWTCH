@@ -4,7 +4,7 @@
   "id": "6_charm",
   "name": "Charm",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/6_charm.glb",
   "spellHp": 1,
   "summonHp": 5,
   "token": false,

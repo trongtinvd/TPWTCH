@@ -4,7 +4,7 @@
   "id": "5_throwing_bandages",
   "name": "Throwing Bandages",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/5_throwing_bandages.glb",
   "spellHp": 10,
   "defaultSpell": {
     "kind": "default",

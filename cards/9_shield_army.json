@@ -4,7 +4,7 @@
   "id": "9_shield_army",
   "name": "Shield Army",
   "types": [],
-  "art": "",
+  "art": "assets/models/ShieldArmy/ShieldArmy.glb",
   "spellHp": 2,
   "summonHp": 10,
   "summonPower": 0,

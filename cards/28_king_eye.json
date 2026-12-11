@@ -4,7 +4,7 @@
   "id": "28_king_eye",
   "name": "King Eye",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/28_king_eye.glb",
   "spellHp": 3,
   "summonHp": 10,
   "summonPower": 6,

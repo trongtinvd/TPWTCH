@@ -4,7 +4,7 @@
   "id": "3_zap",
   "name": "Zap",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/3_zap.glb",
   "spellHp": 0,
   "defaultSpell": {
     "kind": "default",

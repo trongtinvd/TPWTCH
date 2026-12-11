@@ -4,7 +4,7 @@
   "id": "14_scout",
   "name": "Scout",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/14_scout.glb",
   "spellHp": 2,
   "summonHp": 1,
   "summonPower": 1,

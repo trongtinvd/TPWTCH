@@ -29,7 +29,10 @@ const testFile = args.find(a => !a.startsWith('--') && !skip.has(a));
 const sandbox = {
   console: { log() {}, error: (...a) => console.error(...a), warn: (...a) => console.error(...a) },
   structuredClone,
+  TextDecoder,
+  TextEncoder,
   readRepoFile: f => fs.readFileSync(path.join(root, f), 'utf8'), // the shipped config files are tested too
+  readRepoBytes: f => (fs.existsSync(path.join(root, f)) ? new Uint8Array(fs.readFileSync(path.join(root, f))) : null), // null = no such file
 };
 if (flag('--record-golden')) sandbox.GOLDEN_RECORD = {};
 vm.createContext(sandbox);

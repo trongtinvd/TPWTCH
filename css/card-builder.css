@@ -187,6 +187,10 @@ html.cb-on body {
   border: 1px solid var(--panel-line);
   border-radius: 6px;
 }
+.cb-art-note {
+  font-size: 11px;
+  opacity: 0.8;
+}
 .cb-spells {
   margin-top: 8px;
 }

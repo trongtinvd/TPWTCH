@@ -81,14 +81,9 @@ const MenuScene = (function () {
     slots = [];
   const FOV = 35,
     DIST = 10;
-  const free = m =>
-    m.root.traverse(o => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) o.material.dispose();
-    });
+  const free = () => {}; // the models share the cached files' geometry (card-view.js CardArt)
   function makeModel(def) {
-    const inner = new THREE.Group();
-    (SHAPES[def.id] ? SHAPES[def.id]() : [mk(Sp(0.7), 0xcccccc)]).forEach(p => inner.add(p));
+    const inner = CardArt.model(CardArt.pathOf(def.id));
     const bb = new THREE.Box3().setFromObject(inner),
       r = bb.getSize(new THREE.Vector3()).length() / 2;
     inner.position.sub(bb.getCenter(new THREE.Vector3()));
@@ -120,7 +115,9 @@ const MenuScene = (function () {
   }
   function rotateCards() {
     const shown = slots.map(m => m.def.id),
-      L = DEFS.filter(d => !shown.includes(d.id)),
+      L = EngineCards.ids()
+        .filter(id => CardArt.pathOf(id) && !shown.includes(id) && !EngineCards.get(id).token)
+        .map(id => ({ id, name: EngineCards.get(id).name })),
       pick = () => L.splice(Math.floor(Math.random() * L.length), 1)[0] || { id: 'none', name: '' }; // no cards (redesign): a plain placeholder model
     const a = pick(),
       b = pick();

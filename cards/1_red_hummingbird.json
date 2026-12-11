@@ -4,7 +4,7 @@
   "id": "1_red_hummingbird",
   "name": "Red Hummingbird",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/1_red_hummingbird.glb",
   "spellHp": 0,
   "summonHp": 1,
   "summonPower": 2,

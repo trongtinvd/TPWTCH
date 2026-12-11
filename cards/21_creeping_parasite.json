@@ -4,7 +4,7 @@
   "id": "21_creeping_parasite",
   "name": "Creeping Parasite",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/21_creeping_parasite.glb",
   "spellHp": 0,
   "summonHp": 0,
   "summonPower": 0,

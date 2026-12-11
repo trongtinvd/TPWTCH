@@ -4,7 +4,7 @@
   "id": "33_shieldguard",
   "name": "Shieldguard",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/33_shieldguard.glb",
   "spellHp": 3,
   "summonHp": 15,
   "summonPower": 5,

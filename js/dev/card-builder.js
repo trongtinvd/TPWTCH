@@ -16,7 +16,7 @@ const CardBuilder = (function () {
     shown = false,
     fitOnly = true, // the node list shows only the nodes that fit the selected slot
     search = '',
-    previewUrl = null, // a picked PNG, shown before it is copied to its path
+    picked = null, // {path, file, url}: an art file picked from the computer, written to its path by Save
     models = []; // the card model paths (assets/3dModels/cards/index.json), offered for the 3D art
   const undo = [],
     folded = new Set(), // folded capsules and closed sections / categories (keys)
@@ -176,33 +176,64 @@ const CardBuilder = (function () {
       )
     );
     b.appendChild(top);
-    // the art: one path or link, a PNG or a GLB
+    // the art: one path, a GLB (or a PNG). Any size fits (CardArt scales it). Pick one of the files the cards use, type a path, or
+    // pick a file from the computer: Save writes it to assets/3dModels/cards/ (a PNG: assets/cardArt/)
     const art = el('div', 'cb-art');
     const p = input('text', card.art, v => (card.art = v.trim()), {
-      placeholder: 'assets/cardArt/name.png or assets/3dModels/cards/name.glb',
+      placeholder: 'assets/3dModels/cards/' + (card.id || 'id') + '.glb',
     });
     p.setAttribute('list', 'cbModels');
     const dl = el('datalist');
     dl.id = 'cbModels';
-    models.forEach(m => dl.appendChild(Object.assign(el('option'), { value: m })));
-    art.append(dl, field('Art (PNG / GLB)', p));
+    [
+      ...new Set(
+        EngineCards.all()
+          .map(c => c.art)
+          .concat(models)
+      ),
+    ]
+      .filter(Boolean)
+      .sort()
+      .forEach(m => dl.appendChild(Object.assign(el('option'), { value: m })));
+    art.append(dl, field('Art (GLB / PNG)', p));
     const f = el('input');
     f.type = 'file';
-    f.accept = 'image/png';
+    f.accept = '.glb,.gltf,.png';
     f.className = 'cb-file';
     f.onchange = () => {
       const file = f.files[0];
       if (!file) return;
-      previewUrl = URL.createObjectURL(file);
-      change(() => (card.art = 'assets/cardArt/' + file.name));
+      const png = /\.png$/i.test(file.name);
+      picked = {
+        path: (png ? 'assets/cardArt/' : 'assets/3dModels/cards/') + file.name,
+        file,
+        url: URL.createObjectURL(file) + (png ? '#.png' : '#.glb'),
+      };
+      change(() => (card.art = picked.path));
     };
-    art.appendChild(field('Pick a PNG', f));
-    if (/\.png(\?.*)?$/i.test(card.art)) {
-      const img = el('img', 'cb-art-img');
-      img.src = previewUrl || card.art;
+    art.appendChild(field('Pick a file', f));
+    // the preview: the picture the game shows (lists, inspector, card face), drawn again when the file arrives
+    const src = picked && picked.path === card.art ? picked.url : card.art;
+    if (src) {
+      const img = el('img', 'cb-art-img'),
+        note = el('div', 'cb-art-note'),
+        show = () => {
+          const st = CardArt.state(src);
+          img.src = artCanvas({ id: 'cb-preview:' + src, art: src }).toDataURL();
+          note.textContent =
+            st === 'bad'
+              ? 'Not found or not a model: the game shows the placeholder.'
+              : st === 'ok'
+                ? src === card.art
+                  ? ''
+                  : 'Picked: Save copies it to ' + card.art
+                : 'Loading…';
+        };
       img.alt = '';
-      img.onerror = () => (img.hidden = true);
-      art.appendChild(img);
+      show();
+      if (CardArt.state(src) !== 'ok' && CardArt.state(src) !== 'bad')
+        CardArt.load(src).then(() => (delete artCache['cb-preview:' + src], img.isConnected && show()));
+      art.append(img, note);
     }
     b.appendChild(art);
     b.appendChild(
@@ -857,7 +888,7 @@ const CardBuilder = (function () {
     const go = () =>
       change(() => {
         card = c;
-        sel = slot = previewUrl = null;
+        sel = slot = picked = null;
         setFrom(copy ? '' : id);
       });
     if (unchanged()) return go();
@@ -935,6 +966,15 @@ const CardBuilder = (function () {
     try {
       const how = await CardFiles.save(c);
       if (!how) return;
+      let artHow = '';
+      if (picked && picked.path === c.art) {
+        artHow =
+          (await CardFiles.saveArt(c.art, picked.file)) === 'saved'
+            ? ' The art is saved to ' + c.art + '.'
+            : ' The art file is downloaded: put it in ' + c.art.replace(/[^/]*$/, '') + '.';
+        CardArt.forget(c.art);
+        picked = null;
+      }
       const isNew = !old,
         late = C.outdated(c).length ? ' A description is outdated: its nodes changed after it was written.' : '';
       EngineCards.put(c);
@@ -942,16 +982,16 @@ const CardBuilder = (function () {
       setFrom(c.id);
       render();
       tell(
-        how === 'saved'
+        (how === 'saved'
           ? 'Saved to cards/' + c.id + '.json. The next game uses it.' + late
           : 'Downloaded ' +
-              c.id +
-              '.json' +
-              (isNew ? ' and index.json' : '') +
-              ': put ' +
-              (isNew ? 'them' : 'it') +
-              ' in the cards folder. Until the page is reloaded, games here use it already.' +
-              late
+            c.id +
+            '.json' +
+            (isNew ? ' and index.json' : '') +
+            ': put ' +
+            (isNew ? 'them' : 'it') +
+            ' in the cards folder. Until the page is reloaded, games here use it already.' +
+            late) + artHow
       );
     } catch (e) {
       tell('Not saved: ' + e.message);

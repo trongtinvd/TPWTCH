@@ -4,7 +4,7 @@
   "id": "17_l4_the_librarian",
   "name": "L4: The Librarian",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/17_l4_the_librarian.glb",
   "spellHp": 3,
   "summonHp": 10,
   "summonPower": 10,

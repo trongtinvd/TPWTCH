@@ -4,7 +4,7 @@
   "id": "8_black_hawk",
   "name": "Black Hawk",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/8_black_hawk.glb",
   "spellHp": 2,
   "summonHp": 0,
   "summonPower": 1,

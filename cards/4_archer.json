@@ -4,7 +4,7 @@
   "id": "4_archer",
   "name": "Archer",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/4_archer.glb",
   "spellHp": 0,
   "summonHp": 2,
   "summonPower": 3,

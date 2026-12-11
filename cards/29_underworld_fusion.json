@@ -4,7 +4,7 @@
   "id": "29_underworld_fusion",
   "name": "Underworld Fusion",
   "types": [],
-  "art": "",
+  "art": "assets/3dModels/cards/29_underworld_fusion.glb",
   "spellHp": 10,
   "defaultSpell": {
     "kind": "default",
