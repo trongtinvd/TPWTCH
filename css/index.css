@@ -265,6 +265,38 @@ canvas {
 .sbw {
   white-space: pre-line;
 }
+/* tracking marks (the engine judges): met / payable, not, hidden decides */
+.sbm {
+  display: inline-block;
+  min-width: 1.1em;
+  margin-right: 3px;
+  font-weight: 700;
+  text-align: center;
+}
+.sbm.met {
+  color: #6fd08c;
+}
+.sbm.unmet {
+  color: #ef6f6f;
+}
+.sbm.unk {
+  color: var(--accent);
+}
+.sbnum {
+  font-size: 11px;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+.sbrow {
+  margin-top: 3px;
+  padding-top: 2px;
+  border-top: 1px dashed color-mix(in srgb, var(--sc) 50%, transparent);
+  font-size: 11px;
+}
+.sbsep {
+  margin: 0 6px;
+  opacity: 0.6;
+}
 .sbn {
   font:
     11px/1.45 ui-monospace,
@@ -1157,6 +1189,17 @@ canvas {
   font-size: 10px;
   opacity: 0.85;
   white-space: nowrap;
+}
+/* an extra deck row: its name, its condition's numbers under it */
+.row .nmw {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.row .nmw .cprog {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .row.act {
   outline: 2px solid var(--accent);

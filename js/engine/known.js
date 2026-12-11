@@ -99,5 +99,39 @@ const Known = (function () {
     w.ctx.ev(tree);
     return w.seen.any;
   }
-  return { watch, each, hidden };
+  // ---- an If line as a player sees it (condition tracking, owner 2026-12-11): ok = true / false / '?' (something hidden was read),
+  // nums = its thresholds, one per comparison with a fixed number under and / or / not ("You 6/8"): {who: me | foe | '', a: the
+  // value now or '?', need, op: '>=' | '<='}. null when the tree cannot be judged now (a trigger's event, a missing param)
+  const CMP = { greaterThan: ['>=', 1], lessThan: ['<=', -1] };
+  function whoOf(t) {
+    const s = JSON.stringify(t);
+    return s.includes('["player","me"]') ? 'me' : s.includes('["player","foe"]') ? 'foe' : '';
+  }
+  function judge(tree, ctx, player) {
+    const base = Engine.ctx(ctx),
+      look = t => {
+        const w = watch(base, player),
+          v = w.ctx.ev(t);
+        return { v, hidden: w.seen.any };
+      };
+    try {
+      const all = look(tree),
+        nums = [];
+      const walk = t => {
+        if (!Array.isArray(t)) return;
+        if (t[0] === 'and' || t[0] === 'or') return t.slice(1).forEach(walk);
+        if (t[0] === 'not') return walk(t[1]);
+        const c = CMP[t[0]],
+          fixed = Array.isArray(t[2]) && t[2][0] === 'value' && typeof t[2][1] === 'number';
+        if (!c || !fixed) return;
+        const a = look(t[1]);
+        nums.push({ who: whoOf(t[1]), a: a.hidden ? '?' : Engine.num(a.v), need: t[2][1] + c[1], op: c[0] });
+      };
+      walk(tree);
+      return { ok: all.hidden ? '?' : Engine.truthy(all.v), nums };
+    } catch (e) {
+      return null;
+    }
+  }
+  return { watch, each, hidden, judge };
 })();

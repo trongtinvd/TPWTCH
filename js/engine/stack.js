@@ -482,5 +482,5 @@ const Stack = (function () {
       log(st, { type: 'cancel', player: p, kind: s.kind, card: s.cmd.card || s.cmd.obj });
     },
   });
-  return { canCancel, resolve, check, spellOf, activates, baseHp, triggers };
+  return { canCancel, resolve, check, spellOf, activates, baseHp, triggers, copy };
 })();

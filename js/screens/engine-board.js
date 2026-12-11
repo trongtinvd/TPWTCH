@@ -962,7 +962,7 @@ const EngineBoard = (function () {
         ),
         stats,
         changed ? el('div', 'meta', 'Its spells were changed. It has now' + (list.length ? ':' : ' no spells.')) : '',
-        SpellBoxes.draw(list),
+        SpellBoxes.draw(list, o.track), // the engine's marks: If met, cost payable (its own objects only)
         el(
           'div',
           'where',
@@ -1022,6 +1022,22 @@ const EngineBoard = (function () {
         el('span', 'nm', def ? o.name : 'Hidden card'),
         el('span', 'ty', def ? (o.type === 'summon' ? 'Summon' : TYPES[def.type].label) : '')
       );
+      // an extra deck card whose condition is met is lit, its numbers beside it (the engine judges: o.ready, o.track)
+      if (k === 'extra' && def && o.ready != null) {
+        r.classList.add(o.ready === true ? 'ready' : 'locked');
+        const ci = C.boxes(v, o).findIndex(b => b.kind === 'condition'),
+          j = ci >= 0 && o.track && o.track[ci] ? o.track[ci].if : null,
+          pr = j && SpellBoxes.nums(j);
+        if (pr) {
+          // the numbers on a second line under the name ("You 5/8 · Foe 0/8")
+          const nm = r.querySelector('.nm'),
+            w = el('span', 'nmw');
+          pr.className = 'cprog';
+          pr.title = pr.textContent;
+          nm.replaceWith(w);
+          w.append(nm, pr);
+        }
+      }
       if (def)
         r.onclick = e => {
           pin({ obj: id });

@@ -666,13 +666,15 @@ const EngineText = (function () {
     ];
   }
   // a card's boxes: the condition and materials first (an extra deck unit), then its spells. A token is never cast: no default spell
-  function boxes(c, opts) {
+  // (spellList: the spells in that order, for the marks the engine puts on them: EngineView track)
+  function spellList(c) {
     const list = [];
     if (c.frame === 'extraDeckUnit' && c.summonRule) list.push(c.summonRule);
     if (!c.token && c.defaultSpell && (c.defaultSpell.effect || []).length) list.push(c.defaultSpell);
     for (const l of ['activate', 'trigger', 'passive']) list.push(...(c[l] || []));
-    return list.flatMap(s => spellBoxes(s, c, opts));
+    return list;
   }
+  const boxes = (c, opts) => spellList(c).flatMap(s => spellBoxes(s, c, opts));
 
   function card(c, opts) {
     const F = NodeCatalog,
@@ -696,5 +698,5 @@ const EngineText = (function () {
 
   // catalog nodes with no text (a test keeps this empty)
   const missing = () => NodeCatalog.NODES.filter(d => !d.text && !CODE[d.id]).map(d => d.id);
-  return { expr, spell, card, spellBoxes, boxes, missing, CODE: Object.keys(CODE) };
+  return { expr, spell, card, spellBoxes, boxes, spellList, missing, CODE: Object.keys(CODE) };
 })();

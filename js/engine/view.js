@@ -356,7 +356,96 @@ const EngineView = (function () {
       const x = o.cardId && !view.cards[o.cardId] && infoOf(st, o.cardId);
       if (x) view.cards[o.cardId] = { typeLine: x.typeLine, boxes: x.boxes };
     }
+    // the seat's own tracking (never the other seat's: what they could pay is theirs to know)
+    if (seat === 0 || seat === 1)
+      for (const o of Object.values(objs)) {
+        const t = st.objs[o.id] && trackFor(st, seat, o.id);
+        if (!t) continue;
+        if (t.marks) o.track = t.marks;
+        if ('ready' in t) o.ready = t.ready;
+      }
     return view;
+  }
+  // ---- tracking (owner 2026-12-11): the engine judges, the client only shows. For the seat's own objects (cards in its hand,
+  // extra deck, GY and exile; summons it controls), one mark per box, in the order the inspector draws them (EngineText.spellList; a
+  // summon whose spells changed: spellsNow): null, or {if: Known.judge (true / false / '?' + numbers), cost: can every cost be paid
+  // now}. Judged where the spell would be used: a cast from hand with the card already on the stack (the rule), all on a copy of the
+  // state (costs are actions), so seeing never changes the game. Only what the seat could use there is marked (a hand card's GY
+  // ability: null). An extra deck card's condition also gives obj.ready (lit in its pile, as in the old UI: materials not counted).
+  const TRACKED = ['hand', 'extra', 'gy', 'exile'];
+  const auto = (w, options, n) => options.slice(0, n); // a question while paying: the first options (can it be paid at all)
+  function trial(st, seat, o, cast) {
+    const t = Stack.copy(st),
+      ctx = { state: t, controller: seat, self: o.id, choose: auto };
+    if (Board.isCard(o)) ctx.card = { cardId: o.cardId, owner: o.owner };
+    if (cast && (!Board.move(ctx, o.id, 'stack', 'rule', 'cast') || t.objs[o.id].place.at !== 'stack')) return null;
+    return ctx;
+  }
+  function pays(sp, ctx) {
+    try {
+      return sp.cost.every(c => Engine.truthy(Engine.run(c, ctx)));
+    } catch (e) {
+      return null;
+    }
+  }
+  function spellMark(st, seat, o, sp) {
+    if (sp.cond == null && !(sp.cost || []).length) return null;
+    const summon = Board.isSummon(o),
+      cast = sp.kind === 'default';
+    if (cast && !(Board.isCard(o) && o.place.at === 'hand')) return null;
+    if (!cast) {
+      if (sp.on === (summon ? 'card' : 'summon')) return null;
+      const w = Triggers.where(o.place),
+        where = sp.in && sp.in.length ? sp.in : [summon ? 'board' : 'hand'];
+      if (!w || !where.includes(w)) return null;
+    }
+    const ctx = trial(st, seat, o, cast);
+    if (!ctx) return null;
+    const m = {};
+    if (sp.cond != null) m.if = Known.judge(sp.cond, ctx, seat);
+    if ((sp.cost || []).length) m.cost = pays(sp, ctx);
+    return m;
+  }
+  function ruleMarks(st, seat, o, rule) {
+    const out = [];
+    if (rule.condition != null) {
+      const ok = o.place.at === 'extra',
+        ctx = { state: st, controller: seat, self: o.id, params: {}, card: { cardId: o.cardId, owner: o.owner } };
+      out.push(ok ? { if: Known.judge(rule.condition, ctx, seat) } : null);
+    }
+    if ((rule.materials || []).length) out.push(null);
+    return out;
+  }
+  function trackOf(st, seat, o) {
+    if (
+      Board.isCard(o) ? o.owner !== seat || !TRACKED.includes(o.place.at) : !Board.isSummon(o) || o.place.at !== 'board'
+    )
+      return null;
+    if (Board.isSummon(o) && Board.ctl(st, o.id) !== seat) return null;
+    const c = st.pool[Board.isCard(o) ? o.cardId : o.source.cardId];
+    if (!c) return null;
+    const list =
+      Board.isSummon(o) && Stats.spellMaps(o).length
+        ? spellsNow(st, o).map(r => Stats.spellAt(st, r))
+        : EngineText.spellList(c);
+    const marks = list.flatMap(sp =>
+      !sp ? [null] : sp.kind === 'rule' ? ruleMarks(st, seat, o, sp) : [spellMark(st, seat, o, sp)]
+    );
+    const out = { marks: marks.some(Boolean) ? marks : null };
+    if (Board.isCard(o) && o.place.at === 'extra') {
+      const r = c.summonRule,
+        cond = r && r.condition != null ? marks[0] && marks[0].if : { ok: true };
+      out.ready = cond ? cond.ok : null;
+    }
+    return out;
+  }
+  const tracked = new WeakMap(); // state -> {ver, seats: [id -> trackOf]}
+  function trackFor(st, seat, id) {
+    let c = tracked.get(st);
+    if (!c || c.ver !== st.ver) tracked.set(st, (c = { ver: st.ver, seats: [{}, {}] }));
+    const s = c.seats[seat];
+    if (!(id in s)) s[id] = st.objs[id] ? trackOf(st, seat, st.objs[id]) : null;
+    return s[id];
   }
   // ---- the commands p could send now (legal by Turn.why). A pending choice: none here (answers come from the UI)
   function actions(st, p) {
