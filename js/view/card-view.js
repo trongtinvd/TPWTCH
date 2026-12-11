@@ -493,6 +493,22 @@ function setBadges(m, spec) {
   if (spec.pw) add(spec.pw[0], spec.pw[1], true, PW_PAL);
   add(spec.hp[0], spec.hp[1], false, HP_PAL);
 }
+// the attack sword (also the old board's, js/game/game-host.js; here so a client page without the old board has it)
+function makeSword() {
+  const g = new THREE.Group(),
+    steel = new THREE.MeshStandardMaterial({ color: 0xdfe6f0, metalness: 0.6, roughness: 0.25 }),
+    gold = new THREE.MeshStandardMaterial({ color: 0xd9a93a, metalness: 0.4, roughness: 0.4 });
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 1.2), steel),
+    tip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.35, 4), steel),
+    guard = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 0.1), gold),
+    grip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.4), gold);
+  tip.rotation.x = Math.PI / 2;
+  tip.position.z = 0.77;
+  guard.position.z = -0.62;
+  grip.position.z = -0.85;
+  g.add(blade, tip, guard, grip);
+  return g;
+}
 let swordProto = null;
 function setSword(m, on, opp) {
   // a sword on top of every creature that can attack right now (combat phase, empty stack, not yet attacked); the tip points at the foe

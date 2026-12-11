@@ -1,0 +1,115 @@
+// engine-manager.js - js/game/engine-manager.js (the game manager: one game, JSON text to and from its clients, a log per seat,
+// the bot seats) and js/game/engine-link.js (a client's end: the last state it was sent, one command out at a time).
+Tests.add('engine-manager', () => {
+  const { check, eq } = Tests.ctx;
+  const make = (seed, bots) =>
+    EngineManager.create({ host: EngineHost.fuzz(seed, { cfg: { life: 17 } }), bots, rng: Fuzz.rng(seed + 5) });
+  // ---- hello, JSON text only
+  const m = make(3, []),
+    texts = [];
+  m.attach(0, t => texts.push(t));
+  m.receive(0, JSON.stringify({ t: 'hello', id: 1 }));
+  eq('manager: a hello is answered once, as JSON text', [texts.length, typeof texts[0]], [1, 'string']);
+  const h0 = JSON.parse(texts[0]);
+  eq(
+    'manager: the hello holds the seat, the version, the view and the game',
+    [h0.t, h0.for, h0.full, h0.seat, h0.rev, h0.view.seat, h0.game.life, h0.game.names.length],
+    ['state', 1, true, 0, 0, 0, 17, 2]
+  );
+  check('manager: a seat view, not the whole game (the other hand is stubs)', !h0.view.all);
+  eq('manager: not JSON = error json', JSON.parse((m.receive(0, '{oops'), texts[texts.length - 1])).error, 'json');
+  eq(
+    'manager: an unknown request = error request',
+    JSON.parse((m.receive(0, { t: 'what', id: 9 }), texts[texts.length - 1])).error,
+    'request'
+  );
+  // ---- two links, commands
+  const g = make(8, []),
+    a = EngineLink.direct(g, 0),
+    b = EngineLink.direct(g, 1),
+    heard = [[], []];
+  a.onMessage((msg, mine) => heard[0].push({ msg, mine }));
+  b.onMessage((msg, mine) => heard[1].push({ msg, mine }));
+  a.hello();
+  b.hello();
+  eq('link: the hello fills the link', [a.seat, b.seat, a.rev, a.waiting === g.waiting()], [0, 1, 0, true]);
+  const w = g.waiting(),
+    me = [a, b][w],
+    foe = [a, b][1 - w];
+  check('link: the seat that must act has its legal actions', me.actions.length > 0);
+  eq('link: the other seat has none', foe.actions, []);
+  heard[0].length = heard[1].length = 0;
+  eq('link: a refused command answers its sender only', [me.send({ t: 'nonsense' }), heard[1 - w].length], [true, 0]);
+  const ref = heard[w][0];
+  check('link: ... with the error and the same version', ref.msg.error && ref.msg.rev === 0 && !!ref.mine);
+  eq('link: ... and nothing is pending any more', me.pending, null);
+  heard[0].length = heard[1].length = 0;
+  const cmd = me.actions[0];
+  me.send(cmd);
+  eq('manager: an accepted command reaches both seats', [heard[0].length, heard[1].length, a.rev, b.rev], [1, 1, 1, 1]);
+  check('manager: only its sender is told it was its request', !!heard[w][0].mine && !heard[1 - w][0].mine);
+  eq('manager: both logs got it', [heard[0][0].msg.log.length, heard[1][0].msg.log.length], [1, 1]);
+  eq('manager: the log names the player', heard[w][0].msg.log[0].p, w);
+  // a command made on an old version is not sent again
+  const stale = [a, b][g.waiting()],
+    was = stale.rev;
+  stale.rev = was - 1;
+  heard[0].length = heard[1].length = 0;
+  stale.send(stale.actions[0]);
+  eq(
+    'manager: an old version is refused (stale), nothing changes',
+    [heard[stale.seat][0].msg.error, g.rev()],
+    ['stale', was]
+  );
+  eq('link: ... and the link has the newest version again', stale.rev, was);
+  // one command at a time
+  const slow = EngineLink.create(() => {});
+  eq(
+    'link: a second command waits for the answer to the first',
+    [slow.send({ t: 'pass' }), slow.send({ t: 'pass' })],
+    [true, false]
+  );
+  // stops are a seat's own
+  const sp = [a, b][g.waiting()];
+  heard[0].length = heard[1].length = 0;
+  sp.send({ t: 'setStop', role: 'own', kind: 'end', on: true });
+  eq(
+    'manager: a stop is logged for its seat only',
+    [heard[sp.seat][0].msg.log.length, heard[1 - sp.seat][0].msg.log.length],
+    [1, 0]
+  );
+  let hist = null;
+  sp.history(msg => (hist = msg));
+  eq('manager: history = the seat’s whole log', hist.log.length, g.host.rep.cmds.length);
+  // ---- bots, and each seat's log names only what it may see
+  const bg = make(11, [0, 1]),
+    links = [EngineLink.direct(bg, 0), EngineLink.direct(bg, 1)],
+    leaks = [],
+    seen = [0, 0];
+  links.forEach((L, s) =>
+    L.onMessage(msg => {
+      for (const e of msg.log || []) {
+        seen[s]++;
+        const ids = [e.cmd.card, e.cmd.obj].concat(e.cmd.ids || []).filter(x => typeof x === 'string');
+        for (const x of ids) {
+          const o = bg.host.state.objs[x];
+          if (o && o.type === 'card' && !EngineView.visible(o, s, false)) leaks.push(s + ':' + e.n + ':' + x);
+        }
+      }
+    })
+  );
+  links.forEach(L => L.hello());
+  let changes = 0;
+  bg.onChange(() => changes++);
+  eq('manager: a client on a bot seat may not play it', (links[0].send({ t: 'pass' }), links[0].pending), null);
+  let steps = 0;
+  while (bg.botDue() && steps < 400) if (bg.botStep()) steps++;
+  check('manager: the bots play (steps, changes heard)', steps > 20 && changes === steps);
+  eq('manager: no log entry names a card its seat cannot see', leaks.slice(0, 3), []);
+  check('manager: both seats heard the game', seen[0] > 10 && seen[1] > 10);
+  eq('manager: the links follow (version)', [links[0].rev, links[1].rev], [bg.rev(), bg.rev()]);
+  const human = make(2, [1]);
+  if (human.waiting() === 0) eq('manager: no bot step while a human must act', human.botStep(), false);
+  check('manager: a replay of the game so far', Array.isArray(bg.replay().cmds));
+  eq('client: the stop kinds are the engine\u2019s (the client page loads no rules)', EngineClient.STOPS, Turn.STOPS);
+});

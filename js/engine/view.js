@@ -473,5 +473,8 @@ const EngineView = (function () {
     }
     return x;
   }
-  return { see, actions, visible, real };
+  // an id as seat may name it (the other way round from real): a hidden card's stub id, else the id itself. The manager writes
+  // each seat's log with it, so a command never names a card that seat cannot see
+  const idFor = (st, seat, x) => ref(st, seat, false, x);
+  return { see, actions, visible, real, idFor };
 })();

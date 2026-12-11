@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>TPWTCH client</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- One player's client (owner 2026-12-11, Vs Self "as from two different machines"): its own page, variables, camera, stops,
+         log, inspector and picks. It talks to the game manager of the page that holds it in JSON text only (postMessage), and
+         loads no rules: what it shows and may do is what the manager sends. index.html opens it in a frame: client.html?seat=0&mode=bot -->
+    <link rel="stylesheet" href="css/theme.css" />
+    <link rel="stylesheet" href="css/index.css" />
+    <link rel="stylesheet" href="css/screens.css" />
+    <link rel="stylesheet" href="css/skin.css" />
+    <link rel="stylesheet" href="css/avatar.css" />
+    <style>
+      body { margin: 0; overflow: hidden; background: var(--scene-bg); }
+      body > canvas { display: none; }
+    </style>
+  </head>
+  <body>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+    <!-- drawing helpers shared with the old board (its sizes and zone shapes come from view/scene.js and view/board.js) -->
+    <script src="js/core/theme.js"></script>
+    <script src="js/core/storage.js"></script>
+    <script src="js/core/settings.js"></script>
+    <script src="js/core/camera-config.js"></script>
+    <script src="js/content/card-api.js"></script>
+    <script src="js/view/scene.js"></script>
+    <script src="js/view/board.js"></script>
+    <script src="js/anim/asset-loader.js"></script>
+    <script src="js/anim/anim-logic.js"></script>
+    <script src="js/view/card-view.js"></script>
+    <script src="js/view/spell-boxes.js"></script>
+    <script src="js/view/layout.js"></script>
+    <script src="js/view/stops-bar.js"></script>
+    <script src="js/view/turn-strip.js"></script>
+    <script src="js/avatar/avatar-icons.js"></script>
+    <script src="js/screens/menu.js"></script>
+    <!-- the card database (public data: names, art files) -->
+    <script src="js/dev/node-catalog.js"></script>
+    <script src="js/content/engine-cards.js"></script>
+    <!-- the client -->
+    <script src="js/game/engine-table-logic.js"></script>
+    <script src="js/game/engine-client.js"></script>
+    <script src="js/game/engine-link.js"></script>
+    <script src="js/screens/engine-board.js"></script>
+    <script src="js/client/client-main.js"></script>
+  </body>
+</html>

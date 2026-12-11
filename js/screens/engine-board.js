@@ -1,5 +1,6 @@
 // engine-board.js - the new-engine board: Vs Bot and Vs Self with the look of the old 3D board (owner 2026-12-10). A client only: it
-// draws a seat view (EngineView), sends only explicit commands through the host, and works out no rules (what a click means comes from
+// runs in its own page (client.html, one per seat, owner 2026-12-11 "as from two different machines"), draws the seat view the game
+// manager sent (js/game/engine-link.js), sends only explicit commands to it and works out no rules (what a click means comes from
 // js/game/engine-client.js, tested). The old board and js/sim stay untouched as legacy: this screen has its own scene and renderer and
 // borrows the old drawing helpers (card faces, art, badges, glow, sword, zone labels). Its DOM lives in a shadow root that loads the
 // same stylesheets, so the old ids (#hp, #stack, #inspect, #fn ..) get the same look without clashing with the old board's elements.
@@ -26,7 +27,6 @@ const EngineBoard = (function () {
       combatEnded: 'Combat ended',
       end: 'End step',
     },
-    BOT_MS = 550, // the bot's pace; a new stack object waits for its flight
     FLY_MS = 1100;
   const CSS = `
     :host { position: fixed; inset: 0; z-index: 39; background: var(--scene-bg); }
@@ -48,16 +48,16 @@ const EngineBoard = (function () {
     }`;
   let root = null, // the shadow host
     $ = {}, // its elements
-    host = null,
+    link = null, // the line to the game manager: the last state it sent (js/game/engine-link.js)
     opts = {},
-    mode = 'bot',
+    mode = 'bot', // 'bot': Vs Bot (the manager plays the other seat), 'self': Vs Self (another client plays it)
+    shown = true, // false: the page that holds this client hides it (it still plays its automatic steps, without animations)
     names = ['Player', 'Bot'],
     v = null, // the view on screen
     acts = [], // the legal commands of the seat on screen ([] while it does not have to act)
-    rng = null,
     timer = null,
-    saved = false,
-    over = false, // the result dialog was shown
+    over = false,
+    endBox = null, // closes the result dialog (a rematch started from the other client) // the result dialog was shown
     picks = [],
     query = '',
     asker = null, // the id of the card whose cast / activation is asking (null: the top of the stack)
@@ -71,8 +71,7 @@ const EngineBoard = (function () {
     lastCard = null, // the last clicked card, for the double click
     note = '';
   const open_ = () => !!root && !root.hidden;
-  const seatNow = () => (mode === 'self' ? (host.waitingFor() == null ? (v ? v.seat : 0) : host.waitingFor()) : 0);
-  const myTurnToAct = () => host.waitingFor() === v.seat;
+  const myTurnToAct = () => link.waiting === v.seat;
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -439,6 +438,7 @@ const EngineBoard = (function () {
   }
   function frame() {
     raf = requestAnimationFrame(frame);
+    if (!shown) return; // hidden: nothing drawn; the meshes glide to the newest view when it is shown again
     let busy = false;
     const step = (from, to, k) => {
       if (Math.abs(to - from) < 0.002) return to;
@@ -450,7 +450,7 @@ const EngineBoard = (function () {
       placeCam();
     }
     for (const p of [0, 1]) {
-      S.lift[p] = step(S.lift[p], !v.result && host.waitingFor() === p ? BOARD_RISE : 0, 0.15); // the half of the player who must act rises
+      S.lift[p] = step(S.lift[p], !v.result && link.waiting === p ? BOARD_RISE : 0, 0.15); // the half of the player who must act rises
       S.pads[p].material.color.lerpColors(GROUND_DIM, GROUND_LIT, S.lift[p] / BOARD_RISE || 0);
     }
     for (const k in S.zones) {
@@ -698,7 +698,7 @@ const EngineBoard = (function () {
     [0, 1].forEach(p => {
       const r = $.hpr[p],
         x = v.players[p],
-        max = Math.max(1, (host.rep.cfg || {}).life || 20);
+        max = Math.max(1, link.game.life || 20);
       r.classList.toggle('me', p === v.seat);
       r.classList.toggle('foe', p !== v.seat);
       r.querySelector('span').textContent = nameOf(p);
@@ -749,7 +749,7 @@ const EngineBoard = (function () {
               (v.stack.length ? 'Stack: ' + v.stack.length : 'Stack empty') +
               (t.window ? ' · Stop: ' + (STOP_TEXT[t.window.kind] || t.window.kind) : '') +
               ' · ' +
-              nameOf(host.waitingFor()) +
+              nameOf(link.waiting) +
               ' has priority';
   }
   function drawButtons(q) {
@@ -1079,7 +1079,7 @@ const EngineBoard = (function () {
     ]) {
       const r = el('div', 'strow');
       r.appendChild(el('span', 'stt', title));
-      for (const k of Turn.STOPS) {
+      for (const k of C.STOPS) {
         const b = el('button', 'stb');
         Object.assign(b.dataset, { role, kind: k });
         b.innerHTML =
@@ -1088,8 +1088,7 @@ const EngineBoard = (function () {
           '</svg>';
         b.onclick = () => {
           const st = v.players[v.seat].stops || {};
-          send({ t: 'setStop', role, kind: k, on: !(st[role] || {})[k] });
-          if (mode === 'bot') Settings.set('engineStops', v.players[v.seat].stops); // the default for the next game
+          send({ t: 'setStop', role, kind: k, on: !(st[role] || {})[k] }); // Vs Bot: kept for the next game when it is done (update)
         };
         r.appendChild(b);
       }
@@ -1148,7 +1147,7 @@ const EngineBoard = (function () {
       css = getComputedStyle($.turnStrip),
       pitch = parseFloat(css.getPropertyValue('--ts-pitch')) || 46,
       n = Math.min(v.order.length, Math.round(parseFloat(css.getPropertyValue('--ts-count')) || 8)),
-      seat = mode === 'bot' ? 0 : v.seat;
+      seat = v.seat;
     const keep = new Set(v.order.slice(0, n).map(t => t.turn));
     for (const [k, d] of tiles)
       if (!keep.has(k)) {
@@ -1185,10 +1184,9 @@ const EngineBoard = (function () {
   // the newest view on screen; returns how long its animations run (ms)
   function render() {
     if (!open_()) return 0;
-    const old = v,
-      seat = seatNow();
+    const old = v;
     const spots = new Map(); // where the new stack objects come from, before the meshes move
-    const nv = host.view(seat),
+    const nv = link.view,
       d = C.diff(old, nv);
     d.stack.forEach(id => {
       const o = nv.objs[id],
@@ -1197,7 +1195,7 @@ const EngineBoard = (function () {
       spots.set(id, (src && old && at(src)) || (hid && project(hid.x, hid.y, hid.z)));
     });
     v = nv;
-    acts = myTurnToAct() && !v.result ? host.actions(v.seat) : [];
+    acts = myTurnToAct() && !v.result ? link.actions : [];
     if (v.choice && !v.choice.waiting) picks = picks.filter(x => v.choice.options.includes(x));
     else {
       picks = [];
@@ -1222,15 +1220,11 @@ const EngineBoard = (function () {
     if (menuAt) openMenu(menuAt.id, menuAt.x, menuAt.y);
     syncScene();
     measure();
+    if (!shown) return 0; // hidden: no floating numbers, no flights
     d.hits.forEach(float);
     const flights = d.stack.filter(id => v.objs[id].type !== 'attack');
     flights.forEach(id => fly(v.objs[id], spots.get(id)));
     return flights.length ? FLY_MS : d.hits.length ? 700 : 0;
-  }
-  function logged(p, cmd) {
-    if (cmd.t === 'pass' || cmd.t === 'setStop') return;
-    const w = host.view(mode === 'self' ? p : 0); // never more than the player on screen may know
-    lines.push({ c: p ? 'o' : 'p', t: nameOf(p) + ': ' + L.label(w, cmd) });
   }
   function logHits(a, b) {
     C.diff(a, b).hits.forEach(h =>
@@ -1249,22 +1243,39 @@ const EngineBoard = (function () {
     const t = note;
     setTimeout(() => note === t && ((note = ''), open_() && drawStatus(C.ask(v, askerName()))), 2500);
   };
+  // a command to the manager; its answer (and every other change) comes back through update. One at a time: a click while the
+  // last one is still out is dropped, and a click on something that already changed is refused 'stale' and not sent again
   function send(cmd) {
-    const p = v.seat,
-      before = v;
-    const why = host.send(p, cmd);
-    note = why ? 'Not possible: ' + L.reason(why) : '';
-    if (!why) {
-      if (cmd.t === 'cast' || cmd.t === 'activate') asker = cmd.card || cmd.obj;
-      const c = host.state.choice ? host.view(p).choice : null;
-      if (!c || (cmd.t !== 'answer' && cmd.t !== 'cast' && cmd.t !== 'activate' && cmd.t !== 'setStop')) asker = null; // asked at resolution: the top of the stack asks
-      if (cmd.t !== 'setStop') picks = [];
-      logHits(before, host.view(p));
-    }
+    if (!link || !link.send(cmd)) return false;
+    if (cmd.t === 'cast' || cmd.t === 'activate') asker = cmd.card || cmd.obj;
+    return true;
+  }
+  // every state the manager sends: mine = {cmd} when it answers this client's command
+  function update(msg, mine) {
+    if (msg.t !== 'state' || !open_()) return;
+    const before = v,
+      nv = msg.view;
+    if (msg.full) lines = [];
+    if (mine) {
+      const why = msg.error,
+        cmd = mine.cmd;
+      note = why && why !== 'stale' ? 'Not possible: ' + L.reason(why) : '';
+      if (why) {
+        if (cmd.t === 'cast' || cmd.t === 'activate') asker = null;
+      } else {
+        if (!nv.choice || (cmd.t !== 'answer' && cmd.t !== 'cast' && cmd.t !== 'activate' && cmd.t !== 'setStop'))
+          asker = null; // asked at resolution: the top of the stack asks
+        if (cmd.t !== 'setStop') picks = [];
+        if (cmd.t === 'setStop' && mode === 'bot') Settings.set('engineStops', nv.players[nv.seat].stops); // the default for the next game
+      }
+    } else if (!msg.error && !msg.full) asker = null; // the other player acted: our cast no longer asks
+    for (const e of msg.log || [])
+      if (e.cmd.t !== 'pass' && e.cmd.t !== 'setStop')
+        lines.push({ c: e.p === nv.seat ? 'p' : 'o', t: nameOf(e.p) + ': ' + L.label(nv, e.cmd) });
+    if (before && !msg.full) logHits(before, nv);
     const ms = render();
     if (note) fade();
     next(ms);
-    return why;
   }
   const answer = ids => send({ t: 'answer', ids: ids.slice() });
   // a click on option x of the question on screen; false = it was no option
@@ -1279,40 +1290,32 @@ const EngineBoard = (function () {
     }
     return true;
   }
-  // what happens without the player: the bot, a unit going to the zone it was dropped on, the automatic pass, the end
+  // what happens without the player: a unit going to the zone it was dropped on, the automatic pass, the end. The other seat (the
+  // bot or the other client) is the manager's business: its moves arrive as updates
   function next(ms) {
     clearTimeout(timer);
     if (!open_()) return;
-    if (v.result) return finish(ms);
-    const who = host.waitingFor(),
+    if (v.result) return (status(false, ms), finish(ms));
+    const who = link.waiting,
       later = (f, t) => (timer = setTimeout(() => open_() && f(), t));
-    if (mode === 'bot' && who === 1)
-      return later(
-        () => {
-          const a = v;
-          if (!EngineMatch.step(host, rng)) {
-            note = 'The bot has no legal command (stuck).';
-            return void render();
-          }
-          logHits(a, host.view(0));
-          asker = null;
-          next(render());
-        },
-        BOT_MS + (ms || 0)
-      );
-    if (v.seat !== who) return later(() => next(render()), ms || 0); // hot seat: the other player must act
+    if (v.seat !== who) return status(false, ms);
     const c = v.choice;
     if (c) {
       const w = wish;
       if (w && !asker && v.stack[0] === w.card) {
         wish = null;
-        if (c.n === 1 && c.options.includes(w.zone)) return later(() => v.choice && answer([w.zone]), 150);
+        if (c.n === 1 && c.options.includes(w.zone))
+          return (status(false, ms), later(() => v.choice && answer([w.zone]), 150));
       }
-      return;
+      return status(true, ms);
     }
     const cmd = () => C.auto(v, acts, { actions: actionsMode(), autoTurn: autoTurn(), muted });
-    if (cmd()) later(() => cmd() && send(cmd()), 350 + (ms || 0));
+    if (cmd()) return (status(false, ms), later(() => cmd() && send(cmd()), shown ? 350 + (ms || 0) : 60));
+    status(true, ms);
   }
+  // tells the page that holds this client whether it waits for its player (the page flashes the swap button) and how long its
+  // animations run (a bot waits for them)
+  const status = (wants, ms) => opts.status && opts.status({ wants: !!wants, anim: shown ? ms || 0 : 0 });
 
   // =============================================================== pointer input
   let drag = null, // {id, on}: a playable hand card held by the pointer
@@ -1508,28 +1511,19 @@ const EngineBoard = (function () {
       ok => ok && open_() && !v.result && send({ t: 'surrender' })
     );
   }
-  function save() {
-    if (saved || !host.rep.cmds.length) return;
-    saved = true;
-    try {
-      EngineMatch.store.save(host.replay());
-    } catch (e) {
-      console.warn('[board] replay not saved', e);
-    }
-  }
   function finish(ms) {
     if (over) return;
     over = true;
-    save();
+    const l = link;
     setTimeout(
       () => {
-        if (!open_()) return;
+        if (!open_() || l !== link || !v.result) return;
         const r = v.result,
           why =
             { life: 'no life left', surrender: 'surrender', left: 'the other player left', effect: 'a card effect' }[
               r.why
             ] || r.why;
-        modal((box, close) => {
+        endBox = modal((box, close) => {
           const row_ = el('div', 'mrow');
           box.append(
             el(
@@ -1538,7 +1532,7 @@ const EngineBoard = (function () {
               r.winner == null
                 ? 'Draw'
                 : mode === 'bot'
-                  ? r.winner === 0
+                  ? r.winner === v.seat
                     ? 'Victory'
                     : 'Defeat'
                   : nameOf(r.winner) + ' wins'
@@ -1557,12 +1551,7 @@ const EngineBoard = (function () {
           );
           row_.append(
             button('Rematch', 'c-go', () => (close(), rematch())),
-            button('Watch replay', '', () => {
-              const rep = host.replay();
-              close();
-              leave(false);
-              EngineTable.open({ mode: 'watch', rep, at: 0 });
-            }),
+            button('Watch replay', '', () => (close(), leave('watch'))),
             button('Board', '', close),
             button('Leave', 'c-exit', () => (close(), leave(true)))
           );
@@ -1571,31 +1560,35 @@ const EngineBoard = (function () {
       (ms || 0) + 500
     );
   }
-  function rematch() {
-    save();
-    start(opts.remake());
-  }
+  // the page that holds this client starts the next game (it tells both clients)
+  const rematch = () => opts.exit && opts.exit('rematch');
   function exit() {
-    if (v.result || !host.rep.cmds.length) return leave(true);
+    if (v.result || !link.rev) return leave('menu');
     confirmBox('Leave this game and return to the main menu? The replay so far is saved.', 'Leave', 'Stay').then(
-      ok => ok && open_() && leave(true)
+      ok => ok && open_() && leave('menu')
     );
   }
-  function leave(menu_) {
+  // where to: 'menu' | 'watch' (the replay); the page that holds this client closes the game (it saves the replay)
+  function leave(to) {
+    stop();
+    if (opts.exit) opts.exit(to);
+  }
+  function stop() {
     clearTimeout(timer);
     cancelAnimationFrame(raf);
-    save();
     closeMenu_();
-    root.hidden = true;
-    if (menu_) MenuUI.show();
+    if (link) link.off(update);
+    if (root) root.hidden = true;
   }
-  function start(h) {
+  // a game on this line: the manager's first state is on it (hello answered)
+  function start(l) {
     clearTimeout(timer);
-    host = h;
-    const m = host.rep.meta || {};
-    names = (m.names && m.names.slice()) || ['Player', 'Bot'];
-    rng = Fuzz.rng((m.seed || 1) * 7919 + 1);
-    saved = over = false;
+    if (link) link.off(update);
+    if (endBox) endBox();
+    endBox = null;
+    link = l;
+    names = link.game.names.slice();
+    over = false;
     v = sel = hover = openPile = asker = wish = drag = hot = null;
     picks = [];
     lines = [];
@@ -1606,33 +1599,51 @@ const EngineBoard = (function () {
     S.cards.clear();
     for (const d of tiles.values()) d.remove();
     tiles.clear();
-    host.onSend(logged);
     $.hud.firstChild.textContent = 'Hover a zone';
-    v = host.view(0);
-    v = host.view(seatNow());
+    v = link.view;
     S.yawGoal = yaw = v.seat ? Math.PI : 0;
+    link.onMessage(update);
+    for (const e of (opts.first && opts.first.log) || [])
+      // the hello: the game so far
+      if (e.cmd.t !== 'pass' && e.cmd.t !== 'setStop')
+        lines.push({ c: e.p === v.seat ? 'p' : 'o', t: nameOf(e.p) + ': ' + L.label(v, e.cmd) });
     render();
     next(600);
   }
-  // o: {host, mode: 'bot' | 'self', remake: () => host (Rematch)}
+  // o: {link (hello answered), first: the hello's answer, mode: 'bot' | 'self', exit: to => .. ('menu' | 'watch' | 'rematch'), status: ({wants, anim}) => ..}
   function open(o) {
     opts = o;
     mode = o.mode;
-    if (MenuUI.root) MenuUI.hide();
     if (!root) build();
     root.hidden = false;
-    start(o.host);
+    start(o.link);
     setTop(true);
     cancelAnimationFrame(raf);
     frame();
   }
+  // the page shows or hides this client (Vs Self on a phone, or the other one enlarged)
+  function show(on) {
+    if (shown === !!on) return;
+    shown = !!on;
+    S.dirty = true;
+    if (shown && open_()) {
+      fit();
+      render();
+    }
+    if (v) next(0);
+  }
   return {
     open,
+    show,
+    close: stop,
     isOpen: open_,
     back: () => (v.result ? leave(true) : exit()), // the browser Back button (back-nav.js)
     // console / browser tests
-    get host() {
-      return host;
+    get link() {
+      return link;
+    },
+    get log() {
+      return lines.map(x => x.t);
     },
     get view() {
       return v;

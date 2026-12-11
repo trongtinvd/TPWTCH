@@ -186,21 +186,6 @@ function splatBar(pl) {
   row.appendChild(d);
   return () => d.remove();
 }
-function makeSword() {
-  const g = new THREE.Group(),
-    steel = new THREE.MeshStandardMaterial({ color: 0xdfe6f0, metalness: 0.6, roughness: 0.25 }),
-    gold = new THREE.MeshStandardMaterial({ color: 0xd9a93a, metalness: 0.4, roughness: 0.4 });
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 1.2), steel),
-    tip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.35, 4), steel),
-    guard = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 0.1), gold),
-    grip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.4), gold);
-  tip.rotation.x = Math.PI / 2;
-  tip.position.z = 0.77;
-  guard.position.z = -0.62;
-  grip.position.z = -0.85;
-  g.add(blade, tip, guard, grip);
-  return g;
-}
 // non-combat damage to a card: a lightning bolt strikes it three times in 0.5 s (a new jagged bolt each time), on every card hit at once
 function makeBolt(to) {
   const g = new THREE.Group(),

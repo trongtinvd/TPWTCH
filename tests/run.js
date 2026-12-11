@@ -64,6 +64,8 @@ const scripts = [
   'js/game/engine-table-logic.js', // the new-engine dev table's pure part
   'js/game/engine-client.js', // the new-engine 3D board's pure part
   'js/game/engine-match.js', // the menu's games on the new engine
+  'js/game/engine-manager.js', // the game manager (JSON to and from the clients)
+  'js/game/engine-link.js', // a client's end of the line to the manager
   ...testFiles,
 ].map(f => (path.isAbsolute(f) ? f : path.join(root, f)));
 for (const f of scripts) vm.runInContext(fs.readFileSync(f, 'utf8'), sandbox, { filename: f });

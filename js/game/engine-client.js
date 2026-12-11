@@ -2,6 +2,9 @@
 // (js/screens/engine-board.js). Everything is read from the view and the legal actions the host sends; no rules here.
 const EngineClient = (function () {
   const L = EngineTableLogic;
+  // the stop kinds a seat can set (setStop), in the order of the stop buttons: part of the requests, the client loads no rules
+  // (suite engine-manager checks them against Turn.STOPS)
+  const STOPS = ['turnStart', 'drawn', 'mainStart', 'combatStart', 'combatEnd', 'stackEmpty', 'end'];
   const TYPE = { spell: 'spell', summonUnit: 'creature', extraDeckUnit: 'creature', summonEnchantment: 'enchantment' };
   // a seen card or summon as the old card face's definition (drawCardFace, cardColor, artURL); null = face down
   function face(o) {
@@ -200,6 +203,7 @@ const EngineClient = (function () {
     return { stack: b.stack.filter(id => !a.stack.includes(id)), hits };
   }
   return {
+    STOPS,
     face,
     badges,
     how,
