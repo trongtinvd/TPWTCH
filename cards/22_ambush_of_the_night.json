@@ -10,7 +10,7 @@
     "kind": "default",
     "speed": "Slow",
     "cond": null,
-    "cost": [],
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
     "effect": [
       ["draw", ["player", "me"], ["value", 2]],
@@ -47,8 +47,8 @@
       ["draw", ["player", "foe"], ["value", 2]]
     ],
     "desc": {
-      "text": "You draw 2 cards, return 2 cards from your GY to your hand, then cast 2 summon cards from your hand for free.\nThen your foe returns 2 cards from their GY to their hand, casts 2 summon cards from their GY for free, and draws 2 cards.",
-      "of": "1efaff71"
+      "text": "Cost: spend 1 action point.\nYou draw 2 cards, return 2 cards from your GY to your hand, then cast 2 summon cards from your hand for free.\nThen your foe returns 2 cards from their GY to their hand, casts 2 summon cards from their GY for free, and draws 2 cards.",
+      "of": "bc4c5ea9"
     }
   },
   "activate": [],

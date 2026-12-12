@@ -18,6 +18,30 @@ Tests.add('engine-pool', () => {
     EngineCards.ids().every(id => EngineText.card(pool.cards[id], { pool: all }).text.length > 0)
   );
 
+  // ---- action points (owner 2026-12-12, the old rule the port left out): a Slow card costs 1 AP to cast (spendAP first in its
+  // cost); Quick cards, extra deck units and tokens cost none. Creeping Parasite (old Flash) is Quick; War Drum pays 1 + its extra
+  const paysAP = c => JSON.stringify((c.defaultSpell.cost || [])[0]) === JSON.stringify(['spendAP', ['player', 'me'], num(1)]);
+  eq(
+    'AP: every Slow card from a hand costs 1 action point, nothing else does',
+    EngineCards.all()
+      .filter(c => paysAP(c) !== (c.defaultSpell.speed === 'Slow' && c.frame !== 'extraDeckUnit' && !c.token))
+      .map(c => c.id),
+    []
+  );
+  eq(
+    'AP: Creeping Parasite is Quick (no AP), War Drum Slow; Depth Sea Fusion Recover is a Slow ability',
+    (() => {
+      const c = id => EngineCards.all().find(x => x.id === id);
+      return [c('21_creeping_parasite').defaultSpell.speed, c('18_war_drum').defaultSpell.speed, c('30_depth_sea_fusion').activate.find(a => a.name === 'Recover').speed];
+    })(),
+    ['Quick', 'Slow', 'Slow']
+  );
+  eq(
+    'shift: Hummingbird and Avatar shift left or right only (owner 2026-12-12)',
+    ['1_red_hummingbird', '32_avatar_of_rabies'].map(id => JSON.stringify(EngineCards.all().find(x => x.id === id)).includes('["shift",["self"],null,"horizontal"]')),
+    [true, true]
+  );
+
   const none = { opp: {}, own: {} };
   // a begun game: decks of fillers, no stops; hands hold only the cards given (the opening hand goes to the GY)
   const game = (hand0, hand1) => {
@@ -26,6 +50,8 @@ Tests.add('engine-pool', () => {
     Turn.begin(st);
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
+    // Slow cards cost 1 action point (owner 2026-12-12: the port had left it out): 4 more each, so a test can cast and fight
+    for (const p of [0, 1]) Engine.run(['gainAP', ['player', 'me'], ['value', 4]], { state: st, controller: p });
     return [st, ids];
   };
   const go = (st, p, t, more) => Turn.act(st, p, Object.assign({ t }, more));
@@ -133,6 +159,17 @@ Tests.add('engine-pool', () => {
     [cast(st, 0, ids[0][0]), cast(st, 1, ids[1][0]), settle(st).hand[0].length - h0, at(st, ids[0][0])],
     [null, null, -1, 'gy']
   );
+
+  // ---- action points in play: a Slow cast spends one; none left = refused (cost)
+  [st, ids] = game(['4_archer', '4_archer']);
+  const apA = Turn.ap(st, 0);
+  eq('AP: casting Archer spends 1 action point', [cast(st, 0, ids[0][0]), apA - Turn.ap(settle(st), 0)], [null, 1]);
+  run(st, ['spendAP', ['player', 'me'], num(Turn.ap(st, 0))], 0);
+  eq('AP: no action point left = Archer cannot be cast', cast(st, 0, ids[0][1]), 'cost');
+  // Depth Sea Fusion's Recover is Slow: only in its controller's own main step with the stack empty
+  [st, ids] = game([], ['30_depth_sea_fusion']);
+  Board.move({ state: st, controller: 1 }, ids[1][0], 'gy');
+  eq('Recover: Slow, refused in the foe\'s turn', go(st, 1, 'activate', { obj: ids[1][0], i: 0 }), 'turn');
 
   // ---- Red Hummingbird 2/1
   [st, ids] = game(['1_red_hummingbird']);
@@ -335,6 +372,7 @@ Tests.add('engine-pool', () => {
   const dead = put(st, '4_archer', 0, 'z0f4');
   settle(st);
   Board.move({ state: st, controller: 0 }, dead, 'gy');
+  const apDrum = Turn.ap(st, 0);
   cast(st, 0, ids[0][0]);
   settle(st, o => (o.includes('no') ? ['no'] : o.includes('z0b1') ? ['z0b1'] : o));
   const [drum] = run(st, ['summons', ['player', 'me'], 'board', 'main']).filter(
@@ -342,8 +380,8 @@ Tests.add('engine-pool', () => {
   );
   const drummer = mains(st, 0).find(x => st.objs[x].source.cardId === '19_drummer');
   eq(
-    'War Drum: in the back row, a Lesser Drummer in front; "no" = nothing more (no AP spent, the GY unit stays)',
-    [st.objs[drum].place.zone, st.objs[drummer].lesser, at(st, dead), Turn.ap(st, 0)],
+    'War Drum: in the back row, a Lesser Drummer in front; "no" = nothing more (only the cast\'s 1 AP spent, the GY unit stays)',
+    [st.objs[drum].place.zone, st.objs[drummer].lesser, at(st, dead), apDrum - Turn.ap(st, 0)],
     ['z0b1', true, 'gy', 1]
   );
   eq(
@@ -363,13 +401,14 @@ Tests.add('engine-pool', () => {
   const fallen = put(st, '4_archer', 0, 'z0f4');
   settle(st);
   Board.move({ state: st, controller: 0 }, fallen, 'gy');
-  const foeLife = life(st, 1);
+  const foeLife = life(st, 1),
+    apDrum2 = Turn.ap(st, 0);
   cast(st, 0, ids[0][0]);
   settle(st, o => (o.includes('yes') ? ['yes'] : o));
   eq(
-    'War Drum: "yes": 1 action point spent, the unit returns and attacks (no counter, outside combat)',
-    [Turn.ap(st, 0), st.objs[fallen].place.at, foeLife - life(st, 1) > 0],
-    [0, 'board', true]
+    'War Drum: "yes": 1 more action point spent (2 with the cast), the unit returns and attacks (no counter, outside combat)',
+    [apDrum2 - Turn.ap(st, 0), st.objs[fallen].place.at, foeLife - life(st, 1) > 0],
+    [2, 'board', true]
   );
 
   // ---- Heaven and Sun: exile 5 with counters; each turn the foe gives one back

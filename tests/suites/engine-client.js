@@ -154,6 +154,7 @@ Tests.add('engine-client', () => {
   );
 
   // ---- a zone question at resolution
+  Engine.run(['gainAP', ['player', 'me'], ['value', 1]], { state: st, controller: 0 }); // a Slow card costs 1 AP (owner 2026-12-12)
   eq('client: cast a unit', Turn.act(st, 0, { t: 'cast', card: unitCard }), null);
   Turn.act(st, 1, { t: 'pass' });
   Turn.act(st, 0, { t: 'pass' });
@@ -174,9 +175,10 @@ Tests.add('engine-client', () => {
   eq('client: one pick is replaced', C.toggle({ options: ['a', 'b'], n: 1, min: 1 }, ['a'], 'b'), ['b']);
 
   // ---- every question of real games can be answered: each option has a place; the view carries the turn order
+  // (seed 3: a game with both an order and a may question since Slow cards cost an action point, owner 2026-12-12)
   const full = EngineDecks.builtins()[0],
-    h = EngineMatch.create({ mode: 'bot', seed: 5, decks: [full, full], shuffle: true }),
-    r = Fuzz.rng(5);
+    h = EngineMatch.create({ mode: 'bot', seed: 3, decks: [full, full], shuffle: true }),
+    r = Fuzz.rng(3);
   let bad = null,
     orders = 0,
     mays = 0,

@@ -10,7 +10,7 @@
     "kind": "default",
     "speed": "Slow",
     "cond": null,
-    "cost": [],
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
     "effect": [
       [
@@ -20,7 +20,10 @@
         "normal"
       ]
     ],
-    "desc": {"text": "Deal 20 damage to any target (a main summon or a player).", "of": "60e35f29"}
+    "desc": {
+      "text": "Cost: spend 1 action point.\nDeal 20 damage to any target (a main summon or a player).",
+      "of": "6182c4b1"
+    }
   },
   "activate": [],
   "trigger": [],

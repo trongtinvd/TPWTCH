@@ -11,7 +11,7 @@
   "token": false,
   "defaultSpell": {
     "kind": "default",
-    "speed": "Slow",
+    "speed": "Quick",
     "cond": null,
     "cost": [],
     "params": [],

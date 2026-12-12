@@ -13,7 +13,7 @@
     "kind": "default",
     "speed": "Slow",
     "cond": null,
-    "cost": [],
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
     "effect": [["SummonUnit", null, "main"]]
   },

@@ -10,7 +10,7 @@
     "kind": "default",
     "speed": "Slow",
     "cond": null,
-    "cost": [["payLife", ["player", "me"], ["value", 3]]],
+    "cost": [["spendAP", ["player", "me"], ["value", 1]], ["payLife", ["player", "me"], ["value", 3]]],
     "params": [],
     "effect": [
       [
@@ -28,7 +28,10 @@
         "both"
       ]
     ],
-    "desc": {"text": "Cost: pay 3 life.\nCast 2 summon cards from your hand for free.", "of": "3125c8e8"}
+    "desc": {
+      "text": "Cost: spend 1 action point and pay 3 life.\nCast 2 summon cards from your hand for free.",
+      "of": "6c00977c"
+    }
   },
   "activate": [],
   "trigger": [],

@@ -153,12 +153,12 @@ Tests.add('engine-track', () => {
         .map(o => o.name);
     eq('every track has one mark per box', bad, []);
     eq(
-      'tracked: only what has a mark (Charm and Underworld Fusion in hand have nothing to judge there)',
+      'tracked: only what has a mark (Charm: its action point cost; Underworld Fusion in hand has nothing to judge there)',
       Object.values(v.objs)
         .filter(o => o.track)
         .map(o => o.name)
         .sort(),
-      ['Deep Sea Shark', 'Shield Army', 'Widow Maker']
+      ['Charm', 'Deep Sea Shark', 'Shield Army', 'Widow Maker']
     );
     eq(
       'the game is unchanged (state, version, log)',

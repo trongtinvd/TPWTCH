@@ -12,7 +12,7 @@
     "kind": "default",
     "speed": "Slow",
     "cond": null,
-    "cost": [],
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
     "effect": [
       ["SummonEnchantment", null, "main"],
@@ -29,8 +29,8 @@
       ]
     ],
     "desc": {
-      "text": "Summon the described enchantment and a Lesser Drummer.\nYou may spend 1 action point: return a unit from your GY to the board, and it attacks at once.",
-      "of": "32397efd"
+      "text": "Cost: spend 1 action point.\nSummon the described enchantment and a Lesser Drummer.\nYou may spend 1 action point: return a unit from your GY to the board, and it attacks at once.",
+      "of": "db22ed25"
     }
   },
   "activate": [],
