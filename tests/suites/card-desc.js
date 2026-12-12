@@ -191,4 +191,10 @@ Tests.add('card-desc', () => {
   check('view: the enter trigger is on the stack', !!top && top.source === hum, JSON.stringify(x.stack));
   eq('client: an ability on the stack has its own box', top && EngineClient.boxes(x, top).map(b => b.name), ['Arrive']);
   eq('client: an attack or a hidden card has none', EngineClient.boxes(w, { type: 'attack' }), []);
+  // every shipped card: no description written for nodes that changed since (owner 2026-12-11 warns in the builder; here it fails)
+  eq(
+    'desc: no shipped card has an outdated description',
+    EngineCards.all().filter(c => C.outdated(c).length).map(c => c.id + ' ' + JSON.stringify(C.outdated(c))),
+    []
+  );
 });

@@ -26,14 +26,14 @@
       "cond": null,
       "cost": [],
       "params": [],
-      "effect": [["shift", ["self"], null]],
+      "effect": [["shift", ["self"], null, "horizontal"]],
       "when": ["onAttack", ["summons", "any", "board", "main"]],
       "may": true,
       "on": "summon",
       "in": ["board"],
       "desc": {
-        "text": "When a summon attacks:\nYou may shift this to a free adjacent zone in its row.",
-        "of": "5d2ba5c3"
+        "text": "When a summon attacks:\nYou may shift this to a free zone left or right of it.",
+        "of": "270b08f7"
       }
     },
     {

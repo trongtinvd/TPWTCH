@@ -160,7 +160,10 @@ Tests.add('engine-control', () => {
     unit(st, 'wolf', 0, 'z0f3');
     eq('shift: not adjacent = 0', run(st, ['shift', v(w), v(['z0f4'])]), 0);
     eq('shift: a zone with a main = 0', run(st, ['shift', v(w), v(['z0f3'])]), 0);
-    eq('shift: a unit cannot go to the back row', run(st, ['shift', v(w), v(['z0b2'])]), 0);
+    // owner 2026-12-12: adjacent = the four zones up, down, left and right; a mode picks which of them (no mode = all)
+    eq('shift horizontal: not to the back row', run(st, ['shift', v(w), v(['z0b2']), 'horizontal']), 0);
+    eq('shift horizontal: not to the facing zone', run(st, ['shift', v(w), v(['z1f2']), 'horizontal']), 0);
+    eq('shift vertical: not along the row', run(st, ['shift', v(w), v(['z0f1']), 'vertical']), 0);
     Board.addZoneStatus(st, 'z0f1', { kind: 'unusable' });
     eq('shift: an unusable zone = 0', run(st, ['shift', v(w), v(['z0f1'])]), 0);
     eq('shift: to the facing zone of the other side', run(st, ['shift', v(w), v(['z1f2'])]), 1);
@@ -169,11 +172,28 @@ Tests.add('engine-control', () => {
   {
     const st = fresh(),
       w = unit(st, 'wolf', 0, 'z0f2'),
+      w2 = unit(st, 'wolf', 0, 'z0f0');
+    eq('shift vertical: a unit to its own back row (any row, owner 2026-12-12)', run(st, ['shift', v(w), v(['z0b2']), 'vertical']), 1);
+    eq('shift all (no mode): a unit to the back row too', run(st, ['shift', v(w2), v(['z0b0'])]), 1);
+    eq('shift all: and back up', run(st, ['shift', v(w2), v(['z0f0']), 'all']), 1);
+    const opts = mode => {
+      const s2 = fresh(),
+        x = unit(s2, 'wolf', 0, 'z0f2');
+      return Board.shiftOptions(Engine.ctx({ state: s2, controller: 0 }), x, [], mode).sort();
+    };
+    eq('shift horizontal options: left and right, own side', opts('horizontal'), ['z0f1', 'z0f3']);
+    eq('shift vertical options: own back and the facing zone', opts('vertical'), ['z0b2', 'z1f2']);
+    eq('shift all options: the four', opts('all'), ['z0b2', 'z0f1', 'z0f3', 'z1f2']);
+    { const s3 = fresh(), x = unit(s3, 'wolf', 0, 'z0f2'); eq('shift: an unknown mode = 0', run(s3, ['shift', v(x), v([]), 'diagonal']), 0); }
+  }
+  {
+    const st = fresh(),
+      w = unit(st, 'wolf', 0, 'z0f2'),
       s = unit(st, 'wolf', 0, 'z0f2', 'support'),
       t = ench(st, 'totem', 0, 'z0b0');
     eq('shift: a support cannot shift', run(st, ['shift', v(s), v([])]), 0);
     eq('shift: zone empty = any legal zone (the controller picks)', run(st, ['shift', v(w), v([])]), 1);
-    eq('shift: picked among the legal ones', ['z0f1', 'z0f3', 'z1f2'].includes(st.objs[w].place.zone), true);
+    eq('shift: picked among the legal ones', ['z0f1', 'z0f3', 'z1f2', 'z0b2'].includes(st.objs[w].place.zone), true);
     eq('shift: an enchantment moves along the back row', run(st, ['shift', v(t), v(['z0b1'])]), 1);
     eq('shift: a summon in the GY = 0', (run(st, ['move', v(w), 'gy']), run(st, ['shift', v(w), v([])])), 0);
   }

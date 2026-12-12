@@ -193,6 +193,30 @@ const Board = (function () {
     list.forEach((x, i) => moveTo(ctx, x, evs[i].to, 'effect', 'shift', evs[i]));
     return 1;
   }
+  // the zones a main summon may shift to (owner 2026-12-12): adjacent = the four zones up, down, left and right of it (Board model);
+  // mode horizontal = left / right (its own row, its own side), vertical = up / down (the other row of its side, or the facing zone
+  // of the other side), all (default) = the four. Any row (a unit may shift to a back zone); no main there, usable, among allowed
+  // (empty = any). null = an unknown mode
+  const SHIFT_MODES = ['horizontal', 'vertical', 'all'];
+  function shiftOptions(ctx, id, allowed, mode) {
+    if (!ctx.ev) ctx = Engine.withDict(ctx, ctx.dict || gameDict(ctx.state));
+    const st = ctx.state,
+      o = obj(st, id),
+      m = mode == null || mode === '' ? 'all' : mode;
+    if (!SHIFT_MODES.includes(m)) return null;
+    if (!isSummon(o) || !onBoard(o) || o.place.role !== 'main') return [];
+    const here = st.zones[o.place.zone];
+    return neighbours(st, here.key).filter(k => {
+      const z = st.zones[k],
+        flat = gridRow(z) === gridRow(here);
+      return (
+        (m === 'all' || (m === 'horizontal') === flat) &&
+        !z.main &&
+        rule(ctx, 'zoneUsable', k) &&
+        (!allowed || !allowed.length || allowed.includes(k))
+      );
+    });
+  }
   // the controller of an object, read in the dictionary of ctx (pure maps, owner 2026-12-05: a `controller` map changes it; a
   // map older than it still reads the old one). A zone: its owner. x = a ctx or a state (the game dictionary)
   function ctl(x, id) {
@@ -474,6 +498,8 @@ const Board = (function () {
     addAbility,
     vanish,
     shiftPile,
+    shiftOptions,
+    SHIFT_MODES,
     ctl,
     distance,
     summon,

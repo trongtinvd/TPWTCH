@@ -134,8 +134,8 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Shift',
-      [S('what', 'obj'), S('zone', 'set', { opt: true })],
-      'Moves a main summon and its supports (same order) to an adjacent zone with no main in its row, either side; zone = allowed zones (empty = any). Nothing dies.'
+      [S('what', 'obj'), S('zone', 'set', { opt: true }), E('mode', ['all', 'horizontal', 'vertical'])],
+      'Moves a main summon and its supports (same order) to an adjacent zone with no main (owner 2026-12-12): horizontal = left / right on its own side, vertical = up / down (its other row, or the facing zone of the other side), all = the four (default). Any row. zone = allowed zones (empty = any). Nothing dies.'
     ),
     N(
       'rise',
@@ -946,7 +946,17 @@ const NodeCatalog = (function () {
     },
     extraDeckRule: '{card:poss} summon rule is met with {from:pl}',
     rise: 'Make {what:each} the main summon of its zone',
-    shift: 'Shift {what} to an adjacent zone{zone:among|}',
+    shift: {
+      t: 'Shift {what} to {mode}{zone:among|}',
+      words: {
+        mode: {
+          all: 'an adjacent zone',
+          horizontal: 'the zone left or right of it',
+          vertical: 'the zone above or below it',
+          undefined: 'an adjacent zone',
+        },
+      },
+    },
     gainControl: { t: '{who} [gain|gains] control of {what:each}{until}', words: { until: UNTIL } },
     addCounter: 'Put {n} {kind} counter{n:s} on {to:each}',
     removeCounter: 'Remove {n} {kind} counter{n:s} from {from:each}',

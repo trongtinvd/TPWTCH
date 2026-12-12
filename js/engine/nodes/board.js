@@ -281,23 +281,17 @@
     return o ? o[field] : null;
   };
   // ---- stage 8, control and shift (owner 2026-12-05)
-  // shift(what, zone): the first main summon of "what" (and its supports) to an adjacent zone with no main, usable, in the
-  // summon's row (rowFor), either player's side; zone = the allowed zones (empty = any). The spell's controller picks. 1 / 0
+  // shift(what, zone, mode): the first main summon of "what" (and its supports) to an adjacent zone (Board.shiftOptions: mode
+  // horizontal / vertical / all, default all; any row; no main; usable); zone = the allowed zones (empty = any). The spell's
+  // controller picks. 1 / 0 (an unknown mode: 0)
   R('shift', (ctx, a) => {
     const st = ctx.state,
       o = Targets.touch(ctx, set(ctx, a[0]))
         .map(x => Board.obj(st, x))
         .find(x => Board.isSummon(x) && Board.onBoard(x));
     if (!o || o.place.role !== 'main') return 0;
-    const allowed = set(ctx, a[1]),
-      row = Board.rule(ctx, 'rowFor', o.printed.kind);
-    const options = set(ctx, ['adjacent', ['$v', [o.place.zone]]]).filter(k => {
-      const z = st.zones[k];
-      return (
-        !!z && !z.main && z.row === row && Board.rule(ctx, 'zoneUsable', k) && (!allowed.length || allowed.includes(k))
-      );
-    });
-    if (!options.length) return 0;
+    const options = Board.shiftOptions(ctx, o.id, set(ctx, a[1]), a.length > 2 ? ctx.ev(a[2]) : null);
+    if (!options || !options.length) return 0;
     const [zone] = choose(ctx, ctx.controller, options, 1);
     return options.includes(zone) ? Board.shiftPile(ctx, o.id, zone) : 0;
   });

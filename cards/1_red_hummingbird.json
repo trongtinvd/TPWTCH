@@ -55,14 +55,14 @@
       "cond": null,
       "cost": [],
       "params": [],
-      "effect": [["shift", ["self"], null]],
+      "effect": [["shift", ["self"], null, "horizontal"]],
       "when": ["onAttack", ["union", ["self"], ["summons", "foe", "board", "main"]]],
       "may": true,
       "on": "summon",
       "in": ["board"],
       "desc": {
-        "text": "When this or a foe summon attacks:\nYou may shift this to a free adjacent zone in its row.",
-        "of": "f104f71a"
+        "text": "When this or a foe summon attacks:\nYou may shift this to a free zone left or right of it.",
+        "of": "748313c4"
       }
     }
   ],
