@@ -30,7 +30,7 @@
       "oncePerTurn": false,
       "on": "summon",
       "in": ["gy"],
-      "desc": { "text": "Cost: exile this summon.\nGain 3 life.", "of": "36eea2d6" }
+      "desc": {"text": "Cost: exile this summon.\nGain 3 life.", "of": "36eea2d6"}
     }
   ],
   "trigger": [
@@ -46,7 +46,7 @@
       "may": false,
       "on": "summon",
       "in": ["board"],
-      "desc": { "text": "When this enters:\nDraw a card.", "of": "ecd167ef" }
+      "desc": {"text": "When this enters:\nDraw a card.", "of": "ecd167ef"}
     },
     {
       "name": "Flit",

@@ -12,7 +12,7 @@
     "kind": "rule",
     "condition": ["greaterThan", ["history", ["players", "any"], "lifeLost", "game"], ["value", 0]],
     "materials": [
-      { "name": "a", "where": ["or", ["isUnit", ["param", "a"]], ["isFrame", ["param", "a"], "summonUnit"]] },
+      {"name": "a", "where": ["or", ["isUnit", ["param", "a"]], ["isFrame", ["param", "a"], "summonUnit"]]},
       {
         "name": "b",
         "where": [
@@ -26,8 +26,8 @@
         ]
       }
     ],
-    "desc": { "text": "A player lost life this game (paid life counts).", "of": "f4e6277f" },
-    "matDesc": { "text": "Two units with the same printed power or the same printed HP.", "of": "272227e2" }
+    "desc": {"text": "A player lost life this game (paid life counts).", "of": "f4e6277f"},
+    "matDesc": {"text": "Two units with the same printed power or the same printed HP.", "of": "272227e2"}
   },
   "defaultSpell": {
     "kind": "default",
@@ -133,7 +133,13 @@
       "effect": [
         [
           "attack",
-          ["target", "me", ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]], ["value", 1], "required"]
+          [
+            "target",
+            "me",
+            ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+            ["value", 1],
+            "required"
+          ]
         ]
       ],
       "when": [

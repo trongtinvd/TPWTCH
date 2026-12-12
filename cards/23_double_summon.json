@@ -10,10 +10,7 @@
     "kind": "default",
     "speed": "Slow",
     "cond": null,
-    "cost": [
-      ["spendAP", ["player", "me"], ["value", 1]],
-      ["payLife", ["player", "me"], ["value", 3]]
-    ],
+    "cost": [["spendAP", ["player", "me"], ["value", 1]], ["payLife", ["player", "me"], ["value", 3]]],
     "params": [],
     "effect": [
       [

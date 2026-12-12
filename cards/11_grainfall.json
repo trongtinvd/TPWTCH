@@ -13,7 +13,7 @@
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
     "effect": [["mill", ["target", "me", ["players", "any"], ["value", 1], "required"], ["value", 10]]],
-    "desc": { "text": "Cost: spend 1 action point.\nTarget player mills 10 cards.", "of": "86dafdbe" }
+    "desc": {"text": "Cost: spend 1 action point.\nTarget player mills 10 cards.", "of": "86dafdbe"}
   },
   "activate": [],
   "trigger": [],
