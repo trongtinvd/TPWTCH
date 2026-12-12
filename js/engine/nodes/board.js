@@ -66,10 +66,21 @@
       c = ctx.state.pool[id];
     return c && c.frame === frame ? summonInto(ctx, id, set(ctx, a[1]), 'main', true) : 0;
   };
+  // name (optional, owner 2026-12-12: amass X): the new Lesser Summon is printed with this name instead of its card's. Not when
+  // summonAs made something else instead (that one keeps its own name)
   R('SummonLesserUnit', (ctx, a) => {
     const id = ctx.ev(a[0]),
-      c = ctx.state.pool[id];
-    return c && c.frame === 'summonUnit' ? unitInto(ctx, id, set(ctx, a[1]), 'main', true) : 0;
+      st = ctx.state,
+      c = st.pool[id],
+      name = a[2] == null ? '' : String(ctx.ev(a[2]) || '');
+    if (!c || c.frame !== 'summonUnit') return 0;
+    const s = unitInto(ctx, id, set(ctx, a[1]), 'main', true),
+      o = s && st.objs[s];
+    if (o && name && o.source.cardId === id) {
+      o.printed.name = name;
+      st.ver++;
+    }
+    return s;
   });
   R('SummonLesserEnchantment', lesser('summonEnchantment'));
   // move: 1 if anything moved (summons and cards; the stack is not a move target of a card text; extra: extra deck units only)

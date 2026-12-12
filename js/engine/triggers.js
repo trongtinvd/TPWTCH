@@ -122,6 +122,8 @@ const Triggers = (function () {
   // a player gains life: eventAmount = how much (owner 2026-12-12)
   R('onGainLife', (ctx, a) => (evt(ctx).type === 'life' && set(ctx, a[0]).includes(evt(ctx).what) ? 1 : 0));
   R('onTurnStart', playerEvent('turnStart'));
+  // anyEvent(events ..): any one of them (owner 2026-12-12: "when this enters or dies" is one trigger, Aerid Konstrari)
+  R('anyEvent', (ctx, a) => (a.some(x => Engine.truthy(ctx.ev(x))) ? 1 : 0));
   R('onTurnEnd', playerEvent('turnEnd'));
   R('onCombatStart', playerEvent('combatStart'));
   R('onCombatEnd', playerEvent('combatEnd'));

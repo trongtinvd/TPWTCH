@@ -121,6 +121,13 @@ const EngineText = (function () {
 
   // ---- an event: {lead, clause}
   function event(n, ctx, would) {
+    if (n && n[0] === 'anyEvent') {
+      // any of: the first one's lead, each clause in turn ("When this summon enters the board or this summon dies")
+      const es = n.slice(1).map(x => event(x, ctx, would));
+      return es.length
+        ? { lead: es[0].lead, clause: es.map(e => e.clause).join(' or ') }
+        : { lead: 'When', clause: EMPTY };
+    }
     const d = NodeCatalog.byId[n && n[0]];
     if (!d || !d.text || !d.text.lead) return { lead: 'When', clause: EMPTY };
     return { lead: d.text.lead, clause: template(n, d, ctx, false, would) };
@@ -194,6 +201,10 @@ const EngineText = (function () {
       ? [null, 'in ' + (kind === 'me' ? 'your ' : kind === 'foe' ? "your foe's " : 'a ') + PILE[at]]
       : null;
   const CODE = {
+    anyEvent: (n, ctx) => {
+      const e = event(n, ctx);
+      return num(e.lead + ' ' + e.clause);
+    },
     value: n => num(String(n[1]), { lit: Number(n[1]), simple: true }),
     string: n => num('"' + n[1] + '"', { simple: true }),
     self: (n, ctx) => {

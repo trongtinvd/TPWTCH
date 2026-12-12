@@ -70,8 +70,8 @@ const NodeCatalog = (function () {
       'summon',
       'action',
       'Summon lesser unit',
-      [L('cardId', 'str'), S('zone', 'set', { opt: true })],
-      'Creates the Lesser Summon of the token frame with this id (looked up like a capsule). Vanishes when it leaves the board.'
+      [L('cardId', 'str'), S('zone', 'set', { opt: true }), S('name', 'str', { opt: true, tail: true })],
+      'Creates the Lesser Summon of the token frame with this id (looked up like a capsule). Vanishes when it leaves the board. name (optional): it is printed with this name instead (amass X).'
     ),
     N(
       'SummonLesserEnchantment',
@@ -358,6 +358,7 @@ const NodeCatalog = (function () {
       [S('what', 'set'), E('by', ['any', 'combat', 'effect', 'attack'])],
       'When one of the objects takes damage (attack = combat damage from an attack, not a strike back).'
     ),
+    N('anyEvent', 'event', 'event', 'any of', [R('events', 'event')], 'When any one of the events happens.'),
     N(
       'onGainLife',
       'event',

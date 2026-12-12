@@ -44,6 +44,28 @@ Tests.add('engine-capsule', () => {
     'b: capsule cycle b -> a -> b',
   ]);
   eq('loader: a capsule of itself is refused', errsOf([card('a', [['capsule', 'a']])]), ['a: capsule cycle a -> a']);
+  // a card's other spell may capsule its own default spell (owner 2026-12-12, Lightning Bolt's Flashback): only the default
+  // spell is on the cycle path, so a real loop through it is still refused
+  const withAbility = (id, dflt, ability) =>
+    Object.assign(card(id, dflt), {
+      activate: [Object.assign(NodeCatalog.newSpell('activate', 'spell'), { name: 'again', effect: ability })],
+    });
+  pool = EngineLoader.load([withAbility('bolt', [v(3)], [['capsule', 'bolt']])]);
+  eq(
+    'loader: an ability capsuling its own default spell is fine (inlined once)',
+    [pool.errors, pool.cards.bolt.activate[0].effect],
+    [[], [v(3)]]
+  );
+  eq(
+    'loader: ... but a default spell that capsules its own card is still a loop',
+    errsOf([withAbility('loop', [['capsule', 'loop']], [['capsule', 'loop']])]),
+    ['loop: capsule cycle loop -> loop']
+  );
+  eq(
+    'loader: ... and so is a loop through another card',
+    errsOf([withAbility('x', [['capsule', 'y']], [['capsule', 'x']]), card('y', [['capsule', 'x']])]),
+    ['x: capsule cycle x -> y -> x', 'y: capsule cycle y -> x -> y']
+  );
   eq('loader: an unknown capsule id', errsOf([card('a', [['capsule', 'zzz']])]), ['a: capsule of unknown card zzz']);
   eq(
     'loader: an arg the capsuled spell has no param for',
