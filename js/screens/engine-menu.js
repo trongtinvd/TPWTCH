@@ -164,6 +164,7 @@ const EngineMenu = (function () {
   }
   function replays() {
     modal((box, close, cancel) => {
+      box.classList.add('erp-modal');
       box.appendChild(mkEl('h2')).textContent = 'Replays';
       const listEl = box.appendChild(mkEl('div', 'erp-list')),
         msg = box.appendChild(mkEl('p', 'mmsg'));
@@ -174,20 +175,18 @@ const EngineMenu = (function () {
           listEl.appendChild(mkEl('p', 'mmsg')).textContent =
             'No saved replays yet: finished or left games are saved here (the newest ' + EngineMatch.store.MAX + ').';
         for (const e of all) {
-          const r = mkEl('div', 'mrow erp-row'),
-            t = mkEl('span', 'erp-txt');
-          t.textContent =
-            (KINDS[e.kind] || e.kind) +
-            ' · ' +
-            (e.names || []).join(' vs ') +
-            ' · ' +
-            resultText(e) +
-            ' · ' +
-            e.cmds +
-            ' commands' +
-            (e.date ? ' · ' + new Date(e.date).toLocaleString() : '');
-          r.append(
-            t,
+          // one block per replay: what it was, the details, then its buttons on their own line (owner 2026-12-12: the buttons
+          // stretched to the height of the wrapped text beside them)
+          const r = mkEl('div', 'erp-row'),
+            t = r.appendChild(mkEl('div', 'erp-txt')),
+            acts = mkEl('div', 'erp-acts');
+          t.appendChild(mkEl('b')).textContent =
+            (KINDS[e.kind] || e.kind || 'Replay') +
+            ((e.names || []).filter(Boolean).length ? ' · ' + e.names.join(' vs ') : '');
+          t.appendChild(mkEl('span')).textContent =
+            resultText(e) + ' · ' + e.cmds + ' commands' + (e.date ? ' · ' + new Date(e.date).toLocaleString() : '');
+          r.appendChild(acts);
+          acts.append(
             mkBtn(
               'Play',
               () => {

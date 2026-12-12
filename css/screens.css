@@ -111,6 +111,52 @@
   gap: 8px;
   justify-content: flex-end;
 }
+/* saved replays (js/screens/engine-menu.js replays()): one block per replay, its buttons on their own line */
+.erp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+.modal.erp-modal {
+  width: min(480px, 92vw);
+}
+.erp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-line, rgba(201, 162, 74, 0.35));
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+}
+.erp-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.erp-txt span {
+  font-size: 12px;
+  opacity: 0.75;
+}
+.erp-acts {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.erp-acts .abtn {
+  flex: none;
+  height: 30px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
 /* ---- deck editor ---- */
 #deckEditor {
   flex-direction: row;
