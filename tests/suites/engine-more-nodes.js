@@ -307,6 +307,95 @@ Tests.add('engine-more-nodes', () => {
     [type([cc], 'Cat'), type([0], 'Cat'), type(['z0f0'], 'Cat')],
     [1, 0, 0]
   );
+  eq('hasType: any case', [type([cat], 'beast'), type([cat], 'CAT')], [1, 1]);
+  // ---- the type tree (owner 2026-12-12): the loader takes the type vocabularies (config/types/); a type counts as itself, as
+  // every other name of its entry (aliases) and as every group above it: a Dog is a Mammal. A type in no vocabulary is only itself.
+  {
+    const vocab = {
+        format: 'species',
+        version: 1,
+        nodes: [
+          ['Animal', ['animals'], -1],
+          ['Mammal', ['mammals', 'Mammalia'], 0],
+          ['Canis', [], 1],
+          ['Dog', ['domestic dog', 'Canis lupus familiaris'], 2],
+          ['Gray Wolf', ['wolf'], 2],
+          ['Bird', [], 0],
+        ],
+      },
+      jobs = {
+        format: 'jobs',
+        version: 1,
+        nodes: [
+          ['Fighter', [], -1],
+          ['Knight', ['knights'], 0],
+        ],
+      },
+      T = EngineLoader.load(
+        [
+          card('dog', 'summonUnit', { name: 'Rex', types: ['Dog', 'Knight'], summonPower: 1, summonHp: 1 }),
+          card('pup', 'summonUnit', { name: 'Pup', types: ['domestic dog'], summonPower: 1, summonHp: 1 }),
+          card('odd', 'summonUnit', { name: 'Odd', types: ['Ghost'], summonPower: 1, summonHp: 1 }),
+          card('mam', 'summonUnit', { name: 'Mam', types: ['Mammal'], summonPower: 1, summonHp: 1 }),
+          card('filler', 'spell', {
+            spellHp: 1,
+            defaultSpell: Object.assign(NodeCatalog.newSpell('default'), { effect: [['draw', me, num(1)]] }),
+          }),
+        ],
+        { types: [vocab, jobs] }
+      );
+    eq('type tree: loads', T.errors, []);
+    const g = Board.newState(T.cards, { stops: [none, none] });
+    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(g, 'filler', p, 'deck');
+    Turn.begin(g);
+    const rex = unit(g, 'dog', 0, 'z0f0'),
+      pup = unit(g, 'pup', 0, 'z0f1'),
+      odd = unit(g, 'odd', 0, 'z0f2'),
+      is = (id, t) => run(g, ['hasType', ['$v', [id]], t]);
+    eq(
+      'type tree: a Dog is a Dog, a Canis, a Mammal, an Animal',
+      ['Dog', 'Canis', 'Mammal', 'Animal'].map(t => is(rex, t)),
+      [1, 1, 1, 1]
+    );
+    eq(
+      'type tree: ... by any of their names (aliases), any case',
+      ['domestic dog', 'canis lupus familiaris', 'mammals', 'MAMMALIA', 'animals'].map(t => is(rex, t)),
+      [1, 1, 1, 1, 1]
+    );
+    eq(
+      'type tree: not a sibling or a cousin',
+      ['Gray Wolf', 'wolf', 'Bird'].map(t => is(rex, t)),
+      [0, 0, 0]
+    );
+    const mam = unit(g, 'mam', 1, 'z1f0');
+    eq(
+      'type tree: a group is not one of its members',
+      ['Dog', 'Mammal', 'Animal'].map(t => is(mam, t)),
+      [0, 1, 1]
+    );
+    eq(
+      'type tree: a type printed by its alias is the same entry',
+      ['Dog', 'Mammal', 'domestic dog'].map(t => is(pup, t)),
+      [1, 1, 1]
+    );
+    eq(
+      'type tree: each vocabulary counts (jobs)',
+      ['Knight', 'knights', 'Fighter'].map(t => is(rex, t)),
+      [1, 1, 1]
+    );
+    eq(
+      'type tree: a type in no vocabulary is only itself',
+      ['Ghost', 'ghost', 'Animal'].map(t => is(odd, t)),
+      [1, 1, 0]
+    );
+    eq('type tree: a card in the hand too', is(Board.addCard(g, 'pup', 0, 'hand'), 'Animal'), 1);
+    const broken = EngineLoader.load([], { types: [{ format: 'x', version: 1, nodes: [['A', [], 3]] }] });
+    eq('type tree: a broken vocabulary is a load error', broken.errors, ['types: x: node 0 (A): bad parent 3']);
+    // the replay keeps the vocabularies it was played with, so it plays again the same after the files change
+    const rp = Replay.make({ cards: [], cfg: {}, decks: [[], []], cmds: [], types: [vocab] });
+    eq('type tree: a replay holds its vocabularies', rp.types, [vocab]);
+    eq('type tree: an old replay has none', Replay.make({ cards: [], cfg: {}, decks: [[], []], cmds: [] }).types, []);
+  }
 
   // rename: a map on name, newest wins; the view shows it
   const nm = id => run(gm, ['name', ['$v', [id]]]);

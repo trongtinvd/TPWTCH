@@ -6,8 +6,9 @@ window.cardGame = {
     return typeof EngineVs !== 'undefined' && EngineVs.manager ? EngineVs.manager.host.state : null; // the running game's state
   },
 };
-// the cards are files (cards/*.json): the menu opens once they are read
-EngineCards.load()
+// the cards are files (cards/*.json): the menu opens once they and the type vocabularies (config/types/, the type tree hasType
+// reads) are read
+Promise.all([EngineCards.load(), TypeVocab.load()])
   .then(() => CardArt.preload(EngineCards.all().map(c => c.art))) // the art files (card-view.js): at most 8 s, then the placeholders
   .then(() => {
     MenuUI.show();

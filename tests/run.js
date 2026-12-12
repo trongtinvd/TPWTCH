@@ -44,7 +44,7 @@ if (!testFiles.length) throw new Error('no tests/*.js scripts found in index.htm
 const scripts = [
   'js/core/storage.js',
   'js/dev/node-catalog.js', // the node catalog (pure data; the engine and the Card Builder read it)
-  'js/dev/type-vocab.js', // the type vocabularies the Card Builder suggests (no DOM)
+  'js/dev/type-vocab.js', // the type vocabularies (the loader's type tree, the Card Builder's suggestions; no DOM)
   'js/content/engine-cards.js', // the card pool (cards/*.json)
   'js/content/decks.js',
   'js/content/engine-decks.js', // the cards as a deck pool

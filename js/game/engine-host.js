@@ -4,10 +4,12 @@
 // (owner choice 2026-12-06), EngineHost.fuzz(seed).
 const EngineHost = (function () {
   const clone = x => JSON.parse(JSON.stringify(x));
-  // o: {cards: source cards, loaded?: loaded cards (skips the loader), decks: [[ids], [ids]], cfg, limits?, meta?}
+  // o: {cards: source cards, types?: the type vocabularies they load with, loaded?: loaded cards (skips the loader), decks: [[ids],
+  // [ids]], cfg, limits?, meta?}
   function create(o) {
     const rep = Replay.make({
       cards: o.cards,
+      types: o.types || [],
       limits: o.limits || null,
       cfg: o.cfg || {},
       decks: o.decks,

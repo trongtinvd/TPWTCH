@@ -7,11 +7,13 @@ const EngineDecks = (function () {
     EXTRA = 20; // the extra deck grid is 10 x 2
   let cache = null;
   EngineCards.onChange(() => (cache = null));
+  TypeVocab.onChange(() => (cache = null)); // the type tree changes what hasType answers (js/engine/loader.js)
   // the source cards and the loaded cards, loaded once (the pool is frozen)
   function pool() {
     if (!cache) {
       const every = EngineCards.all(),
-        res = EngineLoader.load(every),
+        types = TypeVocab.raw(),
+        res = EngineLoader.load(every, { types }),
         source = every.filter(c => res.cards[c.id]); // a card with an error stays out, the others still play
       const loaded = res.cards,
         list = Object.values(loaded),
@@ -44,7 +46,14 @@ const EngineDecks = (function () {
               boxes,
             };
           });
-      cache = { errors: res.errors, source, cards: loaded, defs, byId: Object.fromEntries(defs.map(d => [d.id, d])) };
+      cache = {
+        errors: res.errors,
+        source,
+        types,
+        cards: loaded,
+        defs,
+        byId: Object.fromEntries(defs.map(d => [d.id, d])),
+      };
     }
     return cache;
   }

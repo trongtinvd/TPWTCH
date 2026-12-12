@@ -18,6 +18,7 @@ const EngineMatch = (function () {
     if (c.stops) cfg.stops = JSON.parse(JSON.stringify(c.stops)); // [seat 0, seat 1]: {opp: {kind: true}, own: {..}}
     return EngineHost.create({
       cards: pl.source,
+      types: pl.types,
       loaded: pl.cards,
       decks,
       cfg,
@@ -49,6 +50,7 @@ const EngineMatch = (function () {
   function at(rep, k) {
     const h = EngineHost.create({
       cards: rep.cards,
+      types: rep.types,
       limits: rep.limits,
       decks: rep.decks,
       cfg: rep.cfg,

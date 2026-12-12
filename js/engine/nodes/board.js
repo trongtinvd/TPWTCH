@@ -368,11 +368,17 @@
     const o = Board.obj(ctx.state, set(ctx, a[0])[0]);
     return (o && o.printed && o.printed.name) || '';
   });
-  // hasType(what, type): 1 if every object has the printed type (none = 0)
+  // hasType(what, type): 1 if every object has the type (none = 0). Any case; with the type tree (the loader's typeKeys, from the
+  // type vocabularies) a type also counts as its other names and every group above it: a Dog has type "Mammal" (owner 2026-12-12)
   R('hasType', (ctx, a) => {
     const ids = set(ctx, a[0]),
-      type = ctx.ev(a[1]),
-      has = x => ((Board.obj(ctx.state, x) || {}).printed || { types: [] }).types.includes(type);
+      type = String(ctx.ev(a[1])).toLowerCase(),
+      has = x => {
+        const o = Board.obj(ctx.state, x),
+          c = o && o.printed && ctx.state.pool[o.cardId || (o.source && o.source.cardId)];
+        if (!o || !o.printed) return false;
+        return (c && c.typeKeys ? c.typeKeys : o.printed.types.map(t => t.toLowerCase())).includes(type);
+      };
     return ids.length && ids.every(has) ? 1 : 0;
   });
   R('owner', player('owner'));

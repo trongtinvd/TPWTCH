@@ -667,7 +667,14 @@ const NodeCatalog = (function () {
       [S('what', 'set'), E('place', ['board', 'hand', 'deck', 'gy', 'exile', 'extra', 'stack'])],
       '1 if every object is there.'
     ),
-    N('hasType', 'value', 'num', 'has type', [S('what', 'set'), L('type', 'str')], '1 if every object has the type.'),
+    N(
+      'hasType',
+      'value',
+      'num',
+      'has type',
+      [S('what', 'set'), L('type', 'str')],
+      '1 if every object has the type (any case; a type also counts as every group above it in the type vocabularies, and by their aliases: a Dog is a Mammal).'
+    ),
     N('row', 'value', 'num', 'row of', [S('what', 'obj')], 'Front 0, back 1.'),
     N(
       'column',

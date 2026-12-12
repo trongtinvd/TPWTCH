@@ -8,7 +8,9 @@
 const TypeVocab = (function () {
   const DIR = 'config/types/';
   let vocabs = [], // parsed files: {label, file, entries: [{name, aliases, parent}]}
+    raws = [], // the same files as read (JSON): what the engine's loader and the replays take (js/engine/loader.js)
     problems = []; // 'file: reason' of the files that could not be read
+  const listeners = [];
   // one file's JSON -> {label, file, entries}; a mistake throws 'file: reason'
   function parse(j, file) {
     const bad = why => {
@@ -32,8 +34,20 @@ const TypeVocab = (function () {
       });
     return { label: j.format, file, entries };
   }
-  function set(list) {
-    vocabs = list.slice();
+  // the vocabularies to use: [{file?, data: the file's JSON}]; a broken one is skipped and named in problems()
+  function set(files) {
+    vocabs = [];
+    raws = [];
+    for (const f of files) {
+      const name = f.file || (f.data && f.data.format) || 'vocabulary';
+      try {
+        vocabs.push(parse(f.data, name));
+        raws.push(f.data);
+      } catch (e) {
+        problems.push(e.message);
+      }
+    }
+    listeners.forEach(fn => fn());
   }
   // fetch every listed file once; a broken file is skipped (named in problems()), the others still count
   let loading = null;
@@ -46,13 +60,8 @@ const TypeVocab = (function () {
             (ix.files || []).map(f =>
               fetch(DIR + f, { cache: 'no-cache' })
                 .then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status + ''))))
-                .then(j => parse(j, f))
-                .catch(
-                  e => (
-                    problems.push(String((e && e.message) || e).startsWith(f) ? e.message : f + ': ' + e.message),
-                    null
-                  )
-                )
+                .then(data => ({ file: f, data }))
+                .catch(e => (problems.push(f + ': ' + ((e && e.message) || e)), null))
             )
           )
         )
@@ -124,5 +133,16 @@ const TypeVocab = (function () {
     ).filter(x => !taken.has(x.value.toLowerCase()));
     return first.concat(rest).slice(0, limit);
   }
-  return { DIR, parse, set, load, rank, suggest, all: () => vocabs, problems: () => problems.slice() };
+  return {
+    DIR,
+    parse,
+    set,
+    load,
+    rank,
+    suggest,
+    all: () => vocabs,
+    raw: () => raws.slice(),
+    onChange: fn => listeners.push(fn),
+    problems: () => problems.slice(),
+  };
 })();

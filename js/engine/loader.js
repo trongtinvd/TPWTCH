@@ -25,7 +25,40 @@ const EngineLoader = (function () {
     if (tree[0] === 'param' && names.includes(tree[1])) return ['param', prefix + tree[1]];
     return tree.map((x, i) => (i === 0 ? x : rename(x, names, prefix)));
   }
-  // cards: v2 card objects. opts.limits: {bytes, ms} (default Engine.LIMITS). Returns {cards: id -> frozen card, errors: [text]}
+  // the type vocabularies (config/types/*.json, Docs/CARD_DATA.md "Type vocabularies") -> types => the words they answer to: a
+  // type counts as itself, every other name of its entry (aliases) and every group above it (owner 2026-12-12: a Dog is a Mammal),
+  // in each vocabulary that has it; all lowercase (hasType ignores case). A type in no vocabulary is only itself.
+  function typeIndex(vocabs, errors) {
+    const byWord = new Map(); // word -> [entry]; entry: {words, up: entry | null}
+    for (const j of vocabs || []) {
+      let v;
+      try {
+        v = TypeVocab.parse(j, (j && j.format) || 'vocabulary');
+      } catch (e) {
+        errors.push('types: ' + e.message);
+        continue;
+      }
+      const at = new Map();
+      for (const e of v.entries) {
+        const entry = {
+          words: [e.name].concat(e.aliases).map(w => w.toLowerCase()),
+          up: e.parent ? at.get(e.parent) : null,
+        };
+        at.set(e.name, entry);
+        for (const w of entry.words) byWord.set(w, (byWord.get(w) || []).concat([entry]));
+      }
+    }
+    return types => {
+      const out = new Set();
+      for (const t of types || []) {
+        out.add(t.toLowerCase());
+        for (let e of byWord.get(t.toLowerCase()) || []) for (; e; e = e.up) e.words.forEach(w => out.add(w));
+      }
+      return [...out].sort();
+    };
+  }
+  // cards: v2 card objects. opts.limits: {bytes, ms} (default Engine.LIMITS); opts.types: the type vocabularies (JSON objects as in
+  // the files). Returns {cards: id -> frozen card (with typeKeys: the words its types answer to), errors: [text]}
   function load(cards, opts) {
     const limits = Object.assign({}, Engine.LIMITS, opts && opts.limits),
       deadline = Date.now() + limits.ms,
@@ -88,10 +121,12 @@ const EngineLoader = (function () {
       if (Array.isArray(s.params) || st.extra.length) s.params = st.extra;
       limitCheck(s);
     }
-    const out = {};
+    const out = {},
+      keysOf = typeIndex(opts && opts.types, errors);
     for (const id in valid) {
       try {
         const c = clone(valid[id]);
+        c.typeKeys = keysOf(c.types);
         for (const s of [c.defaultSpell].concat(c.activate || [], c.trigger || [], c.passive || [])) inlineSpell(s, id);
         out[id] = deepFreeze(c);
       } catch (e) {

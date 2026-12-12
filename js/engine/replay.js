@@ -20,7 +20,8 @@ const Replay = (function () {
     for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
     return (h >>> 0).toString(16).padStart(8, '0');
   }
-  // o: {cards: source cards, cfg, decks: [[ids], [ids]], cmds: [{p, cmd}], limits?, meta?}
+  // o: {cards: source cards, cfg, decks: [[ids], [ids]], cmds: [{p, cmd}], limits?, meta?, types?: the type vocabularies the
+  // cards were loaded with (kept so the replay plays the same after the files change; an old replay has none)}
   const make = o => ({
     format: FORMAT,
     version: VERSION,
@@ -29,6 +30,7 @@ const Replay = (function () {
     cfg: o.cfg || {},
     decks: o.decks,
     cards: o.cards,
+    types: o.types || [],
     cmds: o.cmds || [],
   });
   function bad(rep) {
@@ -38,7 +40,8 @@ const Replay = (function () {
       return 'replay without cards, decks or cmds';
     return null;
   }
-  const load = rep => EngineLoader.load(rep.cards, rep.limits ? { limits: rep.limits } : undefined);
+  const load = rep =>
+    EngineLoader.load(rep.cards, Object.assign(rep.limits ? { limits: rep.limits } : {}, { types: rep.types || [] }));
   // the state before the first command. loaded: the loaded cards when the caller has them already (skips the loader)
   function setup(rep, loaded) {
     const why = bad(rep);

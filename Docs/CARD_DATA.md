@@ -346,16 +346,18 @@ Main menu > **Card Builder** (shown on localhost, a `file:` page, or with `?dev`
 
 ## Type vocabularies
 
-`config/types/<name>.json`, listed in `config/types/index.json` (owner 2026-12-12): lists of names a card's `types` can take, so the Card Builder can suggest them. `js/dev/type-vocab.js` (`TypeVocab`, suite `typevocab`) reads them; the engine does not (a card's types are only its texts). One file per kind (species now; jobs, titles .. later):
+`config/types/<name>.json`, listed in `config/types/index.json` (owner 2026-12-12): the names a card's `types` can take, as trees. `js/dev/type-vocab.js` (`TypeVocab`, suite `typevocab`) reads them for the Card Builder's suggestions, and the engine's loader turns them into the **type tree** `hasType` reads. One file per kind (species now; jobs, titles .. later):
 
 ```
 {"format": "species", "version": 1, "nodes": [
-  ["LUCA", ["last universal common ancestor"], -1],      // [name, [aliases], parent index], -1 = the root
-  ["Bacteria", ["eubacteria"], 0],                         // a parent comes before its children
+  ["LUCA", ["last universal common ancestor", "last universal common ancestor (luca)"], -1],  // [name, [aliases], parent index], -1 = a root
+  ["Bacterium", ["eubacteria", "Bacteria"], 0],                                              // a parent comes before its children
   ..]}
 ```
 
-- `format` is the label the builder shows beside a suggestion; the name is what goes on the card, aliases are only other words to find it by ("dog" finds _Canis lupus familiaris_). A name appears once per file (any case).
-- A file with a mistake is skipped and named in the console; the others still count. A new file needs its name added to `index.json`.
-- The tree (parents) is only shown in the suggestions for now: a card typed _Canis lupus familiaris_ is not also a _Mammalia_ to `hasType`.
+- The name is the **friendly name**: what the builder puts on the card (_Dog_). Aliases are the same thing under other words, the scientific name among them (_domestic dog_, _Canis lupus familiaris_): they find the entry in the builder, and to `hasType` they are that entry. A name or alias appears once per file (any case).
+- **The tree counts** (owner 2026-12-12): a type is also every group above it, by any of their names. A card typed _Dog_ has type _Dog_, _Canis lupus familiaris_, _Canid_, _Mammal_, _mammals_, _Animal_ .. but not _Gray Wolf_ (a sibling). A card typed by an alias (_domestic dog_) is the same entry. A type in no vocabulary is only itself. `hasType` ignores case.
+- How: `EngineLoader.load(cards, {types: [the files' JSON]})` gives each loaded card `typeKeys`, the lowercase words its types answer to (the type, its entry's names, every ancestor's names, in each vocabulary that has it); `hasType` reads them. The game state keeps only the printed types. A broken vocabulary is a load error ("types: ..."); in the app a broken file is skipped and named in the console, the others still count. A new file needs its name added to `index.json`.
+- **Replays keep the vocabularies** they were played with (`rep.types`), so a replay plays the same after the files change; an older replay has none (each type only itself, as before).
+- The species file was reworked 2026-12-12 from the owner's first version: friendly names first (one-word groups singular: _Mammal_, _Bird_; "X and Y" groups keep the pair: _Frogs and Toads_; groups with no common word keep the scientific one: _Bilateria_), the scientific name an alias; a group's word moved from a member to the group (elephant, rhino, penguin, hummingbird, gibbon, jellyfish, hyena, pangolin, sea urchin, lancelet); _Dog_ beside _Gray Wolf_ under _Canis_ (domestic forms are siblings, like pig and chicken); the three sharks under _Shark_ (the manta ray stays a cartilaginous fish); _Tetrapod_ under _Jawed Vertebrate_, not inside _Bony Fish_ / _Lobe-finned Fish_ (a dog is not a fish); _Cetacean_ beside the ungulates, not inside _Even-toed Ungulate_; a _Conifer_ group for the Scots pine (a ginkgo is a gymnosperm, not a conifer); _Plant_ lost the alias viridiplantae (that includes the green algae). Kept as science has it: a bird is a _Dinosaur_ and an _Archosaur_; everything is a _LUCA_.
 - In the Card Builder's frame panel (owner 2026-12-12): **Packs** and **Types** are one box per pack / type plus a box to add one (empty a box or press × to remove it). While typing, a list drops down: for a pack, the packs the cards use; for a type, the types the cards use (marked "in use", first) and the vocabulary names that match the name, an alias or a word of either, with the alias matched, the parent and the file's label. Click a row (or arrows + Enter) to fill it in; Enter or leaving the box keeps what was typed.
