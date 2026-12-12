@@ -53,6 +53,13 @@ Tests.add('card-files', () => {
     [9, before.map(c => c.id), 1]
   );
   eq('pool: the decks use it at once', EngineDecks.byId('7_bolt').spellHp, 9);
+  E.put(Object.assign(E.get('7_bolt'), { pack: 'Core Set', types: ['Mage'] }));
+  eq(
+    'pool: a deck entry carries the pack and types (deck editor sort / filter, owner 2026-12-12)',
+    [EngineDecks.byId('7_bolt').pack, EngineDecks.byId('7_bolt').types, EngineDecks.byId('2_heal').pack],
+    ['Core Set', ['Mage'], '']
+  );
+  eq('pool: the packs in use, sorted', EngineDecks.packs(), ['Core Set']);
   eq('pool: the id of a new card', [E.newId('Fire Ball!'), E.newId('')], ['35_fire_ball', '35_card']);
   E.put(Object.assign(E.get('2_heal'), { id: '35_fire_ball', name: 'Fire Ball' }));
   check('pool: a new card is in the default deck', builtinDecks()[0].cards.includes('35_fire_ball'));

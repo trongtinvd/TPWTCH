@@ -12,6 +12,8 @@ const DeckEditor = (function () {
     last: null,
     fType: 'all',
     fIn: 'all',
+    fPack: 'all', // 'all' | 'none' (no pack) | 'p:' + a pack (owner 2026-12-12)
+    sort: 'match', // 'match': the closest match first, then by name | 'pack': by pack (no pack last), then by name
     fOnly: false,
   };
   const byId = new Proxy({}, { get: (_, id) => EngineDecks.byId(id) || undefined }); // the new cards (js/content/engine-decks.js)
@@ -70,11 +72,37 @@ const DeckEditor = (function () {
       : S.fType === 'quick' || S.fType === 'slow'
         ? d.type === 'spell' && String(d.timing).toLowerCase() === S.fType
         : d.type === S.fType && !d.extra);
-  const cardList = () =>
-    rankCards(S.query, EngineDecks.defs()).filter(
-      d => (!S.fOnly || cardMatches(S.query, d)) && typeOk(d) && (S.fIn === 'all' || inAny(d.id) === (S.fIn === 'in'))
+  const packOk = d => S.fPack === 'all' || (S.fPack === 'none' ? !d.pack : 'p:' + d.pack === S.fPack);
+  const byPack = (a, b) => !a.pack - !b.pack || a.pack.localeCompare(b.pack) || a.name.localeCompare(b.name);
+  const cardList = () => {
+    const l = rankCards(S.query, EngineDecks.defs()).filter(
+      d =>
+        (!S.fOnly || cardMatches(S.query, d)) &&
+        typeOk(d) &&
+        packOk(d) &&
+        (S.fIn === 'all' || inAny(d.id) === (S.fIn === 'in'))
     );
+    return S.sort === 'pack' ? l.sort(byPack) : l;
+  };
+  // the pack filter's options: the packs the cards have now (a card saved in the builder can bring a new one)
+  let packSel = null;
+  function fillPacks() {
+    if (!packSel) return;
+    const packs = EngineDecks.packs(),
+      opts = [['all', 'All packs'], ...packs.map(p => ['p:' + p, p]), ['none', 'No pack']];
+    if (S.fPack.startsWith('p:') && !packs.includes(S.fPack.slice(2))) S.fPack = 'all';
+    packSel.replaceChildren(
+      ...opts.map(([v, t]) => {
+        const o = mkEl('option');
+        o.value = v;
+        o.textContent = t;
+        return o;
+      })
+    );
+    packSel.value = S.fPack;
+  }
   function renderList() {
+    fillPacks();
     const st = list.scrollTop;
     list.replaceChildren(
       ...cardList().map(d => {
@@ -90,7 +118,11 @@ const DeckEditor = (function () {
         im.alt = '';
         im.draggable = false;
         b.textContent = d.name;
-        sp.textContent = (d.type === 'creature' ? 'Unit' : TYPES[d.type].label) + ' \u00b7 ' + statsOf(d);
+        sp.textContent =
+          (d.type === 'creature' ? 'Unit' : TYPES[d.type].label) +
+          ' \u00b7 ' +
+          statsOf(d) +
+          (d.pack ? ' \u00b7 ' + d.pack : '');
         nm.append(b, sp);
         r.append(im, nm);
         if (inDeck) r.appendChild(mkEl('i', '', '\u2713'));
@@ -116,7 +148,10 @@ const DeckEditor = (function () {
     insp.querySelector('.art').appendChild(im);
     insp.querySelector('h3').textContent = d.name;
     insp.querySelector('.meta').textContent =
-      (d.type === 'creature' ? 'Unit' : TYPES[d.type].label) + (d.type === 'spell' ? ' \u00b7 ' + d.timing : '');
+      (d.type === 'creature' ? 'Unit' : TYPES[d.type].label) +
+      (d.type === 'spell' ? ' \u00b7 ' + d.timing : '') +
+      (d.types.length ? ' \u2014 ' + d.types.join(', ') : '') +
+      (d.pack ? ' \u00b7 Pack: ' + d.pack : '');
     insp.querySelector('.stats').innerHTML = statsOf(d)
       .split(' \u00b7 ')
       .map(x => '<span class="stat">' + x + '</span>')
@@ -389,8 +424,17 @@ const DeckEditor = (function () {
         ],
         'fIn'
       ),
+      (packSel = mkSel([], 'fPack')),
+      mkSel(
+        [
+          ['match', 'Sort: best match'],
+          ['pack', 'Sort: by pack'],
+        ],
+        'sort'
+      ),
       only
     );
+    fillPacks();
     search.after(fl);
     root.addEventListener(
       'pointerdown',

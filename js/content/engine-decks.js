@@ -38,6 +38,7 @@ const EngineDecks = (function () {
               hp: type === 'spell' ? c.spellHp || 0 : c.summonHp || 0,
               atk: type === 'creature' ? c.summonPower || 0 : undefined,
               spellHp: c.spellHp || 0,
+              pack: c.pack || '', // the card's collection: the deck editor sorts and filters by it (owner 2026-12-12)
               types: c.types || [],
               text,
               boxes,
@@ -48,6 +49,14 @@ const EngineDecks = (function () {
     return cache;
   }
   const defs = () => pool().defs,
+    packs = () =>
+      [
+        ...new Set(
+          pool()
+            .defs.map(d => d.pack)
+            .filter(Boolean)
+        ),
+      ].sort((a, b) => a.localeCompare(b)),
     byId = id => pool().byId[id] || null;
   // the default decks (never overwritten: the editor saves a changed one under a new name)
   function builtins() {
@@ -86,5 +95,5 @@ const EngineDecks = (function () {
       }
     return (deck.extra || []).slice().concat(main);
   }
-  return { MIN, MAX, EXTRA, pool, defs, byId, builtins, problem, listFor };
+  return { MIN, MAX, EXTRA, pool, defs, packs, byId, builtins, problem, listFor };
 })();
