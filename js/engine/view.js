@@ -192,11 +192,20 @@ const EngineView = (function () {
     }
     // stack objects: ability / trigger / attack (their source is on the board, in a public pile, or a card its owner sees)
     const src = st.objs[o.source],
-      sv = src ? ref(st, seat, all, src.id) : null,
+      byPlayer = o.source === 0 || o.source === 1, // a player's own spell (owner 2026-12-12): public
+      sv = src ? ref(st, seat, all, src.id) : byPlayer ? o.source : null,
       hid = src && src.type === 'summon' && src.place.at === 'board' && clouded(st, seat, all, src.id),
-      shown = src && !hid, // the stack is public: an ability used from hand or deck says which card it is
+      shown = byPlayer || (src && !hid), // the stack is public: an ability used from hand or deck says which card it is
       v = { id: o.id, type: o.type, owner: o.owner, controller: o.controller, source: sv, index: o.index, place };
-    v.name = shown ? nameOf(st, src) : hid ? cloudSource(st, seat, src) : 'Hidden card';
+    v.name = byPlayer
+      ? (seat == null ? 'P' + (o.source + 1) : o.source === seat ? 'You' : 'Your foe') +
+        ': ' +
+        ((Stats.spellAt(st, o.spell) || {}).name || o.type)
+      : shown
+        ? nameOf(st, src)
+        : hid
+          ? cloudSource(st, seat, src)
+          : 'Hidden card';
     if (o.type === 'attack') return Object.assign(v, { zone: o.stackObj ? o.stackObj.zone : null });
     let text = null;
     if (shown) {

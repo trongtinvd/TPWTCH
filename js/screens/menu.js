@@ -47,7 +47,9 @@ const MenuScene = (function () {
   function rotateCards() {
     const shown = slots.map(m => m.def.id),
       L = EngineCards.ids()
-        .filter(id => CardArt.pathOf(id) && !shown.includes(id) && !EngineCards.get(id).token)
+        .filter(
+          id => CardArt.pathOf(id) && !shown.includes(id) && !EngineCards.get(id).token && !EngineCards.get(id).capsule
+        )
         .map(id => ({ id, name: EngineCards.get(id).name })),
       pick = () => L.splice(Math.floor(Math.random() * L.length), 1)[0] || { id: 'none', name: '' }; // no cards (redesign): a plain placeholder model
     const a = pick(),

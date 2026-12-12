@@ -49,6 +49,17 @@ const Triggers = (function () {
         st.pending.push({ kind: 'trigger', self: o.id, index, spell: ref, controller: c, event: ev });
       });
     }
+    // a player's triggers (granted by spellsOf maps, owner 2026-12-12): they work wherever its cards are; self = the player
+    (st.players || []).forEach((pl, p) => {
+      if (!Stats.spellMaps(pl).length) return;
+      Stats.spellsOf(st, pl, 'trigger').forEach(({ ref, sp }, index) => {
+        const key = p + '#' + ref;
+        if (!sp.when || done.has(key)) return;
+        if (!Engine.truthy(Engine.run(sp.when, { state: st, controller: p, self: p, event: ev }))) return;
+        done.add(key);
+        st.pending.push({ kind: 'trigger', self: p, index, spell: ref, controller: p, event: ev });
+      });
+    });
   }
   const now = o => o.place;
   // a move about to happen: the look before. lookBack (Damage.check batches): the places before the whole batch
@@ -108,6 +119,8 @@ const Triggers = (function () {
   R('onAttack', (ctx, a) => (evt(ctx).type === 'attack' && set(ctx, a[0]).includes(evt(ctx).what) ? 1 : 0));
   // player events: the event's player is one of the players named
   const playerEvent = type => (ctx, a) => (evt(ctx).type === type && set(ctx, a[0]).includes(evt(ctx).player) ? 1 : 0);
+  // a player gains life: eventAmount = how much (owner 2026-12-12)
+  R('onGainLife', (ctx, a) => (evt(ctx).type === 'life' && set(ctx, a[0]).includes(evt(ctx).what) ? 1 : 0));
   R('onTurnStart', playerEvent('turnStart'));
   R('onTurnEnd', playerEvent('turnEnd'));
   R('onCombatStart', playerEvent('combatStart'));

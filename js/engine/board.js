@@ -230,7 +230,8 @@ const Board = (function () {
   // an extra deck unit outside the extra deck, or any other frame in it
   function addCard(st, cardId, owner, pile) {
     const c = st.pool[cardId];
-    if (!c || c.token || !PILES.includes(pile) || (pile === 'extra') !== (c.frame === 'extraDeckUnit')) return null;
+    if (!c || c.token || c.capsule || !PILES.includes(pile) || (pile === 'extra') !== (c.frame === 'extraDeckUnit'))
+      return null;
     const o = {
       id: 'c' + st.nextCard++,
       type: 'card',

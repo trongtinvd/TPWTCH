@@ -322,6 +322,22 @@ const NodeCatalog = (function () {
       'The objects’ name is this name.'
     ),
     N(
+      'indestructible',
+      'passive',
+      'passive',
+      'Indestructible',
+      [S('what', 'set')],
+      'The objects don’t die for having HP -1 or less (a spell can still move them to the GY).'
+    ),
+    N(
+      'attacksDirectly',
+      'passive',
+      'passive',
+      'Attacks directly',
+      [S('what', 'set')],
+      'The objects’ attacks skip both rows and hit the foe.'
+    ),
+    N(
       'cantAttack',
       'passive',
       'passive',
@@ -341,6 +357,14 @@ const NodeCatalog = (function () {
       'is damaged',
       [S('what', 'set'), E('by', ['any', 'combat', 'effect', 'attack'])],
       'When one of the objects takes damage (attack = combat damage from an attack, not a strike back).'
+    ),
+    N(
+      'onGainLife',
+      'event',
+      'event',
+      'gains life',
+      [S('who', 'player')],
+      'When the player gains life (event amount = how much).'
     ),
     N('onTurnStart', 'event', 'event', 'turn starts', [S('whose', 'player')], 'At the start of the player’s turn.'),
     N('onTurnEnd', 'event', 'event', 'turn ends', [S('whose', 'player')], 'At the end of the player’s turn.'),
@@ -696,6 +720,8 @@ const NodeCatalog = (function () {
           'casts',
           'summons',
           'deaths',
+          'unitDeaths',
+          'toGy',
           'damageDealt',
           'damageTaken',
           'lifeGained',
@@ -1054,6 +1080,9 @@ const NodeCatalog = (function () {
     extendSpell: 'The "{spell}" spell of {what} also does: {also}',
     rename: '{what} [are|is] named "{name}"',
     cantAttack: "{what} can't attack",
+    indestructible: "{what} [don't|doesn't] die for having HP below 0",
+    attacksDirectly: '{what} [attack|attacks] the foe directly (skipping both rows)',
+    onGainLife: { lead: 'Whenever', t: '{who} [gain|gains] life' },
     onEnter: { lead: 'When', t: '{what:one} [enter|enters] the board' },
     onLeave: { lead: 'When', t: '{what:one} [leave|leaves] the board' },
     onDies: { lead: 'When', t: '{what:one} [die|dies]' },
@@ -1086,6 +1115,8 @@ const NodeCatalog = (function () {
           casts: 'the number of spells cast',
           summons: 'the number of summons made',
           deaths: 'the number of deaths',
+          unitDeaths: 'the number of unit deaths',
+          toGy: 'the number of cards and summons put into a GY',
           damageDealt: 'the damage dealt',
           damageTaken: 'the damage taken',
           lifeGained: 'the life gained',
@@ -1172,6 +1203,10 @@ const NodeCatalog = (function () {
     'resolveTarget',
     'dealtDamage',
     'spellsOf',
+    'gainedLife', // owner 2026-12-12: called after a player gains life (Ajani Resolute)
+    'summonAs', // what a unit summon of a player makes (Draconic Visitor)
+    'diesAtLethal', // indestructible maps it
+    'attackIsDirect', // attacksDirectly maps it
   ];
   const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)
@@ -1242,7 +1277,7 @@ const NodeCatalog = (function () {
   const LATER = { replacement: ['instead'], replaceSpell: ['with'], extendSpell: ['also'] };
   // ... and the "to" of a passiveMap on a function that acts itself (an action node, or an engine function that does something):
   // it runs when the game calls that function, not when the passive is read (Shieldguard, Avatar of Rabies, owner 2026-12-10)
-  const ACTS = ['mainLeft', 'dealtDamage'];
+  const ACTS = ['mainLeft', 'dealtDamage', 'gainedLife'];
   const runsLater = (n, d, a) =>
     (LATER[d.id] || []).includes(a.n) ||
     (d.id === 'passiveMap' && a.n === 'to' && (ACTS.includes(n[2]) || (byId[n[2]] || {}).ret === 'action'));
@@ -1555,6 +1590,8 @@ const NodeCatalog = (function () {
     if (POWER_FRAMES.includes(c.frame)) whole('summonPower', 0);
     if (TOKEN_FRAMES.includes(c.frame) && typeof c.token !== 'boolean')
       out.push({ path: ['token'], level: 'error', msg: 'token must be true / false' });
+    if (c.capsule != null && typeof c.capsule !== 'boolean')
+      out.push({ path: ['capsule'], level: 'error', msg: 'capsule must be true / false' });
     for (const f in LISTS)
       if (!Array.isArray(c[f])) out.push({ path: [f], level: 'error', msg: f + ' must be a list' });
     if (!c.defaultSpell || c.defaultSpell.kind !== 'default')
@@ -1581,6 +1618,7 @@ const NodeCatalog = (function () {
     if (SUMMON_FRAMES.includes(c.frame)) o.summonHp = c.summonHp;
     if (POWER_FRAMES.includes(c.frame)) o.summonPower = c.summonPower;
     if (TOKEN_FRAMES.includes(c.frame)) o.token = c.token;
+    if (c.capsule) o.capsule = true; // optional: only capsules use it (never in a deck, owner 2026-12-12)
     if (c.frame === 'extraDeckUnit') o.summonRule = c.summonRule;
     return Object.assign(o, {
       defaultSpell: c.defaultSpell,

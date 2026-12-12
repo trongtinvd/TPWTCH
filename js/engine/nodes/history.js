@@ -26,6 +26,26 @@
     lifePaid: paid,
     lifeLost: (st, e, p) => taken(st, e, p) + paid(st, e, p), // paid life is lost life (P6)
     attacks: (st, e, p) => (e.type === 'move' && e.as === 'attack' && st.objs[e.what].owner === p ? 1 : 0),
+    // owner 2026-12-12: a unit summon of p's leaving the board as a death (Bloodline Recollector); a card or Summon of p's put
+    // into a GY from anywhere (Darklight Phoenix)
+    unitDeaths: (st, e, p) =>
+      e.type === 'move' &&
+      e.from.at === 'board' &&
+      e.to.at !== 'board' &&
+      e.to.at !== 'exile' &&
+      st.objs[e.what].owner === p &&
+      st.objs[e.what].type === 'summon' &&
+      st.objs[e.what].printed.kind === 'unit'
+        ? 1
+        : 0,
+    toGy: (st, e, p) =>
+      e.type === 'move' &&
+      e.to.at === 'gy' &&
+      e.from.at !== 'gy' &&
+      ['card', 'summon'].includes(st.objs[e.what].type) &&
+      st.objs[e.what].owner === p
+        ? 1
+        : 0,
     moves: (st, e, p) =>
       e.type === 'move' && ['card', 'summon'].includes(st.objs[e.what].type) && st.objs[e.what].owner === p ? 1 : 0,
   };

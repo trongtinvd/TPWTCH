@@ -29,10 +29,16 @@ const Stats = (function () {
     }, 0);
   };
   // ---- base stats (the sum for a set). maxHp = printed hp; hp (current) is in damage.js
+  // +1/+1 counters (owner 2026-12-12, a game rule): each one on a summon adds 1 to its base power and HP, so a setBase replaces them
+  const PLUS = '+1/+1';
+  const plus = o => o.statuses.reduce((s, x) => s + (x.kind === 'counter' && x.name === PLUS ? x.amount : 0), 0);
   const base = stat => (ctx, a) =>
     set(ctx, a[0]).reduce(
       (s, id) =>
-        s + (hasStat(ctx.state, id, stat) && !Board.isZone(ctx.state, id) ? ctx.state.objs[id].printed[stat] || 0 : 0),
+        s +
+        (hasStat(ctx.state, id, stat) && !Board.isZone(ctx.state, id)
+          ? (ctx.state.objs[id].printed[stat] || 0) + plus(ctx.state.objs[id])
+          : 0),
       0
     );
   R('power', base('power'));
@@ -95,6 +101,16 @@ const Stats = (function () {
     'cantAttack',
     onePassive('canAttack', () => 0)
   );
+  // indestructible(what): they do not die for having HP -1 or less (owner 2026-12-12, Avacyn: hope); attacksDirectly(what): their
+  // attacks skip both rows and hit the foe (Draconic Visitor)
+  R(
+    'indestructible',
+    onePassive('diesAtLethal', () => 0)
+  );
+  R(
+    'attacksDirectly',
+    onePassive('attackIsDirect', () => 1)
+  );
   // ---- the spells of an object (Avatar of Rabies, owner 2026-12-10): named by references "cardId:activate|trigger|passive:index"
   // into the frozen pool, so a trigger or ability on the stack keeps its spell whatever happens to its source.
   // spellsOf(x) = the references x has now: its card's printed spells, changed by the spellsOf map statuses on x (addMap: newest
@@ -128,26 +144,29 @@ const Stats = (function () {
   const mapped = new WeakMap(); // state -> {ver, by: id -> {activate, trigger, passive}}
   // the spells of one kind an object has now: [{ref, sp}]. Only the maps on the object itself count (never a passive: which
   // passives there are depends on it)
+  // a player has spells too (owner 2026-12-12): none printed, only the ones a spellsOf map gives it (Avacyn: Back in 1 turn)
+  const keyOf = (st, o) => (o.id != null ? o.id : st.players ? st.players.indexOf(o) : -1);
   function spellsOf(st, o, kind) {
     const maps = spellMaps(o);
     if (!maps.length) return printedOf(st, cardIdOf(o))[kind];
     let c = mapped.get(st);
     if (!c || c.ver !== st.ver) mapped.set(st, (c = { ver: st.ver, by: {} }));
-    if (!c.by[o.id]) {
+    const key = keyOf(st, o);
+    if (!c.by[key]) {
       let d = Dict.BASE;
       for (const s of maps) {
-        const e = statusEntry(st, o.id, s, d);
+        const e = statusEntry(st, key, s, d);
         d = Dict.extend(d, { name: e.map, fn: e.fn });
       }
-      const refs = [].concat(Engine.run(['spellsOf', ['$v', [o.id]]], { state: st, dict: d }) || []),
+      const refs = [].concat(Engine.run(['spellsOf', ['$v', [key]]], { state: st, dict: d }) || []),
         out = { activate: [], trigger: [], passive: [] };
       for (const ref of new Set(refs)) {
         const sp = spellAt(st, ref);
         if (sp) out[String(ref).split(':')[1]].push({ ref, sp });
       }
-      c.by[o.id] = out;
+      c.by[key] = out;
     }
-    return c.by[o.id][kind];
+    return c.by[key][kind];
   }
   const holderOf = (st, x) =>
     x === 0 || x === 1 ? st.players && st.players[x] : Board.isZone(st, x) ? st.zones[x] : Board.obj(st, x);
@@ -245,6 +264,9 @@ const Stats = (function () {
     if (st.players)
       st.players.forEach((pl, p) => {
         for (const s of pl.statuses) if (s.kind === 'map') layers.push({ seq: s.seq, holder: p, s });
+        const maps = spellMaps(pl); // a player's passives (granted): their time = the newest spellsOf map
+        if (maps.length)
+          for (const { sp } of spellsOf(st, pl, 'passive')) layers.push({ seq: maps[maps.length - 1].seq, p, sp });
       });
     layers.sort((x, y) => x.seq - y.seq);
     let d = Dict.BASE;
@@ -253,7 +275,7 @@ const Stats = (function () {
       for (const L of layers) {
         let entries;
         if (L.s) entries = [statusEntry(st, L.holder, L.s, d)];
-        else
+        else if (L.o)
           entries = Engine.runSpell(L.sp, {
             state: st,
             dict: d,
@@ -261,6 +283,7 @@ const Stats = (function () {
             self: L.o.id,
             card: { cardId: L.o.source.cardId, owner: L.o.owner },
           }).results;
+        else entries = Engine.runSpell(L.sp, { state: st, dict: d, controller: L.p, self: L.p }).results; // a player's passive
         for (const e of entries)
           if (e && typeof e === 'object' && e.map && e.fn) d = Dict.extend(d, { name: e.map, fn: e.fn });
       }
@@ -278,5 +301,5 @@ const Stats = (function () {
     if (!lives.has(st)) lives.set(st, Object.freeze({ live: () => dict(st), parent: null }));
     return lives.get(st);
   }
-  return { STATS, mapName, dict, live, hasStat, spellsOf, spellAt, spellCard, spellMaps };
+  return { STATS, mapName, dict, live, hasStat, spellsOf, spellAt, spellCard, spellMaps, keyOf };
 })();

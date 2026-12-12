@@ -417,6 +417,14 @@ const CardBuilder = (function () {
           'Looked up by SummonLesserUnit / SummonLesserEnchantment with this id'
         )
       );
+    b.appendChild(
+      checkbox(
+        'Capsule only (not deckable)',
+        !!card.capsule,
+        v => (v ? (card.capsule = true) : delete card.capsule),
+        'Only used by capsule nodes and spellsOf maps (amass, Back in 1 turn): never in a deck'
+      )
+    );
     // the spells: click one to edit it in section 3
     const items = spellItems();
     const group = (title, list) => {

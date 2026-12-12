@@ -138,12 +138,23 @@ const Damage = (function () {
     for (const p of ps) {
       add(st, st.players[p], { kind, amount: n, source: ctx.self || null });
       event(st, { type: kind, what: p, n, source: ctx.self || null });
+      if (kind === 'life')
+        Dict.need(ctx.dict, 'gainedLife')(ctx, [
+          ['$v', [p]],
+          ['$v', n],
+        ]);
     }
     return ps.length ? 1 : 0;
   };
+  // gainedLife(player, n): called right after a player gains life; base = nothing. A passive maps it (Ajani Resolute: instant,
+  // not on the stack, owner 2026-12-12). onGainLife is the trigger that does go on the stack
+  R('gainedLife', () => 0);
   R('gainLife', lifeAction('life'));
   R('payLife', lifeAction('paid'));
 
+  // diesAtLethal(summon): 1 = it dies at HP -1 or less (the rule); the indestructible passive maps it to 0 (Avacyn: hope). Only this
+  // rule: a spell can still move it to the GY
+  R('diesAtLethal', () => 1);
   // ---- the state-based check: main summons at HP -1 or less die together (to the GY, Lesser Summons vanish), again until none
   // dies; then a player at life -1 or less loses (both = a draw). The result is set once. Returns how many died.
   function check(st) {
@@ -151,7 +162,13 @@ const Damage = (function () {
     for (;;) {
       const dying = Object.values(st.zones)
         .map(z => z.main)
-        .filter(id => id && Engine.run(['hp', ['$v', id]], { state: st }) <= -1 && !held(st.objs[id]));
+        .filter(
+          id =>
+            id &&
+            Engine.run(['hp', ['$v', id]], { state: st }) <= -1 &&
+            !held(st.objs[id]) &&
+            Engine.truthy(Engine.run(['diesAtLethal', ['$v', id]], { state: st }))
+        );
       if (!dying.length) break;
       died += Board.moveAll({ state: st }, dying, 'gy', 'rule', 'dies'); // together: triggers look at the board before them all
     }

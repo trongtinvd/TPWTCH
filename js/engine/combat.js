@@ -25,6 +25,7 @@ const Combat = (function () {
     Stats.hasStat(st, id, 'power') &&
     Engine.truthy(Dict.need(Stats.live(st), 'canAttack')(Engine.ctx({ state: st }), [['$v', id]]));
   R('canAttack', () => 1); // a dictionary check: a map can forbid it (cantAttack)
+  R('attackIsDirect', () => 0); // the attacksDirectly passive maps it to 1 (owner 2026-12-12, Draconic Visitor)
 
   // ---- attack counters: ordinary counters named "attack" (owner 2026-12-06: the game casts a spell that adds them, Vanguard
   // spends one with removeCounter): one per main summon the turn player controls when a combat starts; the game removes them
@@ -82,7 +83,8 @@ const Combat = (function () {
     if (here) o.stackObj.zone = src.place.zone;
     const z = st.zones[o.stackObj.zone],
       foe = 1 - o.controller,
-      path = z.owner === foe ? (z.row === 'front' ? ['back'] : []) : ['front', 'back'];
+      direct = here && Engine.truthy(Engine.run(['attackIsDirect', ['$v', src.id]], { state: st })), // Draconic Visitor
+      path = direct ? [] : z.owner === foe ? (z.row === 'front' ? ['back'] : []) : ['front', 'back'];
     // an attack of 0 still hits the first thing in its way for 0 (dealtDamage, owner 2026-12-10); the attacker gone and no bonus: nothing
     let hit = false;
     let left = (here ? power(st, src.id) : 0) + o.statuses.reduce((s, x) => s + (x.kind === 'bonus' ? x.amount : 0), 0);

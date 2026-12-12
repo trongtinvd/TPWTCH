@@ -110,8 +110,10 @@ const EngineLoader = (function () {
     function inlineSpell(s, id) {
       // one ordered parameter list: a parameter comes after every parameter its value reads (own ones first, in order, each
       // after the capsule parameters of its own value; then the capsule parameters of the condition, cost and effect)
+      // a card's other spells may capsule its own default spell (owner 2026-12-12, Lightning Bolt's GY ability): only the
+      // default spell is on the cycle path
       const st = { n: 0, extra: [] },
-        path = [id];
+        path = s.kind === 'default' || !s.kind ? [id] : [];
       for (const p of s.params || []) {
         const value = inl(p.value, path, st);
         st.extra.push({ name: p.name, value });

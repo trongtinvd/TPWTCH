@@ -18,7 +18,7 @@ const EngineDecks = (function () {
       const loaded = res.cards,
         list = Object.values(loaded),
         defs = source
-          .filter(c => !loaded[c.id].token)
+          .filter(c => !loaded[c.id].token && !loaded[c.id].capsule) // capsule-only cards (owner 2026-12-12) are never in decks
           .map(c => {
             const l = loaded[c.id],
               type = c.frame === 'spell' ? 'spell' : c.frame === 'summonEnchantment' ? 'enchantment' : 'creature',

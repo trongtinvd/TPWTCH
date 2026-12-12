@@ -117,7 +117,7 @@ const EngineNarrate = (function () {
           'Trigger of ' +
           n(ev.self) +
           ' (' +
-          spellName(st, ev.self, 'trigger', ev.index) +
+          ((ev.spell && (Stats.spellAt(st, ev.spell) || {}).name) || spellName(st, ev.self, 'trigger', ev.index)) +
           ') not used: ' +
           (REASONS[ev.why] || ev.why)
         );

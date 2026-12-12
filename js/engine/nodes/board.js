@@ -42,9 +42,19 @@
     const c = card(ctx);
     return c && frames.includes(c.frame) && !c.token ? c.id : null;
   };
+  // summonAs(player, cardId): what a unit summon of that player makes; base = the card itself. A passiveMap gives another
+  // card id (Draconic Visitor: a Dragon). Any other id is summoned as a Lesser Summon of it (a token frame, owner 2026-12-12)
+  R('summonAs', (ctx, a) => ctx.ev(a[1]));
+  const unitInto = (ctx, id, zones, role, lesser) => {
+    const as = Board.rule(ctx, 'summonAs', [ctx.controller], id),
+      c = typeof as === 'string' && as !== id ? ctx.state.pool[as] : null;
+    return c && c.frame === 'summonUnit'
+      ? summonInto(ctx, as, zones, role, true)
+      : summonInto(ctx, id, zones, role, lesser);
+  };
   R('SummonUnit', (ctx, a) => {
     const id = own(ctx, ['summonUnit', 'extraDeckUnit']);
-    return id ? summonInto(ctx, id, set(ctx, a[0]), a[1] || 'main', false) : 0;
+    return id ? unitInto(ctx, id, set(ctx, a[0]), a[1] || 'main', false) : 0;
   });
   R('SummonEnchantment', (ctx, a) => {
     const id = own(ctx, ['summonEnchantment']);
@@ -56,7 +66,11 @@
       c = ctx.state.pool[id];
     return c && c.frame === frame ? summonInto(ctx, id, set(ctx, a[1]), 'main', true) : 0;
   };
-  R('SummonLesserUnit', lesser('summonUnit'));
+  R('SummonLesserUnit', (ctx, a) => {
+    const id = ctx.ev(a[0]),
+      c = ctx.state.pool[id];
+    return c && c.frame === 'summonUnit' ? unitInto(ctx, id, set(ctx, a[1]), 'main', true) : 0;
+  });
   R('SummonLesserEnchantment', lesser('summonEnchantment'));
   // move: 1 if anything moved (summons and cards; the stack is not a move target of a card text; extra: extra deck units only)
   const MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'board', 'extra'];

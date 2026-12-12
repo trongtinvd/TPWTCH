@@ -101,7 +101,7 @@ const Stack = (function () {
   // the run context of a stack object: self = the card (a spell) or the source (an ability)
   function runCtx(st, o, choose) {
     const self = Board.isCard(o) ? o : st.objs[o.source],
-      ctx = { state: st, controller: o.controller, self: self.id, choose };
+      ctx = { state: st, controller: o.controller, self: self ? self.id : o.source, choose }; // no object: a player's spell
     if (Board.isCard(self)) ctx.card = { cardId: self.cardId, owner: self.owner };
     if (o.stackObj && o.stackObj.cast) ctx.cast = o.stackObj.cast; // its summons remember it (materialsOf)
     if (o.stackObj && o.stackObj.event) ctx.event = o.stackObj.event; // a trigger reads the event it matched
@@ -314,7 +314,7 @@ const Stack = (function () {
   function putTrigger(st, t, choose) {
     const sp = Triggers.spellOf(st, t),
       src = st.objs[t.self],
-      about = { self: t.self, index: t.index },
+      about = { self: t.self, index: t.index, spell: t.spell },
       ask = choose;
     choose = (w, opts, n, ab, min) =>
       ask(w, opts, n, Object.assign({ trigger: Object.assign({ spell: t.spell }, about) }, ab), min); // every question says which trigger asks

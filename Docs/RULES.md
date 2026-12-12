@@ -107,7 +107,8 @@ Add object -> priority -> both pass -> top resolves -> pending triggers -> prior
 - **Look-back (2026-12-05):** a trigger is checked against the board just before the event as well as just after it. A summon leaving with the event still triggers its own spells (onDies(self), Retaliate when the damage kills it, Q24); a summon entering sees itself. Summons dying together each see the board before the whole batch. A trigger spell is pending at most once per event. Damage triggers fire when the damage is dealt, not at the death check.
 - **Onto the stack (2026-12-05):** pending triggers go on the stack whenever a player would get priority. The turn player's go on first, so the other player's resolve first; a player with two or more orders them (every trigger named). Enter triggers of summons go on the stack like MTG.
 - Each trigger: `may` (yes / no by its controller as it goes on the stack), then its condition once, targets and costs as for an activated ability. A trigger that fails any of them is dropped (`triggerFailed`), its partial costs undone.
-- Passive spells are not on the stack; they and trigger events may not change the game (no action nodes, 2026-12-06).
+- Passive spells are not on the stack; they and trigger events may not change the game (no action nodes, 2026-12-06). A passive that reacts to something (`passiveMap` on `gainedLife`, `dealtDamage`) acts at once and cannot be answered; a trigger or an activate goes on the stack and can (2026-12-12).
+- **Player spells (2026-12-12):** a player can have trigger, activate and passive spells like a card or a summon. A player prints none: they come from a `spellsOf` map on the player (`addMap(player, spellsOf, union(prev, printedSpells(card)))`), so they stay whatever happens to the card that gave them (Avacyn: horror gives "Back in 1 turn"). They work wherever the player's cards are; `self` is the player. Built: triggers and passives; activates wait for a place to click them (the avatar).
 
 ## Stops
 
@@ -125,6 +126,7 @@ Add object -> priority -> both pass -> top resolves -> pending triggers -> prior
 - **Defender strike back** (`cfg.strikeBack`, off by default): every main summon the attack damages deals its power (read before it is hit) to the attacker at once (no stack, combat + strikeBack flags), if the attacker is still a main summon; never on a hit to the player; never struck back. A Shieldguard first strikes back by the rule, then its Retaliate goes on the stack.
 - **Extra attacks** made by an effect (`attack(attacker)`: War Drum's returned summon, Widow Maker) need no counter and are declared during that effect's resolution (after it the turn player gets priority). `canAttack(summon)` is a dictionary check (a map to 0 forbids; `cantAttack` also stops effect attacks).
 - Normal attacks need an empty stack unless a card says otherwise.
+- **Attacks directly** (`attacksDirectly`, 2026-12-12, Draconic Visitor's Dragons): the attack skips both rows and hits the foe.
 
 ## Attack counters
 
@@ -138,6 +140,8 @@ Add object -> priority -> both pass -> top resolves -> pending triggers -> prior
 - Damage is a status per instance (amount, source, flags). Flags (any mix): `combat`, `nonLethal`, `temporary`, `strikeBack`. A card may remove chosen damage (Throwing Bandages).
 - **Non-lethal:** while the newest HP change is non-lethal damage, HP at or below the death line does not kill (a summon, a zone bar); a later HP change takes over and can kill. On the stack it changes nothing: stack HP -1 still counters.
 - **Temporary:** the damage ends at the end of the turn.
+- **Indestructible** (`indestructible`, 2026-12-12, Avacyn: hope): the summon does not die for being at HP -1 or less; it dies at the next check once the passive ends. Other ways to the GY still work.
+- **+1/+1 counters** (2026-12-12, a game rule): each counter named `+1/+1` on a summon adds 1 to its base power and HP (a `setBase` replaces them, later maps still apply).
 - **Non-player targets** = anything with HP except players: main summons, zones with an HP bar, spells and abilities on the stack (not Attacks). New kinds of HP things must fit in.
 
 ### Life
@@ -156,6 +160,10 @@ Gaining life adds to a player's life (`gainLife`); paying life (`payLife`) is lo
 - **Public to both players:** the board (unless hidden by a map), graveyards, exile, the stack. **Private to the owner:** hand, extra deck; a deck is known to nobody (its size is public). Cards change that (King Eye hides, Creeping Parasite and L4 reveal; targeting an extra deck card reveals it to both).
 - Each seat gets only what it may see (`EngineView.see`): hidden cards are stubs whose ids are hashes of seed + seat + real id (stable while hidden); a question is detailed only for its chooser. Each seat has its own log, written with the ids that seat may name. The manager never sends hidden data to a client, so a modified client cannot read it.
 - What a player may try never tells them what is hidden ("Stack and priority").
+
+## Summon replacement
+
+- `summonAs(player, cardId)` (2026-12-12, Draconic Visitor): every unit summon of that player (`SummonUnit`, `SummonLesserUnit`, a fusion's too) asks it; when a map gives another Summon Unit card id, a Lesser Summon of that card is made instead, in the same zone choice and role. The card's own spell goes on as usual (its card still goes to the GY).
 
 ## Statuses and maps
 

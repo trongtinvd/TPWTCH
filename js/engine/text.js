@@ -336,18 +336,56 @@ const EngineText = (function () {
     callArg: (n, ctx) =>
       ctx.acts === 'dealtDamage' && n[1] < 3
         ? one(n[1] === 1 ? 'the source' : 'the damaged object', null, 'object')
-        : num(n[1] + ' (call argument)', { simple: true }),
+        : ctx.acts === 'gainedLife' && n[1] === 2
+          ? num('the life gained', { simple: true })
+          : num(n[1] + ' (call argument)', { simple: true }),
     addMap: (n, ctx) => {
       if (n[2] !== 'spellsOf') return viaTemplate(n, ctx);
       const until = { endOfTurn: ' until end of turn', leaves: ' until it leaves the board' }[n[4]] || '';
+      // union(prev, more): it keeps its spells and gains more (owner 2026-12-12, Avacyn: Back in 1 turn)
+      const to = n[3],
+        keeps = Array.isArray(to) && to[0] === 'union' && to.slice(1).some(x => Array.isArray(x) && x[0] === 'prev');
+      if (keeps) {
+        const more = to.slice(1).filter(x => !(Array.isArray(x) && x[0] === 'prev'));
+        const who = fmt(R(n[1], ctx), 'each');
+        return {
+          sents: [
+            up(who) +
+              (/^you$/i.test(who) ? ' gain ' : ' gains ') +
+              more.map(x => fmt(R(x, ctx), 'bare')).join(' and ') +
+              until,
+          ],
+        };
+      }
       return {
         sents: [up(fmt(R(n[1], ctx), 'each')) + ' loses all its spells and has ' + fmt(R(n[3], ctx), 'bare') + until],
       };
     },
     // a map on something the game does: what happens then ("as usual" = the older meaning)
     passiveMap: (n, ctx) => {
-      const lead = { mainLeft: 'When {} leaves the board: ', dealtDamage: 'Whenever {} deals damage (even 0): ' }[n[2]];
+      if (n[2] === 'summonAs') {
+        const id = Array.isArray(n[3]) && n[3][0] === 'string' ? n[3][1] : null;
+        return {
+          sents: [
+            'If ' +
+              fmt(R(n[1], ctx), 'each') +
+              ' would summon a unit, ' +
+              (id ? 'a Lesser ' + cardName(ctx, id) : fmt(R(n[3], ctx), 'bare')) +
+              ' is summoned instead',
+          ],
+        };
+      }
+      const lead = {
+        mainLeft: 'When {} leaves the board: ',
+        dealtDamage: 'Whenever {} deals damage (even 0): ',
+        gainedLife: 'Whenever {} gains life (at once, not on the stack): ',
+      }[n[2]];
       if (!lead) return viaTemplate(n, ctx);
+      const subj = fmt(R(n[1], ctx), 'each');
+      if (n[2] === 'gainedLife' && /^you$/i.test(subj)) {
+        const ph = R(n[3], Object.assign({}, ctx, { acts: n[2] }));
+        return { sents: ['Whenever you gain life (at once, not on the stack): ' + body(sents(ph))] };
+      }
       const ph = R(n[3], Object.assign({}, ctx, { acts: n[2] }));
       return { sents: [lead.replace('{}', fmt(R(n[1], ctx), 'each')) + body(sents(ph))] };
     },
