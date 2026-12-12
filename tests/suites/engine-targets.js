@@ -188,4 +188,70 @@ Tests.add('engine-targets', () => {
     run(st, ['dealDamage', v('s2'), ['value', 1], 'normal'], 0, { dict: fromWolf, self: 's1' }),
     0
   );
+
+  // ---- what a question says (owner 2026-12-12, bug batch: "pick two" said nothing, modes said "Mode 1"): pick, target, any and
+  // mode take an optional last text, never run; without it the engine words the statement, for the chooser (me / foe swapped)
+  const asks = [],
+    tell = (w, o, n, about) => (asks.push(about || null), o.slice(0, n)),
+    last = () => asks[asks.length - 1] || {};
+  st = board();
+  run(st, ['move', ['pick', 'me', foes, ['value', 1], 'Select a foe to bounce'], 'hand'], 0, { choose: tell });
+  eq('text: pick says its written text', [last().kind, last().prompt], ['pick', 'Select a foe to bounce']);
+  run(st, ['move', ['pick', 'me', foes, ['value', 1]], 'gy'], 0, { choose: tell });
+  eq(
+    'text: no text = the statement worded',
+    last().prompt,
+    EngineText.expr(['move', ['pick', 'me', foes, ['value', 1]], 'gy'], {})
+  );
+  run(st, ['move', ['pick', 'me', foes, ['value', 1], ''], 'gy'], 0, { choose: tell });
+  eq(
+    'text: an empty text = none',
+    last().prompt,
+    EngineText.expr(['move', ['pick', 'me', foes, ['value', 1]], 'gy'], {})
+  );
+  st = board();
+  run(st, ['move', ['pick', 'foe', ['summons', 'foe', 'board', 'main'], ['value', 1]], 'gy'], 0, { choose: tell });
+  eq(
+    "text: the foe chooses = worded for the foe (your / foe's swapped)",
+    last().prompt,
+    EngineText.expr(['move', ['pick', 'me', ['summons', 'me', 'board', 'main'], ['value', 1]], 'gy'], {})
+  );
+  st = board();
+  run(st, ['move', ['pick', 'foe', foes, ['value', 1], 'Pick one of yours'], 'gy'], 0, { choose: tell });
+  eq('text: a written text is never swapped', last().prompt, 'Pick one of yours');
+  st = board();
+  run(st, ['any', 'me', foes, ['value', 1], ['move', ['it'], 'gy'], 'Kill one'], 0, { choose: tell });
+  eq('text: any too', [last().kind, last().prompt], ['pick', 'Kill one']);
+  st = board();
+  eq('text: never run (pick still picks)', run(st, ['pick', 'me', foes, ['value', 1], 'x'], 0), ['s2']);
+  run(st, tgt(foes, 1).concat(['Choose a foe to hit']), 0, { choose: tell });
+  eq('text: target undeclared', [last().kind, last().prompt], ['target', 'Choose a foe to hit']);
+  sp = spell(['dealDamage', ['target', 'me', foes, ['value', 1], 'required', 'Hit one'], ['value', 3], 'normal']);
+  Targets.declare(sp, Object.assign(opts(st, 0, 'wolf'), { choose: tell }));
+  eq('text: target declared on the stack', [last().kind, last().prompt], ['target', 'Hit one']);
+  sp = spell(['dealDamage', tgt(foes, 1), ['value', 3], 'normal']);
+  Targets.declare(sp, Object.assign(opts(st, 0, 'wolf'), { choose: tell }));
+  eq('text: declared, no text = its statement worded', last().prompt, EngineText.expr(sp.effect[0], {}));
+  const two = [
+    'choose',
+    'me',
+    ['mode', ['value', 1], ['gainLife', ['player', 'me'], ['value', 1]], '0+: gain 1 life'],
+    ['mode', ['value', 1], ['gainLife', ['player', 'foe'], ['value', 2]]],
+    ['mode', ['value', 0], ['gainLife', ['player', 'me'], ['value', 3]], 'never offered'],
+  ];
+  run(st, two, 0, { choose: tell });
+  eq(
+    'text: modes: written label, else the mode worded; only the offered ones',
+    [last().kind, last().labels],
+    ['mode', { mode1: '0+: gain 1 life', mode2: EngineText.expr(['gainLife', ['player', 'foe'], ['value', 2]], {}) }]
+  );
+  run(st, ['choose', 'foe', two[3], two[2]], 0, { choose: tell });
+  eq(
+    'text: modes chosen by the foe are worded for the foe',
+    last().labels.mode1,
+    EngineText.expr(['gainLife', ['player', 'me'], ['value', 2]], {})
+  );
+  Targets.modes(spell(two), Object.assign(opts(st, 0, 'wolf'), { choose: tell }));
+  eq('text: modes settled on the stack say it too', last().labels.mode1, '0+: gain 1 life');
+  eq('text: a mode run on its own ignores its text', run(st, ['mode', ['value', 0], ['value', 7], 'x']), 7);
 });

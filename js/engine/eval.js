@@ -35,15 +35,21 @@ const Engine = (function () {
   const withDict = (ctx, dict) => bind(Object.assign({}, ctx, { dict }));
   // the same run with other fields (all / filter: it = the current object)
   const withFields = (ctx, fields) => bind(Object.assign({}, ctx, fields));
-  const run = (tree, ctx) => ev(makeCtx(ctx), tree);
+  // ctx.stmt: the statement being run (a question words it when its node has no written text, js/engine/targets.js)
+  const run = (tree, ctx) => {
+    const c = makeCtx(ctx);
+    if (c.stmt === undefined) c.stmt = tree;
+    return ev(c, tree);
+  };
   // a spell: its parameters in order (a later one may read an earlier one), then each statement top to bottom
   function runSpell(spell, ctx) {
     const c = makeCtx(ctx);
     c.params = Object.assign({}, c.params);
     // one run of a spell: what its nodes tell each other (materials -> move -> castFree, js/engine/nodes/fusion.js)
     if (!c.job) c.job = { id: c.state && c.state.seq, materials: {} };
-    for (const p of spell.params || []) c.params[p.name] = p.value == null ? null : ev(c, p.value);
-    return { results: (spell.effect || []).map(t => ev(c, t)), params: c.params };
+    for (const p of spell.params || [])
+      c.params[p.name] = p.value == null ? null : ((c.stmt = p.value), ev(c, p.value));
+    return { results: (spell.effect || []).map(t => ((c.stmt = t), ev(c, t))), params: c.params };
   }
   // Engine.call: how combat, targeting, the UI and the bot ask a value (values as arguments, not trees).
   // Cached per state version (rule 8); a value asked again while it is being worked out returns the base meaning (rule 7).

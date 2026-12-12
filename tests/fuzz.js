@@ -78,6 +78,7 @@ const Fuzz = (function () {
   function build(r, d, depth, ctx) {
     const out = [d.id];
     for (const a of d.args) {
+      if (a.ask) break; // a question text (always last) is never run: left out, so a seed makes the same cards as before
       if (a.rest) {
         const n = a.t === 'arg' ? 0 : depth >= MAX_DEPTH ? 1 : r.int(1, d.id === 'Combine' || d.id === 'Then' ? 3 : 2);
         for (let i = 0; i < n; i++) out.push(gen(r, a.t, depth + 1, ctx));

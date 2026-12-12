@@ -109,6 +109,24 @@ Tests.add('cardbuilder', () => {
   );
   eq('cb: history counts moves', C.byId.history.args[1].opts.includes('moves'), true);
   eq('cb: a summon zone is optional', C.check(['SummonUnit', null, 'main'], 'action', [], []), []);
+  // question texts (owner 2026-12-12): an optional last text on pick / target / any / mode
+  eq(
+    'cb: pick / target / any / mode take an optional text',
+    [
+      ['pick', 'me', ['summons', 'foe', 'board', 'all'], ['value', 2], 'Select two'],
+      ['pick', 'me', ['summons', 'foe', 'board', 'all'], ['value', 2]],
+      ['target', 'me', ['summons', 'foe', 'board', 'all'], ['value', 1], 'required', 'Choose one'],
+      ['any', 'me', ['summons', 'foe', 'board', 'all'], ['value', 1], ['draw', ['player', 'me'], ['value', 1]], 'x'],
+      ['choose', 'me', ['mode', ['value', 1], ['draw', ['player', 'me'], ['value', 1]], '0+: draw']],
+    ].map(n => errs(C.check(n, null, [], [])).length),
+    [0, 0, 0, 0, 0]
+  );
+  eq(
+    'cb: the text must be a text',
+    errs(C.check(['pick', 'me', ['summons', 'foe', 'board', 'all'], ['value', 2], 3], null, [], [])).length,
+    1
+  );
+  eq('cb: a new node leaves the text out', [C.make('pick').length, C.make('mode').length], [4, 3]);
   // ---- type checks
   const ok = [
     'dealDamage',

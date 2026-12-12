@@ -146,7 +146,42 @@ Tests.add('engine-client', () => {
     [q.list, q.quick, q.cancel],
     [[], true, true]
   );
-  eq('client: the title names who asks', q.title, 'Superbolt: choose a target.');
+  // the engine words what the question is for (owner 2026-12-12); the title is that text
+  const said = (v.choice.about || {}).prompt || '';
+  check('client: the engine says what the target is for', /damage/i.test(said), said);
+  eq(
+    'client: the title names who asks and what for',
+    q.title,
+    'Superbolt: ' + said[0].toLowerCase() + said.slice(1) + '.'
+  );
+  const qv = (about, options) => ({
+    seat: 0,
+    objs: {},
+    zones: {},
+    stack: [],
+    piles: { hand: [[], []] },
+    choice: { options, n: 1, min: 1, about },
+  });
+  eq(
+    'client: a written text is the title as it is (a full stop added)',
+    C.ask(qv({ kind: 'pick', prompt: 'Select two cards to return to hand' }, ['x', 'y']), 'Ambush').title,
+    'Ambush: select two cards to return to hand.'
+  );
+  eq('client: no text = the old title', C.ask(qv({ kind: 'pick' }, ['x', 'y']), null).title, 'Choose an option.');
+  const mv = qv({ kind: 'mode', labels: { mode1: '0+: look at your foe’s hand', mode2: '1+: deal 4 damage' } }, [
+    'mode1',
+    'mode2',
+  ]);
+  eq(
+    'client: modes are shown by their text, not "Mode 1"',
+    ['mode1', 'mode2'].map(x => C.option(mv, x).text),
+    ['0+: look at your foe’s hand', '1+: deal 4 damage']
+  );
+  eq(
+    'client: a mode without a text (an old engine)',
+    C.option(qv({ kind: 'mode' }, ['mode1']), 'mode1').text,
+    'Mode 1'
+  );
   eq(
     'client: a click on the summon or its zone',
     [C.optionAt(v, foe, 'z1f1'), C.optionAt(v, ward, 'z0b2') === ward, C.optionAt(v, null, 'z0f4')],

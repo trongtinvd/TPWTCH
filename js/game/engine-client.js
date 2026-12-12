@@ -58,7 +58,8 @@ const EngineClient = (function () {
         obj: v.objs[t.self] || null,
       };
     if (x === 'yes' || x === 'no') return { text: x === 'yes' ? 'Yes' : 'No', sub: '', obj: null };
-    if (mode) return { text: 'Mode ' + mode[1], sub: '', obj: null };
+    // a mode by the words the engine sent (owner 2026-12-12: "Mode 1" told nothing, and was the 0+ mode)
+    if (mode) return { text: (a.labels && a.labels[x]) || 'Mode ' + mode[1], sub: '', obj: null };
     const at =
       o && o.place && a.kind !== 'reorder'
         ? { gy: ' (graveyard)', exile: ' (exile)', deck: ' (deck)', extra: ' (extra deck)' }[o.place.at] || ''
@@ -81,11 +82,15 @@ const EngineClient = (function () {
             : hows.has('player')
               ? 'player'
               : 'target',
+      a = c.about || {},
+      // what the question is for, as the engine words it (a pick / target: the card's text or its statement, owner 2026-12-12)
       t = (
-        (c.about || {}).kind
-          ? L.choiceTitle(v, c, L.wants(c)).replace(/:$/, '')
-          : 'Choose ' + (quick ? 'a' + (what === 'option' ? 'n ' : ' ') + what : L.wants(c) + ' ' + what + 's')
-      ).replace(/([^.?])$/, '$1.');
+        a.prompt
+          ? a.prompt
+          : a.kind && a.kind !== 'pick' && a.kind !== 'target'
+            ? L.choiceTitle(v, c, L.wants(c)).replace(/:$/, '')
+            : 'Choose ' + (quick ? 'a' + (what === 'option' ? 'n ' : ' ') + what : L.wants(c) + ' ' + what + 's')
+      ).replace(/([^.?!])$/, '$1.');
     return {
       title: asker ? asker + ': ' + t[0].toLowerCase() + t.slice(1) : t,
       list: c.options.filter(x => how(v, x) === 'list'),

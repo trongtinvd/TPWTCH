@@ -39,6 +39,9 @@ const NodeCatalog = (function () {
   const S = (n, t, o) => Object.assign({ n, kind: 'slot', t }, o);
   const E = (n, opts, o) => Object.assign({ n, kind: 'enum', opts }, o); // o.tail: a last argument that may be left out
   const L = (n, t, def) => ({ n, kind: 'lit', t, def }); // t: 'num' | 'str'; def: the value of a new node
+  // the text a question shows its chooser (owner 2026-12-12): an optional last literal of pick / target / any / mode, never run, and
+  // not part of a written description's hash (descOf); a new node leaves it out. Empty = the engine words the statement
+  const ASK = () => Object.assign(L('text', 'str'), { tail: true, ask: true });
   const R = (n, t) => ({ n, kind: 'slot', t, rest: true });
   const WHO = ['me', 'foe', 'any'],
     PILES = ['hand', 'deck', 'gy', 'exile', 'extra'],
@@ -402,8 +405,8 @@ const NodeCatalog = (function () {
       'function',
       'action',
       'any',
-      [E('who', ['me', 'foe']), S('from', 'set'), S('n', 'num'), S('do', 'action')],
-      'all(pick(who, from, n), do).'
+      [E('who', ['me', 'foe']), S('from', 'set'), S('n', 'num'), S('do', 'action'), ASK()],
+      'all(pick(who, from, n), do). text (optional): what the question says.'
     ),
     N(
       'repeat',
@@ -445,8 +448,8 @@ const NodeCatalog = (function () {
       'function',
       'action',
       'mode',
-      [S('cond', 'num'), S('do', 'action')],
-      'A mode of choose, offered only when cond is non-zero when the spell is put on the stack.'
+      [S('cond', 'num'), S('do', 'action'), ASK()],
+      'A mode of choose, offered only when cond is non-zero when the spell is put on the stack. text (optional): how the mode is shown when it is chosen, e.g. "0+: draw a card" (else what it does).'
     ),
     N(
       'castFree',
@@ -559,16 +562,16 @@ const NodeCatalog = (function () {
       'set',
       'set',
       'target',
-      [E('chooser', ['me', 'foe']), S('from', 'set'), S('n', 'num'), E('need', ['required', 'optional'])],
-      'Chosen when put on the stack (Yu-Gi-Oh way). At resolution: those still in "from" and legal; never asked again.'
+      [E('chooser', ['me', 'foe']), S('from', 'set'), S('n', 'num'), E('need', ['required', 'optional']), ASK()],
+      'Chosen when put on the stack (Yu-Gi-Oh way). At resolution: those still in "from" and legal; never asked again. text (optional): what the question says, e.g. "Choose a foe unit to destroy".'
     ),
     N(
       'pick',
       'set',
       'set',
       'pick',
-      [E('chooser', ['me', 'foe']), S('from', 'set'), S('n', 'num')],
-      'Chosen at resolution (the UI or bot answers).'
+      [E('chooser', ['me', 'foe']), S('from', 'set'), S('n', 'num'), ASK()],
+      'Chosen at resolution (the UI or bot answers). text (optional): what the question says, e.g. "Select two cards to return to your hand".'
     ),
     N(
       'summons',
@@ -1114,7 +1117,7 @@ const NodeCatalog = (function () {
     if (!d) throw new Error('unknown node ' + id);
     const out = [id];
     for (const a of d.args) {
-      if (a.rest) break;
+      if (a.rest || a.ask) break;
       out.push(
         a.kind === 'enum' ? a.opts[0] : a.kind === 'lit' ? (a.def != null ? a.def : a.t === 'num' ? 0 : '') : null
       );
@@ -1343,14 +1346,24 @@ const NodeCatalog = (function () {
   // condition) and matDesc (the materials). Data only, never run. "of" = the nodes it was written for (a hash): when they change the
   // text is outdated until it is written again. Name, HP, speed, once per turn and place are shown beside the text, not part of it
   const descKeys = s => (s && s.kind === 'rule' ? ['desc', 'matDesc'] : ['desc']);
+  // a tree without the question texts (pick / target / any / mode): writing one never outdates a description
+  function noAsk(t) {
+    if (!Array.isArray(t)) return t;
+    const d = typeof t[0] === 'string' ? byId[t[0]] : null;
+    if (!d) return t.map(noAsk);
+    const i = d.args.findIndex(a => a.ask) + 1;
+    return (i > 0 && t.length > i ? t.slice(0, i) : t).map((x, j) => (j ? noAsk(x) : x));
+  }
   function descOf(s, k) {
+    let x;
     const named = (l, f) => (l || []).map(x => [x.name, x[f]]);
-    const x =
+    x =
       k === 'matDesc'
         ? named(s.materials, 'where')
         : s.kind === 'rule'
           ? s.condition
           : [s.when || null, !!s.may, s.cond || null, s.cost || [], named(s.params, 'value'), s.effect || []];
+    x = noAsk(x);
     let h = 0x811c9dc5;
     for (const c of JSON.stringify(x === undefined ? null : x)) h = Math.imul(h ^ c.codePointAt(0), 0x01000193);
     return (h >>> 0).toString(16).padStart(8, '0');

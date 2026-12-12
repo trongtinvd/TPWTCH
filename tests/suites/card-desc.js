@@ -32,6 +32,16 @@ Tests.add('card-desc', () => {
   eq('desc: a parameter is part of it', now(), ['activate.0.desc']);
   C.setDesc(s, 'desc', s.desc.text);
   eq('desc: written again = up to date', now(), []);
+  // a question text (owner 2026-12-12) is not part of it: writing one never outdates the description
+  s.effect = [['move', ['pick', 'me', ['cards', me, 'gy'], v(1)], 'hand']];
+  C.setDesc(s, 'desc', s.desc.text);
+  s.effect[0][1].push('Select a card to return to your hand');
+  eq('desc: a pick text is not part of it', now(), []);
+  s.effect[0][1][4] = 'Another wording';
+  eq('desc: ... nor a change of it', now(), []);
+  s.effect[0][1][3] = v(2);
+  eq('desc: the pick itself still is', now(), ['activate.0.desc']);
+  s.effect[0][1][3] = v(1);
   C.setDesc(s, 'desc', '  ');
   check('desc: an empty text is no description', !('desc' in s));
   s.desc = 'just a text';

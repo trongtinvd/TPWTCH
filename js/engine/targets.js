@@ -101,9 +101,46 @@ const Targets = (function () {
   );
   // all: "do" once per object; 1 if any run was truthy
   R('all', (ctx, a) => set(ctx, a[0]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[1])) ? 1 : k), 0));
-  const pick = (ctx, w, from, n) => choose(ctx, who(ctx, ctx.ev(w)), set(ctx, from), Math.floor(Engine.num(ctx.ev(n))));
-  R('pick', (ctx, a) => pick(ctx, a[0], a[1], a[2]));
-  R('any', (ctx, a) => pick(ctx, a[0], a[1], a[2]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[3])) ? 1 : k), 0));
+  // ---- what a question says (owner 2026-12-12): pick, target, any and mode take an optional last text (never run), shown to the
+  // chooser as it is. Without one the statement asking is worded (js/engine/text.js) for the chooser: when the foe of the controller
+  // chooses, me / foe are swapped first, so "your GY" is the chooser's own
+  const written = t => (typeof t === 'string' && t.trim() ? t.trim() : null);
+  function swapped(t) {
+    if (!Array.isArray(t) || typeof t[0] !== 'string') return t;
+    const d = NodeCatalog.byId[t[0]];
+    return t.map((x, i) => {
+      if (!i) return x;
+      const a = d && NodeCatalog.argAt(d, i);
+      if (a && a.kind === 'enum') return x === 'me' ? 'foe' : x === 'foe' ? 'me' : x;
+      return a && a.kind === 'lit' ? x : swapped(x);
+    });
+  }
+  const contains = (t, node) => t === node || (Array.isArray(t) && t.some(x => contains(x, node)));
+  function worded(ctx, p, tree) {
+    if (typeof EngineText === 'undefined' || tree == null) return null;
+    try {
+      const flip = (p === 0 || p === 1) && (ctx.controller === 0 || ctx.controller === 1) && p !== ctx.controller;
+      return EngineText.expr(flip ? swapped(tree) : tree, {
+        pool: ctx.state && ctx.state.pool ? Object.values(ctx.state.pool) : [],
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+  // the about of a pick / target question: its text, else the statement holding the node (the node alone when none holds it)
+  const askAbout = (ctx, kind, node, text, p) => ({
+    kind,
+    prompt: written(text) || worded(ctx, p, ctx.stmt && contains(ctx.stmt, node) ? ctx.stmt : node) || null,
+  });
+  const pick = (ctx, w, from, n, node, text) => {
+    const p = who(ctx, ctx.ev(w));
+    return choose(ctx, p, set(ctx, from), Math.floor(Engine.num(ctx.ev(n))), askAbout(ctx, 'pick', node, text, p));
+  };
+  R('pick', (ctx, a) => pick(ctx, a[0], a[1], a[2], ctx.node, a[3]));
+  R('any', (ctx, a) => {
+    const node = ctx.node;
+    return pick(ctx, a[0], a[1], a[2], node, a[4]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[3])) ? 1 : k), 0);
+  });
   const minOf = need => (need === 'optional' ? 0 : undefined);
   // target: declared on the stack = those still in "from" and legal; not declared (a test, a run without the stack) = chosen now
   R('target', (ctx, a) => {
@@ -113,7 +150,14 @@ const Targets = (function () {
     const p = who(ctx, ctx.ev(a[0]));
     return resolve(
       ctx,
-      choose(ctx, p, cloudOptions(ctx, p, from), Math.floor(Engine.num(ctx.ev(a[2]))), undefined, minOf(a[3])),
+      choose(
+        ctx,
+        p,
+        cloudOptions(ctx, p, from),
+        Math.floor(Engine.num(ctx.ev(a[2]))),
+        askAbout(ctx, 'target', node, a[4], p),
+        minOf(a[3])
+      ),
       from
     );
   });
@@ -136,6 +180,15 @@ const Targets = (function () {
     for (const k of ['cost', 'effect']) (spell[k] || []).forEach(walk);
     return nodes;
   }
+  // the statement of a spell that holds a node (a param's value, the condition, a cost or an effect statement)
+  const holder = (spell, node) =>
+    [
+      ...(spell.params || []).map(p => p.value),
+      spell.cond,
+      spell.when,
+      ...(spell.cost || []),
+      ...(spell.effect || []),
+    ].find(t => contains(t, node)) || node;
   function declare(spell, opts) {
     const ctx = Object.assign({ params: {} }, opts);
     const c = Engine.ctx(ctx),
@@ -152,7 +205,8 @@ const Targets = (function () {
         from = offer(c, p, t[2], real),
         n = Math.floor(Engine.num(c.ev(t[3])));
       if (t[4] !== 'optional' && n > 0 && !from.length) return null;
-      const ids = choose(c, p, from, n, undefined, minOf(t[4]));
+      c.stmt = holder(spell, t);
+      const ids = choose(c, p, from, n, askAbout(c, 'target', t, t[5], p), minOf(t[4]));
       targets.set(t, ids);
       list.push({ node: t, ids });
       if (named.has(t)) c.params[named.get(t)] = resolve(c, ids, real);
@@ -181,7 +235,13 @@ const Targets = (function () {
         .map((m, i) => (modeOpen(ctx, m, p) ? 'mode' + (i + 1) : null))
         .filter(Boolean);
     if (!opts.length) return -1;
-    const [ans] = choose(ctx, p, opts, 1, { kind: 'mode' });
+    // each offered mode as words: its written text (mode(cond, do, text)), else what it does, worded for the chooser
+    const labels = {};
+    for (const o of opts) {
+      const m = t[1 + +o.slice(4)];
+      labels[o] = (Array.isArray(m) && m[0] === 'mode' && written(m[3])) || worded(ctx, p, modeDo(m)) || o;
+    }
+    const [ans] = choose(ctx, p, opts, 1, { kind: 'mode', labels });
     return ans ? +ans.slice(4) - 1 : -1;
   }
   // the choose nodes of a spell decided in tree order (a choose inside an unchosen mode is skipped). given: stored indexes (the
