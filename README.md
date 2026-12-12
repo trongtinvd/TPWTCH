@@ -10,11 +10,12 @@ Pick a **story** (series of **stages**). Each stage is a duel vs an NPC with nar
 ## Differentiators
 
 - **Positional combat:** 5 columns, 20 zones; attacks go down a column (front -> back -> player).
-- **Action points:** one per own turn, unspent ones stay (shown as stars under the life bar). An action point pays for: draw two, OR summon/Slow spell, OR attack. Abilities and Quick spells are free (some cards spend points too).
-- **Extra deck:** purple creatures with `materials` and `conditions` fields, summoned by Fusion cards.
+- **Action points:** one per own turn, unspent ones stay (shown as stars under the life bar). An action point pays for: the Draw action, a Slow card, or entering combat. Quick cards and abilities are free (some cards spend points too).
+- **Summons, not creatures:** every card is a spell (a one-use wand); units and enchantments are Summons the spells make, several per zone (a main summon and its supports).
+- **Extra deck:** Extra Deck Units with a summon rule (condition + what the materials are), summoned by Fusion cards.
 - **Distance/Speed/Acceleration turn order:** no fixed alternation; streaks possible.
 - **Shared stack** with HP-based countering.
-- **Composable cards:** data built from effect primitives, no per-card engine code.
+- **Composable cards:** each card is data, math-like expression trees of small nodes that combine (Noita spells), no per-card engine code.
 - **Planning AI:** simulation-based, belief model, personality weight vectors.
 
 ## Design goals
@@ -23,41 +24,31 @@ Meaningful positioning; composable interactions; unusual/NPC-exclusive cards; di
 
 ## Central risk
 
-Many independent systems (position, stack, card HP, zone HP, base stats, D/S/A, hidden info, real-time input, gimmicks, predictive AI) are hard to teach/balance. Needs one clear central skill identity (OPEN_QUESTIONS Q18).
+Many independent systems (position, stack, card HP, zone HP, base stats, D/S/A, hidden info, real-time input, gimmicks, predictive AI) are hard to teach/balance. Needs one clear central skill identity (RULES "Open questions").
 
 ## Tech
 
-Godot (final presentation); three.js board prototype to validate rules/feel. Principle: **rules are data + simulation, not engine presentation code.**
+Godot (final presentation; the engine as a C++ dll behind the same JSON); this three.js prototype settles the rules and the feel. Principle: **rules are data + an engine, not presentation code.** Live build: https://trongtinvd.github.io/TPWTCH/
 
 ## Files (`Docs/`)
 
-- `RULES.md` current rules
-- `ARCHITECTURE.md` sim/presentation split, systems, AI, risks
-- `effects.md` effect system as implemented in the prototype
-- `OPEN_QUESTIONS.md` rules to settle before the card pool grows
-- `ANIMATION_3D.md` the 3D side view; `animationGuide.md` how to add GLB models, animations and camera moves
-- `CAMERA.md` camera settings; `AVATARS.md` player avatars
+- `RULES.md` the rules as the engine plays them, what is not built yet, open questions
+- `CARD_DATA.md` how cards are written: frames, spells, nodes, maps, the card files, the Card Builder
+- `ARCHITECTURE.md` engine / manager / client, a map of the code, replays, bots, tests
 
 ## Code
 
-Plain scripts loaded in order by `index.html` (no build step):
+Plain scripts loaded in order by `index.html` (menu, deck editor, Card Builder, game manager) and `client.html` (one player's board), no build step. The cards are JSON files in `cards/`. Folder by folder: `ARCHITECTURE.md` "Code map".
 
-Folders under `js/`:
+- `js/engine/` the engine (no THREE / DOM), `js/game/` host, manager, link, menu games, `js/client/` + `js/screens/engine-board.js` the client
+- `js/screens/` menu, deck editor, game page, dev table; `js/view/` drawing helpers; `js/dev/` node catalog and Card Builder; `js/content/` card and deck loading; `js/core/` theme, storage, settings, camera config, Back button
+- `css/theme.css` every colour, distance and sprite setting as a CSS variable; `config/camera.json` the cameras
 
-- `js/core/` `theme.js` (reads `css/theme.css` for the 3D scene), `storage.js` (the only code that touches localStorage), `settings.js`
-- `cards/` the cards, one JSON file each (Docs/CARD_DATA.md "Card data file"); `index.json` lists them
-- `js/content/` `engine-cards.js` reads `cards/`, `cards.js` Fx effect API + card definitions, `decks.js` deck store, validation, search
-- `js/sim/*.js` rules (no THREE/DOM; `kernel.js` scaffold, one file per concern and per registry: `ops.js` effects, `costs.js`, `reqs.js`, `targeting.js`, `cond.js` conditions / triggers / passives, `ap.js` action points, `fusion.js` / `choices.js` extra deck flows, `ch.js`, `then.js`; `index.js` is the public `Sim` facade, `validate.js` checks cards against `Sim.API`, `observe.js` per-player Observations, `options.js` a player's legal options for the bot, `turn.js` the turn state machine)
-- `js/game/` `game-host.js` host and UI state (send, automation, buttons), `input.js` pointer input, `bot.js` the bot (decides from `Sim.optionsFor` only)
-- `js/log/` `narrate.js` the per-player story log (no DOM; the Node tests load it to check the logs for leaks), `gamelog.js` the log panel (back of the stack panel)
-- `js/view/` `scene.js`, `board.js`, `card-view.js` (card meshes, card back), `view-sync.js` (state -> meshes, pile tops), `panels.js`, `layout.js` (phone panel resizing), `stops-bar.js` (the stop icons), `targeting.js` (target marks, arrows and Confirm for spell / ability targets)
-- `js/screens/` `menu.js` (main menu, start dialog, settings), `character-select.js` (the character selection scene), `deck-editor.js`, `replay.js` (duel replays), `result.js` (rematch / continue / leave)
-- `js/avatar/` player avatars: `avatar-logic.js` (pure), `avatar-catalog.js`, `avatar-models.js`, `avatar-icons.js`, `avatar-view.js`; configs `config/avatars.json`, `config/stats.json`; guide `Docs/AVATARS.md`
-- `js/main.js` console hook and render loop
-- `css/theme.css` every colour, distance and sprite setting as a CSS variable
-- `tests/harness.js` + `tests/suites/*.js` headless rules tests, `tests/run.js` runs them in Node
+## Running
+
+Serve the folder over http (`python -m http.server`) and open `index.html`; a page opened by double-click cannot read the card files. The Card Builder and the Dev Table show on localhost, a `file:` page or with `?dev`.
 
 ## Running the tests
 
-`node tests/run.js` (Node 18+, no dependencies). The same tests run in the browser console with `cardGame.selfTest()`.
-`npm run format` formats the code (see `.prettierrc.json`); CI runs `npm run format:check`.
+`node tests/run.js` (Node 18+, no dependencies). The same tests run in the browser console with `cardGame.selfTest()`. `node tests/run.js --replay=FILE` checks a replay file, `--trace=FILE` prints it command by command, `--fuzz=N` plays N random games.
+`npm run format` formats the code (see `.prettierrc.json`); CI runs the tests and `npm run format:check` before each deploy.
