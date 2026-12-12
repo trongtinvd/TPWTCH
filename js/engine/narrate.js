@@ -1,0 +1,186 @@
+// narrate.js - card engine v2: the game's events as plain English lines, for logs and debugging (owner 2026-12-12: the log only
+// showed commands; failures, damage, moves and what a question was about never reached it). Pure (no DOM), so the manager writes
+// each seat's event log with it and `node tests/run.js --trace=FILE` prints a replay with it.
+// seat 0 / 1: that seat's words ("you", "your foe") and only what it may see (a hidden card is "a hidden card", a cloud hides its
+// summon: EngineView.idFor); seat null: everything, players named P1 / P2 (a debug trace).
+const EngineNarrate = (function () {
+  const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+  const STEPS = { start: 'start', draw: 'draw', main: 'main', combat: 'combat', combatEnded: 'combat ended', end: 'end' };
+  const REASONS = {
+    cost: 'its cost cannot be paid',
+    cond: 'its condition is not met',
+    target: 'no legal target',
+    mode: 'no mode can be chosen',
+    may: 'its controller said no',
+    once: 'already used this turn',
+  };
+  function words(st, seat) {
+    const player = p =>
+      p !== 0 && p !== 1 ? String(p) : seat == null ? 'P' + (p + 1) : p === seat ? 'you' : 'your foe';
+    const Player = p => {
+      const s = player(p);
+      return s[0].toUpperCase() + s.slice(1);
+    };
+    const poss = p => (seat == null ? player(p) + "'s" : p === seat ? 'your' : "your foe's");
+    const hidden = id => seat != null && EngineView.idFor(st, seat, id) !== id;
+    function name(id) {
+      if (typeof id === 'number') return player(id);
+      const o = st.objs[id];
+      if (!o) {
+        if (st.zones[id]) return zone(id);
+        if (typeof id === 'string' && id.startsWith('name:')) return id.slice(5);
+        return String(id);
+      }
+      if (o.type === 'attack') return name(o.source) + "'s attack";
+      if (o.type === 'ability' || o.type === 'trigger') {
+        const sp = o.spell && Stats.spellAt(st, o.spell);
+        return name(o.source) + ': ' + ((sp && sp.name) || (o.type === 'trigger' ? 'trigger' : 'ability'));
+      }
+      if (hidden(id)) return 'a hidden card';
+      return Board.label(o) || o.id;
+    }
+    const zone = k => {
+      const z = st.zones[k];
+      return z ? poss(z.owner) + ' ' + FINGERS[z.column] + ' ' + z.row : String(k);
+    };
+    const list = ids => (ids && ids.length ? ids.map(name).join(', ') : 'nothing');
+    return { player, Player, poss, name, zone, list };
+  }
+  // a place in words; a pile is its owner's ("your hand", "P2's GY")
+  function place(W, pl, owner) {
+    if (!pl) return '?';
+    if (pl.at === 'board') return W.zone(pl.zone) + (pl.role && pl.role !== 'main' ? ' (' + pl.role + ')' : '');
+    const pile = { gy: 'GY', deck: 'deck', hand: 'hand', exile: 'exile', extra: 'extra deck' }[pl.at];
+    if (pile && (owner === 0 || owner === 1)) return W.poss(owner) + ' ' + pile;
+    return { none: 'nowhere', stack: 'the stack' }[pl.at] || pl.at;
+  }
+  // one event as a line (null = nothing worth a line)
+  function line(st, ev, seat) {
+    const W = words(st, seat),
+      n = W.name;
+    switch (ev.type) {
+      case 'step':
+        return '· ' + W.poss(ev.player) + ' ' + (STEPS[ev.step] || ev.step) + ' step';
+      case 'turnStart':
+        return '— ' + W.poss(ev.player) + ' turn starts —';
+      case 'turnEnd':
+        return W.poss(ev.player) + ' turn ends';
+      case 'combatStart':
+        return W.Player(ev.player) + ' enter' + (seat === ev.player ? '' : 's') + ' combat';
+      case 'combatEnd':
+        return 'Combat ends';
+      case 'apGained':
+        return W.Player(ev.player) + ' gain' + (seat === ev.player ? '' : 's') + ' an action point';
+      case 'apSpent':
+        return (
+          W.Player(ev.player) +
+          ' spend' +
+          (seat === ev.player ? '' : 's') +
+          ' an action point (' +
+          (st.objs[ev.why] ? n(ev.why) : ev.why) +
+          ')'
+        );
+      case 'move': {
+        const how = ev.as || ev.by || '';
+        if (ev.to && ev.to.at === 'stack' && (ev.from.at === 'none' || how === 'cast')) return null; // the cast / activate / trigger line says it
+        if (ev.to && ev.to.at === 'none' && st.objs[ev.what] && st.objs[ev.what].type !== 'summon') return null; // left the stack
+        const own = st.objs[ev.what] ? st.objs[ev.what].owner : null;
+        return n(ev.what) + ': ' + place(W, ev.from, own) + ' → ' + place(W, ev.to, own) + (how ? ' (' + how + ')' : '');
+      }
+      case 'cast':
+        return W.Player(ev.player) + ' cast' + (seat === ev.player ? '' : 's') + ' ' + n(ev.what) + (ev.free ? ' for free' : '');
+      case 'activate':
+        return W.Player(ev.player) + ' activate' + (seat === ev.player ? '' : 's') + ' ' + n(ev.what);
+      case 'trigger':
+        return 'Trigger: ' + n(ev.what) + ' goes on the stack';
+      case 'triggerFailed':
+        return (
+          'Trigger of ' + n(ev.self) + ' (' + spellName(st, ev.self, 'trigger', ev.index) + ') not used: ' + (REASONS[ev.why] || ev.why)
+        );
+      case 'castFailed':
+        return W.poss(ev.player) + ' ' + ev.kind + ' of ' + n(ev.card) + ' failed and was undone: ' + (REASONS[ev.why] || ev.why);
+      case 'resolve':
+        return n(ev.what) + (ev.fizzled ? ' fizzles' : ' resolves');
+      case 'countered':
+        return n(ev.what) + ' is countered';
+      case 'stackHit':
+        return n(ev.what) + ' takes ' + ev.n + ' stack damage' + (ev.source ? ' from ' + n(ev.source) : '');
+      case 'attack':
+        return n(ev.what) + ' attacks';
+      case 'attackCancelled':
+        return n(ev.what) + ' is cancelled';
+      case 'damage': {
+        const who = typeof ev.what === 'number' ? W.Player(ev.what) : n(ev.what);
+        return (
+          who +
+          ' take' +
+          (ev.what === seat ? '' : 's') +
+          ' ' +
+          ev.n +
+          ' damage' +
+          (ev.source != null ? ' from ' + n(ev.source) : '') +
+          (ev.flags && ev.flags.length ? ' (' + ev.flags.join(', ') + ')' : '')
+        );
+      }
+      case 'healed':
+        return n(ev.what) + ' heals ' + ev.n;
+      case 'paid':
+        return (typeof ev.what === 'number' ? W.Player(ev.what) : n(ev.what)) + ' pay' + (ev.what === seat ? '' : 's') + ' ' + ev.n + ' life';
+      case 'counter':
+        return (
+          n(ev.what) + (ev.n < 0 ? ' loses ' + -ev.n : ' gets ' + ev.n) + ' ' + ev.name + ' counter' + (Math.abs(ev.n) === 1 ? '' : 's')
+        );
+      case 'choice':
+        return (
+          W.Player(ev.player) +
+          ' ' +
+          (seat === ev.player ? 'are' : 'is') +
+          ' asked' +
+          (ev.kind ? ' (' + ev.kind + ')' : '') +
+          (ev.about != null ? ' for ' + n(ev.about) : '') +
+          ': pick ' +
+          ev.n
+        );
+      case 'answer':
+        return W.Player(ev.player) + ' answer' + (seat === ev.player ? '' : 's') + ': ' + W.list(ev.ids);
+      case 'cancel':
+        return W.Player(ev.player) + ' cancel' + (seat === ev.player ? '' : 's') + ' ' + n(ev.card);
+      case 'pass':
+        return W.Player(ev.player) + ' pass' + (seat === ev.player ? '' : 'es');
+      case 'window':
+        return '· stop: ' + ev.kind + ' (' + ev.stage + ')';
+      case 'windowClosed':
+        return null;
+      case 'reveal':
+        return n(ev.what) + ' revealed to ' + (ev.to.length > 1 ? 'both players' : W.player(ev.to[0]));
+      case 'declared':
+        return W.Player(ev.player) + ' declare' + (seat === ev.player ? '' : 's') + ' ' + ev.name;
+      case 'reorder':
+        return W.Player(ev.player) + ' reorder' + (seat === ev.player ? '' : 's') + ' the top ' + ev.n + ' of ' + W.poss(ev.whose) + ' deck';
+      case 'shuffle':
+        return W.poss(ev.player != null ? ev.player : ev.whose) + ' deck is shuffled';
+      case 'coinToss':
+        return W.Player(ev.winner) + ' win' + (seat === ev.winner ? '' : 's') + ' the coin toss';
+      case 'gameOver':
+        return 'Game over: ' + (ev.winner == null ? 'a draw' : W.player(ev.winner) + ' won') + (ev.why ? ' (' + ev.why + ')' : '');
+      default: {
+        const c = Object.assign({}, ev);
+        delete c.seq;
+        return ev.type + ' ' + JSON.stringify(c);
+      }
+    }
+  }
+  function spellName(st, self, kind, i) {
+    const o = st.objs[self],
+      c = o && st.pool[o.cardId || (o.source && o.source.cardId)],
+      sp = c && (c[kind] || [])[i];
+    return (sp && sp.name) || kind + ' ' + (i + 1);
+  }
+  // the lines of st.events from index `from` on
+  const events = (st, from, seat) =>
+    st.events
+      .slice(from || 0)
+      .map(e => line(st, e, seat == null ? null : seat))
+      .filter(Boolean);
+  return { line, events };
+})();

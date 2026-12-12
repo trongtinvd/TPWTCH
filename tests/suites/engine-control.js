@@ -185,6 +185,15 @@ Tests.add('engine-control', () => {
     eq('shift vertical options: own back and the facing zone', opts('vertical'), ['z0b2', 'z1f2']);
     eq('shift all options: the four', opts('all'), ['z0b2', 'z0f1', 'z0f3', 'z1f2']);
     { const s3 = fresh(), x = unit(s3, 'wolf', 0, 'z0f2'); eq('shift: an unknown mode = 0', run(s3, ['shift', v(x), v([]), 'diagonal']), 0); }
+    // the mode may be left out (cards and replays made before it: all)
+    eq(
+      'shift: the 2-argument shift (cards and replays made before the mode) is valid; a wrong mode is not',
+      [
+        NodeCatalog.check(['shift', ['self'], null], 'action', [], []).filter(e => e.level === 'error').length,
+        NodeCatalog.check(['shift', ['self'], null, 'up'], 'action', [], []).filter(e => e.level === 'error').length > 0,
+      ],
+      [0, true]
+    );
   }
   {
     const st = fresh(),

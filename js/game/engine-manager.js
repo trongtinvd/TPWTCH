@@ -10,7 +10,8 @@
 //   {t: 'state', for?, error?, full?, seat, rev, waiting, view, actions, log, game}
 //     sent to every attached seat after an accepted command (for = the id of the request that caused it, only to its sender);
 //     a refused request is answered to its sender only, with error and the unchanged state. actions are [] unless the seat
-//     must act; log holds the seat's entries it was not sent yet ({n, p, cmd}); game = {names, life, kind}.
+//     must act; log holds the seat's entries it was not sent yet ({n, p, cmd, ev: [lines of what happened, js/engine/narrate.js]});
+//     game = {names, life, kind}.
 //   {t: 'history', for, log}
 const EngineManager = (function () {
   const BOT_MS = 650; // how long a bot "thinks" (the page waits this long before botStep)
@@ -30,11 +31,15 @@ const EngineManager = (function () {
       kind: m.kind || 'self',
     };
     const rev = () => host.rep.cmds.length;
+    let evAt = 0; // the engine events already written into the logs
     const waiting = () => host.waitingFor();
     // every accepted command goes into both logs, with the ids each seat may name now (the state after it); a stop is a seat's
     // own setting: the other seat never hears of it
     host.onSend((p, cmd) => {
-      const n = rev() - 1;
+      const n = rev() - 1,
+        st = host.state,
+        from = evAt;
+      evAt = st.events.length;
       for (const s of [0, 1]) {
         if (s !== p && cmd.t === 'setStop') continue;
         const c = JSON.parse(JSON.stringify(cmd)),
@@ -47,7 +52,9 @@ const EngineManager = (function () {
           if (s === p) c.name = (host.state.pool[c.cardId] || {}).name || c.cardId;
           else delete c.cardId;
         }
-        logs[s].push({ n, p, cmd: c });
+        // ev: what the command made happen, as lines in this seat's words, only what it may see (js/engine/narrate.js, owner
+        // 2026-12-12); the first command's entry also holds the game's start
+        logs[s].push({ n, p, cmd: c, ev: EngineNarrate.events(st, from, s) });
       }
     });
     function stateOf(s, extra) {

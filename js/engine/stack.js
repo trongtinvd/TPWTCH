@@ -421,7 +421,10 @@ const Stack = (function () {
       const { told, ...need } = r.need;
       st.choice = Object.assign(need, { step: s, answers });
       if (fixed || told || need.player !== s.p) st.choice.fixed = true; // no cancel from here on
-      log(st, { type: 'choice', player: r.need.player, n: r.need.n });
+      // what the question is about (owner 2026-12-12: logs said only "a choice"): its kind and the object asking
+      const ab = need.about || {},
+        about = ab.trigger ? ab.trigger.self : s.kind === 'resolve' ? st.stack[0] : s.cmd ? s.cmd.card || s.cmd.obj : null;
+      log(st, Object.assign({ type: 'choice', player: r.need.player, n: r.need.n }, ab.kind ? { kind: ab.kind } : null, about ? { about } : null));
       return null;
     }
     return r;

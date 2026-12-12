@@ -112,4 +112,33 @@ Tests.add('engine-manager', () => {
   if (human.waiting() === 0) eq('manager: no bot step while a human must act', human.botStep(), false);
   check('manager: a replay of the game so far', Array.isArray(bg.replay().cmds));
   eq('client: the stop kinds are the engine\u2019s (the client page loads no rules)', EngineClient.STOPS, Turn.STOPS);
+  // ---- each log entry carries what happened, per seat (owner 2026-12-12): the drawing seat names its cards, the other does not
+  {
+    const d = make(12, []),
+      x = EngineLink.direct(d, 0),
+      y = EngineLink.direct(d, 1),
+      got = [[], []];
+    x.onMessage(msg => got[0].push(...(msg.log || [])));
+    y.onMessage(msg => got[1].push(...(msg.log || [])));
+    x.hello();
+    y.hello();
+    const t = d.waiting(),
+      L = [x, y][t];
+    const drawCmd = L.actions.find(c => c.t === 'draw') || L.actions[0];
+    L.send(drawCmd);
+    const last = s => got[s][got[s].length - 1];
+    check('manager log: an entry has its event lines', Array.isArray(last(t).ev) && last(t).ev.length > 0, JSON.stringify(last(t)));
+    check(
+      'manager log: the first entry holds the game start (the opening draws)',
+      got[t][0].ev.some(l => /deck → your hand/.test(l)),
+      JSON.stringify(got[t][0].ev.slice(0, 3))
+    );
+    if (drawCmd.t === 'draw')
+      check(
+        'manager log: the foe hears of hidden cards only',
+        last(1 - t).ev.filter(l => /your foe's deck → your foe's hand/.test(l)).every(l => /^a hidden card/.test(l)) &&
+          last(1 - t).ev.some(l => /your foe's deck → your foe's hand/.test(l)),
+        JSON.stringify(last(1 - t).ev)
+      );
+  }
 });

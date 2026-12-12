@@ -75,6 +75,40 @@ const Replay = (function () {
     }
     return { state: st, steps: n, problem: null };
   }
+  // a debug trace (owner 2026-12-12): every command with the turn, step, priority and stack before it, then the events it made as
+  // lines (js/engine/narrate.js, everything visible). node tests/run.js --trace=FILE prints it. {lines, problem}
+  function trace(rep, opts) {
+    const st = setup(rep, opts && opts.loaded),
+      names = (rep.meta && rep.meta.names) || [],
+      who = p => 'P' + (p + 1) + (names[p] ? ' ' + names[p] : ''),
+      name = id => EngineNarrate.line(st, { type: 'resolve', what: id }, null).replace(/ resolves$/, ''),
+      lines = ['== setup', ...EngineNarrate.events(st, 0, null).map(l => '    ' + l)];
+    let problem = null;
+    for (let i = 0; i < rep.cmds.length; i++) {
+      const m = rep.cmds[i],
+        t = st.turn,
+        from = st.events.length;
+      lines.push(
+        '#' + i + ' T' + t.n + ' ' + who(t.player) + ' ' + t.step + (t.window ? ' [stop ' + t.window.kind + ']' : '') +
+          ' prio ' + who(t.priority) + ' | AP ' + Turn.ap(st, 0) + '/' + Turn.ap(st, 1) +
+          (st.stack.length ? ' | stack (top first): ' + st.stack.map(name).join(', ') : '') +
+          '\n  > ' + who(m.p) + ' ' + JSON.stringify(m.cmd)
+      );
+      let why;
+      try {
+        why = Turn.act(st, m.p, m.cmd);
+      } catch (e) {
+        why = 'threw: ' + ((e && e.message) || e);
+      }
+      if (why) {
+        lines.push('  REFUSED: ' + why);
+        problem = { step: i, cmd: m, why };
+        break;
+      }
+      for (const l of EngineNarrate.events(st, from, null)) lines.push('    ' + l);
+    }
+    return { lines, problem, state: st };
+  }
   // play it and record the end on the replay (hash of the state, commands played, the first problem, the result); returns the replay
   function seal(rep, opts) {
     const r = play(rep, opts);
@@ -93,5 +127,5 @@ const Replay = (function () {
     const h = hash(r.state);
     return h === rep.end.hash ? null : 'end state differs (hash ' + h + ', recorded ' + rep.end.hash + ')';
   }
-  return { FORMAT, VERSION, hash, make, bad, load, setup, play, seal, check };
+  return { FORMAT, VERSION, hash, make, bad, load, setup, play, seal, check, trace };
 })();

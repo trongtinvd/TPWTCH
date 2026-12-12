@@ -6,6 +6,7 @@
 //   --fuzz=N [--seed=S]  run N fuzz games from seed S (default 1) instead of the few in every run (only the engine-fuzz suite)
 //   --export=DIR  with --fuzz: write each game as a replay file DIR/fuzz-seed<S>.json (a failed game up to the command that failed)
 //   --replay=FILE  play a replay file again (js/engine/replay.js) and check it ends the same; no suites run
+//   --trace=FILE  print a replay as a debug trace: each command with turn, step, priority, AP and stack, then every event it made
 //   a file path: load that file (after the harness) instead of the suites listed in index.html
 const vm = require('vm');
 const fs = require('fs');
@@ -21,7 +22,7 @@ const opt = a => {
 };
 const only = opt('--only');
 const skip = new Set(); // the value of --only / --fuzz / --seed is not a file
-for (const a of ['--only', '--fuzz', '--seed', '--export', '--replay'])
+for (const a of ['--only', '--fuzz', '--seed', '--export', '--replay', '--trace'])
   if (flag(a) && !args.find(x => x.startsWith(a + '='))) skip.add(args[args.indexOf(a) + 1]);
 const testFile = args.find(a => !a.startsWith('--') && !skip.has(a));
 
@@ -109,6 +110,18 @@ if (sandbox.GOLDEN_RECORD) {
     'recorded ' + games.length + ' games, ' + games.reduce((n, g) => n + g.cmds.length, 0) + ' commands -> ' + file
   );
   process.exit(0);
+}
+if (flag('--trace')) {
+  sandbox.REPLAY = JSON.parse(fs.readFileSync(opt('--trace'), 'utf8'));
+  const r = JSON.parse(
+    vm.runInContext(
+      `(() => { const bad = Replay.bad(REPLAY); if (bad) return JSON.stringify({ lines: ['not a replay: ' + bad] });
+         const t = Replay.trace(REPLAY); return JSON.stringify({ lines: t.lines, problem: t.problem }); })()`,
+      sandbox
+    )
+  );
+  console.log(r.lines.join('\n'));
+  process.exit(r.problem ? 1 : 0);
 }
 if (flag('--replay')) {
   const file = opt('--replay');

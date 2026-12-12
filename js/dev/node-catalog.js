@@ -37,7 +37,7 @@ const NodeCatalog = (function () {
   // ---- argument shorthands. kind 'slot' = a child node of a type; 'enum' = an inline choice; 'lit' = an inline literal; rest = the
   // last argument repeats (a list of children)
   const S = (n, t, o) => Object.assign({ n, kind: 'slot', t }, o);
-  const E = (n, opts) => ({ n, kind: 'enum', opts });
+  const E = (n, opts, o) => Object.assign({ n, kind: 'enum', opts }, o); // o.tail: a last argument that may be left out
   const L = (n, t, def) => ({ n, kind: 'lit', t, def }); // t: 'num' | 'str'; def: the value of a new node
   const R = (n, t) => ({ n, kind: 'slot', t, rest: true });
   const WHO = ['me', 'foe', 'any'],
@@ -134,7 +134,7 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Shift',
-      [S('what', 'obj'), S('zone', 'set', { opt: true }), E('mode', ['all', 'horizontal', 'vertical'])],
+      [S('what', 'obj'), S('zone', 'set', { opt: true }), E('mode', ['all', 'horizontal', 'vertical'], { tail: true })],
       'Moves a main summon and its supports (same order) to an adjacent zone with no main (owner 2026-12-12): horizontal = left / right on its own side, vertical = up / down (its other row, or the facing zone of the other side), all = the four (default). Any row. zone = allowed zones (empty = any). Nothing dies.'
     ),
     N(
@@ -1174,8 +1174,10 @@ const NodeCatalog = (function () {
     if (slotType && !accepts(slotType, d.ret))
       out.push({ path, level: 'error', msg: d.id + ' returns ' + d.ret + ', the slot wants ' + slotType });
     const fixed = d.args.filter(a => !a.rest).length,
-      hasRest = d.args.some(a => a.rest);
-    if (node.length - 1 < fixed || (!hasRest && node.length - 1 > fixed))
+      hasRest = d.args.some(a => a.rest),
+      tail = d.args.length - d.args.findIndex((a, i) => d.args.slice(i).every(x => x.tail)), // trailing args that may be left out
+      least = fixed - (tail <= d.args.length ? tail : 0);
+    if (node.length - 1 < least || (!hasRest && node.length - 1 > fixed))
       out.push({
         path,
         level: 'error',

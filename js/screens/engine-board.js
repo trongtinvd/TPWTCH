@@ -38,6 +38,7 @@ const EngineBoard = (function () {
     #pick .trow .ord { min-width: 18px; font-weight: 700; color: var(--gold); }
     #pick .sboxes { margin: 0 0 4px; font-size: 12px; font-weight: 400; }
     #stack .ll { font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+    #stack .ll.ev { padding-left: 12px; font-size: 10px; opacity: .75; } #stack .xbtn.on { color: var(--gold, #e8c66a); }
     #stack .ll.p { color: #8db8f5; } #stack .ll.o { color: #f0a09c; } #stack .ll.hit { padding-left: 8px; color: var(--fg); opacity: .8; }
     .float { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; font: 700 30px var(--title-font); text-shadow: 0 0 5px #000, 0 2px 2px #000; }
     .float.bad { color: #ff6a5c; } .float.good { color: #6fe69a; }
@@ -767,6 +768,24 @@ const EngineBoard = (function () {
     }
     $.fn.replaceChildren(...kids);
   }
+  const allEvents = () => Settings.get('engineLogEvents') === true;
+  // the seat's whole log (the manager's history: every command and the events it made) as a text file
+  function exportLog() {
+    if (!link) return;
+    link.history(msg => {
+      const out = ['TPWTCH game log, seat ' + (v.seat + 1) + ' (' + names.join(' vs ') + '), ' + new Date().toISOString(), ''];
+      for (const e of (msg && msg.log) || []) {
+        out.push('#' + e.n + ' ' + nameOf(e.p) + ': ' + L.label(v, e.cmd));
+        for (const t of e.ev || []) out.push('    ' + t);
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([out.join('\n') + '\n'], { type: 'text/plain' }));
+      a.download = 'tpwtch-log-seat' + (v.seat + 1) + '-' + Date.now() + '.txt';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => (URL.revokeObjectURL(a.href), a.remove()), 1000);
+    });
+  }
   function drawStack() {
     const keep = $.stack.scrollTop,
       end = $.stack.scrollHeight - $.stack.clientHeight - keep < 40,
@@ -774,13 +793,25 @@ const EngineBoard = (function () {
       flip = el('button', 'xbtn', '⇄');
     flip.title = flip.ariaLabel = 'Flip the panel: stack / game log';
     flip.onclick = () => ((showLog = !showLog), drawStack());
-    head.append(
-      el('span', '', showLog ? 'Log' : 'Stack · ' + (v.stack.length ? 'bottom resolves first' : 'empty')),
-      flip
-    );
+    head.append(el('span', '', showLog ? 'Log' : 'Stack · ' + (v.stack.length ? 'bottom resolves first' : 'empty')));
+    if (showLog) {
+      // All events: every engine event under its command, in this seat's words (owner 2026-12-12); Export: the whole log as a file
+      const all = el('button', 'xbtn' + (allEvents() ? ' on' : ''), '≡'),
+        exp = el('button', 'xbtn', '⤓');
+      all.title = all.ariaLabel = allEvents() ? 'Commands only' : 'All events';
+      all.onclick = () => (Settings.set('engineLogEvents', !allEvents()), drawStack());
+      exp.title = exp.ariaLabel = 'Export the log';
+      exp.onclick = exportLog;
+      head.append(all, exp);
+    }
+    head.append(flip);
     $.stack.replaceChildren(head);
     if (showLog) {
-      lines.slice(-200).forEach(l => $.stack.appendChild(el('div', 'll ' + l.c, l.t)));
+      const full = allEvents();
+      lines.slice(-(full ? 400 : 200)).forEach(l => {
+        if (l.t) $.stack.appendChild(el('div', 'll ' + l.c, l.t));
+        if (full) (l.ev || []).forEach(t => $.stack.appendChild(el('div', 'll ev', t)));
+      });
       $.stack.scrollTop = end ? $.stack.scrollHeight : keep;
       return;
     }
@@ -1285,7 +1316,8 @@ const EngineBoard = (function () {
     } else if (!msg.error && !msg.full) asker = null; // the other player acted: our cast no longer asks
     for (const e of msg.log || [])
       if (e.cmd.t !== 'pass' && e.cmd.t !== 'setStop')
-        lines.push({ c: e.p === nv.seat ? 'p' : 'o', t: nameOf(e.p) + ': ' + L.label(nv, e.cmd) });
+        lines.push({ c: e.p === nv.seat ? 'p' : 'o', t: nameOf(e.p) + ': ' + L.label(nv, e.cmd), ev: e.ev || [] });
+      else if (e.ev && e.ev.length) lines.push({ c: 'q', t: '', ev: e.ev }); // a pass: only its events (with All events on)
     if (before && !msg.full) logHits(before, nv);
     const ms = render();
     if (note) fade();
@@ -1620,7 +1652,8 @@ const EngineBoard = (function () {
     for (const e of (opts.first && opts.first.log) || [])
       // the hello: the game so far
       if (e.cmd.t !== 'pass' && e.cmd.t !== 'setStop')
-        lines.push({ c: e.p === v.seat ? 'p' : 'o', t: nameOf(e.p) + ': ' + L.label(v, e.cmd) });
+        lines.push({ c: e.p === v.seat ? 'p' : 'o', t: nameOf(e.p) + ': ' + L.label(v, e.cmd), ev: e.ev || [] });
+      else if (e.ev && e.ev.length) lines.push({ c: 'q', t: '', ev: e.ev });
     render();
     next(600);
   }
