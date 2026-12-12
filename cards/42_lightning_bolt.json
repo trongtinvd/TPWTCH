@@ -1,0 +1,61 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "42_lightning_bolt",
+  "name": "Lightning Bolt",
+  "packs": ["MTG: Reality Fracture"],
+  "art": "assets/3dModels/cards/42_lightning_bolt.glb",
+  "spellHp": 1,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Quick",
+    "cond": null,
+    "cost": [],
+    "params": [
+      {
+        "name": "bolted",
+        "value": [
+          "target",
+          "me",
+          [
+            "union",
+            ["players", "any"],
+            ["summons", "any", "board", "main"],
+            [
+              "except",
+              ["union", ["stackObjects", "spell"], ["stackObjects", "ability"], ["stackObjects", "trigger"]],
+              ["self"]
+            ]
+          ],
+          ["value", 1],
+          "required"
+        ]
+      }
+    ],
+    "effect": [
+      [
+        "Combine",
+        ["dealDamage", ["param", "bolted"], ["value", 3], "normal"],
+        ["hitStack", ["param", "bolted"], ["value", 3]]
+      ]
+    ]
+  },
+  "activate": [
+    {
+      "name": "Flashback",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 1,
+      "oncePerTurn": false,
+      "cond": null,
+      "cost": [["spendAP", ["player", "me"], ["value", 1]], ["move", ["self"], "exile"]],
+      "params": [],
+      "effect": [["capsule", "42_lightning_bolt"]],
+      "on": "card",
+      "in": ["gy"]
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

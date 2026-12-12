@@ -1,0 +1,25 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "45_cadet",
+  "name": "Cadet",
+  "packs": ["MTG: Reality Fracture"],
+  "types": ["Human", "Soldier"],
+  "art": "assets/3dModels/cards/45_cadet.glb",
+  "spellHp": 0,
+  "summonHp": 0,
+  "summonPower": 0,
+  "token": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

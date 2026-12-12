@@ -1,0 +1,76 @@
+{
+  "v": 2,
+  "frame": "summonEnchantment",
+  "id": "37_ajani_unrelenting",
+  "name": "Ajani Unrelenting",
+  "packs": ["MTG: Reality Fracture"],
+  "types": ["Cat"],
+  "art": "assets/3dModels/cards/37_ajani_unrelenting.glb",
+  "spellHp": 2,
+  "summonHp": 6,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonEnchantment", null, "main"]]
+  },
+  "activate": [
+    {
+      "name": "Sacrifice",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 1,
+      "oncePerTurn": false,
+      "cond": null,
+      "cost": [["move", ["param", "victim"], "gy"]],
+      "params": [
+        {
+          "name": "victim",
+          "value": [
+            "target",
+            "me",
+            ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+            ["value", 1],
+            "required"
+          ]
+        }
+      ],
+      "effect": [["draw", ["player", "me"], ["fix", ["power", ["param", "victim"]]]]],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "trigger": [
+    {
+      "name": "Muster",
+      "kind": "trigger",
+      "hp": 1,
+      "when": ["onCast", ["player", "me"]],
+      "may": false,
+      "cond": ["isFrame", ["eventObj", "subject"], "summonUnit"],
+      "cost": [],
+      "params": [],
+      "effect": [["capsule", "47_amass_cadet", ["arg", "n", ["value", 2]]]],
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Enter and Strike",
+      "kind": "trigger",
+      "hp": 1,
+      "when": ["onEnter", ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["attack", ["eventObj", "subject"]]],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": []
+}

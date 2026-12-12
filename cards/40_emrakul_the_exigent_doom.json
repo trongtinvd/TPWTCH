@@ -1,0 +1,73 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "40_emrakul_the_exigent_doom",
+  "name": "Emrakul, the Exigent Doom",
+  "packs": ["MTG: Reality Fracture"],
+  "types": ["Eldrazi"],
+  "art": "assets/3dModels/cards/40_emrakul_the_exigent_doom.glb",
+  "spellHp": 4,
+  "summonHp": 12,
+  "summonPower": 12,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 3]]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [
+    {
+      "name": "Exigent Exile",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 1,
+      "oncePerTurn": false,
+      "cond": null,
+      "cost": [["reveal", ["self"]], ["move", ["self"], "exile"]],
+      "params": [],
+      "effect": [
+        ["addCounter", ["self"], ["string", "doom"], ["value", 1]],
+        ["addCounter", ["self"], ["string", "time"], ["value", 5]]
+      ],
+      "on": "card",
+      "in": ["hand"]
+    },
+    {
+      "name": "Awaken",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 1,
+      "oncePerTurn": false,
+      "cond": [
+        "and",
+        ["greaterThan", ["counters", ["self"], ["string", "doom"]], ["value", 0]],
+        ["equal", ["counters", ["self"], ["string", "time"]], ["value", 0]]
+      ],
+      "cost": [],
+      "params": [],
+      "effect": [["castFree", ["self"], "cost"]],
+      "on": "card",
+      "in": ["exile"]
+    }
+  ],
+  "trigger": [
+    {
+      "name": "Countdown",
+      "kind": "trigger",
+      "hp": 1,
+      "when": ["onTurnStart", ["player", "me"]],
+      "may": false,
+      "cond": ["greaterThan", ["counters", ["self"], ["string", "time"]], ["value", 0]],
+      "cost": [],
+      "params": [],
+      "effect": [["removeCounter", ["self"], ["string", "time"], ["value", 1]]],
+      "on": "card",
+      "in": ["exile"]
+    }
+  ],
+  "passive": []
+}

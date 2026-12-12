@@ -1,0 +1,39 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "39_darklight_phoenix",
+  "name": "Darklight Phoenix",
+  "packs": ["MTG: Reality Fracture"],
+  "types": ["Phoenix"],
+  "art": "assets/3dModels/cards/39_darklight_phoenix.glb",
+  "spellHp": 1,
+  "summonHp": 2,
+  "summonPower": 3,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Rekindle",
+      "kind": "trigger",
+      "hp": 1,
+      "when": ["onCombatStart", ["player", "me"]],
+      "may": true,
+      "cond": ["greaterThan", ["history", ["players", "any"], "toGy", "turn"], ["value", 0]],
+      "cost": [],
+      "params": [],
+      "effect": [["move", ["self"], "board"]],
+      "on": "summon",
+      "in": ["gy"]
+    }
+  ],
+  "passive": []
+}

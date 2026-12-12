@@ -1,0 +1,57 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "48_back_in_1_turn",
+  "name": "Back in 1 turn",
+  "packs": ["MTG: Reality Fracture"],
+  "art": "assets/3dModels/cards/48_back_in_1_turn.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["note", "Holds the trigger a player gains from Avacyn (horror); never cast"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Back in 1 turn",
+      "kind": "trigger",
+      "hp": 1,
+      "when": ["onTurnStart", ["player", "me"]],
+      "may": false,
+      "cond": [
+        "count",
+        [
+          "filter",
+          ["summons", "me", "gy", "all"],
+          ["greaterThan", ["counters", ["it"], ["string", "back in 1 turn"]], ["value", 0]]
+        ]
+      ],
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "all",
+          [
+            "filter",
+            ["summons", "me", "gy", "all"],
+            ["greaterThan", ["counters", ["it"], ["string", "back in 1 turn"]], ["value", 0]]
+          ],
+          [
+            "Combine",
+            ["removeCounter", ["it"], ["string", "back in 1 turn"], ["value", 1]],
+            ["Then", ["sayYes", ["player", "me"]], ["move", ["it"], "board"]]
+          ]
+        ]
+      ],
+      "on": "card",
+      "in": ["hand"]
+    }
+  ],
+  "passive": []
+}

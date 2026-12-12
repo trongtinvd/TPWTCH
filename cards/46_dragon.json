@@ -1,0 +1,25 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "46_dragon",
+  "name": "Dragon",
+  "packs": ["MTG: Reality Fracture"],
+  "types": ["Dragon"],
+  "art": "assets/3dModels/cards/46_dragon.glb",
+  "spellHp": 0,
+  "summonHp": 4,
+  "summonPower": 4,
+  "token": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

@@ -8,9 +8,9 @@ Tests.add('engine-match', () => {
   const defs = D.defs(),
     ids = defs.map(d => d.id);
   eq(
-    'decks: every built card is in the pool, tokens are not',
+    'decks: every built card is in the pool, tokens and capsules are not',
     ids.length,
-    EngineCards.ids().filter(id => !D.pool().cards[id].token).length
+    EngineCards.ids().filter(id => !D.pool().cards[id].token && !D.pool().cards[id].capsule).length
   );
   check('decks: no token in the pool (Drummer)', !ids.includes('19_drummer'));
   const archer = D.byId('4_archer'),

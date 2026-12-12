@@ -1,0 +1,74 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "36_ajani_resolute",
+  "name": "Ajani Resolute",
+  "packs": ["MTG: Reality Fracture"],
+  "types": ["Cat"],
+  "art": "assets/3dModels/cards/36_ajani_resolute.glb",
+  "spellHp": 2,
+  "summonHp": 4,
+  "summonPower": 2,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Daily Vigor",
+      "kind": "trigger",
+      "hp": 1,
+      "when": ["onTurnStart", ["player", "me"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["gainLife", ["player", "me"], ["value", 1]]],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": [
+    {
+      "name": "Life Ledger",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["player", "me"],
+          "gainedLife",
+          ["Combine", ["prev"], ["addCounter", ["self"], ["string", "life"], ["callArg", 2]]]
+        ]
+      ],
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Pride",
+      "kind": "passive",
+      "effect": [
+        [
+          "buff",
+          ["summons", "me", "board", "main"],
+          "power",
+          ["multiply", ["value", 2], ["divide", ["counters", ["self"], ["string", "life"]], ["value", 4]]]
+        ],
+        [
+          "buff",
+          ["summons", "me", "board", "main"],
+          "hp",
+          ["multiply", ["value", 2], ["divide", ["counters", ["self"], ["string", "life"]], ["value", 4]]]
+        ]
+      ],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ]
+}

@@ -25,6 +25,7 @@ Tests.add('engine-pool', () => {
   eq(
     'AP: every Slow card from a hand costs 1 action point, nothing else does',
     EngineCards.all()
+      .filter(c => !c.capsule && !(c.packs || []).includes('MTG: Reality Fracture')) // those print their own costs (owner 2026-12-12)
       .filter(c => paysAP(c) !== (c.defaultSpell.speed === 'Slow' && c.frame !== 'extraDeckUnit' && !c.token))
       .map(c => c.id),
     []

@@ -1,0 +1,99 @@
+{
+  "v": 2,
+  "frame": "summonEnchantment",
+  "id": "44_avacyn_angel_of_hope_horror",
+  "name": "Avacyn, Angel of Hope/Horror",
+  "packs": ["MTG: Reality Fracture"],
+  "types": ["Angel"],
+  "art": "assets/3dModels/cards/44_avacyn_angel_of_hope_horror.glb",
+  "spellHp": 3,
+  "summonHp": 8,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 2]]],
+    "params": [],
+    "effect": [["SummonEnchantment", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Hope or Horror",
+      "kind": "trigger",
+      "hp": 1,
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "choose",
+          "me",
+          [
+            "mode",
+            ["value", 1],
+            ["addCounter", ["self"], ["string", "hope"], ["value", 1]],
+            "Hope: your summons don’t die for having HP below 0."
+          ],
+          [
+            "mode",
+            ["value", 1],
+            ["addCounter", ["self"], ["string", "horror"], ["value", 1]],
+            "Horror: your summons that die come back at the start of your turn."
+          ]
+        ]
+      ],
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Horror",
+      "kind": "trigger",
+      "hp": 1,
+      "when": [
+        "onDies",
+        [
+          "filter",
+          ["summons", "me", "board", "all"],
+          [
+            "and",
+            ["not", ["isLesser", ["it"]]],
+            ["greaterThan", ["counters", ["self"], ["string", "horror"]], ["value", 0]]
+          ]
+        ]
+      ],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        ["addCounter", ["eventObj", "subject"], ["string", "back in 1 turn"], ["value", 1]],
+        ["addMap", ["player", "me"], "spellsOf", ["union", ["prev"], ["printedSpells", "48_back_in_1_turn"]], "never"]
+      ],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": [
+    {
+      "name": "Hope",
+      "kind": "passive",
+      "effect": [
+        [
+          "indestructible",
+          [
+            "filter",
+            ["summons", "me", "board", "all"],
+            ["greaterThan", ["counters", ["self"], ["string", "hope"]], ["value", 0]]
+          ]
+        ]
+      ],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ]
+}

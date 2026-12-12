@@ -1,0 +1,55 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "47_amass_cadet",
+  "name": "Amass Cadet",
+  "packs": ["MTG: Reality Fracture"],
+  "art": "assets/3dModels/cards/47_amass_cadet.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [{"name": "n", "value": ["value", 1]}],
+    "effect": [
+      [
+        "if",
+        [
+          "equal",
+          [
+            "count",
+            [
+              "filter",
+              ["summons", "me", "board", "main"],
+              ["and", ["isUnit", ["it"]], ["sameText", ["name", ["it"]], ["string", "Cadet"]]]
+            ]
+          ],
+          ["value", 0]
+        ],
+        ["SummonLesserUnit", "45_cadet", null],
+        null
+      ],
+      [
+        "addCounter",
+        [
+          "pick",
+          "me",
+          [
+            "filter",
+            ["summons", "me", "board", "main"],
+            ["and", ["isUnit", ["it"]], ["sameText", ["name", ["it"]], ["string", "Cadet"]]]
+          ],
+          ["value", 1]
+        ],
+        ["string", "+1/+1"],
+        ["param", "n"]
+      ]
+    ]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

@@ -1,0 +1,39 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "43_draconic_visitor",
+  "name": "Draconic Visitor",
+  "packs": ["MTG: Reality Fracture"],
+  "art": "assets/3dModels/cards/43_draconic_visitor.glb",
+  "spellHp": 1,
+  "summonHp": 2,
+  "summonPower": 2,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": [
+    {
+      "name": "Visitation",
+      "kind": "passive",
+      "effect": [["passiveMap", ["player", "me"], "summonAs", ["string", "46_dragon"]]],
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Skyborne",
+      "kind": "passive",
+      "effect": [["attacksDirectly", ["filter", ["summons", "me", "board", "main"], ["hasType", ["it"], "Dragon"]]]],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ]
+}

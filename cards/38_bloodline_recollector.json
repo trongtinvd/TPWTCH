@@ -1,0 +1,28 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "38_bloodline_recollector",
+  "name": "Bloodline Recollector",
+  "packs": ["MTG: Reality Fracture"],
+  "art": "assets/3dModels/cards/38_bloodline_recollector.glb",
+  "spellHp": 1,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Quick",
+    "cond": null,
+    "cost": [
+      [
+        "if",
+        ["equal", ["history", ["players", "any"], "unitDeaths", "turn"], ["value", 0]],
+        ["spendAP", ["player", "me"], ["value", 1]],
+        ["value", 1]
+      ]
+    ],
+    "params": [],
+    "effect": [["draw", ["player", "me"], ["value", 3]]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

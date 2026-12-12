@@ -60,11 +60,12 @@ Tests.add('card-files', () => {
     [EngineDecks.byId('7_bolt').packs, EngineDecks.byId('7_bolt').types, EngineDecks.byId('3_zap').packs],
     [['Core Set', 'Alpha'], ['Mage'], []]
   );
-  eq('pool: the packs in use, each once, sorted', EngineDecks.packs(), ['Alpha', 'Core Set']);
-  eq('pool: the id of a new card', [E.newId('Fire Ball!'), E.newId('')], ['35_fire_ball', '35_card']);
-  E.put(Object.assign(E.get('2_heal'), { id: '35_fire_ball', name: 'Fire Ball' }));
-  check('pool: a new card is in the default deck', builtinDecks()[0].cards.includes('35_fire_ball'));
-  eq('pool: ... and the next number follows', E.newId('x'), '36_x');
+  eq('pool: the packs in use, each once, sorted', EngineDecks.packs(), ['Alpha', 'Core Set', 'MTG: Reality Fracture']);
+  const next = Math.max(...E.ids().map(id => parseInt(id, 10))) + 1; // the number after the highest
+  eq('pool: the id of a new card', [E.newId('Fire Ball!'), E.newId('')], [next + '_fire_ball', next + '_card']);
+  E.put(Object.assign(E.get('2_heal'), { id: next + '_fire_ball', name: 'Fire Ball' }));
+  check('pool: a new card is in the default deck', builtinDecks()[0].cards.includes(next + '_fire_ball'));
+  eq('pool: ... and the next number follows', E.newId('x'), next + 1 + '_x');
   eq('index.json: by number, each once', JSON.parse(E.indexJson(['10_b', '2_a', '10_b'])).cards, ['2_a', '10_b']);
   // a broken file costs that card only
   const good = before.slice(0, 2);
@@ -87,7 +88,7 @@ Tests.add('card-files', () => {
   eq(
     'pool: a card that does not load stays out of the decks',
     [!!EngineDecks.byId('99_broken'), EngineDecks.pool().errors.length > 0, EngineDecks.defs().length],
-    [false, true, before.filter(c => !c.token).length]
+    [false, true, before.filter(c => !c.token && !c.capsule).length] // capsule-only cards are never in decks (owner 2026-12-12)
   );
   E.set(before);
 

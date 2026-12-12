@@ -1,0 +1,50 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "41_tarmogoyf",
+  "name": "Tarmogoyf",
+  "packs": ["MTG: Reality Fracture"],
+  "types": ["Lhurgoyf"],
+  "art": "assets/3dModels/cards/41_tarmogoyf.glb",
+  "spellHp": 1,
+  "summonHp": 1,
+  "summonPower": 0,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Enter and Strike",
+      "kind": "trigger",
+      "hp": 1,
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["attack", ["self"]]],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": [
+    {
+      "name": "Graveyard Growth",
+      "kind": "passive",
+      "effect": [
+        ["buff", ["self"], "power", ["count", ["summons", "any", "gy", "all"]]],
+        ["buff", ["self"], "hp", ["count", ["summons", "any", "gy", "all"]]]
+      ],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ]
+}

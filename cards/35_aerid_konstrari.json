@@ -1,0 +1,73 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "35_aerid_konstrari",
+  "name": "Aerid Konstrari",
+  "packs": ["MTG: Reality Fracture"],
+  "types": ["Human", "Warrior"],
+  "art": "assets/3dModels/cards/35_aerid_konstrari.glb",
+  "spellHp": 1,
+  "summonHp": 3,
+  "summonPower": 2,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Arrival Surge",
+      "kind": "trigger",
+      "hp": 1,
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["gainAP", ["player", "me"], ["value", 1]]],
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Parting Surge",
+      "kind": "trigger",
+      "hp": 1,
+      "when": ["onDies", ["self"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["gainAP", ["player", "me"], ["value", 1]]],
+      "on": "summon",
+      "in": ["board"]
+    },
+    {
+      "name": "Rally",
+      "kind": "trigger",
+      "hp": 1,
+      "when": ["onAttack", ["self"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "addMap",
+          ["self"],
+          "power",
+          ["add", ["prev"], ["count", ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]]]],
+          "endOfTurn"
+        ]
+      ],
+      "on": "summon",
+      "in": ["board"]
+    }
+  ],
+  "passive": []
+}
