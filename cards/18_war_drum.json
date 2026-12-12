@@ -3,7 +3,6 @@
   "frame": "summonEnchantment",
   "id": "18_war_drum",
   "name": "War Drum",
-  "types": [],
   "art": "assets/3dModels/cards/18_war_drum.glb",
   "spellHp": 2,
   "summonHp": 0,

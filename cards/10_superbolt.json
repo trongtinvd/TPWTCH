@@ -3,7 +3,6 @@
   "frame": "spell",
   "id": "10_superbolt",
   "name": "Superbolt",
-  "types": [],
   "art": "assets/3dModels/cards/10_superbolt.glb",
   "spellHp": 3,
   "defaultSpell": {

@@ -3,7 +3,6 @@
   "frame": "spell",
   "id": "12_quick_intuition",
   "name": "Quick Intuition",
-  "types": [],
   "art": "assets/3dModels/cards/12_quick_intuition.glb",
   "spellHp": 4,
   "defaultSpell": {

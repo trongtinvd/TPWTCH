@@ -3,7 +3,6 @@
   "frame": "summonUnit",
   "id": "13_bolt_master",
   "name": "Bolt Master",
-  "types": [],
   "art": "assets/3dModels/cards/13_bolt_master.glb",
   "spellHp": 3,
   "summonHp": 3,

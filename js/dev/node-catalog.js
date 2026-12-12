@@ -1314,7 +1314,8 @@ const NodeCatalog = (function () {
     frame: 'spell',
     id: '', // hand-typed, unique: the capsule lookup key
     name: '',
-    types: [],
+    pack: '', // optional: the card's collection (like an MTG / Yu-Gi-Oh set); the deck editor sorts and filters by it
+    types: [], // optional: species, jobs, titles .. (texts); hasType reads them
     art: '', // a .png or .glb path / link
     spellHp: 0, // the stack HP of the default spell
     summonHp: 1,
@@ -1524,8 +1525,15 @@ const NodeCatalog = (function () {
     else if (!CARD_ID.test(c.id))
       out.push({ path: ['id'], level: 'error', msg: 'id: letters, digits and _ only, with a letter (17_fire_ball)' });
     if (typeof c.name !== 'string' || !c.name.trim()) out.push({ path: ['name'], level: 'empty', msg: 'no name' });
-    if (!Array.isArray(c.types) || c.types.some(t => typeof t !== 'string'))
+    // pack and types are optional (owner 2026-12-12): missing = no pack / no types
+    if (c.pack != null && typeof c.pack !== 'string')
+      out.push({ path: ['pack'], level: 'error', msg: 'pack must be a text' });
+    if (c.types != null && (!Array.isArray(c.types) || c.types.some(t => typeof t !== 'string')))
       out.push({ path: ['types'], level: 'error', msg: 'types must be a list of texts' });
+    else if ((c.types || []).some(t => !t.trim()))
+      out.push({ path: ['types'], level: 'error', msg: 'a type is empty' });
+    else if (new Set(c.types || []).size !== (c.types || []).length)
+      out.push({ path: ['types'], level: 'error', msg: 'a type is given twice' });
     if (typeof c.art !== 'string' || (c.art && !/\.(png|glb|gltf|js)(\?.*)?$/i.test(c.art)))
       out.push({ path: ['art'], level: 'error', msg: 'art must be a .png or .glb path (or empty)' });
     const whole = (k, min) => {
@@ -1556,7 +1564,10 @@ const NodeCatalog = (function () {
   }
   // the exported card: only what its frame uses
   function exportCard(c) {
-    const o = { v: 2, frame: c.frame, id: c.id, name: c.name, types: c.types, art: c.art, spellHp: c.spellHp };
+    const o = { v: 2, frame: c.frame, id: c.id, name: c.name };
+    if (c.pack) o.pack = c.pack; // optional fields: left out when empty
+    if (c.types && c.types.length) o.types = c.types;
+    Object.assign(o, { art: c.art, spellHp: c.spellHp });
     if (SUMMON_FRAMES.includes(c.frame)) o.summonHp = c.summonHp;
     if (POWER_FRAMES.includes(c.frame)) o.summonPower = c.summonPower;
     if (TOKEN_FRAMES.includes(c.frame)) o.token = c.token;

@@ -3,7 +3,6 @@
   "frame": "summonEnchantment",
   "id": "20_heaven_and_sun",
   "name": "Heaven and Sun",
-  "types": [],
   "art": "assets/3dModels/cards/20_heaven_and_sun.glb",
   "spellHp": 3,
   "summonHp": 5,

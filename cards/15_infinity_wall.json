@@ -3,7 +3,6 @@
   "frame": "spell",
   "id": "15_infinity_wall",
   "name": "Infinity Wall",
-  "types": [],
   "art": "assets/3dModels/cards/15_infinity_wall.glb",
   "spellHp": 6,
   "defaultSpell": {

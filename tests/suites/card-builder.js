@@ -511,7 +511,6 @@ Tests.add('cardbuilder', () => {
     'frame',
     'id',
     'name',
-    'types',
     'art',
     'spellHp',
     'defaultSpell',
@@ -540,6 +539,42 @@ Tests.add('cardbuilder', () => {
     'old card format (v1): rebuild it on the new frames'
   );
   eq('cb: a bad frame is an error', nErr(Object.assign(C.emptyCard(), { frame: 'creature' })), 1);
+  // ---- pack and types (owner 2026-12-12): both optional. pack = one text (the card's collection, like an MTG set; the deck
+  // editor sorts and filters by it), types = a list of texts (species, jobs, titles ..). Empty ones are left out of the file.
+  eq('cb: a new card has no pack and no types', [C.emptyCard().pack, C.emptyCard().types], ['', []]);
+  const bare = C.exportCard(C.emptyCard());
+  delete bare.types;
+  eq(
+    'cb: a card file without pack / types imports with the defaults',
+    [C.importCard(bare).pack, C.importCard(bare).types],
+    ['', []]
+  );
+  eq(
+    'cb: a card object without pack / types is valid',
+    nErr(Object.assign(C.emptyCard(), { pack: undefined, types: undefined })),
+    0
+  );
+  eq('cb: a pack must be a text', nErr(Object.assign(C.emptyCard(), { pack: 3 })), 1);
+  eq('cb: types must be a list', nErr(Object.assign(C.emptyCard(), { types: 'Beast' })), 1);
+  eq('cb: an empty type is an error', nErr(Object.assign(C.emptyCard(), { types: ['Beast', ' '] })), 1);
+  eq('cb: a type given twice is an error', nErr(Object.assign(C.emptyCard(), { types: ['Beast', 'Beast'] })), 1);
+  const packed = C.exportCard(Object.assign(C.emptyCard(), { pack: 'Core Set', types: ['Canis lupus', 'Knight'] }));
+  eq('cb: pack and types export after the name', Object.keys(packed).slice(0, 7), [
+    'v',
+    'frame',
+    'id',
+    'name',
+    'pack',
+    'types',
+    'art',
+  ]);
+  eq(
+    'cb: pack and types survive export / import',
+    [C.importCard(packed).pack, C.importCard(packed).types],
+    ['Core Set', ['Canis lupus', 'Knight']]
+  );
+  check('cb: an empty pack is left out of the file', !('pack' in C.exportCard(C.emptyCard())));
+  check('cb: no types are left out of the file', !('types' in C.exportCard(C.emptyCard())));
   eq(
     'cb: an unknown node inside a spell is an error',
     errs(C.validateCard(Object.assign(C.emptyCard(), { defaultSpell: sp('default', [['nope']]) }))),

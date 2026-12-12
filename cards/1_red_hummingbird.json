@@ -3,7 +3,6 @@
   "frame": "summonUnit",
   "id": "1_red_hummingbird",
   "name": "Red Hummingbird",
-  "types": [],
   "art": "assets/3dModels/cards/1_red_hummingbird.glb",
   "spellHp": 0,
   "summonHp": 1,

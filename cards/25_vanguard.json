@@ -3,7 +3,6 @@
   "frame": "summonUnit",
   "id": "25_vanguard",
   "name": "Vanguard",
-  "types": [],
   "art": "assets/3dModels/cards/25_vanguard.glb",
   "spellHp": 1,
   "summonHp": 3,

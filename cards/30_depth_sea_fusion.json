@@ -3,7 +3,6 @@
   "frame": "spell",
   "id": "30_depth_sea_fusion",
   "name": "Depth Sea Fusion",
-  "types": [],
   "art": "assets/3dModels/cards/30_depth_sea_fusion.glb",
   "spellHp": 7,
   "defaultSpell": {

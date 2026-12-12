@@ -3,7 +3,6 @@
   "frame": "summonUnit",
   "id": "19_drummer",
   "name": "Drummer",
-  "types": [],
   "art": "assets/3dModels/cards/19_drummer.glb",
   "spellHp": 0,
   "summonHp": 3,

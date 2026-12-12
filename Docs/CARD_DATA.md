@@ -11,15 +11,17 @@ How cards are written (the Summons redesign, spec agreed 2026-12-05; see `RULES.
 
 ## Frames
 
-| Frame                  | Fields (beyond the spell frame)                                                                 | Default spell                              |
-| ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| **Spell**              | `id`, `name`, `types`, `art`, `spellHp`, `defaultSpell`, `activate[]`, `trigger[]`, `passive[]` | anything                                   |
-| **Summon Enchantment** | + `summonHp`, `token`                                                                           | starts with `SummonEnchantment` (back row) |
-| **Summon Unit**        | + `summonHp`, `summonPower`, `token`                                                            | starts with `SummonUnit` (front row)       |
-| **Extra Deck Unit**    | + `summonHp`, `summonPower`, `summonRule {condition, materials}`                                | starts with `SummonUnit` (no payment)      |
+| Frame                  | Fields (beyond the spell frame)                                                                           | Default spell                              |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| **Spell**              | `id`, `name`, `pack`?, `types`?, `art`, `spellHp`, `defaultSpell`, `activate[]`, `trigger[]`, `passive[]` | anything                                   |
+| **Summon Enchantment** | + `summonHp`, `token`                                                                                     | starts with `SummonEnchantment` (back row) |
+| **Summon Unit**        | + `summonHp`, `summonPower`, `token`                                                                      | starts with `SummonUnit` (front row)       |
+| **Extra Deck Unit**    | + `summonHp`, `summonPower`, `summonRule {condition, materials}`                                          | starts with `SummonUnit` (no payment)      |
 
 - `id`: `number_name`, readable and unique: `1_red_hummingbird`, `17_l4_the_librarian` (owner 2026-12-11); letters, digits, `_`. It is the file name and the capsule, Lesser Summon and deck lookup key, so it **stays when the card is renamed**. Left empty in the builder, Save makes it (the next free number + the name).
 - `art`: the card's model, a `.glb` (or a `.png`) path, by default `assets/3dModels/cards/<id>.glb` (owner 2026-12-11: the file is the only source; replace it any time, any size fits: it is scaled to its bounding box). Every card picture (lists, inspector, card faces, side view, menu) is drawn from it (`CardArt` in js/view/card-view.js); a missing or unreadable file shows a grey block with a question mark. The Card Builder offers the files the cards use, a typed path, or a file from the computer (Save writes it to `assets/3dModels/cards/`, a PNG to `assets/cardArt/`, when the project folder was picked; else it is downloaded). Suite `card-art` checks every card's file.
+- `pack` (optional, owner 2026-12-12): one text, the card's collection (like an MTG set or a Yu-Gi-Oh pack). For now it only sorts and filters the deck editor's card list. Missing or empty = no pack, and the file leaves it out.
+- `types` (optional, owner 2026-12-12): a list of texts, the species, jobs, titles .. a card has (`hasType` reads them). Each one non-empty, none twice. Missing or empty = no types, and the file leaves it out. The Card Builder suggests the types the cards already use and the names in the type vocabularies (`config/types/`, see "Type vocabularies" below); a typed text that is in no list is fine too.
 - **Printed fields are fixed values** (name, types, art, HPs, power) so the deck editor, search, singleton check and card text can read them outside a game. In-game changes come only from wrappers (statuses), e.g. `rename`, `buff`.
 - **Locked default spell**: on Summon Unit / Enchantment frames it must start with the frame's Summon node; more statements may follow (War Drum).
 - `defaultSpell` runs when the card resolves. "Normal summon" = the default spell of a summon frame. Other ways to summon (Scheiren's "summon herself, send, mill") are separate activate spells.
@@ -314,7 +316,7 @@ Enum choices are written `a/b`.
 
 ```
 { v: 2, frame: spell|summonEnchantment|summonUnit|extraDeckUnit,
-  id, name, types: [..], art, spellHp,
+  id, name, pack?, types?: [..], art, spellHp,   // ? = optional, left out when empty
   summonHp, summonPower, token,           // only the frames that have them
   defaultSpell, activate: [..], trigger: [..], passive: [..],
   summonRule: {condition, materials: [{name, where}]} }   // extraDeckUnit only

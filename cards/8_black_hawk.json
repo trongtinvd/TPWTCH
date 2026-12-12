@@ -3,7 +3,6 @@
   "frame": "summonUnit",
   "id": "8_black_hawk",
   "name": "Black Hawk",
-  "types": [],
   "art": "assets/3dModels/cards/8_black_hawk.glb",
   "spellHp": 2,
   "summonHp": 0,

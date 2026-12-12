@@ -3,7 +3,6 @@
   "frame": "summonEnchantment",
   "id": "16_ward",
   "name": "Ward",
-  "types": [],
   "art": "assets/3dModels/cards/16_ward.glb",
   "spellHp": 2,
   "summonHp": 4,
