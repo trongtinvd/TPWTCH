@@ -293,29 +293,61 @@ const EngineVs = (function () {
         () => ((rp.speed = (rp.speed + 1) % SPEEDS.length), drawBar(), watchTick())
       ),
       b('Seen as ' + names[rp.seat], watchSeat, 'Show the other player’s view'),
-      b('Take over vs Bot', () => takeOver('bot')),
-      b('Take over vs Self', () => takeOver('self')),
-      b('Export', exportReplay, 'Download the replay file'),
-      b(
-        'Plain table',
-        () => {
-          const rep = rp.rep,
-            k = rp.k;
-          close();
-          EngineTable.open({ mode: 'watch', rep, at: k });
-        },
-        'The replay on the dev table'
+      more(
+        b('Take over vs Bot', () => takeOver('bot')),
+        b('Take over vs Self', () => takeOver('self')),
+        b('Export', exportReplay, 'Download the replay file'),
+        b(
+          'Plain table',
+          () => {
+            const rep = rp.rep,
+              k = rp.k;
+            close();
+            EngineTable.open({ mode: 'watch', rep, at: k });
+          },
+          'The replay on the dev table'
+        )
       ),
       b('Exit', () => (close(), MenuUI.show()))
     );
   }
+  // the less used buttons behind "More ▾" (owner 2026-12-12: on a phone the bar wrapped to four rows over the board); the bar is
+  // redrawn at every replay step, so whether the menu is open lives in rp.more
+  function more(...items) {
+    const w = mkDiv('vsMore'),
+      t = document.createElement('button'),
+      list = mkDiv('vsMoreList');
+    t.type = 'button';
+    t.textContent = 'More ▾';
+    t.title = 'Take over, export, plain table';
+    t.setAttribute('aria-expanded', String(!!rp.more));
+    t.onclick = e => {
+      e.stopPropagation();
+      rp.more = !rp.more;
+      drawBar();
+    };
+    for (const x of items) {
+      const run = x.onclick;
+      x.onclick = e => ((rp.more = false), run(e), rp && bar.contains(x) && drawBar());
+    }
+    list.append(...items);
+    list.hidden = !rp.more;
+    w.append(t, list);
+    return w;
+  }
+  // a click anywhere else closes the More menu
+  document.addEventListener('pointerdown', e => {
+    if (rp && rp.more && !e.target.closest('.vsMore')) ((rp.more = false), drawBar());
+  });
   const CSS = `
     #engineVs { position: fixed; inset: 0; z-index: 39; display: flex; background: var(--scene-bg); }
     #engineVs iframe { flex: 1 1 0; min-width: 0; height: 100%; border: 0; display: block; }
     #engineVs.both iframe + iframe { border-left: 2px solid var(--gold, #c9a24a); }
     #engineVs iframe.off { position: absolute; left: 0; top: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; }
-    #engineVsBar { position: fixed; z-index: 40; top: calc(4px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
-      display: flex; gap: 6px; }
+    #engineVsBar { position: fixed; z-index: 40; top: calc(4px + env(safe-area-inset-top, 0px)); left: 2vw; right: 2vw;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none; }
+    /* the bar spans the screen (left: 50% gave it only half the width, so it wrapped early); its empty parts let clicks through */
+    #engineVsBar > * { pointer-events: auto; }
     #engineVsBar[hidden] { display: none; }
     #engineVsBar button { box-sizing: border-box; height: 28px; min-width: 0; margin: 0; display: inline-flex; align-items: center;
       justify-content: center; gap: 5px; white-space: nowrap; line-height: 1; font: 600 12px var(--ui-font, sans-serif);
@@ -324,11 +356,16 @@ const EngineVs = (function () {
     #engineVsBar button svg { width: 14px; height: 14px; flex: none; fill: currentColor; }
     #engineVsBar button.ic { width: 32px; padding: 0; }
     #engineVsBar .vsGroup { display: flex; gap: 2px; }
+    #engineVsBar .vsMore { position: relative; display: flex; }
+    #engineVsBar .vsMoreList { position: absolute; top: calc(100% + 4px); right: 0; display: flex; flex-direction: column; gap: 4px;
+      padding: 6px; border-radius: 8px; background: rgba(12, 16, 28, .96); border: 1px solid var(--gold, #c9a24a); z-index: 1; }
+    #engineVsBar .vsMoreList[hidden] { display: none; }
+    #engineVsBar .vsMoreList button { justify-content: flex-start; width: 100%; }
     #engineVsBar .vsGroup button { border-radius: 0; }
     #engineVsBar .vsGroup button:first-child { border-radius: 6px 0 0 6px; }
     #engineVsBar .vsGroup button:last-child { border-radius: 0 6px 6px 0; }
     #engineVsBar button[hidden] { display: none; }
-    #engineVsBar { flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+
     #engineVsBar .vsInfo { box-sizing: border-box; height: 28px; display: inline-flex; align-items: center; white-space: nowrap;
       font: 600 12px var(--ui-font, sans-serif); color: var(--fg, #eee); padding: 0 8px; border-radius: 6px;
       background: rgba(20, 24, 36, .85); }
