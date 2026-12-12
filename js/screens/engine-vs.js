@@ -7,6 +7,32 @@
 // animations.
 const EngineVs = (function () {
   const PHONE_W = 900; // narrower (or portrait): one client at a time
+  // the bar's icons (24 x 24, filled with currentColor): drawn, not text, because the media symbols (⏮ ⏸ ⏭ ..) come out in
+  // different sizes per font and as colour emoji on Windows, which made the buttons uneven (owner bug report 2026-12-12)
+  const ICON = {
+    first: '<path d="M5 5h3v14H5zM19 5v14l-10-7z"/>',
+    back: '<path d="M16 5h3v14h-3zM14 5v14L4 12z"/>',
+    play: '<path d="M7 4.5v15L19.5 12z"/>',
+    pause: '<path d="M6 5h4.5v14H6zM13.5 5H18v14h-4.5z"/>',
+    step: '<path d="M5 5h3v14H5zM10 5v14l10-7z"/>',
+    last: '<path d="M16 5h3v14h-3zM5 5v14l10-7z"/>',
+    swap: '<path d="M4 8h13l-3.5-3.5L15 3l6 6-6 6-1.5-1.5L17 10H4zM20 16H7l3.5 3.5L9 21l-6-6 6-6 1.5 1.5L7 14h13z"/>',
+    split: '<path d="M3 4h18v16H3zm2 2v12h6V6zm8 0v12h6V6z"/>',
+    one: '<path d="M3 4h18v16H3zm2 2v12h14V6z"/>',
+  };
+  // a bar button's content: an icon, then a text (either may be missing)
+  function face(x, icon, text) {
+    x.replaceChildren();
+    if (icon) {
+      const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      s.setAttribute('viewBox', '0 0 24 24');
+      s.setAttribute('aria-hidden', 'true');
+      s.innerHTML = ICON[icon];
+      x.appendChild(s);
+    }
+    if (text) x.appendChild(document.createTextNode(text));
+    x.classList.toggle('ic', !text);
+  }
   let root = null,
     bar = null,
     frames = [null, null], // per seat: the frame of its client (null: a bot)
@@ -124,10 +150,10 @@ const EngineVs = (function () {
     const [swap, size, auto] = bar.children,
       other = 1 - front,
       hiddenWaits = [0, 1].some(s => wants[s] && !visible(s));
-    swap.textContent = phone() || big ? '⇆ ' + mgr.game.names[other] : '⇆ Swap';
+    face(swap, 'swap', phone() || big ? mgr.game.names[other] : 'Swap');
     swap.classList.toggle('flash', hiddenWaits);
     size.hidden = phone();
-    size.textContent = big ? '▣ Side by side' : '▢ Enlarge ' + mgr.game.names[front];
+    face(size, big ? 'split' : 'one', big ? 'Side by side' : 'Enlarge ' + mgr.game.names[front]);
     auto.classList.toggle('on', autoSwitch());
   }
   function swap() {
@@ -224,10 +250,13 @@ const EngineVs = (function () {
       n = rp.rep.cmds.length,
       b = (text, fn, title, cls) => {
         const x = document.createElement('button');
-        x.textContent = text;
+        x.type = 'button';
+        if (ICON[text]) face(x, text);
+        else x.textContent = text;
         x.title = title || text;
+        x.setAttribute('aria-label', x.title);
         x.onclick = fn;
-        if (cls) x.className = cls;
+        if (cls) x.className += ' ' + cls;
         return x;
       },
       stop = () => (rp.playing = false),
@@ -235,23 +264,30 @@ const EngineVs = (function () {
         'vsInfo',
         'Replay · ' + names[0] + ' vs ' + names[1] + ' · ' + rp.k + '/' + n + (rp.note ? ' · ' + rp.note : '')
       );
+    const group = (...xs) => {
+      const g = mkDiv('vsGroup');
+      g.append(...xs);
+      return g;
+    };
     bar.replaceChildren(
       info,
-      b('⏮', () => (stop(), (rp.note = ''), watchAt(0)), 'To the start'),
-      b('◀', () => (stop(), (rp.note = ''), watchAt(rp.k - 1)), 'One command back'),
-      b(
-        rp.playing ? '⏸' : '▶',
-        () => {
-          rp.playing = !rp.playing;
-          if (rp.playing && rp.k >= n) watchAt(0);
-          drawBar();
-          watchTick();
-        },
-        rp.playing ? 'Pause' : 'Play',
-        'on'
+      group(
+        b('first', () => (stop(), (rp.note = ''), watchAt(0)), 'To the start'),
+        b('back', () => (stop(), (rp.note = ''), watchAt(rp.k - 1)), 'One command back'),
+        b(
+          rp.playing ? 'pause' : 'play',
+          () => {
+            rp.playing = !rp.playing;
+            if (rp.playing && rp.k >= n) watchAt(0);
+            drawBar();
+            watchTick();
+          },
+          rp.playing ? 'Pause' : 'Play',
+          'on'
+        ),
+        b('step', () => (stop(), watchStep()), 'One command forward'),
+        b('last', () => (stop(), watchAt(n)), 'To the end')
       ),
-      b('▶|', () => (stop(), watchStep()), 'One command forward'),
-      b('⏭', () => (stop(), watchAt(n)), 'To the end'),
       b(
         'Speed ' + ['½', '1', '2', '8'][rp.speed] + '×',
         () => ((rp.speed = (rp.speed + 1) % SPEEDS.length), drawBar(), watchTick())
@@ -281,12 +317,21 @@ const EngineVs = (function () {
     #engineVsBar { position: fixed; z-index: 40; top: calc(4px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
       display: flex; gap: 6px; }
     #engineVsBar[hidden] { display: none; }
-    #engineVsBar button { font: 600 12px var(--ui-font, sans-serif); padding: 4px 10px; border-radius: 6px; cursor: pointer;
-      color: var(--fg, #eee); background: rgba(20, 24, 36, .85); border: 1px solid var(--gold, #c9a24a); }
+    #engineVsBar button { box-sizing: border-box; height: 28px; min-width: 0; margin: 0; display: inline-flex; align-items: center;
+      justify-content: center; gap: 5px; white-space: nowrap; line-height: 1; font: 600 12px var(--ui-font, sans-serif);
+      padding: 0 10px; border-radius: 6px; cursor: pointer; color: var(--fg, #eee); background: rgba(20, 24, 36, .85);
+      border: 1px solid var(--gold, #c9a24a); }
+    #engineVsBar button svg { width: 14px; height: 14px; flex: none; fill: currentColor; }
+    #engineVsBar button.ic { width: 32px; padding: 0; }
+    #engineVsBar .vsGroup { display: flex; gap: 2px; }
+    #engineVsBar .vsGroup button { border-radius: 0; }
+    #engineVsBar .vsGroup button:first-child { border-radius: 6px 0 0 6px; }
+    #engineVsBar .vsGroup button:last-child { border-radius: 0 6px 6px 0; }
     #engineVsBar button[hidden] { display: none; }
     #engineVsBar { flex-wrap: wrap; justify-content: center; max-width: 96vw; }
-    #engineVsBar .vsInfo { font: 600 12px var(--ui-font, sans-serif); color: var(--fg, #eee); padding: 4px 8px; border-radius: 6px;
-      background: rgba(20, 24, 36, .85); align-self: center; }
+    #engineVsBar .vsInfo { box-sizing: border-box; height: 28px; display: inline-flex; align-items: center; white-space: nowrap;
+      font: 600 12px var(--ui-font, sans-serif); color: var(--fg, #eee); padding: 0 8px; border-radius: 6px;
+      background: rgba(20, 24, 36, .85); }
     #engineVsBar button.on { background: rgba(201, 162, 74, .35); }
     #engineVsBar button.flash { animation: vsFlash .8s ease-in-out infinite alternate; }
     @keyframes vsFlash { from { background: rgba(20, 24, 36, .85); } to { background: rgba(240, 200, 90, .75); color: #111; } }`;
