@@ -141,4 +141,18 @@ Tests.add('engine-manager', () => {
         JSON.stringify(last(1 - t).ev)
       );
   }
+  // ---- a replay shown (watch): clients may not act, the page plays the commands
+  {
+    const src = make(4, [0, 1]);
+    for (let i = 0; i < 12 && src.botDue(); i++) src.botStep();
+    const rep = src.replay(),
+      w = EngineManager.create({ host: EngineMatch.at(rep, 0), watch: true }),
+      seen = [];
+    w.attach(0, t => seen.push(JSON.parse(t)));
+    w.receive(0, { t: 'hello', id: 1 });
+    const c0 = rep.cmds[0];
+    w.receive(0, { t: 'cmd', id: 2, rev: 0, cmd: c0.cmd });
+    eq('watch: a client command is refused', [seen[seen.length - 1].error, w.rev()], ['watch', 0]);
+    eq('watch: play() plays the replay\'s next command and tells the clients', [w.play(c0.p, c0.cmd), w.rev(), seen[seen.length - 1].rev], [null, 1, 1]);
+  }
 });

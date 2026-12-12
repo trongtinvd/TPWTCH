@@ -138,7 +138,7 @@ const EngineMenu = (function () {
           EngineMatch.store.save(rep);
           close();
           MenuUI.away = false;
-          EngineTable.open({ mode: 'watch', rep, at: c.skip ? rep.cmds.length : 0 });
+          EngineVs.open({ mode: 'watch', rep, at: c.skip ? rep.cmds.length : 0 }); // the 3D board (owner 2026-12-12)
         };
         slice();
       };
@@ -161,7 +161,7 @@ const EngineMenu = (function () {
     if (why) return why;
     close();
     MenuUI.away = false;
-    EngineTable.open({ mode: 'watch', rep, at: 0 });
+    EngineVs.open({ mode: 'watch', rep, at: 0 }); // the 3D board (owner 2026-12-12); its Plain table button opens the dev table
     return null;
   }
   function replays() {

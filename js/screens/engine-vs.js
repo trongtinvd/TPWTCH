@@ -18,6 +18,7 @@ const EngineVs = (function () {
     front = 0, // the seat in front (enlarged, or alone on a phone)
     big = false, // Vs Self on a wide screen: one client enlarged
     botTimer = null,
+    rp = null, // watch: {rep, k (commands played), playing, speed, seat, timer, anim}
     saved = false,
     closing = false;
   const open_ = () => !!root;
@@ -57,7 +58,7 @@ const EngineVs = (function () {
     botTimer = setTimeout(() => open_() && m === mgr && mgr.botStep(), ms);
   }
   function save() {
-    if (saved || !mgr || !mgr.rev()) return;
+    if (mode === 'watch' || saved || !mgr || !mgr.rev()) return;
     saved = true;
     try {
       EngineMatch.store.save(mgr.replay());
@@ -76,12 +77,14 @@ const EngineVs = (function () {
     } catch (err) {
       return;
     }
-    if (d.tpw === 'client') return void mgr.receive(s, d.msg);
+    if (d.tpw === 'client') return void mgr.receive(mode === 'watch' ? rp.seat : s, d.msg); // watch: the one frame shows rp.seat
     if (d.tpw !== 'ui') return;
     if (d.t === 'ready') {
       ready[s] = true;
       post(s, { tpw: 'ui', t: 'start', mode });
       layout();
+    } else if (d.t === 'status' && mode === 'watch') {
+      rp.anim = d.anim || 0; // the next step waits until the cards have landed
     } else if (d.t === 'status') {
       wants[s] = !!d.wants;
       if (d.anim && mgr.botDue()) botLater(EngineManager.BOT_MS + d.anim); // the bot waits until the cards have landed
@@ -94,7 +97,7 @@ const EngineVs = (function () {
       if (d.to === 'rematch') return void (save(), newGame());
       const rep = mgr && mgr.rev() ? mgr.replay() : null;
       close();
-      if (d.to === 'watch' && rep) EngineTable.open({ mode: 'watch', rep, at: 0 });
+      if (d.to === 'watch' && rep) open({ mode: 'watch', rep, at: 0 });
       else MenuUI.show();
     }
   }
@@ -115,6 +118,7 @@ const EngineVs = (function () {
   }
   function drawBar() {
     if (!bar) return;
+    if (mode === 'watch') return drawWatchBar();
     bar.hidden = mode !== 'self';
     if (bar.hidden) return;
     const [swap, size, auto] = bar.children,
@@ -130,6 +134,131 @@ const EngineVs = (function () {
     front = 1 - front;
     layout();
   }
+  // ---------------------------------------------------------------- watch: a replay on the 3D board (owner 2026-12-12)
+  // The page keeps a manager in watch mode (clients cannot act) and plays the replay's commands into it; one client page shows
+  // one seat's view ("Seen as" swaps). Going back rebuilds the game up to that command, then the client says hello again.
+  const SPEEDS = [1400, 700, 350, 90]; // ms between commands (½×, 1×, 2×, 8×), plus the client's animations
+  function watchAt(k) {
+    clearTimeout(rp.timer);
+    const rep = rp.rep;
+    k = Math.max(0, Math.min(rep.cmds.length, k));
+    mgr = EngineManager.create({ host: EngineMatch.at(rep, 0), watch: true });
+    for (let i = 0; i < k; i++) {
+      const why = mgr.play(rep.cmds[i].p, rep.cmds[i].cmd);
+      if (why) {
+        k = i; // a replay the engine no longer plays the same way stops at the refused command
+        rp.note = 'command ' + i + ' refused: ' + why;
+        break;
+      }
+    }
+    rp.k = k;
+    mgr.attach(rp.seat, text => post(0, { tpw: 'manager', msg: text }));
+    if (ready[0]) post(0, { tpw: 'ui', t: 'start', mode: 'watch' });
+    drawBar();
+  }
+  function watchStep() {
+    const m = rp.rep.cmds[rp.k];
+    if (!m) return false;
+    const why = mgr.play(m.p, m.cmd);
+    if (why) {
+      rp.playing = false;
+      rp.note = 'command ' + rp.k + ' refused: ' + why;
+      drawBar();
+      return false;
+    }
+    rp.k++;
+    drawBar();
+    return true;
+  }
+  function watchTick() {
+    clearTimeout(rp.timer);
+    if (!rp.playing) return;
+    rp.timer = setTimeout(() => {
+      if (!open_() || !rp.playing) return;
+      if (!watchStep()) ((rp.playing = false), drawBar());
+      else watchTick();
+    }, SPEEDS[rp.speed] + Math.min(rp.anim || 0, 2000) / (rp.speed === 3 ? 4 : 1));
+  }
+  function watchSeat() {
+    mgr.detach(rp.seat);
+    rp.seat = 1 - rp.seat;
+    mgr.attach(rp.seat, text => post(0, { tpw: 'manager', msg: text }));
+    if (ready[0]) post(0, { tpw: 'ui', t: 'start', mode: 'watch' });
+    drawBar();
+  }
+  // play on from the shown command: as player 1 vs the bot, or both seats
+  function takeOver(as) {
+    const rep = rp.rep,
+      k = rp.k,
+      names = ((rep.meta && rep.meta.names) || ['Player 1', 'Player 2']).slice();
+    close();
+    open({
+      mode: as,
+      make: () => {
+        const h = EngineMatch.at(rep, k);
+        h.rep.meta = Object.assign({}, h.rep.meta, {
+          kind: 'over',
+          date: Date.now(),
+          names: as === 'bot' ? [names[0], 'Bot'] : names,
+        });
+        return h;
+      },
+    });
+  }
+  function exportReplay() {
+    const rep = rp.rep,
+      m = rep.meta || {},
+      a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(rep)], { type: 'application/json' }));
+    a.download = 'tpwtch-' + (m.kind || 'game') + '-seed' + (m.seed != null ? m.seed : 0) + '-' + rep.cmds.length + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function drawWatchBar() {
+    bar.hidden = false;
+    const names = mgr.game.names,
+      n = rp.rep.cmds.length,
+      b = (text, fn, title, cls) => {
+        const x = document.createElement('button');
+        x.textContent = text;
+        x.title = title || text;
+        x.onclick = fn;
+        if (cls) x.className = cls;
+        return x;
+      },
+      stop = () => (rp.playing = false),
+      info = mkDiv('vsInfo', 'Replay · ' + names[0] + ' vs ' + names[1] + ' · ' + rp.k + '/' + n + (rp.note ? ' · ' + rp.note : ''));
+    bar.replaceChildren(
+      info,
+      b('⏮', () => (stop(), (rp.note = ''), watchAt(0)), 'To the start'),
+      b('◀', () => (stop(), (rp.note = ''), watchAt(rp.k - 1)), 'One command back'),
+      b(
+        rp.playing ? '⏸' : '▶',
+        () => {
+          rp.playing = !rp.playing;
+          if (rp.playing && rp.k >= n) watchAt(0);
+          drawBar();
+          watchTick();
+        },
+        rp.playing ? 'Pause' : 'Play',
+        'on'
+      ),
+      b('▶|', () => (stop(), watchStep()), 'One command forward'),
+      b('⏭', () => (stop(), watchAt(n)), 'To the end'),
+      b('Speed ' + ['½', '1', '2', '8'][rp.speed] + '×', () => ((rp.speed = (rp.speed + 1) % SPEEDS.length), drawBar(), watchTick())),
+      b('Seen as ' + names[rp.seat], watchSeat, 'Show the other player’s view'),
+      b('Take over vs Bot', () => takeOver('bot')),
+      b('Take over vs Self', () => takeOver('self')),
+      b('Export', exportReplay, 'Download the replay file'),
+      b('Plain table', () => {
+        const rep = rp.rep,
+          k = rp.k;
+        close();
+        EngineTable.open({ mode: 'watch', rep, at: k });
+      }, 'The replay on the dev table'),
+      b('Exit', () => (close(), MenuUI.show()))
+    );
+  }
   const CSS = `
     #engineVs { position: fixed; inset: 0; z-index: 39; display: flex; background: var(--scene-bg); }
     #engineVs iframe { flex: 1 1 0; min-width: 0; height: 100%; border: 0; display: block; }
@@ -141,6 +270,9 @@ const EngineVs = (function () {
     #engineVsBar button { font: 600 12px var(--ui-font, sans-serif); padding: 4px 10px; border-radius: 6px; cursor: pointer;
       color: var(--fg, #eee); background: rgba(20, 24, 36, .85); border: 1px solid var(--gold, #c9a24a); }
     #engineVsBar button[hidden] { display: none; }
+    #engineVsBar { flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+    #engineVsBar .vsInfo { font: 600 12px var(--ui-font, sans-serif); color: var(--fg, #eee); padding: 4px 8px; border-radius: 6px;
+      background: rgba(20, 24, 36, .85); align-self: center; }
     #engineVsBar button.on { background: rgba(201, 162, 74, .35); }
     #engineVsBar button.flash { animation: vsFlash .8s ease-in-out infinite alternate; }
     @keyframes vsFlash { from { background: rgba(20, 24, 36, .85); } to { background: rgba(240, 200, 90, .75); color: #111; } }`;
@@ -176,17 +308,22 @@ const EngineVs = (function () {
     document.body.append(root, bar);
   }
   // o: {mode: 'bot' | 'self', make: () => EngineHost (a new game: the first one and every rematch), onClose?: () => .. (closed, any way)}
+  //    or {mode: 'watch', rep: a replay, at?: the command to start at}
   function open(o) {
     if (open_()) close();
     opts = o;
     mode = o.mode;
+    if (mode === 'watch') {
+      const why = Replay.bad(o.rep);
+      if (why) return why;
+    }
     front = 0;
     big = false;
     ready = [false, false];
     if (MenuUI.root) MenuUI.hide();
     build();
     frames = [0, 1].map(s => {
-      if (mode === 'bot' && s === 1) return null;
+      if ((mode === 'bot' || mode === 'watch') && s === 1) return null;
       const f = document.createElement('iframe');
       f.src = 'client.html?seat=' + s;
       f.title = 'Player ' + (s + 1);
@@ -196,14 +333,20 @@ const EngineVs = (function () {
     });
     addEventListener('message', onMessage);
     addEventListener('resize', layout);
-    newGame();
+    if (mode === 'watch') {
+      rp = { rep: o.rep, k: 0, playing: false, speed: 1, seat: 0, timer: null, anim: 0, note: '' };
+      watchAt(o.at || 0);
+    } else newGame();
     layout();
+    return null;
   }
   function close() {
     if (!open_() || closing) return;
     closing = true;
     clearTimeout(botTimer);
+    if (rp) clearTimeout(rp.timer);
     save();
+    rp = null;
     removeEventListener('message', onMessage);
     removeEventListener('resize', layout);
     root.remove();
@@ -225,5 +368,8 @@ const EngineVs = (function () {
     },
     frame: s => frames[s],
     swap,
+    get watching() {
+      return rp && { k: rp.k, n: rp.rep.cmds.length, seat: rp.seat, playing: rp.playing };
+    },
   };
 })();

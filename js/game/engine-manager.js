@@ -15,7 +15,8 @@
 //   {t: 'history', for, log}
 const EngineManager = (function () {
   const BOT_MS = 650; // how long a bot "thinks" (the page waits this long before botStep)
-  // o: {host, bots?: [seats the manager plays], rng?: the bots' random numbers}
+  // o: {host, bots?: [seats the manager plays], rng?: the bots' random numbers, watch?: a replay shown (owner 2026-12-12): no client
+  // may send a command (refused 'watch'), the page plays the replay's commands with play()}
   function create(o) {
     const host = o.host,
       bots = new Set(o.bots || []),
@@ -104,6 +105,7 @@ const EngineManager = (function () {
         }
         if (q.t === 'history') return deliver(s, { t: 'history', for: q.id, log: logs[s].slice() });
         if (q.t !== 'cmd') return deliver(s, stateOf(s, { for: q.id, error: 'request' }));
+        if (o.watch) return deliver(s, stateOf(s, { for: q.id, error: 'watch' })); // a replay only views
         if (bots.has(s)) return deliver(s, stateOf(s, { for: q.id, error: 'bot' })); // the manager plays this seat
         if (q.rev !== rev()) return deliver(s, stateOf(s, { for: q.id, error: 'stale' }));
         const why = host.send(s, q.cmd);
@@ -117,6 +119,12 @@ const EngineManager = (function () {
         if (!EngineMatch.step(host, rng)) return false;
         changed(null);
         return true;
+      },
+      // a replay viewer (o.watch): the page plays the next command of the replay for seat p; null or the engine's reason
+      play(p, cmd) {
+        const why = host.send(p, cmd);
+        if (!why) changed(null);
+        return why;
       },
       // DEV ONLY (the Card Builder, a game with cfg.dev): a builder card (source JSON) into seat s's hand, from the page, not from a
       // client: {id, why} (EngineHost.addCard); both clients are sent the new state

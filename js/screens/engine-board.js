@@ -46,6 +46,7 @@ const EngineBoard = (function () {
       .wrap #status { top: calc(12px + env(safe-area-inset-top, 0px)); left: var(--stC, 50%); right: auto; transform: translateX(-50%);
         max-width: var(--stW, 34vw); width: max-content; box-sizing: border-box; }
       .wrap.narrow #status { top: calc(54px + env(safe-area-inset-top, 0px)); left: auto; right: 130px; transform: none; max-width: 300px; }
+      .wrap.watching #status { top: calc(76px + env(safe-area-inset-top, 0px)); } /* below the replay controls of the page */
     }`;
   let root = null, // the shadow host
     $ = {}, // its elements
@@ -755,6 +756,7 @@ const EngineBoard = (function () {
   }
   function drawButtons(q) {
     const kids = [];
+    if (mode === 'watch') return $.fn.replaceChildren(); // a replay only views: its controls are the page's (engine-vs.js)
     if (q && q.confirm) {
       const b = button('Confirm (' + picks.length + '/' + L.wants(v.choice) + ')', 'c-go', () => answer(picks));
       b.disabled = !L.ready(v.choice, picks.length);
@@ -1145,6 +1147,8 @@ const EngineBoard = (function () {
         (on ? 'on' : 'off');
     });
     $.stops.classList.toggle('pfold', Settings.get('stopsPortrait') !== true);
+    $.stops.hidden = mode === 'watch'; // a replay: no stops to set
+    $.wrap.classList.toggle('watching', mode === 'watch');
     const texts = () => {
       $.autoT.textContent = 'Auto turn: ' + (autoTurn() ? 'on' : 'off');
       $.actM.textContent = 'Actions: ' + actionsMode();
@@ -1281,6 +1285,7 @@ const EngineBoard = (function () {
   // a command to the manager; its answer (and every other change) comes back through update. One at a time: a click while the
   // last one is still out is dropped, and a click on something that already changed is refused 'stale' and not sent again
   function send(cmd) {
+    if (mode === 'watch') return false; // a replay only views (the manager would refuse it too)
     if (!link || !link.send(cmd)) return false;
     if (cmd.t === 'cast' || cmd.t === 'activate') asker = cmd.card || cmd.obj;
     return true;
@@ -1341,6 +1346,7 @@ const EngineBoard = (function () {
   function next(ms) {
     clearTimeout(timer);
     if (!open_()) return;
+    if (mode === 'watch') return status(false, ms); // nothing by itself, no end dialog: the page plays the replay
     if (v.result) return (status(false, ms), finish(ms));
     const who = link.waiting,
       later = (f, t) => (timer = setTimeout(() => open_() && f(), t));
@@ -1609,7 +1615,7 @@ const EngineBoard = (function () {
   // the page that holds this client starts the next game (it tells both clients)
   const rematch = () => opts.exit && opts.exit('rematch');
   function exit() {
-    if (v.result || !link.rev) return leave('menu');
+    if (mode === 'watch' || v.result || !link.rev) return leave('menu');
     confirmBox('Leave this game and return to the main menu? The replay so far is saved.', 'Leave', 'Stay').then(
       ok => ok && open_() && leave('menu')
     );
@@ -1657,7 +1663,7 @@ const EngineBoard = (function () {
     render();
     next(600);
   }
-  // o: {link (hello answered), first: the hello's answer, mode: 'bot' | 'self', exit: to => .. ('menu' | 'watch' | 'rematch'), status: ({wants, anim}) => ..}
+  // o: {link (hello answered), first: the hello's answer, mode: 'bot' | 'self' | 'watch' (a replay: views only), exit: to => .. ('menu' | 'watch' | 'rematch'), status: ({wants, anim}) => ..}
   function open(o) {
     opts = o;
     mode = o.mode;
