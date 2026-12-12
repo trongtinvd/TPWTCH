@@ -20,7 +20,9 @@ const Combat = (function () {
   const isMain = o => Board.isSummon(o) && Board.onBoard(o) && o.place.role === 'main';
   const power = (st, id) => run(st, ['power', ['$v', id]]);
   const hp = (st, id) => run(st, ['hp', ['$v', id]]);
+  // a summon with no power (an enchantment) never attacks (owner 2026-12-12: it still gets its counter); power 0 can
   const can = (st, id) =>
+    Stats.hasStat(st, id, 'power') &&
     Engine.truthy(Dict.need(Stats.live(st), 'canAttack')(Engine.ctx({ state: st }), [['$v', id]]));
   R('canAttack', () => 1); // a dictionary check: a map can forbid it (cantAttack)
 

@@ -36,6 +36,7 @@ Tests.add('engine-combat', () => {
     unit('wall', 2, 3),
     unit('crier', 2, 3, [trig(['onAttack', self], [['gainLife', me, num(1)]])]),
     unit('sore', 1, 5, [trig(['onDamaged', self, 'combat'], [['gainLife', me, num(1)]])]),
+    card('totem', 'summonEnchantment', { summonHp: 2 }),
   ];
   const pool = EngineLoader.load(cards);
   eq('combat fixture: loads', pool.errors, []);
@@ -91,6 +92,17 @@ Tests.add('engine-combat', () => {
   eq('attack: a support cannot attack', go(st, 0, 'attack', { obj: s }), 'attacker');
   eq("attack: not the foe's summon", go(st, 0, 'attack', { obj: f }), 'attacker');
   eq('attack: not by the non-turn player', go(st, 1, 'attack', { obj: f }), 'turn');
+  {
+    // owner 2026-12-12: an enchantment gets its counter but has no power, so it cannot attack (refused, not offered); 0 power can
+    const [s2] = game(),
+      tot = Board.summon(Engine.ctx({ state: s2, controller: 0 }), 'totem', 0, 0, 'z0b4', 'main'),
+      zero = put(s2, 'w0', 0, 'z0f0');
+    go(s2, 0, 'combat');
+    eq('attack: an enchantment (no power) has a counter but cannot attack', [counters(s2, tot), go(s2, 0, 'attack', { obj: tot })], [1, 'cannot']);
+    check('attack: ... and is not offered', !EngineView.actions(s2, 0).some(c => c.t === 'attack' && c.obj === tot));
+    eq('attack: a unit with 0 power can', go(s2, 0, 'attack', { obj: zero }), null);
+    eq('attack(): an effect cannot make it attack either', run(s2, ['attack', ['$v', [tot]]]), 0);
+  }
 
   // ---- declaring: an attack object, the defender gets priority, the counter is spent
   eq('attack: legal with a counter', go(st, 0, 'attack', { obj: a }), null);

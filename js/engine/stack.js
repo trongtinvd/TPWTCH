@@ -207,6 +207,7 @@ const Stack = (function () {
   function settle(sp, ctx, skip, tried) {
     const fails = !(skip && skip.cond) && sp.cond != null && !Engine.truthy(Engine.run(sp.cond, ctx));
     if (fails && !(tried && Known.hidden(sp.cond, ctx, ctx.controller))) return 'cond';
+    if (!(skip && skip.cost) && !costsPayable(sp, ctx)) return 'cost';
     const m = Targets.modes(sp, ctx);
     if (!m) return 'mode';
     ctx.modes = m.modes;
@@ -231,6 +232,31 @@ const Stack = (function () {
     if (fails) so.fizzles = true;
     if (ctx.event) so.event = ctx.event;
     return so;
+  }
+  // can the costs that need no answer be paid (owner 2026-12-12: a cost that cannot be paid is refused by the server before any
+  // question, so it never reaches a client)? The costs that read no target, param, fixed number, mode or "it" are tried on the
+  // copy of the state. A cost that asks something is not judged here (it is judged with its answers)
+  const ASKS = ['target', 'param', 'fix', 'mode', 'it', 'pick', 'choose', 'sayYes'],
+    ASKED = {};
+  const reads = (t, names) => Array.isArray(t) && (names.includes(t[0]) || t.slice(1).some(x => reads(x, names)));
+  function costsPayable(sp, ctx) {
+    const free = (sp.cost || []).filter(t => !reads(t, ASKS));
+    if (!free.length) return true;
+    // on a copy of the state (the caller holds objects of the real one)
+    const cx = Object.assign({}, ctx, {
+      state: copy(ctx.state),
+      choose: () => {
+        throw ASKED;
+      },
+    });
+    delete cx.dict;
+    delete cx.ev;
+    try {
+      return free.every(t => Engine.truthy(Engine.run(t, cx)));
+    } catch (e) {
+      if (e === ASKED) return true;
+      throw e;
+    }
   }
   // the clock of the move that put a card on the stack = its cast
   const castSeq = (st, id) => Board.lastMove(st, id, e => e.to.at === 'stack').seq;

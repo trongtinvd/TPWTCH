@@ -171,6 +171,24 @@ Tests.add('engine-pool', () => {
   Board.move({ state: st, controller: 1 }, ids[1][0], 'gy');
   eq('Recover: Slow, refused in the foe\'s turn', go(st, 1, 'activate', { obj: ids[1][0], i: 0 }), 'turn');
 
+  // ---- a cost that cannot be paid is refused by the server before any question (owner 2026-12-12, replay seed 42601183: Vanguard
+  // with no attack counter was offered and failed after its target, King Eye's clouds having turned the check off)
+  [st, ids] = game(['filler']);
+  put(st, '28_king_eye', 0, 'z0f1');
+  const noCounterVan = put(st, '25_vanguard', 1, 'z1f2');
+  settle(st);
+  cast(st, 0, ids[0][0]);
+  eq(
+    'Vanguard: no attack counter = Spearpoint refused at once (cost), even with clouds among its targets',
+    [st.turn.priority, go(st, 1, 'activate', { obj: noCounterVan, i: 0 }), !!st.choice],
+    [1, 'cost', false]
+  );
+  check(
+    'Vanguard: and not among the legal actions sent to the client',
+    !EngineView.actions(st, 1).some(c => c.t === 'activate' && c.obj === noCounterVan)
+  );
+  settle(st);
+
   // ---- Red Hummingbird 2/1
   [st, ids] = game(['1_red_hummingbird']);
   let hand = st.hand[0].length;
