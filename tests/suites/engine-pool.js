@@ -486,6 +486,16 @@ Tests.add('engine-pool', () => {
   [pg, pu] = parasiteGame(['4_archer', '4_archer', '8_black_hawk']);
   const ch = toMode(pg);
   eq('Parasite: 3 foe units = modes up to 3+', ch.options, ['mode1', 'mode2', 'mode3', 'mode4']);
+  eq(
+    'Parasite: each mode is shown by its written line (owner 2026-12-12: not "Mode 1")',
+    ch.options.map(x => ch.about.labels[x]),
+    [
+      '0+: look at your foe’s hand and put a card from it into the GY.',
+      '1+: deal 4 damage to any target (a main summon or a player).',
+      '2+: take control of target foe unit.',
+      '3+: cast a card from your hand, ignoring its condition.',
+    ]
+  );
   go(pg, 0, 'answer', { ids: ['mode3'] });
   settle(pg);
   eq(
