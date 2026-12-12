@@ -343,3 +343,18 @@ Duplicate's exact map (cast for spells, summon for units) and depth cap, secrets
 ## Card Builder (dev only)
 
 Main menu > **Card Builder** (shown on localhost, a `file:` page, or with `?dev`). A Vs Self game on the left (two clients, `js/screens/engine-vs.js`; both players the Full Pool deck unshuffled, cfg `dev`), the builder on the right: frame select, frame panel, spell builder read top to bottom like code, node palette by category. **Load** lists the card files: _Load_ changes that card (Save writes over its file), _Load as copy_ makes a new card with a new id. **Save** checks that the card loads with the whole pool, then writes `cards/<id>.json` (and `index.json` for a new card): Chrome / Edge on a PC ask once for the project or cards folder (`js/dev/card-files.js`); a phone or Firefox downloads the files. The next game uses a saved card at once. Export / Import / Paste JSON keep unfinished drafts. Code: `js/dev/node-catalog.js` (nodes, types, card shape, validator; no DOM) and `js/dev/card-builder.js` (DOM only). **Add to Player 1's / Player 2's hand** puts the draft in that hand (an Extra Deck Unit: the extra deck), at any time, no trigger: `EngineManager.dev` -> `EngineHost.addCard` (the card joins the game's cards; an unchanged pool card keeps its id, a changed one plays as `<id>_v2`, `_v3` .., so the cards already in the game stay as they are) -> the dev command `devAdd {cardId}` (refused `dev` outside a cfg.dev game). The replay holds the card, so it plays again. The other player's log only says a card was added. A rematch starts without the added cards (suite `engine-builder`). Still to do: a settings panel before entering (auto actions off by default); an engine guard against endless turn passing when nobody has cards.
+
+## Type vocabularies
+
+`config/types/<name>.json`, listed in `config/types/index.json` (owner 2026-12-12): lists of names a card's `types` can take, so the Card Builder can suggest them. `js/dev/type-vocab.js` (`TypeVocab`, suite `typevocab`) reads them; the engine does not (a card's types are only its texts). One file per kind (species now; jobs, titles .. later):
+
+```
+{"format": "species", "version": 1, "nodes": [
+  ["LUCA", ["last universal common ancestor"], -1],      // [name, [aliases], parent index], -1 = the root
+  ["Bacteria", ["eubacteria"], 0],                         // a parent comes before its children
+  ..]}
+```
+
+- `format` is the label the builder shows beside a suggestion; the name is what goes on the card, aliases are only other words to find it by ("dog" finds _Canis lupus familiaris_). A name appears once per file (any case).
+- A file with a mistake is skipped and named in the console; the others still count. A new file needs its name added to `index.json`.
+- The tree (parents) is only shown in the suggestions for now: a card typed _Canis lupus familiaris_ is not also a _Mammalia_ to `hasType`.
