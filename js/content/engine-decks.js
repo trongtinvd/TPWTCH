@@ -38,7 +38,7 @@ const EngineDecks = (function () {
               hp: type === 'spell' ? c.spellHp || 0 : c.summonHp || 0,
               atk: type === 'creature' ? c.summonPower || 0 : undefined,
               spellHp: c.spellHp || 0,
-              pack: c.pack || '', // the card's collection: the deck editor sorts and filters by it (owner 2026-12-12)
+              packs: c.packs || [], // the card's collections: the deck editor sorts and filters by them (owner 2026-12-12)
               types: c.types || [],
               text,
               boxes,
@@ -53,7 +53,7 @@ const EngineDecks = (function () {
       [
         ...new Set(
           pool()
-            .defs.map(d => d.pack)
+            .defs.flatMap(d => d.packs)
             .filter(Boolean)
         ),
       ].sort((a, b) => a.localeCompare(b)),

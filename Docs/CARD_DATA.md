@@ -11,16 +11,16 @@ How cards are written (the Summons redesign, spec agreed 2026-12-05; see `RULES.
 
 ## Frames
 
-| Frame                  | Fields (beyond the spell frame)                                                                           | Default spell                              |
-| ---------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| **Spell**              | `id`, `name`, `pack`?, `types`?, `art`, `spellHp`, `defaultSpell`, `activate[]`, `trigger[]`, `passive[]` | anything                                   |
-| **Summon Enchantment** | + `summonHp`, `token`                                                                                     | starts with `SummonEnchantment` (back row) |
-| **Summon Unit**        | + `summonHp`, `summonPower`, `token`                                                                      | starts with `SummonUnit` (front row)       |
-| **Extra Deck Unit**    | + `summonHp`, `summonPower`, `summonRule {condition, materials}`                                          | starts with `SummonUnit` (no payment)      |
+| Frame                  | Fields (beyond the spell frame)                                                                            | Default spell                              |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| **Spell**              | `id`, `name`, `packs`?, `types`?, `art`, `spellHp`, `defaultSpell`, `activate[]`, `trigger[]`, `passive[]` | anything                                   |
+| **Summon Enchantment** | + `summonHp`, `token`                                                                                      | starts with `SummonEnchantment` (back row) |
+| **Summon Unit**        | + `summonHp`, `summonPower`, `token`                                                                       | starts with `SummonUnit` (front row)       |
+| **Extra Deck Unit**    | + `summonHp`, `summonPower`, `summonRule {condition, materials}`                                           | starts with `SummonUnit` (no payment)      |
 
 - `id`: `number_name`, readable and unique: `1_red_hummingbird`, `17_l4_the_librarian` (owner 2026-12-11); letters, digits, `_`. It is the file name and the capsule, Lesser Summon and deck lookup key, so it **stays when the card is renamed**. Left empty in the builder, Save makes it (the next free number + the name).
 - `art`: the card's model, a `.glb` (or a `.png`) path, by default `assets/3dModels/cards/<id>.glb` (owner 2026-12-11: the file is the only source; replace it any time, any size fits: it is scaled to its bounding box). Every card picture (lists, inspector, card faces, side view, menu) is drawn from it (`CardArt` in js/view/card-view.js); a missing or unreadable file shows a grey block with a question mark. The Card Builder offers the files the cards use, a typed path, or a file from the computer (Save writes it to `assets/3dModels/cards/`, a PNG to `assets/cardArt/`, when the project folder was picked; else it is downloaded). Suite `card-art` checks every card's file.
-- `pack` (optional, owner 2026-12-12): one text, the card's collection (like an MTG set or a Yu-Gi-Oh pack). For now it only sorts and filters the deck editor's card list. Missing or empty = no pack, and the file leaves it out.
+- `packs` (optional, owner 2026-12-12): a list of texts, the collections the card is in (like MTG sets or Yu-Gi-Oh packs; a card can be in several). For now they only sort and filter the deck editor's card list (the filter shows a card under each of its packs; sorting by pack uses its first pack A-Z). Each one non-empty, none twice. Missing or empty = no packs, and the file leaves it out.
 - `types` (optional, owner 2026-12-12): a list of texts, the species, jobs, titles .. a card has (`hasType` reads them). Each one non-empty, none twice. Missing or empty = no types, and the file leaves it out. The Card Builder suggests the types the cards already use and the names in the type vocabularies (`config/types/`, see "Type vocabularies" below); a typed text that is in no list is fine too.
 - **Printed fields are fixed values** (name, types, art, HPs, power) so the deck editor, search, singleton check and card text can read them outside a game. In-game changes come only from wrappers (statuses), e.g. `rename`, `buff`.
 - **Locked default spell**: on Summon Unit / Enchantment frames it must start with the frame's Summon node; more statements may follow (War Drum).
@@ -316,7 +316,7 @@ Enum choices are written `a/b`.
 
 ```
 { v: 2, frame: spell|summonEnchantment|summonUnit|extraDeckUnit,
-  id, name, pack?, types?: [..], art, spellHp,   // ? = optional, left out when empty
+  id, name, packs?: [..], types?: [..], art, spellHp,   // ? = optional, left out when empty
   summonHp, summonPower, token,           // only the frames that have them
   defaultSpell, activate: [..], trigger: [..], passive: [..],
   summonRule: {condition, materials: [{name, where}]} }   // extraDeckUnit only
@@ -358,4 +358,4 @@ Main menu > **Card Builder** (shown on localhost, a `file:` page, or with `?dev`
 - `format` is the label the builder shows beside a suggestion; the name is what goes on the card, aliases are only other words to find it by ("dog" finds _Canis lupus familiaris_). A name appears once per file (any case).
 - A file with a mistake is skipped and named in the console; the others still count. A new file needs its name added to `index.json`.
 - The tree (parents) is only shown in the suggestions for now: a card typed _Canis lupus familiaris_ is not also a _Mammalia_ to `hasType`.
-- In the Card Builder's frame panel (owner 2026-12-12): **Pack** is one box, **Types** one box per type plus a box to add one (empty a box or press × to remove that type). While typing, a list drops down: for the pack, the packs the cards use; for a type, the types the cards use (marked "in use", first) and the vocabulary names that match the name, an alias or a word of either, with the alias matched, the parent and the file's label. Click a row (or arrows + Enter) to fill it in; Enter or leaving the box keeps what was typed.
+- In the Card Builder's frame panel (owner 2026-12-12): **Packs** and **Types** are one box per pack / type plus a box to add one (empty a box or press × to remove it). While typing, a list drops down: for a pack, the packs the cards use; for a type, the types the cards use (marked "in use", first) and the vocabulary names that match the name, an alias or a word of either, with the alias matched, the parent and the file's label. Click a row (or arrows + Enter) to fill it in; Enter or leaving the box keeps what was typed.

@@ -485,14 +485,14 @@ html.cb-on body {
 .cb-sug-row.on {
   background: rgba(201, 162, 74, 0.25);
 }
-.cb-types .cb-type {
+.cb-list .cb-list-row {
   display: flex;
   gap: 4px;
   align-items: center;
 }
-.cb-types .cb-type .cb-in {
+.cb-list .cb-list-row .cb-in {
   flex: 1;
 }
-.cb-types > .cb-in {
+.cb-list > .cb-in {
   margin-top: 2px;
 }

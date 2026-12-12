@@ -1314,7 +1314,7 @@ const NodeCatalog = (function () {
     frame: 'spell',
     id: '', // hand-typed, unique: the capsule lookup key
     name: '',
-    pack: '', // optional: the card's collection (like an MTG / Yu-Gi-Oh set); the deck editor sorts and filters by it
+    packs: [], // optional: the card's collections (like MTG / Yu-Gi-Oh sets, several allowed); the deck editor sorts / filters by them
     types: [], // optional: species, jobs, titles .. (texts); hasType reads them
     art: '', // a .png or .glb path / link
     spellHp: 0, // the stack HP of the default spell
@@ -1526,14 +1526,17 @@ const NodeCatalog = (function () {
       out.push({ path: ['id'], level: 'error', msg: 'id: letters, digits and _ only, with a letter (17_fire_ball)' });
     if (typeof c.name !== 'string' || !c.name.trim()) out.push({ path: ['name'], level: 'empty', msg: 'no name' });
     // pack and types are optional (owner 2026-12-12): missing = no pack / no types
-    if (c.pack != null && typeof c.pack !== 'string')
-      out.push({ path: ['pack'], level: 'error', msg: 'pack must be a text' });
-    if (c.types != null && (!Array.isArray(c.types) || c.types.some(t => typeof t !== 'string')))
-      out.push({ path: ['types'], level: 'error', msg: 'types must be a list of texts' });
-    else if ((c.types || []).some(t => !t.trim()))
-      out.push({ path: ['types'], level: 'error', msg: 'a type is empty' });
-    else if (new Set(c.types || []).size !== (c.types || []).length)
-      out.push({ path: ['types'], level: 'error', msg: 'a type is given twice' });
+    for (const [k, one] of [
+      ['packs', 'pack'],
+      ['types', 'type'],
+    ]) {
+      const l = c[k];
+      if (l != null && (!Array.isArray(l) || l.some(t => typeof t !== 'string')))
+        out.push({ path: [k], level: 'error', msg: k + ' must be a list of texts' });
+      else if ((l || []).some(t => !t.trim())) out.push({ path: [k], level: 'error', msg: 'a ' + one + ' is empty' });
+      else if (new Set(l || []).size !== (l || []).length)
+        out.push({ path: [k], level: 'error', msg: 'a ' + one + ' is given twice' });
+    }
     if (typeof c.art !== 'string' || (c.art && !/\.(png|glb|gltf|js)(\?.*)?$/i.test(c.art)))
       out.push({ path: ['art'], level: 'error', msg: 'art must be a .png or .glb path (or empty)' });
     const whole = (k, min) => {
@@ -1565,7 +1568,7 @@ const NodeCatalog = (function () {
   // the exported card: only what its frame uses
   function exportCard(c) {
     const o = { v: 2, frame: c.frame, id: c.id, name: c.name };
-    if (c.pack) o.pack = c.pack; // optional fields: left out when empty
+    if (c.packs && c.packs.length) o.packs = c.packs; // optional fields: left out when empty
     if (c.types && c.types.length) o.types = c.types;
     Object.assign(o, { art: c.art, spellHp: c.spellHp });
     if (SUMMON_FRAMES.includes(c.frame)) o.summonHp = c.summonHp;

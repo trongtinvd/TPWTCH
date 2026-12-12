@@ -240,44 +240,36 @@ const CardBuilder = (function () {
     });
     return i;
   }
-  // every pack and type the cards use (the draft too), for the suggestions
-  const packsInUse = () =>
-    [
-      ...new Set(
-        EngineCards.all()
-          .map(c => c.pack)
-          .concat(card.pack || '')
-      ),
-    ].filter(Boolean);
-  const typesInUse = () => [...new Set(EngineCards.all().flatMap(c => c.types || []))];
-  // the card's types: one box per type (empty it to remove it, or ×), then a box to add one
-  let typeFocus = -1; // after a redraw: the box to focus again (the add box: types.length)
-  function typesField() {
-    const w = el('div', 'cb-field cb-types');
-    w.appendChild(el('span', null, 'Types (species, jobs, titles ..)'));
-    const types = card.types || [],
-      sug = k => q => TypeVocab.suggest(q, { used: typesInUse(), have: types.filter((_, j) => j !== k) }),
-      boxes = [];
-    types.forEach((t, k) => {
-      const row = el('div', 'cb-type');
+  // every pack / type the cards use, for the suggestions
+  const inUse = key => [...new Set(EngineCards.all().flatMap(c => c[key] || []))];
+  // a list of texts on the card (packs, types): one box per text (empty it or press × to remove it), then a box to add one.
+  // sug(query, the card's other texts) -> suggestions
+  let listFocus = null; // after a redraw: [key, the box to focus again] (the add box: length)
+  function listField(key, label, one, sug, hint) {
+    const w = el('div', 'cb-field cb-list');
+    w.appendChild(el('span', null, label));
+    const list = card[key] || [],
+      boxes = [],
+      set = l => (card[key] = l);
+    list.forEach((t, k) => {
+      const row = el('div', 'cb-list-row');
       const i = suggestInput(
         t,
         v => {
-          const next = (card.types || []).slice();
+          const next = (card[key] || []).slice();
           if (v) next[k] = v;
           else next.splice(k, 1);
-          card.types = next;
+          set(next);
         },
-        sug(k)
+        q =>
+          sug(
+            q,
+            list.filter((_, j) => j !== k)
+          )
       );
       row.append(
         i,
-        btn(
-          '×',
-          () => change(() => (card.types = (card.types || []).filter((_, j) => j !== k))),
-          'cb-x',
-          'Remove this type'
-        )
+        btn('×', () => change(() => set((card[key] || []).filter((_, j) => j !== k))), 'cb-x', 'Remove this ' + one)
       );
       boxes.push(i);
       w.appendChild(row);
@@ -286,17 +278,17 @@ const CardBuilder = (function () {
       '',
       v => {
         if (!v) return;
-        if (!(card.types || []).includes(v)) card.types = (card.types || []).concat(v);
-        typeFocus = (card.types || []).length; // keep typing: the next add box
+        if (!(card[key] || []).includes(v)) set((card[key] || []).concat(v));
+        listFocus = [key, (card[key] || []).length]; // keep typing: the next add box
       },
-      sug(-1),
-      { placeholder: types.length ? 'Add another type' : 'Add a type: type to search, e.g. dog, wolf, knight' }
+      q => sug(q, list),
+      { placeholder: list.length ? 'Add another ' + one : hint }
     );
     boxes.push(add);
     w.appendChild(add);
-    if (typeFocus >= 0) {
-      const k = typeFocus;
-      typeFocus = -1;
+    if (listFocus && listFocus[0] === key) {
+      const k = listFocus[1];
+      listFocus = null;
       setTimeout(() => boxes[k] && boxes[k].isConnected && boxes[k].focus(), 0);
     }
     return w;
@@ -318,16 +310,17 @@ const CardBuilder = (function () {
     );
     b.appendChild(top);
     b.appendChild(
-      field(
-        'Pack',
-        suggestInput(
-          card.pack || '',
-          v => (card.pack = v),
-          q => TypeVocab.rank(q, packsInUse(), 30),
-          {
-            placeholder: 'No pack: type a new one or pick one',
-          }
-        )
+      listField(
+        'packs',
+        'Packs',
+        'pack',
+        (q, have) =>
+          TypeVocab.rank(
+            q,
+            inUse('packs').filter(p => !have.includes(p)),
+            30
+          ),
+        'No pack: type a new one or pick one'
       )
     );
     // the art: one path, a GLB (or a PNG). Any size fits (CardArt scales it). Pick one of the files the cards use, type a path, or
@@ -384,7 +377,15 @@ const CardBuilder = (function () {
       art.append(img, note);
     }
     b.appendChild(art);
-    b.appendChild(typesField());
+    b.appendChild(
+      listField(
+        'types',
+        'Types (species, jobs, titles ..)',
+        'type',
+        (q, have) => TypeVocab.suggest(q, { used: inUse('types'), have }),
+        'Add a type: type to search, e.g. dog, wolf, knight'
+      )
+    );
     const nums = el('div', 'cb-nums');
     nums.appendChild(
       field(

@@ -12,8 +12,8 @@ const DeckEditor = (function () {
     last: null,
     fType: 'all',
     fIn: 'all',
-    fPack: 'all', // 'all' | 'none' (no pack) | 'p:' + a pack (owner 2026-12-12)
-    sort: 'match', // 'match': the closest match first, then by name | 'pack': by pack (no pack last), then by name
+    fPack: 'all', // 'all' | 'none' (in no pack) | 'p:' + a pack: the cards in it (owner 2026-12-12; a card can be in several)
+    sort: 'match', // 'match': the closest match first, then by name | 'pack': by first pack A-Z (no pack last), then by name
     fOnly: false,
   };
   const byId = new Proxy({}, { get: (_, id) => EngineDecks.byId(id) || undefined }); // the new cards (js/content/engine-decks.js)
@@ -72,8 +72,14 @@ const DeckEditor = (function () {
       : S.fType === 'quick' || S.fType === 'slow'
         ? d.type === 'spell' && String(d.timing).toLowerCase() === S.fType
         : d.type === S.fType && !d.extra);
-  const packOk = d => S.fPack === 'all' || (S.fPack === 'none' ? !d.pack : 'p:' + d.pack === S.fPack);
-  const byPack = (a, b) => !a.pack - !b.pack || a.pack.localeCompare(b.pack) || a.name.localeCompare(b.name);
+  const packOk = d => S.fPack === 'all' || (S.fPack === 'none' ? !d.packs.length : d.packs.includes(S.fPack.slice(2)));
+  // a card in several packs sorts under the first of them, A-Z (the pack filter shows it under each)
+  const firstPack = d => d.packs.slice().sort((a, b) => a.localeCompare(b))[0] || '';
+  const byPack = (a, b) => {
+    const pa = firstPack(a),
+      pb = firstPack(b);
+    return !pa - !pb || pa.localeCompare(pb) || a.name.localeCompare(b.name);
+  };
   const cardList = () => {
     const l = rankCards(S.query, EngineDecks.defs()).filter(
       d =>
@@ -122,7 +128,7 @@ const DeckEditor = (function () {
           (d.type === 'creature' ? 'Unit' : TYPES[d.type].label) +
           ' \u00b7 ' +
           statsOf(d) +
-          (d.pack ? ' \u00b7 ' + d.pack : '');
+          (d.packs.length ? ' \u00b7 ' + d.packs.join(', ') : '');
         nm.append(b, sp);
         r.append(im, nm);
         if (inDeck) r.appendChild(mkEl('i', '', '\u2713'));
@@ -151,7 +157,7 @@ const DeckEditor = (function () {
       (d.type === 'creature' ? 'Unit' : TYPES[d.type].label) +
       (d.type === 'spell' ? ' \u00b7 ' + d.timing : '') +
       (d.types.length ? ' \u2014 ' + d.types.join(', ') : '') +
-      (d.pack ? ' \u00b7 Pack: ' + d.pack : '');
+      (d.packs.length ? ' \u00b7 ' + (d.packs.length > 1 ? 'Packs: ' : 'Pack: ') + d.packs.join(', ') : '');
     insp.querySelector('.stats').innerHTML = statsOf(d)
       .split(' \u00b7 ')
       .map(x => '<span class="stat">' + x + '</span>')

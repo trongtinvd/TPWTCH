@@ -539,41 +539,52 @@ Tests.add('cardbuilder', () => {
     'old card format (v1): rebuild it on the new frames'
   );
   eq('cb: a bad frame is an error', nErr(Object.assign(C.emptyCard(), { frame: 'creature' })), 1);
-  // ---- pack and types (owner 2026-12-12): both optional. pack = one text (the card's collection, like an MTG set; the deck
-  // editor sorts and filters by it), types = a list of texts (species, jobs, titles ..). Empty ones are left out of the file.
-  eq('cb: a new card has no pack and no types', [C.emptyCard().pack, C.emptyCard().types], ['', []]);
+  // ---- packs and types (owner 2026-12-12): both optional lists of texts. packs = the card's collections (like MTG sets; a card
+  // can be in several; the deck editor sorts and filters by them), types = species, jobs, titles .. Empty ones are left out of
+  // the file; each text non-empty and given once.
+  eq('cb: a new card has no packs and no types', [C.emptyCard().packs, C.emptyCard().types], [[], []]);
   const bare = C.exportCard(C.emptyCard());
   delete bare.types;
+  delete bare.packs;
   eq(
-    'cb: a card file without pack / types imports with the defaults',
-    [C.importCard(bare).pack, C.importCard(bare).types],
-    ['', []]
+    'cb: a card file without packs / types imports with the defaults',
+    [C.importCard(bare).packs, C.importCard(bare).types],
+    [[], []]
   );
   eq(
-    'cb: a card object without pack / types is valid',
-    nErr(Object.assign(C.emptyCard(), { pack: undefined, types: undefined })),
+    'cb: a card object without packs / types is valid',
+    nErr(Object.assign(C.emptyCard(), { packs: undefined, types: undefined })),
     0
   );
-  eq('cb: a pack must be a text', nErr(Object.assign(C.emptyCard(), { pack: 3 })), 1);
-  eq('cb: types must be a list', nErr(Object.assign(C.emptyCard(), { types: 'Beast' })), 1);
-  eq('cb: an empty type is an error', nErr(Object.assign(C.emptyCard(), { types: ['Beast', ' '] })), 1);
-  eq('cb: a type given twice is an error', nErr(Object.assign(C.emptyCard(), { types: ['Beast', 'Beast'] })), 1);
-  const packed = C.exportCard(Object.assign(C.emptyCard(), { pack: 'Core Set', types: ['Canis lupus', 'Knight'] }));
-  eq('cb: pack and types export after the name', Object.keys(packed).slice(0, 7), [
+  for (const k of ['packs', 'types']) {
+    eq('cb: ' + k + ' must be a list', nErr(Object.assign(C.emptyCard(), { [k]: 'Beast' })), 1);
+    eq('cb: ' + k + ': each a text', nErr(Object.assign(C.emptyCard(), { [k]: [3] })), 1);
+    eq('cb: ' + k + ': an empty one is an error', nErr(Object.assign(C.emptyCard(), { [k]: ['Beast', ' '] })), 1);
+    eq(
+      'cb: ' + k + ': one given twice is an error',
+      nErr(Object.assign(C.emptyCard(), { [k]: ['Beast', 'Beast'] })),
+      1
+    );
+  }
+  const packed = C.exportCard(Object.assign(C.emptyCard(), { packs: ['Core Set', 'Promo'], types: ['Dog', 'Knight'] }));
+  eq('cb: packs and types export after the name', Object.keys(packed).slice(0, 7), [
     'v',
     'frame',
     'id',
     'name',
-    'pack',
+    'packs',
     'types',
     'art',
   ]);
   eq(
-    'cb: pack and types survive export / import',
-    [C.importCard(packed).pack, C.importCard(packed).types],
-    ['Core Set', ['Canis lupus', 'Knight']]
+    'cb: packs and types survive export / import',
+    [C.importCard(packed).packs, C.importCard(packed).types],
+    [
+      ['Core Set', 'Promo'],
+      ['Dog', 'Knight'],
+    ]
   );
-  check('cb: an empty pack is left out of the file', !('pack' in C.exportCard(C.emptyCard())));
+  check('cb: no packs are left out of the file', !('packs' in C.exportCard(C.emptyCard())));
   check('cb: no types are left out of the file', !('types' in C.exportCard(C.emptyCard())));
   eq(
     'cb: an unknown node inside a spell is an error',
