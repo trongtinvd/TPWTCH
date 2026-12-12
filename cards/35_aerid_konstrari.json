@@ -17,35 +17,24 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "Cost: 1 AP", "of": "76ba0d07"}
   },
   "activate": [],
   "trigger": [
     {
-      "name": "Arrival Surge",
+      "name": "Surge",
       "kind": "trigger",
       "hp": 1,
-      "when": ["onEnter", ["self"]],
+      "when": ["anyEvent", ["onEnter", ["self"]], ["onDies", ["self"]]],
       "may": false,
       "cond": null,
       "cost": [],
       "params": [],
       "effect": [["gainAP", ["player", "me"], ["value", 1]]],
       "on": "summon",
-      "in": ["board"]
-    },
-    {
-      "name": "Parting Surge",
-      "kind": "trigger",
-      "hp": 1,
-      "when": ["onDies", ["self"]],
-      "may": false,
-      "cond": null,
-      "cost": [],
-      "params": [],
-      "effect": [["gainAP", ["player", "me"], ["value", 1]]],
-      "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "when this card enter or die: you gain 1 AP", "of": "1eff6a5f"}
     },
     {
       "name": "Rally",
@@ -66,7 +55,11 @@
         ]
       ],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "when this card attack: it gain +x/+0 where x is the number unit you control",
+        "of": "338decbe"
+      }
     }
   ],
   "passive": []

@@ -39,7 +39,8 @@
         ["dealDamage", ["param", "bolted"], ["value", 3], "normal"],
         ["hitStack", ["param", "bolted"], ["value", 3]]
       ]
-    ]
+    ],
+    "desc": {"text": "Cost 0 AP\nDeal 3 damage to any target", "of": "56f6690c"}
   },
   "activate": [
     {
@@ -53,7 +54,11 @@
       "params": [],
       "effect": [["capsule", "42_lightning_bolt"]],
       "on": "card",
-      "in": ["gy"]
+      "in": ["gy"],
+      "desc": {
+        "text": "You can play this card from gy by paying 1 ap and exile it from gy as additional cost",
+        "of": "c3300ff0"
+      }
     }
   ],
   "trigger": [],

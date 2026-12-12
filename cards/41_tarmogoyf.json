@@ -17,7 +17,8 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "Cost: 0 AP", "of": "d5c0e36f"}
   },
   "activate": [],
   "trigger": [
@@ -32,7 +33,8 @@
       "params": [],
       "effect": [["attack", ["self"]]],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "'enter and strike'", "of": "ddccf876"}
     }
   ],
   "passive": [
@@ -44,7 +46,8 @@
         ["buff", ["self"], "hp", ["count", ["summons", "any", "gy", "all"]]]
       ],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "this card get +x/+x where x is the number of summon in both player gy", "of": "2e0532bd"}
     }
   ]
 }

@@ -20,7 +20,8 @@
       ]
     ],
     "params": [],
-    "effect": [["draw", ["player", "me"], ["value", 3]]]
+    "effect": [["draw", ["player", "me"], ["value", 3]]],
+    "desc": {"text": "Cost: 1 AP\nignore this spell cost if a unit dies this turn\ndraw 3 cards", "of": "e5c68961"}
   },
   "activate": [],
   "trigger": [],

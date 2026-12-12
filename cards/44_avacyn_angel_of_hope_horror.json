@@ -16,7 +16,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 2]]],
     "params": [],
-    "effect": [["SummonEnchantment", null, "main"]]
+    "effect": [["SummonEnchantment", null, "main"]],
+    "desc": {"text": "Cost: 2 ap", "of": "b9145103"}
   },
   "activate": [],
   "trigger": [
@@ -48,7 +49,11 @@
         ]
       ],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "when this card enter: put a hope counter or a horror counter on this summon",
+        "of": "f04cdb2d"
+      }
     },
     {
       "name": "Horror",
@@ -75,7 +80,11 @@
         ["addMap", ["player", "me"], "spellsOf", ["union", ["prev"], ["printedSpells", "48_back_in_1_turn"]], "never"]
       ],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "if this card have a horror counter on it, summons you control have 'back in 1 turn'",
+        "of": "1961a675"
+      }
     }
   ],
   "passive": [
@@ -93,7 +102,11 @@
         ]
       ],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "if this summon have a hope counter on it, summons you control have 'indestrucable'",
+        "of": "47ec6a26"
+      }
     }
   ]
 }

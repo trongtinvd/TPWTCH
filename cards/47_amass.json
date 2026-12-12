@@ -1,10 +1,10 @@
 {
   "v": 2,
   "frame": "spell",
-  "id": "47_amass_cadet",
-  "name": "Amass Cadet",
+  "id": "47_amass",
+  "name": "Amass",
   "packs": ["MTG: Reality Fracture"],
-  "art": "assets/3dModels/cards/47_amass_cadet.glb",
+  "art": "assets/3dModels/cards/47_amass.glb",
   "spellHp": 0,
   "capsule": true,
   "defaultSpell": {
@@ -13,7 +13,7 @@
     "speed": "Slow",
     "cond": null,
     "cost": [],
-    "params": [{"name": "n", "value": ["value", 1]}],
+    "params": [{"name": "name", "value": ["string", "Army"]}, {"name": "n", "value": ["value", 1]}],
     "effect": [
       [
         "if",
@@ -24,12 +24,12 @@
             [
               "filter",
               ["summons", "me", "board", "main"],
-              ["and", ["isUnit", ["it"]], ["sameText", ["name", ["it"]], ["string", "Cadet"]]]
+              ["and", ["isUnit", ["it"]], ["sameText", ["name", ["it"]], ["param", "name"]]]
             ]
           ],
           ["value", 0]
         ],
-        ["SummonLesserUnit", "45_cadet", null],
+        ["SummonLesserUnit", "45_amass_token", null, ["param", "name"]],
         null
       ],
       [
@@ -40,14 +40,18 @@
           [
             "filter",
             ["summons", "me", "board", "main"],
-            ["and", ["isUnit", ["it"]], ["sameText", ["name", ["it"]], ["string", "Cadet"]]]
+            ["and", ["isUnit", ["it"]], ["sameText", ["name", ["it"]], ["param", "name"]]]
           ],
           ["value", 1]
         ],
         ["string", "+1/+1"],
         ["param", "n"]
       ]
-    ]
+    ],
+    "desc": {
+      "text": "amass X Y: put Y +1/+1 counters on a unit named X, if X doesn't exist create X 0/0",
+      "of": "edfe308f"
+    }
   },
   "activate": [],
   "trigger": [],

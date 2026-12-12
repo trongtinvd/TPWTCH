@@ -17,7 +17,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "Cost: 1 AP", "of": "76ba0d07"}
   },
   "activate": [],
   "trigger": [
@@ -32,7 +33,8 @@
       "params": [],
       "effect": [["gainLife", ["player", "me"], ["value", 1]]],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "at the start of your turn: gain 1 life", "of": "0cac4314"}
     }
   ],
   "passive": [
@@ -48,7 +50,11 @@
         ]
       ],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "whenever you gain life, put a life counter on this card for each life you gain",
+        "of": "1b844238"
+      }
     },
     {
       "name": "Pride",
@@ -68,7 +74,8 @@
         ]
       ],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "For every four life counter on this summon, Summons you control gain +2/+2", "of": "8eca23cd"}
     }
   ]
 }

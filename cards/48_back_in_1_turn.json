@@ -50,7 +50,8 @@
         ]
       ],
       "on": "card",
-      "in": ["hand"]
+      "in": ["hand"],
+      "desc": {"text": "at the start of you turn; you may revive X where X is this summon's name", "of": "b57ffd40"}
     }
   ],
   "passive": []

@@ -28,7 +28,10 @@ Tests.add('engine-fracture', () => {
       effect: [['buff', ['summons', 'me', 'board', 'main'], 'power', num(1)]],
     }),
   ];
-  const pool = EngineLoader.load(EngineCards.all().concat([filler, brute, pup, wisp, boon]));
+  // amass X Y with any name (owner 2026-12-12): a spell that amasses Goblin 3
+  const goblins = card('goblins', 'spell', { name: 'Goblins' });
+  goblins.defaultSpell.effect = [['capsule', '47_amass', ['arg', 'name', ['string', 'Goblin']], ['arg', 'n', num(3)]]];
+  const pool = EngineLoader.load(EngineCards.all().concat([filler, brute, pup, wisp, boon, goblins]));
   eq('fracture: every card loads', pool.errors, []);
 
   const none = { opp: {}, own: {} };
@@ -186,6 +189,7 @@ Tests.add('engine-fracture', () => {
   cast(st, 0, ids[0][0]);
   settle(st);
   const aerid = mains(st, 0)[0];
+  eq('Aerid: one trigger for entering or dying, one for attacking', pool.cards['35_aerid_konstrari'].trigger.length, 2);
   eq(
     'Aerid: costs 1 AP and gives it back on entering',
     [nameOf(st, aerid), Turn.ap(st, 0)],
@@ -260,6 +264,22 @@ Tests.add('engine-fracture', () => {
   settle(st);
   const cadets = mains(st, 0).filter(id => nameOf(st, id) === 'Cadet');
   eq('Amass: the Cadet you have gets the counters (one Cadet, 4/4)', [cadets.length, power(st, cadets[0])], [1, 4]);
+
+  // ---- Amass with any name: no Goblin: a Lesser 0/0 named Goblin, then the counters; a second time: the same Goblin grows
+  [st, ids] = game(['goblins']);
+  cast(st, 0, ids[0][0]);
+  settle(st);
+  let gob = mains(st, 0).filter(id => nameOf(st, id) === 'Goblin');
+  eq(
+    'Amass Goblin 3: a Lesser 0/0 named Goblin with three +1/+1 counters',
+    [gob.length, st.objs[gob[0]].lesser, power(st, gob[0]), hp(st, gob[0])],
+    [1, true, 3, 3]
+  );
+  eq('Amass: the board shows the name', EngineView.see(st, 0).objs[gob[0]].name, 'Goblin');
+  cast(st, 0, Board.addCard(st, 'goblins', 0, 'hand'));
+  settle(st);
+  gob = mains(st, 0).filter(id => nameOf(st, id) === 'Goblin');
+  eq('Amass Goblin 3 again: the same Goblin, now 6/6', [gob.length, power(st, gob[0])], [1, 6]);
 
   // ---- Bloodline Recollector: 1 AP, free once a unit died this turn
   [st, ids] = game(['38_bloodline_recollector', '38_bloodline_recollector']);
@@ -381,10 +401,10 @@ Tests.add('engine-fracture', () => {
     [life(st, 1), hp(st, bruteId)],
     [lD - 4, bHp]
   );
-  run(st, ['SummonLesserUnit', '45_cadet', null], 1);
+  run(st, ['SummonLesserUnit', '45_amass_token', null], 1);
   check(
     'Draconic Visitor: the foe’s summons are their own',
-    run(st, ['summons', 'foe', 'board', 'main'], 0).some(id => nameOf(st, id) === 'Cadet')
+    run(st, ['summons', 'foe', 'board', 'main'], 0).some(id => nameOf(st, id) === 'Army')
   );
 
   // ---- Avacyn: hope = your summons do not die at HP -1; horror = the player gets "Back in 1 turn"
@@ -409,7 +429,7 @@ Tests.add('engine-fracture', () => {
   [st, av] = avacyn(1);
   eq('Avacyn: horror chosen', ctr(st, av, 'horror'), 1);
   const fallen = put(st, 'pup', 0, 'z0f0'),
-    gone = put(st, '45_cadet', 0, 'z0f1');
+    gone = put(st, '45_amass_token', 0, 'z0f1');
   run(st, ['dealDamage', ['$v', [fallen, gone]], num(9), 'normal']);
   Damage.check(st);
   settle(st);
@@ -441,14 +461,38 @@ Tests.add('engine-fracture', () => {
 
   // ---- capsule-only cards and tokens
   check(
-    'capsules: Amass Cadet and Back in 1 turn are never in decks; the tokens neither',
-    !EngineDecks.defs().some(d => ['45_cadet', '46_dragon', '47_amass_cadet', '48_back_in_1_turn'].includes(d.id))
+    'capsules: Amass and Back in 1 turn are never in decks; the tokens neither',
+    !EngineDecks.defs().some(d => ['45_amass_token', '46_dragon', '47_amass', '48_back_in_1_turn'].includes(d.id))
   );
   [st] = game();
-  eq('capsules: cannot be put in a pile', Board.addCard(st, '47_amass_cadet', 0, 'deck'), null);
+  eq('capsules: cannot be put in a pile', Board.addCard(st, '47_amass', 0, 'deck'), null);
   eq(
     'validator: capsule must be true / false',
     C.validateCard(Object.assign(C.emptyCard(), { capsule: 'yes' })).some(e => e.path[0] === 'capsule'),
+    true
+  );
+  eq(
+    'texts: the written descriptions are the owner’s words, up to date (Emrakul’s Countdown has none: generated)',
+    [
+      pool.cards['43_draconic_visitor'].passive[0].desc.text,
+      pool.cards['35_aerid_konstrari'].trigger[0].desc.text,
+      pool.cards['40_emrakul_the_exigent_doom'].trigger[0].desc,
+      EngineCards.all()
+        .filter(c => parseInt(c.id, 10) >= 35)
+        .flatMap(c => NodeCatalog.outdated(c)),
+    ],
+    [
+      'If you world summon a unit from a spell, you summon a dragon instead',
+      'when this card enter or die: you gain 1 AP',
+      undefined,
+      [],
+    ]
+  );
+  eq(
+    'texts: anyEvent reads as one trigger',
+    EngineText.card(pool.cards['35_aerid_konstrari'], { pool: [] }).text.includes(
+      'enters the board or this summon dies'
+    ),
     true
   );
   check(

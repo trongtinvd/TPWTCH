@@ -16,7 +16,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonEnchantment", null, "main"]]
+    "effect": [["SummonEnchantment", null, "main"]],
+    "desc": {"text": "Cost: 1 AP", "of": "4bc69784"}
   },
   "activate": [
     {
@@ -41,7 +42,8 @@
       ],
       "effect": [["draw", ["player", "me"], ["fix", ["power", ["param", "victim"]]]]],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "sacrify a unit you control; draw card equal to its power", "of": "1206f11a"}
     }
   ],
   "trigger": [
@@ -54,9 +56,10 @@
       "cond": ["isFrame", ["eventObj", "subject"], "summonUnit"],
       "cost": [],
       "params": [],
-      "effect": [["capsule", "47_amass_cadet", ["arg", "n", ["value", 2]]]],
+      "effect": [["capsule", "47_amass", ["arg", "name", ["string", "Cadet"]], ["arg", "n", ["value", 2]]]],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "whenever you play a summon spell: 'amass' cadet 2", "of": "d8145f3a"}
     },
     {
       "name": "Enter and Strike",
@@ -69,7 +72,8 @@
       "params": [],
       "effect": [["attack", ["eventObj", "subject"]]],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "units you control have 'enter and strike'", "of": "44b9d2dd"}
     }
   ],
   "passive": []

@@ -16,7 +16,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "Cost: 1 AP", "of": "76ba0d07"}
   },
   "activate": [],
   "trigger": [],
@@ -26,14 +27,16 @@
       "kind": "passive",
       "effect": [["passiveMap", ["player", "me"], "summonAs", ["string", "46_dragon"]]],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "If you world summon a unit from a spell, you summon a dragon instead", "of": "605bab3c"}
     },
     {
       "name": "Skyborne",
       "kind": "passive",
       "effect": [["attacksDirectly", ["filter", ["summons", "me", "board", "main"], ["hasType", ["it"], "Dragon"]]]],
       "on": "summon",
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "dragon you control have 'attack directly'", "of": "bc40dc98"}
     }
   ]
 }
