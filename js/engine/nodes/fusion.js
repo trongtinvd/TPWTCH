@@ -81,6 +81,18 @@
         .map(e => e.what);
     });
   });
+  // sourceCard(what): the card whose cast made each summon (its cast move), wherever that card is now (owner 2026-12-12, Undo
+  // Fusion: the card goes back, not any card of the same id)
+  R('sourceCard', (ctx, a) => {
+    const st = ctx.state,
+      out = [];
+    for (const id of set(ctx, a[0])) {
+      const o = Board.obj(st, id),
+        cast = Board.isSummon(o) && o.cast ? st.events.find(e => e.type === 'move' && e.seq === o.cast) : null;
+      if (cast && Board.isCard(Board.obj(st, cast.what)) && !out.includes(cast.what)) out.push(cast.what);
+    }
+    return out;
+  });
   // printedPower / printedHp(what): the printed stats of summons and summon cards, wherever they are (the sum)
   const printed = (stat, field) => (ctx, a) =>
     set(ctx, a[0]).reduce((s, x) => {

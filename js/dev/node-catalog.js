@@ -531,6 +531,14 @@ const NodeCatalog = (function () {
       'The objects that were the materials of the cast that made the summon (read from the game’s history).'
     ),
     N(
+      'sourceCard',
+      'set',
+      'set',
+      'card of',
+      [S('what', 'set')],
+      'The card whose cast made each summon (read from the game’s history), wherever it is now.'
+    ),
+    N(
       'players',
       'set',
       'set',

@@ -448,14 +448,22 @@ Tests.add('engine-pool2', () => {
     [8, 8, 'gy', 'gy']
   );
   eq('materialsOf: the two Scouts', run(u.g, ['materialsOf', ['$v', [hyd]]]), [s1, s2]);
-  // Undo Fusion
+  // Undo Fusion (owner 2026-12-12): cost = exile this; target a fusion summon you control: at resolution it is sacrificed, then its
+  // card goes from the GY back to the extra deck and its materials to the hand (sacrificed at resolution: a target the cost moved
+  // would be illegal when rechecked) (a summon cannot go to a hand: the Scouts stay in exile). One summon at a time
+  // (replay seed 42601183: the card went back while its summon stayed, and a second L4 was made)
   eq(
-    'Undo Fusion: exile this; Hydra’s card back to the extra deck',
-    [go(u.g, 0, 'activate', { obj: u.h[0], i: 0 }), at(u.g, u.h[0])],
-    [null, 'exile']
+    'sourceCard: the card whose cast made the summon',
+    run(u.g, ['sourceCard', ['$v', [hyd]]]),
+    [u.hy]
   );
+  eq('Undo Fusion: activated (Hydra the only target): this exiled, Hydra still there', [go(u.g, 0, 'activate', { obj: u.h[0], i: 0 }), at(u.g, u.h[0]), at(u.g, hyd)], [null, 'exile', 'z0f0 main']);
   settle(u.g);
-  eq('Undo Fusion: done, hidden again', [at(u.g, u.hy), !!EngineView.see(u.g, 1).objs[u.hy]], ['extra', false]);
+  eq(
+    'Undo Fusion: Hydra sacrificed, its card back to the extra deck, hidden again; the Scout materials (summons) stay in exile',
+    [at(u.g, hyd), at(u.g, u.hy), !!EngineView.see(u.g, 1).objs[u.hy], at(u.g, s1), at(u.g, s2)],
+    ['gy', 'extra', false, 'exile', 'exile']
+  );
   // a second Hydra: numbered, with its own materials only
   const uf2 = Board.addCard(u.g, '29_underworld_fusion', 0, 'hand');
   cast(u.g, 0, uf2);
@@ -498,6 +506,38 @@ Tests.add('engine-pool2', () => {
     'Underworld: the Archer card and its dead summon are one material',
     [at(u.g, u.h[1]), ruleMet(u.g, u.hy, myGY), cast(u.g, 0, u.h[0])],
     ['gy', 0, 'target']
+  );
+  // Undo Fusion with card materials: Depth Sea Fusion takes two Archer cards from the hand; Undo Fusion gives them back
+  u = fuGame(['30_depth_sea_fusion', '4_archer', '4_archer', '29_underworld_fusion']);
+  run(u.g, ['gainAP', ['player', 'me'], num(3)], 0);
+  pay5(u.g);
+  eq('Undo Fusion: no fusion summon of yours = refused (target)', (Board.move({ state: u.g, controller: 0 }, u.h[3], 'gy'), go(u.g, 0, 'activate', { obj: u.h[3], i: 0 })), 'target');
+  cast(u.g, 0, u.h[0]);
+  settle(u.g, o => (o.includes(u.h[1]) ? [u.h[1]] : o.includes(u.h[2]) ? [u.h[2]] : o));
+  const hy3 = mains(u.g, 0)[0];
+  eq('Depth Sea: the Archer cards paid to the GY, Hydra on the board', [at(u.g, u.h[1]), at(u.g, u.h[2]), !!hy3], ['gy', 'gy', true]);
+  go(u.g, 0, 'activate', { obj: u.h[3], i: 0 });
+  settle(u.g);
+  eq(
+    'Undo Fusion: Hydra in the GY, its card in the extra deck, the Archer cards back in the hand',
+    [at(u.g, hy3), at(u.g, u.hy), at(u.g, u.h[1]), at(u.g, u.h[2])],
+    ['gy', 'extra', 'hand', 'hand']
+  );
+  // the fusion summon leaves in response: the target is illegal, nothing comes back (Then)
+  u = fuGame(['30_depth_sea_fusion', '4_archer', '4_archer', '29_underworld_fusion']);
+  run(u.g, ['gainAP', ['player', 'me'], num(3)], 0);
+  pay5(u.g);
+  Board.move({ state: u.g, controller: 0 }, u.h[3], 'gy');
+  cast(u.g, 0, u.h[0]);
+  settle(u.g, o => (o.includes(u.h[1]) ? [u.h[1]] : o.includes(u.h[2]) ? [u.h[2]] : o));
+  const hy4 = mains(u.g, 0)[0];
+  go(u.g, 0, 'activate', { obj: u.h[3], i: 0 });
+  run(u.g, ['move', ['$v', [hy4]], 'exile']);
+  settle(u.g);
+  eq(
+    'Undo Fusion: the target left in response: its card and the Archers stay in the GY',
+    [at(u.g, hy4), at(u.g, u.hy), at(u.g, u.h[1])],
+    ['exile', 'gy', 'gy']
   );
   // ---- Depth Sea Fusion: hand + board + deck, to the GY
   u = fuGame(['30_depth_sea_fusion', '4_archer', '2_heal']);

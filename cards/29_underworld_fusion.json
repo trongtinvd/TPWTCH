@@ -43,26 +43,39 @@
       "hp": 1,
       "cond": null,
       "cost": [["move", ["self"], "exile"]],
-      "params": [],
-      "effect": [
-        [
-          "move",
-          [
+      "params": [
+        {
+          "name": "fu",
+          "value": [
             "target",
             "me",
-            ["filter", ["cards", ["player", "me"], "gy"], ["isFrame", ["it"], "extraDeckUnit"]],
+            ["filter", ["summons", "me", "board", "main"], ["isFrame", ["sourceCard", ["it"]], "extraDeckUnit"]],
             ["value", 1],
             "required"
-          ],
-          "extra"
+          ]
+        }
+      ],
+      "effect": [
+        [
+          "Then",
+          ["move", ["param", "fu"], "gy"],
+          [
+            "Combine",
+            ["move", ["filter", ["sourceCard", ["param", "fu"]], ["isIn", ["it"], "gy"]], "extra"],
+            [
+              "move",
+              ["filter", ["materialsOf", ["param", "fu"]], ["or", ["isIn", ["it"], "gy"], ["isIn", ["it"], "exile"]]],
+              "hand"
+            ]
+          ]
         ]
       ],
       "oncePerTurn": false,
       "on": "card",
       "in": ["gy"],
       "desc": {
-        "text": "Cost: exile this card.\nReturn target extra deck card from your GY to your extra deck.",
-        "of": "4024f924"
+        "text": "Cost: exile this card.\nTarget a fusion summon you control: sacrifice it, then return its card from your GY to your extra deck and its materials (cards only) from your GY or exile to your hand.",
+        "of": "ec40467a"
       }
     }
   ],

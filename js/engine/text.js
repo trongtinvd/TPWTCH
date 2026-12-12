@@ -364,6 +364,7 @@ const EngineText = (function () {
       return { sg: t, pl: t, noun: 'material', single: false, noEach: true };
     },
     materialsOf: (n, ctx) => set(['material', 'materials'], '', 'used to summon ' + fmt(R(n[1], ctx), 'each')),
+    sourceCard: (n, ctx) => set(['card', 'cards'], '', 'that summoned ' + fmt(R(n[1], ctx), 'each')),
     closestZone: (n, ctx) => {
       const S = R(n[2], ctx),
         w = ' closest to ' + fmt(R(n[1], ctx), 'each');
