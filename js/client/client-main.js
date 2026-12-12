@@ -9,13 +9,6 @@
 //                  {tpw: 'ui', t: 'show', on}       shown or hidden (hidden: automatic steps still run, no animations)
 //                  {tpw: 'ui', t: 'back'}           the browser Back button: leave or surrender (asks first)
 (function () {
-  if (typeof scene !== 'undefined' && typeof renderer !== 'undefined') {
-    // view/scene.js builds the old board's scene for its sizes; this page draws only its own: give the old renderer back
-    try {
-      renderer.forceContextLoss();
-      renderer.domElement.remove();
-    } catch (e) {}
-  }
   const up = (o, msg) => parent.postMessage(JSON.stringify(Object.assign({}, o, msg ? { msg } : {})), location.origin);
   let link = null,
     shown = true;
@@ -49,6 +42,7 @@
       EngineBoard.show(shown);
     } else if (d.t === 'back' && EngineBoard.isOpen()) EngineBoard.back();
   });
+  CameraCfg.load(); // config/camera.json (the defaults until it arrives)
   EngineCards.load()
     .then(() => CardArt.preload(EngineCards.all().map(c => c.art)))
     .then(() => up({ tpw: 'ui', t: 'ready' }));

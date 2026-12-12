@@ -105,11 +105,6 @@
   --board-rise: 0.45; /* how far the half of the player who has priority rises */
   --attack-raise: 0.2; /* a creature that can attack stands this much higher */
 
-  /* ---- timing (milliseconds) ---- */
-  --fx-stack-ms: 1700; /* a spell / ability card flying to or from the stack */
-  --fx-attack-ms: 0; /* the same for an Attack object: the sword already shows the attack */
-  --fx-resolve-ms: 1700; /* pause after a spell / ability resolved, before automatic passes and the bot go on */
-
   /* ---- sprites on the cards ---- */
   --badge-size: 0.62; /* power / HP badges */
   --sword-scale: 0.85;

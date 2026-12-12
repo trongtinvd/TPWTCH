@@ -1,10 +1,8 @@
 // camera-config.js - where the cameras are set. Every camera parameter lives in a config file, none in the source code:
-//   config/camera.json   (this file reads it) the TOP view (height, screen rotation, frustum, zoom and pan limits), the classic side camera
-//                        (position, target, FOV, clipping, orbit limit; used when the 3D view is not available) and the seat turn
-//                        (how far the camera turns for the Opponent seat, and how fast)
-//   config/camera3d.json (js/anim/view3d.js reads it) the 3D side view: position + target OR rotationDeg, FOV, clipping, orbit, hands
-// Both files are written for the Player seat; the Opponent seat is the same turned by seat.opponentYawDeg round the table centre.
-// The file loads when the page opens (and again with CameraCfg.load()); a missing or broken file keeps the defaults below.
+//   config/camera.json  the TOP view (height, screen rotation, frustum, zoom and pan limits), the side camera (position, target, FOV,
+//                       clipping, orbit limit; the board's 3D view) and the seat turn (how far the camera turns for the Opponent seat, and how fast)
+// The file is written for the Player seat; the Opponent seat is the same turned by seat.opponentYawDeg round the table centre.
+// The file loads when a client page opens (and again with CameraCfg.load()); a missing or broken file keeps the defaults below.
 const CameraCfg = (function () {
   const DEFAULTS = {
     seat: { opponentYawDeg: 180, turnSpeed: 0.12 },

@@ -1,11 +1,10 @@
-// card-view.js - Card meshes, 3D artwork, card materials, glow
+// card-view.js - card meshes, card art (GLB / PNG, CardArt), card faces and materials, badges, sword, mute mark, glow
 // ---- Card meshes ------------------------------------------------------------
 const CW = cssNum('--card-w', 1.6),
   CD = cssNum('--card-d', 2.3),
   cardGeo = new THREE.BoxGeometry(CW, 0.08, CD);
 const matCache = {},
   sideMat = new THREE.MeshStandardMaterial({ color: 0x1b1d24 });
-const effHp = c => Sim.hpOf(c) - (c.loc === 'board' ? Sim.totalDamage(c) : 0); // HP left after damage counters
 // ---- Card art: each card's `art` field (cards/<id>.json) names a GLB (or a PNG), owner 2026-12-11: the file is the only source,
 // he replaces it whenever he wants and any size fits (scaled to its bounding box). Every file is fetched once (Assets3D caches it)
 // before the menu opens (CardArt.preload in main.js); a card whose file is missing or still loading shows the "no art" placeholder,
@@ -14,7 +13,7 @@ const CardArt = (function () {
   const files = new Map(), // path -> {scene | img, bad, wait}
     listeners = [],
     again = {}, // path -> how often it was written again (forget): the url changes so no cache keeps the old file
-    OLD_TOKENS = { 'drummer-token': 'drummer', 'vine-token': 'vinetoken' }; // the old board's token ids
+    OLD_TOKENS = { 'drummer-token': 'drummer', 'vine-token': 'vinetoken' }; // token ids older saves may still use
   const isImg = p => /\.png(\?.*)?$/i.test(p);
   // the art path of a card id: a new id, an id from before 2026-12-11, or an ability token "tok-<id>-<n>" (its card's art)
   function pathOf(id) {
@@ -167,7 +166,7 @@ if (typeof EngineCards !== 'undefined') {
     })
   );
 }
-// the card's 3D art as the character of the 3D side view (feet on the card, `size` m at its largest, the front facing +z). A file
+// the card's 3D art standing on its card in the board's side view (feet on the card, `size` m at its largest, the front facing +z). A file
 // still loading: the placeholder now, the model as soon as it arrives
 function artModel3D(def, size) {
   const g = new THREE.Group(),
@@ -382,8 +381,6 @@ function cardMat(def, faceDown, rot, hp, atk) {
   tex.anisotropy = 4;
   return (matCache[key] = [sideMat, sideMat, new THREE.MeshBasicMaterial({ map: tex }), backMat, sideMat, sideMat]); // bottom face: the card back
 }
-const cardGroup = new THREE.Group();
-scene.add(cardGroup);
 // ---- Pulsing border glow on cards the viewer can play or use right now ----
 const glowTex = (() => {
   const c = document.createElement('canvas');
@@ -446,8 +443,7 @@ function badgeTexture(text, fill, line) {
   g.fillText(t, 64, 68);
   return (badgeTex[k] = new THREE.CanvasTexture(c));
 }
-// side view: the stat and pile badges are billboards (they face the camera) drawn in a last pass over every 3D object (view3d.js
-// render: board, hands, then BADGE_LAYER with the depth cleared), so only the HTML UI covers them
+// the stat and pile badges are sprites on their own layer (BADGE_LAYER), so the board can draw them last, over the 3D art
 const BADGE_LAYER = 2;
 function badgeSprite(map) {
   const B = cssNum('--badge-size', 0.62),
@@ -493,7 +489,7 @@ function setBadges(m, spec) {
   if (spec.pw) add(spec.pw[0], spec.pw[1], true, PW_PAL);
   add(spec.hp[0], spec.hp[1], false, HP_PAL);
 }
-// the attack sword (also the old board's, js/game/game-host.js; here so a client page without the old board has it)
+// the attack sword over a summon that can attack
 function makeSword() {
   const g = new THREE.Group(),
     steel = new THREE.MeshStandardMaterial({ color: 0xdfe6f0, metalness: 0.6, roughness: 0.25 }),
@@ -594,13 +590,3 @@ function setGlow(m, on) {
     m.userData.glow = null;
   }
 }
-const canUse = c => !rp.on && canUseNow(c); // nothing glows in a replay
-const canUseNow = c =>
-  (game.choice &&
-    !Targeting.on() && // a target selection marks its targets in red instead: yellow only means "can be played / used"
-    !foeChoice() &&
-    picksOf(game.choice).how[c.iid] === 'click') || // the Sim says which picks are clicked where they stand (never also listed)
-  (Sim.ctl(c) === ui.view &&
-    (c.loc === 'hand'
-      ? !Sim.canPlay(game, c) || (Sim.abDef(c).abilities || []).some((a, i) => !Sim.canActivate(game, c, i))
-      : c.loc === 'board' && (Sim.abDef(c).abilities || []).some((a, i) => !Sim.canActivate(game, c, i))));

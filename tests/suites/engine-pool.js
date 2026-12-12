@@ -1,4 +1,4 @@
-// engine-pool.js - the old cards rebuilt on the new engine (cards/*.json, Docs/CARD_REVIEW.md): each card played
+// engine-pool.js - the old cards rebuilt on the new engine (cards/*.json): each card played
 // through real commands (cast, activate, attack, answer) in a begun game.
 Tests.add('engine-pool', () => {
   const { eq, check } = Tests.ctx;

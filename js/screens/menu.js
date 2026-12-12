@@ -1,74 +1,5 @@
-// menu.js - Main menu scene (title, buttons, two dancing card models), the start dialog and small modal helpers (Bot vs Bot: bot-match-ui.js)
-function mkEl(tag, cls, html) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (html != null) e.innerHTML = html;
-  return e;
-}
-function mkBtn(text, fn, cls) {
-  const b = mkEl('button', 'abtn' + (cls ? ' ' + cls : ''));
-  b.textContent = text;
-  b.onclick = fn;
-  return b;
-}
-function modal(fill, onCancel) {
-  // fill(box, close, cancel). Left or right click on the empty backdrop, or Esc, cancels.
-  const bd = mkEl('div', 'modal-bd'),
-    box = mkEl('div', 'modal');
-  bd.appendChild(box);
-  document.body.appendChild(bd);
-  let done = false;
-  const onKey = e => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      cancel();
-    }
-  };
-  const close = () => {
-    if (done) return;
-    done = true;
-    bd.remove();
-    removeEventListener('keydown', onKey, true);
-  };
-  const cancel = () => {
-    if (done) return;
-    close();
-    if (onCancel) onCancel();
-  };
-  addEventListener('keydown', onKey, true);
-  bd.addEventListener('pointerdown', e => {
-    if (e.target === bd) cancel();
-  }); // fires for every mouse button
-  bd.addEventListener('contextmenu', e => e.preventDefault());
-  fill(box, close, cancel);
-  return close;
-}
-const confirmBox = (msg, yes = 'Discard', no = 'Cancel') =>
-  new Promise(res =>
-    modal(
-      (box, close) => {
-        box.appendChild(mkEl('p', 'mmsg')).textContent = msg;
-        const row = mkEl('div', 'mrow');
-        row.append(
-          mkBtn(
-            yes,
-            () => {
-              close();
-              res(true);
-            },
-            'c-atk'
-          ),
-          mkBtn(no, () => {
-            close();
-            res(false);
-          })
-        );
-        box.appendChild(row);
-      },
-      () => res(false)
-    )
-  );
-
+// menu.js - Main menu scene (title, buttons, two dancing card models), the Vs Self / Vs Bot start dialog and small modal helpers
+// (Bot vs Bot and the replays list: js/screens/engine-menu.js)
 // ---- two dancing card models (3D model only, no card frame), swapped every 10 seconds ----
 const MenuScene = (function () {
   let R = null,
@@ -187,64 +118,6 @@ const MenuScene = (function () {
   };
 })();
 
-function settingsDialog() {
-  modal((box, close, cancel) => {
-    box.appendChild(mkEl('h2')).textContent = 'Settings';
-    const w = mkEl('label', 'mcheck'),
-      cb = mkEl('input');
-    cb.type = 'checkbox';
-    cb.checked = Settings.get('runHidden');
-    cb.onchange = () => Settings.set('runHidden', cb.checked);
-    w.append(cb, document.createTextNode(' Keep the game running when the browser tab is hidden'));
-    box.appendChild(w);
-    const note = mkEl('p', 'mmsg');
-    note.style.fontSize = '12px';
-    note.style.opacity = '0.7';
-    note.textContent =
-      'Browsers slow hidden tabs down: the bot and the automatic passes may act about once per second there.';
-    box.appendChild(note);
-    // targets: confirm them, or the effect goes on as soon as the last one is marked
-    const tf = mkEl('div', 'mfield');
-    tf.appendChild(mkEl('span')).textContent = 'Targets of a spell or ability:';
-    [
-      [false, 'The effect resolves as soon as all the targets are selected'],
-      [true, 'Once all the targets are selected, click Confirm to resolve the effect'],
-    ].forEach(([v, t]) => {
-      const w = mkEl('label', 'mcheck'),
-        r = mkEl('input');
-      r.type = 'radio';
-      r.name = 'tgtmode';
-      r.checked = !!Settings.get('targetConfirm') === v;
-      r.onchange = () => {
-        if (!r.checked) return;
-        Settings.set('targetConfirm', v);
-        if (typeof sync === 'function' && typeof game !== 'undefined' && game && game.piles) sync(); // an open target selection follows at once
-      };
-      w.append(r, document.createTextNode(' ' + t));
-      tf.appendChild(w);
-    });
-    box.appendChild(tf);
-    const aw = mkEl('label', 'mcheck'),
-      ac = mkEl('input');
-    ac.type = 'checkbox';
-    ac.checked = Settings.get('autoPick') !== false;
-    ac.onchange = () => {
-      Settings.set('autoPick', ac.checked);
-      if (typeof applyAutoPick === 'function') applyAutoPick(); // a game in progress follows at once
-    };
-    aw.append(ac, document.createTextNode(' Auto select a target, material or zone when it is the only legal one'));
-    box.appendChild(aw);
-    // the stops moved into the game (the stop icons in the bottom right corner)
-    const sn = mkEl('p', 'mmsg');
-    sn.style.fontSize = '12px';
-    sn.style.opacity = '0.7';
-    sn.textContent = 'Stops are set during a game: the small icons in the bottom right corner.';
-    box.appendChild(sn);
-    const row = mkEl('div', 'mrow');
-    row.appendChild(mkBtn('Close', cancel));
-    box.appendChild(row);
-  });
-}
 function startDialog(mode) {
   // mode: 'self' | 'bot'
   const decks = DeckStore.list(),
@@ -354,7 +227,6 @@ function startDialog(mode) {
   });
 }
 const MenuUI = {
-  away: true, // true while the main menu or the deck editor is on screen: the game underneath is paused (no bot, no auto-pass)
   root: null,
   last: Object.assign(
     { p1: 'Full Pool', p2: 'Full Pool', shuffle: true, botEnd: 'random' },
@@ -380,7 +252,6 @@ const MenuUI = {
         },
       ],
       ['Replays', () => EngineMenu.replays()],
-      ['Settings', () => settingsDialog()],
       // dev only (localhost, a file: page or ?dev): the Card Builder
       ...(typeof CardBuilder !== 'undefined' && CardBuilder.enabled()
         ? [
@@ -399,12 +270,6 @@ const MenuUI = {
   show() {
     if (typeof CardBuilder !== 'undefined') CardBuilder.detach(); // the game left the Card Builder (Exit, Leave, a result dialog)
     if (!this.root) this.build();
-    this.away = true;
-    rp.playing = false;
-    Result.reset();
-    Replays.bar(false);
-    clearTimeout(ui.botTimer);
-    closeMenu();
     this.root.hidden = false;
     const bc = document.getElementById('bootCover');
     if (bc) bc.remove();
@@ -413,26 +278,6 @@ const MenuUI = {
   hide() {
     this.root.hidden = true;
     MenuScene.stop();
-  },
-  play(cfg) {
-    this.away = false;
-    this.hide();
-    newGame(cfg);
-  },
-  leaveGame() {
-    // hot seat, game still running: the viewed seat leaves, so the other player is shown the result (a dialog with only Leave)
-    const early = ui.mode === 'self' && !rp.on && !sim.result && game.phase === 'play';
-    confirmBox(
-      early ? 'Leave this game? ' + NAME[other(ui.view)] + ' wins.' : 'Leave this game and return to the main menu?',
-      'Leave',
-      'Stay'
-    ).then(ok => {
-      if (!ok) return;
-      if (early && !Result.blocks() && send({ type: 'Leave', player: ui.view }).ok) return;
-      Replays.saveCurrent()
-        .catch(() => false)
-        .then(() => MenuUI.show());
-    });
   },
 };
 addEventListener('resize', () => MenuScene.resize());

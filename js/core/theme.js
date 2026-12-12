@@ -27,8 +27,14 @@ const BOARD_RISE = cssNum('--board-rise', 0.45),
     plain: cssHex('--zone-hover-plain', 0x333333),
     action: cssHex('--zone-action', 0x9a7a1c),
   };
-const FX = {
-  stack: cssNum('--fx-stack-ms', 1700), // a spell / ability card flying to or from the stack
-  attack: cssNum('--fx-attack-ms', 700), // the same for an Attack object
-  resolve: cssNum('--fx-resolve-ms', 700), // pause after a spell / ability resolved
+// card type colours (deck editor, board): units blue, enchantments green, spells red, abilities gold, Slow spells and extra deck units purple
+const TYPES = {
+  creature: { label: 'Creature', color: cssStr('--type-creature', '#3f7fd8') },
+  enchantment: { label: 'Enchantment', color: cssStr('--type-enchantment', '#3fa66a') },
+  spell: { label: 'Spell', color: cssStr('--type-spell', '#d4524f') },
+  ability: { label: 'Ability', color: cssStr('--type-ability', '#b8892b') },
 };
+const SLOW_COLOR = cssStr('--type-slow', '#8e5bd0'),
+  EXTRA_COLOR = cssStr('--type-extra', '#a63fd0');
+const cardColor = def =>
+  def.extra ? EXTRA_COLOR : def.type === 'spell' && def.timing === 'Slow' ? SLOW_COLOR : TYPES[def.type].color;

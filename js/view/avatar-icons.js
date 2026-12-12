@@ -1,6 +1,6 @@
 // avatar-icons.js - the avatar icon next to a player's name (and in the selection scene). An outfit or character "icon.image"
 // (a PNG) is shown when it loads; otherwise, or when it fails, a generated placeholder: the character's colour, a silhouette in the
-// outfit's colour, a ring in its trim colour and the character's label (config/avatars.json, AvatarLogic.iconOf).
+// outfit's colour, a ring in its trim colour and the character's label (the board passes the colours and label: js/screens/engine-board.js).
 const AvatarIcons = (function () {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   function svg(spec) {

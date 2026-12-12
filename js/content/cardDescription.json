@@ -1,5 +1,0 @@
-{
-  "_doc": "Written (human) card descriptions, keyed by card id. Emptied for the card redesign; the old entries are in backup/js/content/cardDescription.json.",
-  "version": 1,
-  "cards": {}
-}

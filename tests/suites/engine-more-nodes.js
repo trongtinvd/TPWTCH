@@ -1,4 +1,4 @@
-// engine-more-nodes.js - nodes added for the old cards (Patch70+, Docs/CARD_REVIEW.md "Built"): union, players, outer, name, fix,
+// engine-more-nodes.js - nodes added for the old cards (Patch70+): union, players, outer, name, fix,
 // damageTo (an engine function: how much damage an object takes).
 Tests.add('engine-more-nodes', () => {
   const { eq } = Tests.ctx;

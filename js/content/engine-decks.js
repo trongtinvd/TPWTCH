@@ -1,4 +1,4 @@
-// engine-decks.js - the new cards (cards/*.json, js/content/engine-cards.js) as a deck pool: entries for the deck editor (the old def shape it draws:
+// engine-decks.js - the cards (cards/*.json, js/content/engine-cards.js) as a deck pool: entries for the deck editor (the def shape it draws:
 // id, name, type creature / enchantment / spell, timing, hp, atk, extra, text), the built-in decks, the deck checks and the deck list
 // a game is set up with (js/game/engine-match.js). Tokens (Lesser Summons) never go in a deck. No DOM.
 const EngineDecks = (function () {

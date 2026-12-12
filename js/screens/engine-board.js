@@ -1,9 +1,9 @@
-// engine-board.js - the new-engine board: Vs Bot and Vs Self with the look of the old 3D board (owner 2026-12-10). A client only: it
+// engine-board.js - the 3D board: Vs Bot, Vs Self and replays (owner 2026-12-10). A client only: it
 // runs in its own page (client.html, one per seat, owner 2026-12-11 "as from two different machines"), draws the seat view the game
 // manager sent (js/game/engine-link.js), sends only explicit commands to it and works out no rules (what a click means comes from
-// js/game/engine-client.js, tested). The old board and js/sim stay untouched as legacy: this screen has its own scene and renderer and
-// borrows the old drawing helpers (card faces, art, badges, glow, sword, zone labels). Its DOM lives in a shadow root that loads the
-// same stylesheets, so the old ids (#hp, #stack, #inspect, #fn ..) get the same look without clashing with the old board's elements.
+// js/game/engine-client.js, tested). It has its own scene and renderer and uses the drawing helpers of js/view (card faces, art,
+// badges, glow, sword, zone sizes and labels, icons). Its DOM lives in a shadow root that loads the stylesheets (#hp, #stack, #inspect,
+// #fn ..).
 // The player may act while things still move: meshes always glide to the newest view, flying cards are only decoration.
 const EngineBoard = (function () {
   const C = EngineClient,
@@ -294,7 +294,7 @@ const EngineBoard = (function () {
       );
     for (const p of [0, 1]) {
       const ids = v.piles.hand[p],
-        r = Anim3DLogic.scrollSpread(ids.length, HAND_W - CW - 0.4, 1.75, CW * 0.42, handAt[p]);
+        r = scrollSpread(ids.length, HAND_W - CW - 0.4, 1.75, CW * 0.42, handAt[p]);
       handAt[p] = r.s;
       handMax[p] = r.max;
       ids.forEach((id, i) =>
@@ -666,7 +666,7 @@ const EngineBoard = (function () {
     addEventListener('resize', fit);
     addEventListener('keydown', e => open_() && e.key === 'Escape' && !document.querySelector('.modal-bd') && escape());
   }
-  // the positions some css rules read (layout.js and avatar-view.js measure the old board's elements; these are ours)
+  // the positions some css rules read (--hpB, --dbgT, --fnB)
   function measure() {
     const set = (k, px) => root.style.setProperty(k, Math.ceil(px) + 'px'),
       box = e => e.getBoundingClientRect(),
@@ -828,7 +828,7 @@ const EngineBoard = (function () {
     }
     v.stack
       .slice()
-      .reverse() // the newest at the bottom, as on the old board
+      .reverse() // the newest at the bottom
       .forEach(id => {
         const o = v.objs[id],
           d = el('div', 'sc ' + (o.controller ? 'o' : 'p') + (id === v.stack[0] ? ' top' : '')),
@@ -1036,8 +1036,7 @@ const EngineBoard = (function () {
     $.inspect.replaceChildren(...kids);
   }
   // ---- piles: newest first; the deck lists only the cards this seat knows
-  // a row's tint by its position in the pile, newest strongest (as js/view/panels.js on the old board, which client.html does not
-  // load: the pile panel threw on its first row and showed nothing, owner 2026-12-12)
+  // a row's tint by its position in the pile, newest strongest
   const posColor = (i, n, hue) =>
     'hsla(' + hue + ',90%,58%,' + (0.12 + 0.5 * (n > 1 ? 1 - i / (n - 1) : 1)).toFixed(3) + ')';
   const pileIds = (p, k) =>
@@ -1137,7 +1136,7 @@ const EngineBoard = (function () {
         Object.assign(b.dataset, { role, kind: k });
         b.innerHTML =
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          StopsBar.ICON[KINDS[k] || k] +
+          ICONS.stop[KINDS[k] || k] +
           '</svg>';
         b.onclick = () => {
           const st = v.players[v.seat].stops || {};
@@ -1223,7 +1222,7 @@ const EngineBoard = (function () {
         const x = d;
         requestAnimationFrame(() => requestAnimationFrame(() => x.classList.remove('enter')));
       }
-      d.querySelector('svg').innerHTML = TurnStrip.EMBLEM[mine ? 'mine' : 'foe'];
+      d.querySelector('svg').innerHTML = ICONS.turn[mine ? 'mine' : 'foe'];
       d.classList.toggle('mine', mine);
       d.classList.toggle('foe', !mine);
       d.classList.toggle('now', i === 0);

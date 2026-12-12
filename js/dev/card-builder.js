@@ -18,8 +18,7 @@ const CardBuilder = (function () {
     shown = false,
     fitOnly = true, // the node list shows only the nodes that fit the selected slot
     search = '',
-    picked = null, // {path, file, url}: an art file picked from the computer, written to its path by Save
-    models = []; // the card model paths (assets/3dModels/cards/index.json), offered for the 3D art
+    picked = null; // {path, file, url}: an art file picked from the computer, written to its path by Save
   const undo = [],
     folded = new Set(), // folded capsules and closed sections / categories (keys)
     enabled = () =>
@@ -187,13 +186,7 @@ const CardBuilder = (function () {
     p.setAttribute('list', 'cbModels');
     const dl = el('datalist');
     dl.id = 'cbModels';
-    [
-      ...new Set(
-        EngineCards.all()
-          .map(c => c.art)
-          .concat(models)
-      ),
-    ]
+    [...new Set(EngineCards.all().map(c => c.art))]
       .filter(Boolean)
       .sort()
       .forEach(m => dl.appendChild(Object.assign(el('option'), { value: m })));
@@ -1117,15 +1110,6 @@ const CardBuilder = (function () {
     body = el('div', 'cb-body');
     root.append(tab, bar, body);
     document.documentElement.appendChild(root); // outside <body>: the game (body) shrinks to the left of the panel, see card-builder.css
-    fetch('assets/3dModels/cards/index.json', { cache: 'no-cache' })
-      .then(r => (r.ok ? r.json() : null))
-      .then(j => {
-        const dir = (j && j.dir) || '';
-        models = Object.values((j && j.cards) || {})
-          .filter(e => e.type === 'gltf')
-          .map(e => (e.path.startsWith('assets/') ? e.path : dir + e.path));
-      })
-      .catch(() => {});
   }
   function render() {
     if (!root) return;

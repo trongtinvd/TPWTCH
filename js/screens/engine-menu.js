@@ -29,7 +29,7 @@ const EngineMenu = (function () {
         shuffle: c.shuffle !== false,
         cfg: Object.assign(cfgOf(c), stopsOf(mode)),
       });
-    EngineVs.open({ mode, make }); // the manager here, a client page per player; the old game underneath stays paused (MenuUI.away)
+    EngineVs.open({ mode, make }); // the manager here, a client page per player
   }
   const field = (box, label, el) => {
     const w = mkEl('label', 'mfield');
@@ -137,7 +137,6 @@ const EngineMenu = (function () {
           });
           EngineMatch.store.save(rep);
           close();
-          MenuUI.away = false;
           EngineVs.open({ mode: 'watch', rep, at: c.skip ? rep.cmds.length : 0 }); // the 3D board (owner 2026-12-12)
         };
         slice();
@@ -160,7 +159,6 @@ const EngineMenu = (function () {
     const why = Replay.bad(rep);
     if (why) return why;
     close();
-    MenuUI.away = false;
     EngineVs.open({ mode: 'watch', rep, at: 0 }); // the 3D board (owner 2026-12-12); its Plain table button opens the dev table
     return null;
   }

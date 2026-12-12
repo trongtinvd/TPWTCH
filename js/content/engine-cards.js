@@ -1,4 +1,4 @@
-// engine-cards.js - the cards of the new engine: one JSON file per card, cards/<id>.json (the Card Builder's export shape,
+// engine-cards.js - the cards: one JSON file per card, cards/<id>.json (the Card Builder's export shape,
 // Docs/CARD_DATA.md "Card data file"), listed in cards/index.json (a web page cannot list a folder). id = number_name
 // (17_l4_the_librarian, owner 2026-12-11): decks, capsules and art find a card by it, so it stays when the card is renamed.
 // load() fetches them once at start (js/main.js); the tests hand them in with set(). EngineCards.all() returns fresh copies ready
