@@ -3,6 +3,7 @@
   "frame": "spell",
   "id": "23_double_summon",
   "name": "Double Summon",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/23_double_summon.glb",
   "spellHp": 1,
   "defaultSpell": {

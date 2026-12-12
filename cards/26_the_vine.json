@@ -3,6 +3,7 @@
   "frame": "summonUnit",
   "id": "26_the_vine",
   "name": "The Vine",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/26_the_vine.glb",
   "spellHp": 1,
   "summonHp": 1,

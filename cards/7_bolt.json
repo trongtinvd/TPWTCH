@@ -3,6 +3,7 @@
   "frame": "spell",
   "id": "7_bolt",
   "name": "Bolt",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/7_bolt.glb",
   "spellHp": 2,
   "defaultSpell": {

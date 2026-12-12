@@ -747,4 +747,13 @@ Tests.add('engine-pool', () => {
     return EngineView.actions(g, 0).some(a => a.card === id);
   };
   eq('clouds: a cast is offered the same whatever they hide', [offered(null), offered('4_archer')], [true, true]);
+  // ---- packs (owner 2026-12-13): every card that had no pack went into "beta"
+  eq(
+    'packs: the cards made before packs are all in "beta", and only those',
+    EngineCards.all()
+      .filter(c => (c.packs || []).includes('beta'))
+      .map(c => Number(c.id.split('_')[0]))
+      .sort((a, b) => a - b),
+    Array.from({ length: 34 }, (_, i) => i + 1)
+  );
 });

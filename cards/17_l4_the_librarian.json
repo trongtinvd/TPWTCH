@@ -3,6 +3,7 @@
   "frame": "extraDeckUnit",
   "id": "17_l4_the_librarian",
   "name": "L4: The Librarian",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/17_l4_the_librarian.glb",
   "spellHp": 3,
   "summonHp": 10,

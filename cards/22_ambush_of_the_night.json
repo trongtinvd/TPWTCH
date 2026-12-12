@@ -3,6 +3,7 @@
   "frame": "spell",
   "id": "22_ambush_of_the_night",
   "name": "Ambush of the Night",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/22_ambush_of_the_night.glb",
   "spellHp": 0,
   "defaultSpell": {

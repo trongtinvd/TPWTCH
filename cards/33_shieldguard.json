@@ -3,6 +3,7 @@
   "frame": "summonUnit",
   "id": "33_shieldguard",
   "name": "Shieldguard",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/33_shieldguard.glb",
   "spellHp": 3,
   "summonHp": 15,

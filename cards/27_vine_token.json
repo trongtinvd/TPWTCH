@@ -3,6 +3,7 @@
   "frame": "summonUnit",
   "id": "27_vine_token",
   "name": "Vine",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/27_vine_token.glb",
   "spellHp": 0,
   "summonHp": 1,

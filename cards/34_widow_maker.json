@@ -3,6 +3,7 @@
   "frame": "extraDeckUnit",
   "id": "34_widow_maker",
   "name": "Widow Maker",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/34_widow_maker.glb",
   "spellHp": 3,
   "summonHp": 7,

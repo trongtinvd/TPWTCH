@@ -3,6 +3,7 @@
   "frame": "summonUnit",
   "id": "21_creeping_parasite",
   "name": "Creeping Parasite",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/21_creeping_parasite.glb",
   "spellHp": 0,
   "summonHp": 0,

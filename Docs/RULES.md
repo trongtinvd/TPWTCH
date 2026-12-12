@@ -136,7 +136,7 @@ Add object -> priority -> both pass -> top resolves -> pending triggers -> prior
 
 ## HP and damage
 
-- Main summons die at **HP -1 or less** (damage > HP). HP = `maxHp` (printed HP changed by maps, newest wins) minus damage statuses. Death is checked after the whole spell, ability or attack (`Damage.check`), never in the middle of it (2026-12-05): a spell that deals damage then counts summons still counts the one about to die. Summons die together, again until none dies; then the players' life is checked.
+- Main summons die at **HP -1 or less** (damage > HP). So a summon at **HP 0 lives**: one whose printed HP is 0 (e.g. a 0/0 unit) enters and stays on the board, and any damage after that kills it (owner 2026-12-13). HP = `maxHp` (printed HP changed by maps, newest wins) minus damage statuses. Death is checked after the whole spell, ability or attack (`Damage.check`), never in the middle of it (2026-12-05): a spell that deals damage then counts summons still counts the one about to die. Summons die together, again until none dies; then the players' life is checked.
 - Damage is a status per instance (amount, source, flags). Flags (any mix): `combat`, `nonLethal`, `temporary`, `strikeBack`. A card may remove chosen damage (Throwing Bandages).
 - **Non-lethal:** while the newest HP change is non-lethal damage, HP at or below the death line does not kill (a summon, a zone bar); a later HP change takes over and can kill. On the stack it changes nothing: stack HP -1 still counters.
 - **Temporary:** the damage ends at the end of the turn.

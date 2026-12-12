@@ -3,6 +3,7 @@
   "frame": "summonUnit",
   "id": "4_archer",
   "name": "Archer",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/4_archer.glb",
   "spellHp": 0,
   "summonHp": 2,

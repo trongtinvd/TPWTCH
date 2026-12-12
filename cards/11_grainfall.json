@@ -3,6 +3,7 @@
   "frame": "spell",
   "id": "11_grainfall",
   "name": "GrainFall",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/11_grainfall.glb",
   "spellHp": 2,
   "defaultSpell": {

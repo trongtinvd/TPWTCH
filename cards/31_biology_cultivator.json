@@ -3,6 +3,7 @@
   "frame": "summonUnit",
   "id": "31_biology_cultivator",
   "name": "Biology Cultivator",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/31_biology_cultivator.glb",
   "spellHp": 0,
   "summonHp": 9,

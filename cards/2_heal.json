@@ -3,6 +3,7 @@
   "frame": "spell",
   "id": "2_heal",
   "name": "Heal",
+  "packs": ["beta"],
   "art": "assets/3dModels/cards/2_heal.glb",
   "spellHp": 3,
   "defaultSpell": {
