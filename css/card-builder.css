@@ -458,3 +458,41 @@ html.cb-on body {
   opacity: 0.75;
   overflow-wrap: anywhere;
 }
+/* pack / type suggestions (js/dev/card-builder.js suggestInput): on the page, above the panel */
+.cb-sug {
+  position: fixed;
+  z-index: 60;
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+}
+.cb-sug-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 8px;
+  cursor: pointer;
+  color: var(--fg);
+}
+.cb-sug-row span {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.cb-sug-row:hover,
+.cb-sug-row.on {
+  background: rgba(201, 162, 74, 0.25);
+}
+.cb-types .cb-type {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.cb-types .cb-type .cb-in {
+  flex: 1;
+}
+.cb-types > .cb-in {
+  margin-top: 2px;
+}

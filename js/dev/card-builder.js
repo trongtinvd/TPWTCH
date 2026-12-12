@@ -161,6 +161,146 @@ const CardBuilder = (function () {
     if (title) w.title = title;
     return w;
   }
+  // ---- a text box with a drop down of suggestions (owner 2026-12-12: packs and types). items(query) -> [{value, alias?,
+  // parent?, from?}] (TypeVocab.rank / suggest). Clicking a row or Enter on the highlighted one fills the box and commits it; a
+  // typed text in no list is fine too (Enter or leaving the box commits it). The list lives on <html> like the panel, not in it, so
+  // the panel's scrolling never cuts it and a redraw of the panel never leaves it behind.
+  let sugBox = null;
+  const closeSug = () => sugBox && (sugBox.remove(), (sugBox = null));
+  function suggestInput(value, onSet, items, attrs) {
+    const i = el('input', 'cb-in');
+    i.type = 'text';
+    i.value = value;
+    i.autocomplete = 'off';
+    Object.assign(i, attrs || {});
+    let rows = [],
+      at = -1,
+      done = false; // committed: the redraw removes this box, and its blur must not commit it again
+    const commit = () => {
+      if (done) return;
+      closeSug();
+      const v = i.value.trim();
+      if (v === String(value)) return;
+      done = true;
+      change(() => onSet(v));
+    };
+    const draw = () => {
+      rows = items(i.value);
+      at = Math.min(at, rows.length - 1);
+      if (!rows.length || document.activeElement !== i) return closeSug();
+      if (!sugBox) {
+        sugBox = el('div', 'cb-sug');
+        document.documentElement.appendChild(sugBox); // beside the panel, outside <body> (its transform would clip it)
+      }
+      const r = i.getBoundingClientRect(),
+        below = innerHeight - r.bottom;
+      sugBox.style.left = r.left + 'px';
+      sugBox.style.width = Math.max(r.width, 220) + 'px';
+      sugBox.style.maxHeight = Math.max(below, r.top) - 12 + 'px';
+      if (below >= 160 || below >= r.top) ((sugBox.style.top = r.bottom + 2 + 'px'), (sugBox.style.bottom = ''));
+      else ((sugBox.style.bottom = innerHeight - r.top + 2 + 'px'), (sugBox.style.top = ''));
+      sugBox.replaceChildren(
+        ...rows.map((x, k) => {
+          const row = el('div', 'cb-sug-row' + (k === at ? ' on' : ''));
+          row.appendChild(el('b', null, x.value));
+          const note = [x.alias && '“' + x.alias + '”', x.parent && 'in ' + x.parent, x.from]
+            .filter(Boolean)
+            .join(' · ');
+          if (note) row.appendChild(el('span', null, note));
+          // pointerdown + preventDefault: the box keeps the focus, so it does not commit the half typed text first
+          row.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            i.value = x.value;
+            commit();
+          });
+          return row;
+        })
+      );
+      if (at >= 0) sugBox.children[at].scrollIntoView({ block: 'nearest' });
+    };
+    i.addEventListener('focus', () => ((at = -1), draw()));
+    i.addEventListener('input', () => ((at = -1), draw()));
+    i.addEventListener('blur', () => setTimeout(() => document.activeElement !== i && commit(), 0));
+    i.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!rows.length) return;
+        at =
+          (at + (e.key === 'ArrowDown' ? 1 : rows.length - 1) + (at < 0 && e.key === 'ArrowUp' ? 1 : 0)) % rows.length;
+        draw();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (at >= 0 && rows[at]) i.value = rows[at].value;
+        commit();
+      } else if (e.key === 'Escape' && sugBox) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeSug();
+      }
+    });
+    return i;
+  }
+  // every pack and type the cards use (the draft too), for the suggestions
+  const packsInUse = () =>
+    [
+      ...new Set(
+        EngineCards.all()
+          .map(c => c.pack)
+          .concat(card.pack || '')
+      ),
+    ].filter(Boolean);
+  const typesInUse = () => [...new Set(EngineCards.all().flatMap(c => c.types || []))];
+  // the card's types: one box per type (empty it to remove it, or ×), then a box to add one
+  let typeFocus = -1; // after a redraw: the box to focus again (the add box: types.length)
+  function typesField() {
+    const w = el('div', 'cb-field cb-types');
+    w.appendChild(el('span', null, 'Types (species, jobs, titles ..)'));
+    const types = card.types || [],
+      sug = k => q => TypeVocab.suggest(q, { used: typesInUse(), have: types.filter((_, j) => j !== k) }),
+      boxes = [];
+    types.forEach((t, k) => {
+      const row = el('div', 'cb-type');
+      const i = suggestInput(
+        t,
+        v => {
+          const next = (card.types || []).slice();
+          if (v) next[k] = v;
+          else next.splice(k, 1);
+          card.types = next;
+        },
+        sug(k)
+      );
+      row.append(
+        i,
+        btn(
+          '×',
+          () => change(() => (card.types = (card.types || []).filter((_, j) => j !== k))),
+          'cb-x',
+          'Remove this type'
+        )
+      );
+      boxes.push(i);
+      w.appendChild(row);
+    });
+    const add = suggestInput(
+      '',
+      v => {
+        if (!v) return;
+        if (!(card.types || []).includes(v)) card.types = (card.types || []).concat(v);
+        typeFocus = (card.types || []).length; // keep typing: the next add box
+      },
+      sug(-1),
+      { placeholder: types.length ? 'Add another type' : 'Add a type: type to search, e.g. dog, wolf, knight' }
+    );
+    boxes.push(add);
+    w.appendChild(add);
+    if (typeFocus >= 0) {
+      const k = typeFocus;
+      typeFocus = -1;
+      setTimeout(() => boxes[k] && boxes[k].isConnected && boxes[k].focus(), 0);
+    }
+    return w;
+  }
   // ---- 2. frame panel
   function framePanel(b) {
     const top = el('div', 'cb-nums');
@@ -177,6 +317,19 @@ const CardBuilder = (function () {
       )
     );
     b.appendChild(top);
+    b.appendChild(
+      field(
+        'Pack',
+        suggestInput(
+          card.pack || '',
+          v => (card.pack = v),
+          q => TypeVocab.rank(q, packsInUse(), 30),
+          {
+            placeholder: 'No pack: type a new one or pick one',
+          }
+        )
+      )
+    );
     // the art: one path, a GLB (or a PNG). Any size fits (CardArt scales it). Pick one of the files the cards use, type a path, or
     // pick a file from the computer: Save writes it to assets/3dModels/cards/ (a PNG: assets/cardArt/)
     const art = el('div', 'cb-art');
@@ -231,21 +384,7 @@ const CardBuilder = (function () {
       art.append(img, note);
     }
     b.appendChild(art);
-    b.appendChild(
-      field(
-        'Types',
-        input(
-          'text',
-          card.types.join(', '),
-          v =>
-            (card.types = v
-              .split(',')
-              .map(x => x.trim())
-              .filter(Boolean)),
-          { placeholder: 'Beast, Fire' }
-        )
-      )
-    );
+    b.appendChild(typesField());
     const nums = el('div', 'cb-nums');
     nums.appendChild(
       field(
@@ -1113,6 +1252,7 @@ const CardBuilder = (function () {
   }
   function render() {
     if (!root) return;
+    closeSug();
     problems = C.validateCard(card);
     if (sel && !spell()) sel = null;
     const scroll = body.scrollTop;
@@ -1133,6 +1273,7 @@ const CardBuilder = (function () {
   }
   function open() {
     if (!root) build();
+    TypeVocab.load(); // the type suggestions (config/types/); the builder works without them
     load();
     sel = null;
     slot = null;
@@ -1167,6 +1308,7 @@ const CardBuilder = (function () {
     dispatchEvent(new Event('resize'));
   }
   function close() {
+    closeSug();
     detach();
     if (typeof EngineVs !== 'undefined') EngineVs.close();
     MenuUI.show();
