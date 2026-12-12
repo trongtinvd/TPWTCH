@@ -66,8 +66,9 @@ const EngineClient = (function () {
         : '';
     return { text: L.optionLabel(v, x) + at, sub: '', obj: o || null };
   }
-  // the question of this seat as {title, list, quick, confirm, cancel}: list = the options picked in the panel; quick = one click
-  // answers it; confirm = it needs the Confirm button (several picks, or "none" is an answer). null = nothing asked of this seat
+  // the question of this seat as {title, list, quick, confirm, cancel, panel}: list = the options picked in the panel; quick = one
+  // click answers it; confirm = it needs the Confirm button (several picks, or "none" is an answer); panel = the question panel is
+  // open: a list, or a Confirm, which always sits in the panel under its search box (owner 2026-12-12). null = nothing asked
   function ask(v, asker) {
     const c = v.choice;
     if (!c || c.waiting) return null;
@@ -91,12 +92,14 @@ const EngineClient = (function () {
             ? L.choiceTitle(v, c, L.wants(c)).replace(/:$/, '')
             : 'Choose ' + (quick ? 'a' + (what === 'option' ? 'n ' : ' ') + what : L.wants(c) + ' ' + what + 's')
       ).replace(/([^.?!])$/, '$1.');
+    const list = c.options.filter(x => how(v, x) === 'list');
     return {
       title: asker ? asker + ': ' + t[0].toLowerCase() + t.slice(1) : t,
-      list: c.options.filter(x => how(v, x) === 'list'),
+      list,
       quick,
       confirm: !quick,
       cancel: !!c.cancel,
+      panel: list.length > 0 || !quick,
     };
   }
   // the picks after a click on option x: again = undone, one pick = replaced, full = unchanged

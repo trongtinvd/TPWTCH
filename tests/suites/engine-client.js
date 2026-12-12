@@ -182,6 +182,15 @@ Tests.add('engine-client', () => {
     C.option(qv({ kind: 'mode' }, ['mode1']), 'mode1').text,
     'Mode 1'
   );
+  eq('client: a one-click table question opens no panel', q.panel, false);
+  eq(
+    'client: the panel opens for a list, and for any question that needs Confirm (its button lives there, owner 2026-12-12)',
+    [
+      C.ask(qv({ kind: 'mode' }, ['mode1', 'mode2']), null).panel,
+      C.ask(Object.assign(qv({}, [0, 1]), { choice: { options: [0, 1], n: 2, min: 2, about: {} } }), null).panel,
+    ],
+    [true, true]
+  );
   eq(
     'client: a click on the summon or its zone',
     [C.optionAt(v, foe, 'z1f1'), C.optionAt(v, ward, 'z0b2') === ward, C.optionAt(v, null, 'z0f4')],

@@ -1125,6 +1125,14 @@ canvas {
   width: 100%;
   box-sizing: border-box;
 }
+/* a question's Confirm / Cancel: in the panel, under the search box, above the list (owner 2026-12-12) */
+#pick .pbtns {
+  display: flex;
+  gap: 6px;
+}
+#pick .pbtns button {
+  flex: 1;
+}
 .row.trg {
   cursor: grab;
 }

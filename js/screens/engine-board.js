@@ -754,15 +754,21 @@ const EngineBoard = (function () {
               nameOf(link.waiting) +
               ' has priority';
   }
+  // the buttons of a question: Confirm (with the picks made) and Cancel
+  function askButtons(q) {
+    const out = [];
+    if (q.confirm) {
+      const b = button('Confirm (' + picks.length + '/' + L.wants(v.choice) + ')', 'c-go', () => answer(picks));
+      b.disabled = !L.ready(v.choice, picks.length);
+      out.push(b);
+    }
+    if (q.cancel) out.push(button('Cancel', 'c-pass', () => send({ t: 'cancel' })));
+    return out;
+  }
   function drawButtons(q) {
     const kids = [];
     if (mode === 'watch') return $.fn.replaceChildren(); // a replay only views: its controls are the page's (engine-vs.js)
-    if (q && q.confirm) {
-      const b = button('Confirm (' + picks.length + '/' + L.wants(v.choice) + ')', 'c-go', () => answer(picks));
-      b.disabled = !L.ready(v.choice, picks.length);
-      kids.push(b);
-    }
-    if (q && q.cancel) kids.push(button('Cancel', 'c-pass', () => send({ t: 'cancel' })));
+    if (q && !q.panel) kids.push(...askButtons(q)); // an open panel holds them (under its search box)
     if (!q) C.buttons(acts).forEach(b => kids.push(button(b.text, b.cls, b.cmd && (() => sendChecked(b.cmd)))));
     if (!v.result) kids.push(button('Surrender', 'c-atk', surrender));
     else {
@@ -850,9 +856,10 @@ const EngineBoard = (function () {
         $.stack.appendChild(d);
       });
   }
-  // ---- the question panel: only what cannot be clicked on the table
+  // ---- the question panel: what cannot be clicked on the table, and the Confirm / Cancel of any question that needs Confirm (owner
+  // 2026-12-12: under the search box, not in the corner; a question answered on the table opens the panel for them too)
   function drawPick(q) {
-    $.pick.hidden = !q || !q.list.length;
+    $.pick.hidden = !q || !q.panel;
     if ($.pick.hidden) return;
     const c = v.choice,
       box = el('div', 'tlist'),
@@ -901,7 +908,13 @@ const EngineBoard = (function () {
       $.pick.appendChild(s);
       show();
     }
-    $.pick.appendChild(box);
+    const btns = askButtons(q);
+    if (btns.length) {
+      const r = el('div', 'pbtns');
+      r.append(...btns);
+      $.pick.appendChild(r);
+    }
+    if (q.list.length) $.pick.appendChild(box);
     box.scrollTop = keep;
   }
   // ---- the inspector
