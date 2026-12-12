@@ -1,4 +1,4 @@
-// stats.js - card engine v2, stage 4 (Stats): the game dictionary and stats (Docs/CARD_DATA.md "Engine functions and maps").
+// stats.js - engine, stage 4 (Stats): the game dictionary and stats (Docs/CARD_DATA.md "Engine functions and maps").
 // The game dictionary = the base, then every map in game-clock order (newest wins, B(A(base))): board passives (time = when the
 // summon entered) and map statuses (time = the status's seq). Rebuilt when the state changes (rule 8).
 // A map's own sets, numbers and "to" expression are read in the dictionary below it (rules 2 and 7: it never reads itself).

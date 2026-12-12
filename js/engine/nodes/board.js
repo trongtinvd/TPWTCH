@@ -1,4 +1,4 @@
-// board.js (nodes) - card engine v2: Summon nodes, move, draw, mill, sets (summons, cards, zones, adjacent, player) and board values
+// board.js (nodes) - engine: Summon nodes, move, draw, mill, sets (summons, cards, zones, adjacent, player) and board values
 // (Docs/CARD_DATA.md "Nodes"). Places change only through Board (js/engine/board.js). Sets are arrays of ids: zones 'z0f2',
 // summons 's1', cards 'c1'; players are 0 / 1.
 (function () {

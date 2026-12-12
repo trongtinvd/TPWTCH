@@ -1,4 +1,4 @@
-// engine-stack.js - card engine v2, stage 10b (Stack): cast and activate, stack objects, stack HP (hitStack), resolve, choices
+// engine-stack.js - engine, stage 10b (Stack): cast and activate, stack objects, stack HP (hitStack), resolve, choices
 // mid-spell (replay with answers) (Docs/RULES.md "Stack", owner rulings 2026-12-05).
 Tests.add('engine-stack', () => {
   const { eq, check } = Tests.ctx;

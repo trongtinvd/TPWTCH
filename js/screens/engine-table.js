@@ -1,4 +1,4 @@
-// engine-table.js - the new-engine table (owner choice 2026-12-06: a plain HTML table first, the 3D sync later). Draws only a seat
+// engine-table.js - the dev table (owner choice 2026-12-06: a plain HTML table first, the 3D sync later). Draws only a seat
 // view (EngineView) and sends only legal commands. Modes: 'bot' (seat 0 plays, seat 1 is the random bot), 'self' (hot seat: the
 // seat follows whoever must act, everything shown), 'watch' (a replay: step / play / jump, Take over). Games come from the main
 // menu (js/screens/engine-menu.js, EngineMatch) or, opened with no host (the dev menu), from seeded random cards (EngineHost.fuzz).

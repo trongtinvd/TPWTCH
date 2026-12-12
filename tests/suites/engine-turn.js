@@ -1,4 +1,4 @@
-// engine-turn.js - card engine v2, stage 10a (Turn): turn steps, action points, priority and passes, stops (windows), the turn
+// engine-turn.js - engine, stage 10a (Turn): turn steps, action points, priority and passes, stops (windows), the turn
 // order race (Docs/RULES.md "Turn and action points", owner rulings 2026-12-05).
 Tests.add('engine-turn', () => {
   const { eq, check } = Tests.ctx;

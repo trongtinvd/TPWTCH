@@ -1,4 +1,4 @@
-// view.js - card engine v2: what one seat may see, as plain JSON (the new-engine UI draws this, never the state). Hidden cards
+// view.js - engine: what one seat may see, as plain JSON (the UI draws this, never the state). Hidden cards
 // (the other hand and extra deck, every deck) are stubs {id: 'h..', hidden: true, owner, place}: a stub id is a hash of the seed,
 // the seat and the real id (stable while the card stays hidden, says nothing about which card it is). Decks are counts only.
 // A pending choice is shown in full only to its chooser. opts.all: everything visible (Vs self, dev tools).

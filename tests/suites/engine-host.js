@@ -1,4 +1,4 @@
-// engine-host.js - js/game/engine-host.js: the new-engine game host. Commands in, seat views out, every accepted command recorded
+// engine-host.js - js/game/engine-host.js: the game host. Commands in, seat views out, every accepted command recorded
 // (the game is always a replay); random-card games from the fuzz pool.
 Tests.add('engine-host', () => {
   const { check, eq } = Tests.ctx;

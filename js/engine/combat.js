@@ -1,4 +1,4 @@
-// combat.js - card engine v2, stage 10d (Combat): attack counters, the attack command, attack stack objects and combat damage
+// combat.js - engine, stage 10d (Combat): attack counters, the attack command, attack stack objects and combat damage
 // (Docs/RULES.md "Combat", "Attack counters"; owner 2026-12-05). An attack is a stack object with no HP (hitStack does not hit
 // it, it is never countered); the defender gets priority first. It resolves down the attacker's column: the foe's front zone,
 // back zone (an attacker on the foe's side hits only what lies beyond it), then the foe. Only main summons take damage (the

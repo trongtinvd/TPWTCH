@@ -1,4 +1,4 @@
-// engine-view.js - js/engine/view.js: what one seat may see (plain JSON for the new-engine UI). Hidden cards are stubs with ids that
+// engine-view.js - js/engine/view.js: what one seat may see (plain JSON for the UI). Hidden cards are stubs with ids that
 // say nothing; decks are counts; a choice is shown only to its chooser. Checked on every step of fuzz games.
 Tests.add('engine-view', () => {
   const { check, eq } = Tests.ctx;

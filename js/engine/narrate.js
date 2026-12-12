@@ -1,4 +1,4 @@
-// narrate.js - card engine v2: the game's events as plain English lines, for logs and debugging (owner 2026-12-12: the log only
+// narrate.js - engine: the game's events as plain English lines, for logs and debugging (owner 2026-12-12: the log only
 // showed commands; failures, damage, moves and what a question was about never reached it). Pure (no DOM), so the manager writes
 // each seat's event log with it and `node tests/run.js --trace=FILE` prints a replay with it.
 // seat 0 / 1: that seat's words ("you", "your foe") and only what it may see (a hidden card is "a hidden card", a cloud hides its

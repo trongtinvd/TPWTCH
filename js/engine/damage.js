@@ -1,4 +1,4 @@
-// damage.js - card engine v2, stage 5 (Damage and life): damage statuses, current HP, life, pay life, death and the loss check
+// damage.js - engine, stage 5 (Damage and life): damage statuses, current HP, life, pay life, death and the loss check
 // (Docs/RULES.md "HP and damage", "Life", "Victory"). Damage is a status {kind: damage, amount, orig, flags, source} on a main summon
 // or a player; life = start + gained - damage - paid. Deaths and losses are checked by Damage.check (state-based), not by the nodes.
 const Damage = (function () {

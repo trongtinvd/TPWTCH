@@ -1,4 +1,4 @@
-// math.js - card engine v2: Math and Values literals. Bad input (÷0, sqrt of negative, log of 0, overflow) gives 0.
+// math.js - engine: Math and Values literals. Bad input (÷0, sqrt of negative, log of 0, overflow) gives 0.
 // Division and stats round down, toward minus infinity: -7 / 2 = -4 (owner ruling 2026-12-05).
 (function () {
   const R = Dict.register,

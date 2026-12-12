@@ -1,4 +1,4 @@
-// engine-loader.js - card engine v2: the loader (js/engine/loader.js): validation, duplicate ids, capsule inlining, cycles and the
+// engine-loader.js - engine: the loader (js/engine/loader.js): validation, duplicate ids, capsule inlining, cycles and the
 // 200 MB / 10 s limit (owner ruling 2026-12-05). Spec: Docs/CARD_DATA.md "Capsules".
 Tests.add('engine-capsule', () => {
   const { eq, check } = Tests.ctx;

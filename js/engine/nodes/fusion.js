@@ -1,4 +1,4 @@
-// fusion.js (nodes) - card engine v2: the summon rule of Extra Deck Units (owner 2026-12-10, Docs/CARD_DATA.md "Fusions"). The rule
+// fusion.js (nodes) - engine: the summon rule of Extra Deck Units (owner 2026-12-10, Docs/CARD_DATA.md "Fusions"). The rule
 // says only WHAT the materials are: {condition, materials: [{name, where}]}, where = a predicate on param(name) (it may read the
 // slots before it). The fusion card says where they come from, who picks and what happens to them.
 // History: a move of materials is marked {as: material, pays: the extra deck card, job: the resolving spell}; a cast made by the

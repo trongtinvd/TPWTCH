@@ -1,4 +1,4 @@
-// board.js - card engine v2, stage 2 (Board): zones, Summon objects, card objects, piles, places and onMove (Docs/RULES.md "Board model").
+// board.js - engine, stage 2 (Board): zones, Summon objects, card objects, piles, places and onMove (Docs/RULES.md "Board model").
 // The only writer of places: every place change (summons and cards) goes through moveTo and records one move event. Rules a card may change (zoneUsable, rowFor, mainLeft,
 // adjacent) are dictionary functions, asked through rule(); the base meanings are registered here.
 const Board = (function () {

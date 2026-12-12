@@ -1,4 +1,4 @@
-// engine-fuzz.js - card engine v2 fuzz harness (tests/fuzz.js, Docs/CARD_DATA.md "Fuzz test"): random cards from the implemented
+// engine-fuzz.js - engine fuzz harness (tests/fuzz.js, Docs/CARD_DATA.md "Fuzz test"): random cards from the implemented
 // catalog nodes, seeded games of random legal commands. After every command: no throw, a legal command is never refused and always
 // changes the game, every object is in exactly one place that matches its place field, card count kept, Summons only on the board /
 // GY / exile, Lesser Summons only on the board, abilities / triggers / attacks only on the stack, integer life / HP / power / stack

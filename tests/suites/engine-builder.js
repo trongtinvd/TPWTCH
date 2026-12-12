@@ -1,4 +1,4 @@
-// engine-builder.js - the Card Builder's game on the new engine (step 7 of claude/HANDOFF_card_ui.md): the dev command devAdd
+// engine-builder.js - the Card Builder's game (step 7 of claude/HANDOFF_card_ui.md): the dev command devAdd
 // (js/engine/turn.js, only in a game made with cfg.dev), EngineHost.addCard (a builder card joins the game's cards and a hand, the
 // game stays a replay), EngineManager.dev (both clients hear of it, the other seat without the card) and EngineMatch's cfg.dev.
 Tests.add('engine-builder', () => {

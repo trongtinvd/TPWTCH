@@ -1,4 +1,4 @@
-// engine-control.js - card engine v2, stage 8 (Control and shift): gainControl (a pure `controller` map), shift (the pile moves
+// engine-control.js - engine, stage 8 (Control and shift): gainControl (a pure `controller` map), shift (the pile moves
 // together), closestZone. Owner rulings 2026-12-05: control is a pure map (an older map still reads the old controller), a stolen
 // summon stays in its zone, a shift takes the supports along.
 Tests.add('engine-control', () => {

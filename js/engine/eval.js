@@ -1,5 +1,5 @@
-// eval.js - card engine v2: runs one expression tree (prefix order, nested arrays) by looking every node up in the dictionary.
-// Docs/ARCHITECTURE.md "Card engine v2". Nodes evaluate their arguments only when they ask (ctx.ev), so Then / if / and stay lazy.
+// eval.js - engine: runs one expression tree (prefix order, nested arrays) by looking every node up in the dictionary.
+// Docs/ARCHITECTURE.md "Card engine". Nodes evaluate their arguments only when they ask (ctx.ev), so Then / if / and stay lazy.
 const Engine = (function () {
   // owner ruling 2026-12-05: capsule inlining and nested grants stop at 200 MB or 10 s, whichever comes first (configurable)
   const LIMITS = { bytes: 200 * 1024 * 1024, ms: 10000 };

@@ -1,4 +1,4 @@
-// engine-table.js - js/game/engine-table-logic.js (the new-engine dev table's labels, grouping, board layout) and the stub ids
+// engine-table.js - js/game/engine-table-logic.js (the dev table's labels, grouping, board layout) and the stub ids
 // a seat view sends back (EngineView.real, EngineHost.send).
 Tests.add('engine-table', () => {
   const { check, eq } = Tests.ctx;

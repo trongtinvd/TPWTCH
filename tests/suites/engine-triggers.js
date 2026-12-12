@@ -1,4 +1,4 @@
-// engine-triggers.js - card engine v2, stage 7 (Triggers): event nodes, matching trigger spells to events, look-back, the
+// engine-triggers.js - engine, stage 7 (Triggers): event nodes, matching trigger spells to events, look-back, the
 // pending queue (Docs/RULES.md "Triggers"; js/engine/triggers.js). Putting them on the stack is stage 10.
 Tests.add('engine-triggers', () => {
   const { eq } = Tests.ctx;

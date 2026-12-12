@@ -1,4 +1,4 @@
-// engine-vs.js - Vs Bot and Vs Self on the new engine: this page keeps the game manager (js/game/engine-manager.js) and opens one
+// engine-vs.js - Vs Bot and Vs Self: this page keeps the game manager (js/game/engine-manager.js) and opens one
 // client page per human seat (client.html in a frame, owner 2026-12-11 "as from two different machines"). Everything between a
 // client and the manager is JSON text (postMessage); this page only carries it, runs the bot's steps, saves the replay and lays
 // the frames out. Vs Self on a wide screen: side by side, one button enlarges one of them, the other swaps; on a phone (narrow or

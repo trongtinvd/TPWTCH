@@ -86,7 +86,7 @@ const Layout = (function () {
   handle('hTop', 'top', 'Drag to resize the inspector');
   handle('hBot', 'bot', 'Drag to resize the stack and card lists');
   load();
-  // the same two handles inside another screen (the new-engine board, js/screens/engine-board.js): they set the same sizes
+  // the same two handles inside another screen (the board, js/screens/engine-board.js): they set the same sizes
   return {
     handles(parent) {
       handle('hTop', 'top', 'Drag to resize the inspector', parent);

@@ -1,4 +1,4 @@
-// fuzz.js - card engine v2 fuzz harness (Docs/CARD_DATA.md "Fuzz test"): random cards built from the catalog nodes the engine
+// fuzz.js - engine fuzz harness (Docs/CARD_DATA.md "Fuzz test"): random cards built from the catalog nodes the engine
 // implements (js/dev/node-catalog.js, Dict.BASE), seeded games of random legal commands, and invariants checked after every
 // command. A failure reports its seed, so `node tests/run.js --fuzz=1 --seed=N` replays exactly that game. No THREE, no DOM.
 // Suite engine-fuzz runs a few games in every test run; a longer run: node tests/run.js --fuzz=500 [--seed=1]

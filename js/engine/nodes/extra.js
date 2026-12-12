@@ -1,4 +1,4 @@
-// extra.js (nodes) - card engine v2: nodes added for the old cards: action points (gainAP, spendAP),
+// extra.js (nodes) - engine: nodes added for the old cards: action points (gainAP, spendAP),
 // sayYes, counters (addCounter, removeCounter, counters; a counter's kind is any text, e.g. a card name), hasWrapper.
 (function () {
   const R = Dict.register;

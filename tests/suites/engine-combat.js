@@ -1,4 +1,4 @@
-// engine-combat.js - card engine v2, stage 10d: attacks and combat (Docs/RULES.md "Combat", "Attack counters").
+// engine-combat.js - engine, stage 10d: attacks and combat (Docs/RULES.md "Combat", "Attack counters").
 // Owner 2026-12-05: an attack goes down the attacker's column (the foe's front zone, back zone, then the foe); only main summons take
 // damage (the summons beneath are suspended: no HP); Q20 trample: a main summon absorbs its remaining HP, takes HP + 1 and dies,
 // the rest goes on; attacks are stack objects with no HP (the defender gets priority first); attack counters; strike back is a

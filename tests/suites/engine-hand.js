@@ -1,4 +1,4 @@
-// engine-hand.js - card engine v2, stage 9 (Hand and randomness): discard, seeded shuffle, positions (nth, stackPos, oldest = 1,
+// engine-hand.js - engine, stage 9 (Hand and randomness): discard, seeded shuffle, positions (nth, stackPos, oldest = 1,
 // owner 2026-12-05) and stackObjects (spells only until stage 10).
 Tests.add('engine-hand', () => {
   const { eq, check } = Tests.ctx;

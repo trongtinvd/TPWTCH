@@ -1,4 +1,4 @@
-// engine-damage.js - card engine v2, stage 5 (Damage and life): damage statuses, current HP, death, life, pay life, the loss check
+// engine-damage.js - engine, stage 5 (Damage and life): damage statuses, current HP, death, life, pay life, the loss check
 // (Docs/RULES.md "HP and damage", "Life", "Victory"; js/engine/damage.js).
 Tests.add('engine-damage', () => {
   const { eq } = Tests.ctx;

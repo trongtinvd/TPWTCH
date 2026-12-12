@@ -1,4 +1,4 @@
-// look.js (nodes) - card engine v2: revealing cards, looking at a deck, declaring a card name (L4: The Librarian, owner 2026-12-10).
+// look.js (nodes) - engine: revealing cards, looking at a deck, declaring a card name (L4: The Librarian, owner 2026-12-10).
 // A card revealed to a player stays known to them while it stays where it is (Board.reveal). A choice asked after a look carries the
 // cards seen (Stack: choice.shown), because the game waits in the state from before the spell.
 (function () {

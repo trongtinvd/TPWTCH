@@ -1,4 +1,4 @@
-// loader.js - card engine v2: loads a card pool. Validates every card (js/dev/node-catalog.js), refuses duplicate ids, and inlines
+// loader.js - engine: loads a card pool. Validates every card (js/dev/node-catalog.js), refuses duplicate ids, and inlines
 // every capsule (Docs/CARD_DATA.md "Capsules"), so the engine and the log only see flat spells. The result is frozen.
 // A capsule copies the capsuled card's default spell: its parameters become parameters of the outer spell, renamed
 // "<id>#<n>.<name>" (n counts the capsules of the outer spell), so each copy has its own; an arg sets one, an unpassed one keeps

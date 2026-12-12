@@ -1,4 +1,4 @@
-// engine-match.js - the main menu's games on the new engine (no DOM): a game from two decks and the start dialog's settings
+// engine-match.js - the main menu's games (no DOM): a game from two decks and the start dialog's settings
 // (Vs Self / Vs Bot / Bot vs Bot), the bots playing (the random bot: EngineHost.randomStep), a host at any step of a replay (the
 // replay viewer, Take over) and the saved replays (the newest MAX, through Store). Screens: js/screens/engine-table.js,
 // js/screens/engine-menu.js.

@@ -1,4 +1,4 @@
-// turn.js - card engine v2, stage 10a (Turn): turn steps, action points, priority and passes, stops (windows) and the turn order race
+// turn.js - engine, stage 10a (Turn): turn steps, action points, priority and passes, stops (windows) and the turn order race
 // (Docs/RULES.md "Turn and action points", owner rulings 2026-12-05). The only writer of st.turn, st.ap, st.stops and st.race.
 // Steps: start -> draw -> main, then combat (optional, 1 action point, back to main) and end. A step that needs nobody runs on by
 // itself (flow). A window (stop) is due when a step begins and opens once the stack is empty, non-turn player first. No deferred

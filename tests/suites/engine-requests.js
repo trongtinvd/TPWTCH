@@ -1,4 +1,4 @@
-// engine-requests.js - card engine v2: strict requests (owner 2026-12-10, Docs/ARCHITECTURE.md "Engine, manager, client"). A request
+// engine-requests.js - engine: strict requests (owner 2026-12-10, Docs/ARCHITECTURE.md "Engine, manager, client"). A request
 // says everything it means (no missing, extra or wrong-typed field); an illegal one is refused with a code and changes nothing; a
 // cast goes in steps (cast, then one answer per question); cancel, surrender, leave, the end of the game.
 Tests.add('engine-requests', () => {

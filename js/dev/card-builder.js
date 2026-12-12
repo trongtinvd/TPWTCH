@@ -1,4 +1,4 @@
-// card-builder.js - DEV ONLY: the Card Builder. A Vs Self game on the new engine (js/screens/engine-vs.js, two clients, the Full
+// card-builder.js - DEV ONLY: the Card Builder. A Vs Self game (js/screens/engine-vs.js, two clients, the Full
 // Pool deck unshuffled for both, cfg.dev) runs on the left; the builder panel sits on the right
 // (phone: it slides over the game, the tab on its edge shows / hides it). Shown in the main menu only on a dev host (localhost,
 // 127.0.0.1, a file: page) or with ?dev in the address. Sections, top to bottom: 1 frame (Spell / Summon Enchantment / Summon Unit /
@@ -1136,7 +1136,7 @@ const CardBuilder = (function () {
     load();
     sel = null;
     slot = null;
-    // the game on the left: Vs Self on the new engine, both players the Full Pool deck unshuffled, the dev command on (Add to hand)
+    // the game on the left: Vs Self, both players the Full Pool deck unshuffled, the dev command on (Add to hand)
     const fp = EngineDecks.builtins()[0];
     EngineVs.open({
       mode: 'self',

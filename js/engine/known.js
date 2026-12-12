@@ -1,4 +1,4 @@
-// known.js - card engine v2: does a value depend on something a player cannot see? (owner 2026-12-11: what a player may try must never
+// known.js - engine: does a value depend on something a player cannot see? (owner 2026-12-11: what a player may try must never
 // tell them what lies under King Eye's clouds or in a hidden hand.) A watched run marks every read of hidden information: a set that
 // takes in a hidden zone (an empty one too, else the mark itself would tell), a printed value of a card they cannot see, a place in a
 // deck. Passives and maps run in their own context, so a visible summon's power stays known whatever changes it.

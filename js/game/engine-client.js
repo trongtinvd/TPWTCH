@@ -1,4 +1,4 @@
-// engine-client.js - the new-engine board's pure part (no DOM, tested): what a seat view means for the 3D board
+// engine-client.js - the board's pure part (no DOM, tested): what a seat view means for the 3D board
 // (js/screens/engine-board.js). Everything is read from the view and the legal actions the host sends; no rules here.
 const EngineClient = (function () {
   const L = EngineTableLogic;

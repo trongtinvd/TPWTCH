@@ -1,4 +1,4 @@
-// flow.js - card engine v2: Then, Combine, if, repeat, loop, force, note. A statement's value says whether it happened (truthy).
+// flow.js - engine: Then, Combine, if, repeat, loop, force, note. A statement's value says whether it happened (truthy).
 (function () {
   const R = Dict.register,
     t = Engine.truthy,

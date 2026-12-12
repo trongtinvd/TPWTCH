@@ -1,4 +1,4 @@
-// engine-cards.js - card engine v2, stage 3 (Cards): card objects, piles (hand, deck, extra, GY, exile, stack) and card moves through the
+// engine-cards.js - engine, stage 3 (Cards): card objects, piles (hand, deck, extra, GY, exile, stack) and card moves through the
 // one writer Board.moveTo (Docs/RULES.md "Board model"); draw, mill, cards, player. Summons: tests/suites/engine-board.js.
 Tests.add('engine-cards', () => {
   const { eq, check } = Tests.ctx;

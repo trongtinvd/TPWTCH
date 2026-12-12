@@ -1,4 +1,4 @@
-// triggers.js - card engine v2, stage 7 (Triggers): event nodes (a trigger spell's "when"), matching trigger spells to events, and
+// triggers.js - engine, stage 7 (Triggers): event nodes (a trigger spell's "when"), matching trigger spells to events, and
 // the pending queue (Docs/RULES.md "Triggers"). Look-back (owner 2026-12-05): a move is matched twice, against the board just
 // before it and just after it, so a summon leaving with the event still triggers (onDies(self)) and one entering sees itself
 // (onEnter(self)). A spell is pending at most once per event. Putting pending triggers on the stack is stage 10.

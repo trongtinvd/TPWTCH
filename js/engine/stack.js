@@ -1,4 +1,4 @@
-// stack.js - card engine v2, stage 10b (Stack): cast (a card's default spell from hand) and activate (an activate spell of a summon
+// stack.js - engine, stage 10b (Stack): cast (a card's default spell from hand) and activate (an activate spell of a summon
 // or card), stack objects, stack HP (hitStack: -1 or less countered, 0 resolves), resolve, and choices mid-spell (Docs/RULES.md
 // "Stack", owner rulings 2026-12-05). Casting costs no action point. Cast: the card goes on the stack, the condition is checked once
 // (the spell is already there), targets are declared, costs are paid; any of them failing undoes the whole cast. Choices (owner

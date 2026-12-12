@@ -1,4 +1,4 @@
-// engine-pool2.js - more old cards on the new engine (cards/*.json): Shieldguard, Avatar of Rabies, the fusions, Biology
+// engine-pool2.js - more ported cards (cards/*.json): Shieldguard, Avatar of Rabies, the fusions, Biology
 // Cultivator, Widow Maker, L4: The Librarian (owner rulings 2026-12-09/10), played through real commands.
 Tests.add('engine-pool2', () => {
   const { eq, check } = Tests.ctx;

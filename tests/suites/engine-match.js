@@ -1,5 +1,5 @@
 // engine-match.js - js/content/engine-decks.js (the new cards as a deck pool: editor entries, built-in decks, deck checks, deck
-// lists for a game) and js/game/engine-match.js (the menu's games on the new engine: Vs Self / Vs Bot / Bot vs Bot / replays).
+// lists for a game) and js/game/engine-match.js (the menu's games: Vs Self / Vs Bot / Bot vs Bot / replays).
 Tests.add('engine-match', () => {
   const { check, eq } = Tests.ctx;
   const D = EngineDecks,

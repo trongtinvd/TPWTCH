@@ -1,4 +1,4 @@
-// engine-stack-triggers.js - card engine v2, stage 10c: pending triggers onto the stack (Docs/RULES.md "Triggers", "Stack").
+// engine-stack-triggers.js - engine, stage 10c: pending triggers onto the stack (Docs/RULES.md "Triggers", "Stack").
 // Owner 2026-12-05: pending triggers go on the stack whenever a player would get priority; the turn player's go on first (the
 // other player's resolve first); each player orders their own; `may` is answered by the trigger's controller; cond once.
 Tests.add('engine-stack-triggers', () => {

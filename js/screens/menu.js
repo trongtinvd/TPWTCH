@@ -217,7 +217,7 @@ function startDialog(mode) {
         () => {
           save();
           close();
-          EngineMenu.play(mode, MenuUI.last); // the new engine (js/screens/engine-menu.js)
+          EngineMenu.play(mode, MenuUI.last); // js/screens/engine-menu.js
         },
         'c-go'
       ),
@@ -256,7 +256,7 @@ const MenuUI = {
       ...(typeof CardBuilder !== 'undefined' && CardBuilder.enabled()
         ? [
             ['Card Builder', () => CardBuilder.open()],
-            ['New Engine', () => EngineTable.open({ mode: 'bot' })], // the new-engine dev table (js/screens/engine-table.js)
+            ['Dev Table', () => EngineTable.open({ mode: 'bot' })], // the dev table (js/screens/engine-table.js)
           ]
         : []),
     ].forEach(([t, f]) => {

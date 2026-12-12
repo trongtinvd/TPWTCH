@@ -1,4 +1,4 @@
-// dict.js - card engine v2: the function dictionary and the map chain (Docs/ARCHITECTURE.md "Card engine v2", Docs/CARD_DATA.md
+// dict.js - engine: the function dictionary and the map chain (Docs/ARCHITECTURE.md "Card engine", Docs/CARD_DATA.md
 // "Engine functions and maps" rules 1-2). Every node id and every engine check is a name in a dictionary. A dictionary is never
 // changed: a map makes a new one over the old (newest wins, B(A(base))).
 const Dict = (function () {

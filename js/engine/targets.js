@@ -1,4 +1,4 @@
-// targets.js - card engine v2, stage 6 (Targeting): self, it, filter, all, any, pick, target and the engine checks legalTarget /
+// targets.js - engine, stage 6 (Targeting): self, it, filter, all, any, pick, target and the engine checks legalTarget /
 // affects (Docs/CARD_DATA.md "Sets & targets", "Engine functions"). Targets are declared when the spell is put on the stack
 // (Targets.declare, Yu-Gi-Oh way) and checked again at resolution against their "from" set and legalTarget (owner 2026-12-05):
 // illegal ones are dropped; a step left with nothing does nothing. Whether the rest runs is the card's flow (Then / Combine / if).

@@ -1,4 +1,4 @@
-// meta.js - card engine v2: param, fallback, map, fix. capsule / arg never reach the engine: the loader inlines them.
+// meta.js - engine: param, fallback, map, fix. capsule / arg never reach the engine: the loader inlines them.
 (function () {
   const R = Dict.register;
   // a parameter that was not passed is empty (falsy)

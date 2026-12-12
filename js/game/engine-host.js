@@ -1,4 +1,4 @@
-// engine-host.js - the new-engine game host (no DOM): one game state, commands in (send), seat views out (EngineView). Every
+// engine-host.js - the game host (no DOM): one game state, commands in (send), seat views out (EngineView). Every
 // accepted command is recorded, so a game is always a replay (js/engine/replay.js). The screen (and later the bot) only call
 // send / view / actions / waitingFor; they never touch the state. First games: seeded random cards from the fuzz harness
 // (owner choice 2026-12-06), EngineHost.fuzz(seed).

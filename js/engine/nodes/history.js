@@ -1,4 +1,4 @@
-// history.js (nodes) - card engine v2: history(who, kind, scope): what happened to the players this game / turn, read from the event
+// history.js (nodes) - engine: history(who, kind, scope): what happened to the players this game / turn, read from the event
 // log (never stored on objects, owner 2026-12-10). Several players = the sum. Removed damage and life gained back still count.
 (function () {
   const moved = as => (st, e, p) => (e.type === 'move' && e.as === as && st.objs[e.what].owner === p ? 1 : 0);

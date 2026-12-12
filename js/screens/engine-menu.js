@@ -1,4 +1,4 @@
-// engine-menu.js - the main menu's games on the new engine (EngineMatch, js/game/engine-match.js): Vs Self / Vs Bot from the start
+// engine-menu.js - the main menu's games (EngineMatch, js/game/engine-match.js): Vs Self / Vs Bot from the start
 // dialog (menu.js), the Bot vs Bot panel (played headless in slices, then opened in the replay viewer) and the saved replays list
 // (play, export, delete, open a replay file). Vs Self / Vs Bot are played on the 3D
 // board (js/screens/engine-board.js in a client page per player, js/screens/engine-vs.js keeps the manager); replays and Bot vs Bot are shown on the plain table (js/screens/engine-table.js).
@@ -82,7 +82,7 @@ const EngineMenu = (function () {
     modal((box, close, cancel) => {
       box.appendChild(mkEl('h2')).textContent = 'Bot vs Bot';
       box.appendChild(mkEl('p', 'mmsg')).textContent =
-        'Two random bots play on the new engine, then the game opens in the replay viewer.';
+        'Two random bots play, then the game opens in the replay viewer.';
       const s1 = field(box, 'Bot 1 deck', deckSelect(L.p1)),
         s2 = field(box, 'Bot 2 deck', deckSelect(L.p2)),
         sd = field(box, 'Seed (empty = random)', input('number', L.seed)),

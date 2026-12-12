@@ -1,4 +1,4 @@
-// engine-targets.js - card engine v2, stage 6 (Targeting): self, it, filter, all, any, pick, target, legalTarget, affects, and
+// engine-targets.js - engine, stage 6 (Targeting): self, it, filter, all, any, pick, target, legalTarget, affects, and
 // declaring targets when a spell is put on the stack (Docs/CARD_DATA.md "Sets & targets"; js/engine/targets.js).
 Tests.add('engine-targets', () => {
   const { eq } = Tests.ctx;
