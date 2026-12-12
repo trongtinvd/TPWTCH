@@ -98,7 +98,11 @@ Tests.add('engine-combat', () => {
       tot = Board.summon(Engine.ctx({ state: s2, controller: 0 }), 'totem', 0, 0, 'z0b4', 'main'),
       zero = put(s2, 'w0', 0, 'z0f0');
     go(s2, 0, 'combat');
-    eq('attack: an enchantment (no power) has a counter but cannot attack', [counters(s2, tot), go(s2, 0, 'attack', { obj: tot })], [1, 'cannot']);
+    eq(
+      'attack: an enchantment (no power) has a counter but cannot attack',
+      [counters(s2, tot), go(s2, 0, 'attack', { obj: tot })],
+      [1, 'cannot']
+    );
     check('attack: ... and is not offered', !EngineView.actions(s2, 0).some(c => c.t === 'attack' && c.obj === tot));
     eq('attack: a unit with 0 power can', go(s2, 0, 'attack', { obj: zero }), null);
     eq('attack(): an effect cannot make it attack either', run(s2, ['attack', ['$v', [tot]]]), 0);

@@ -775,7 +775,10 @@ const EngineBoard = (function () {
   function exportLog() {
     if (!link) return;
     link.history(msg => {
-      const out = ['TPWTCH game log, seat ' + (v.seat + 1) + ' (' + names.join(' vs ') + '), ' + new Date().toISOString(), ''];
+      const out = [
+        'TPWTCH game log, seat ' + (v.seat + 1) + ' (' + names.join(' vs ') + '), ' + new Date().toISOString(),
+        '',
+      ];
       for (const e of (msg && msg.log) || []) {
         out.push('#' + e.n + ' ' + nameOf(e.p) + ': ' + L.label(v, e.cmd));
         for (const t of e.ev || []) out.push('    ' + t);

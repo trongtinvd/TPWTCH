@@ -71,7 +71,7 @@
       ],
       "on": "summon",
       "in": ["board"],
-      "desc": {"text": "Foe summons in this column and the adjacent ones get -1 power and -1 HP.", "of": "7f80f387"}
+      "desc": { "text": "Foe summons in this column and the adjacent ones get -1 power and -1 HP.", "of": "7f80f387" }
     }
   ]
 }

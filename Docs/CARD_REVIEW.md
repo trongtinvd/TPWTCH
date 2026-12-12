@@ -78,8 +78,8 @@ Patch86-88: the random bot uses the activate spells of summons; a cast or activa
 
 Waiting for a node or a fix:
 
-| Needs | Cards |
-| ----- | ----- |
+| Needs                                  | Cards                                                                |
+| -------------------------------------- | -------------------------------------------------------------------- |
 | later (secrets, shields, not reviewed) | Zapping Ground, Secret Twin, Unexpected Betrayal, Spirit of the Sand |
 
 ## Cards
@@ -96,8 +96,8 @@ Waiting for a node or a fix:
 | Quick Intuition      | Keep         | Spell, default Quick: `draw(me, subtract(7, count(cards(me, hand))))`, `addMap(target, dealDamage, nothing, endOfTurn)`; act Fast `[on card, in gy]`: cost `move(self, exile)`, effect `cancelAttack(..)`                                                                                                                       |
 | Ward                 | Redesign     | Summon Enchantment. act Fast: cond `hasWrapper(life(me), damage or lostLife)`, cost `move(self, gy)`, effect `gainLife(me, 3)` (P6)                                                                                                                                                                                             |
 | Scout                | Redesign     | Summon Unit. act Fast: cond `count(filter(summons(foe, board, main), equal(column(it), column(self))))`, cost `move(self, gy)`, effect `dealDamage(filter(.. same check ..), 3)`: a unit that moved away dodges                                                                                                                 |
-| Charm                | Redesign     | Summon Enchantment. act Slow: cost `move(nth(cards(me, gy), 1), exile)`, effect `draw(me, 1)`                                                                                                                                                                                                                              |
-| Bolt                 | Redesign     | Spell, default Quick: `hitStack(nth(stackObjects(any), subtract(stackPos(self), 1)), 3)`                                                                                                                                                                                                                                                         |
+| Charm                | Redesign     | Summon Enchantment. act Slow: cost `move(nth(cards(me, gy), 1), exile)`, effect `draw(me, 1)`                                                                                                                                                                                                                                   |
+| Bolt                 | Redesign     | Spell, default Quick: `hitStack(nth(stackObjects(any), subtract(stackPos(self), 1)), 3)`                                                                                                                                                                                                                                        |
 | Red Hummingbird      | Redesign     | Summon Unit. trig `onEnter`: `draw(me, 1)`; trig may `onAttack(..)`: `shift(self, ..)`; act Fast `[on summon, in gy]`: cost `move(self, exile)`, effect `gainLife(me, 3)`                                                                                                                                                       |
 | Avatar of Rabies     | Redesign     | Summon Unit. trig may: `shift(self, ..)`; trig `onDamaged(self, combat)`: `dealDamage(target, 1)`; on damage it deals: `addMap(eventObj(subject), spellsOf, Avatar's spells, leaves)`                                                                                                                                           |
 | King Eye             | Redesign     | Summon Unit. pas: map `visibleTo` (foe can't see my other zones) + `resolveTarget` (a cloud passes the effect down). `visibleTo` also wraps the log messages                                                                                                                                                                    |

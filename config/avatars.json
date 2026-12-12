@@ -67,13 +67,67 @@
           "Eyes": { "color": "#39f3ff", "emissive": "#1fa8b8" }
         },
         "parts": [
-          { "name": "Antenna", "shape": "cylinder", "size": [0.04, 0.26, 0.04], "attach": "Head", "at": [0, 0.52, 0], "material": "Limbs" },
-          { "name": "AntennaTip", "shape": "sphere", "size": [0.1, 0.1, 0.1], "attach": "Head", "at": [0, 0.67, 0], "material": "Trim" },
-          { "name": "ChestLight", "shape": "box", "size": [0.24, 0.12, 0.04], "attach": "Torso", "at": [0, 0.42, 0.22], "material": "Trim" },
-          { "name": "PauldronL", "shape": "box", "size": [0.24, 0.12, 0.32], "attach": "Torso", "at": [-0.4, 0.62, 0], "material": "Accent", "hidden": true },
-          { "name": "PauldronR", "shape": "box", "size": [0.24, 0.12, 0.32], "attach": "Torso", "at": [0.4, 0.62, 0], "material": "Accent", "hidden": true },
-          { "name": "Visor", "shape": "box", "size": [0.48, 0.1, 0.06], "attach": "Head", "at": [0, 0.24, 0.22], "material": "Trim", "hidden": true },
-          { "name": "Cape", "shape": "box", "size": [0.62, 0.95, 0.03], "attach": "Torso", "at": [0, 0.2, -0.24], "rotationDeg": [8, 0, 0], "material": "Accent", "hidden": true }
+          {
+            "name": "Antenna",
+            "shape": "cylinder",
+            "size": [0.04, 0.26, 0.04],
+            "attach": "Head",
+            "at": [0, 0.52, 0],
+            "material": "Limbs"
+          },
+          {
+            "name": "AntennaTip",
+            "shape": "sphere",
+            "size": [0.1, 0.1, 0.1],
+            "attach": "Head",
+            "at": [0, 0.67, 0],
+            "material": "Trim"
+          },
+          {
+            "name": "ChestLight",
+            "shape": "box",
+            "size": [0.24, 0.12, 0.04],
+            "attach": "Torso",
+            "at": [0, 0.42, 0.22],
+            "material": "Trim"
+          },
+          {
+            "name": "PauldronL",
+            "shape": "box",
+            "size": [0.24, 0.12, 0.32],
+            "attach": "Torso",
+            "at": [-0.4, 0.62, 0],
+            "material": "Accent",
+            "hidden": true
+          },
+          {
+            "name": "PauldronR",
+            "shape": "box",
+            "size": [0.24, 0.12, 0.32],
+            "attach": "Torso",
+            "at": [0.4, 0.62, 0],
+            "material": "Accent",
+            "hidden": true
+          },
+          {
+            "name": "Visor",
+            "shape": "box",
+            "size": [0.48, 0.1, 0.06],
+            "attach": "Head",
+            "at": [0, 0.24, 0.22],
+            "material": "Trim",
+            "hidden": true
+          },
+          {
+            "name": "Cape",
+            "shape": "box",
+            "size": [0.62, 0.95, 0.03],
+            "attach": "Torso",
+            "at": [0, 0.2, -0.24],
+            "rotationDeg": [8, 0, 0],
+            "material": "Accent",
+            "hidden": true
+          }
         ]
       },
       "defaultOutfit": "factory",
@@ -89,7 +143,11 @@
           "id": "scrap-knight",
           "name": "Scrap Knight",
           "meshes": { "show": ["PauldronL", "PauldronR", "Visor"] },
-          "materials": { "Body": { "color": "#8b5a3c", "metalness": 0.5, "roughness": 0.7 }, "Trim": { "color": "#e0a040", "emissive": "#4a2c08" }, "Accent": "#6b4a33" },
+          "materials": {
+            "Body": { "color": "#8b5a3c", "metalness": 0.5, "roughness": 0.7 },
+            "Trim": { "color": "#e0a040", "emissive": "#4a2c08" },
+            "Accent": "#6b4a33"
+          },
           "stats": { "power": 4, "defense": 6, "hp": 22, "initialDistance": 2, "speed": 1, "acceleration": 1 },
           "abilities": [],
           "flavor": "Armour welded from the parts of lesser machines. It squeaks, but it holds."
@@ -98,7 +156,12 @@
           "id": "chrome-deluxe",
           "name": "Chrome Deluxe",
           "meshes": { "show": ["Cape"] },
-          "materials": { "Body": { "color": "#d9dee6", "metalness": 0.95, "roughness": 0.15 }, "Skin": { "color": "#c0c6cf", "metalness": 0.9, "roughness": 0.2 }, "Trim": { "color": "#f2c14e", "emissive": "#5a4310" }, "Accent": "#f2c14e" },
+          "materials": {
+            "Body": { "color": "#d9dee6", "metalness": 0.95, "roughness": 0.15 },
+            "Skin": { "color": "#c0c6cf", "metalness": 0.9, "roughness": 0.2 },
+            "Trim": { "color": "#f2c14e", "emissive": "#5a4310" },
+            "Accent": "#f2c14e"
+          },
           "stats": { "power": 3, "defense": 3, "hp": 18, "initialDistance": 4, "speed": 4, "acceleration": 3 },
           "abilities": [],
           "flavor": "The collector's edition. Polished every morning, it reflects its opponent's doubts back at them."
@@ -126,12 +189,58 @@
           "Eyes": "#2b1b3d"
         },
         "parts": [
-          { "name": "Bun", "shape": "sphere", "size": [0.22, 0.22, 0.22], "attach": "Head", "at": [0, 0.36, -0.16], "material": "Hair" },
-          { "name": "Sash", "shape": "torus", "size": [0.46, 0.08, 0.4], "attach": "Torso", "at": [0, 0.42, 0], "material": "Trim" },
-          { "name": "Hood", "shape": "cone", "size": [0.52, 0.46, 0.52], "attach": "Head", "at": [0, 0.33, -0.03], "material": "Body", "hidden": true },
-          { "name": "Star", "shape": "octahedron", "size": [0.18, 0.18, 0.18], "attach": "Head", "at": [0, 0.64, 0], "material": "Trim", "hidden": true },
-          { "name": "Staff", "shape": "cylinder", "size": [0.05, 1.2, 0.05], "attach": "ArmR", "at": [0, -0.5, 0.06], "material": "Limbs", "hidden": true },
-          { "name": "StaffGem", "shape": "octahedron", "size": [0.14, 0.18, 0.14], "attach": "ArmR", "at": [0, 0.14, 0.06], "material": "Accent", "hidden": true }
+          {
+            "name": "Bun",
+            "shape": "sphere",
+            "size": [0.22, 0.22, 0.22],
+            "attach": "Head",
+            "at": [0, 0.36, -0.16],
+            "material": "Hair"
+          },
+          {
+            "name": "Sash",
+            "shape": "torus",
+            "size": [0.46, 0.08, 0.4],
+            "attach": "Torso",
+            "at": [0, 0.42, 0],
+            "material": "Trim"
+          },
+          {
+            "name": "Hood",
+            "shape": "cone",
+            "size": [0.52, 0.46, 0.52],
+            "attach": "Head",
+            "at": [0, 0.33, -0.03],
+            "material": "Body",
+            "hidden": true
+          },
+          {
+            "name": "Star",
+            "shape": "octahedron",
+            "size": [0.18, 0.18, 0.18],
+            "attach": "Head",
+            "at": [0, 0.64, 0],
+            "material": "Trim",
+            "hidden": true
+          },
+          {
+            "name": "Staff",
+            "shape": "cylinder",
+            "size": [0.05, 1.2, 0.05],
+            "attach": "ArmR",
+            "at": [0, -0.5, 0.06],
+            "material": "Limbs",
+            "hidden": true
+          },
+          {
+            "name": "StaffGem",
+            "shape": "octahedron",
+            "size": [0.14, 0.18, 0.14],
+            "attach": "ArmR",
+            "at": [0, 0.14, 0.06],
+            "material": "Accent",
+            "hidden": true
+          }
         ]
       },
       "defaultOutfit": "apprentice",
@@ -148,7 +257,12 @@
           "id": "starlit",
           "name": "Starlit Gown",
           "meshes": { "show": ["Star", "Staff", "StaffGem"] },
-          "materials": { "Body": "#1d2a5c", "Limbs": "#141c40", "Trim": { "color": "#f5e08a", "emissive": "#6b5a10" }, "Accent": { "color": "#9fb8ff", "emissive": "#22345e" } },
+          "materials": {
+            "Body": "#1d2a5c",
+            "Limbs": "#141c40",
+            "Trim": { "color": "#f5e08a", "emissive": "#6b5a10" },
+            "Accent": { "color": "#9fb8ff", "emissive": "#22345e" }
+          },
           "stats": { "power": 4, "defense": 1, "hp": 16, "initialDistance": 6, "speed": 3, "acceleration": 3 },
           "abilities": [],
           "flavor": "Woven on the longest night of the year. The hem still glitters when nobody is looking."
@@ -175,12 +289,59 @@
           "Eyes": "#1b1b1b"
         },
         "parts": [
-          { "name": "HornL", "shape": "cone", "size": [0.08, 0.2, 0.08], "attach": "Head", "at": [-0.12, 0.36, 0], "rotationDeg": [0, 0, 22], "material": "Trim" },
-          { "name": "HornR", "shape": "cone", "size": [0.08, 0.2, 0.08], "attach": "Head", "at": [0.12, 0.36, 0], "rotationDeg": [0, 0, -22], "material": "Trim" },
-          { "name": "Belly", "shape": "sphere", "size": [0.5, 0.46, 0.2], "attach": "Torso", "at": [0, 0.34, 0.24], "material": "Skin" },
-          { "name": "BootL", "shape": "box", "size": [0.26, 0.28, 0.3], "attach": "LegL", "at": [0, -0.3, 0.03], "material": "Accent", "hidden": true },
-          { "name": "BootR", "shape": "box", "size": [0.26, 0.28, 0.3], "attach": "LegR", "at": [0, -0.3, 0.03], "material": "Accent", "hidden": true },
-          { "name": "Crown", "shape": "torus", "size": [0.36, 0.07, 0.36], "attach": "Head", "at": [0, 0.35, 0], "material": "Accent", "hidden": true }
+          {
+            "name": "HornL",
+            "shape": "cone",
+            "size": [0.08, 0.2, 0.08],
+            "attach": "Head",
+            "at": [-0.12, 0.36, 0],
+            "rotationDeg": [0, 0, 22],
+            "material": "Trim"
+          },
+          {
+            "name": "HornR",
+            "shape": "cone",
+            "size": [0.08, 0.2, 0.08],
+            "attach": "Head",
+            "at": [0.12, 0.36, 0],
+            "rotationDeg": [0, 0, -22],
+            "material": "Trim"
+          },
+          {
+            "name": "Belly",
+            "shape": "sphere",
+            "size": [0.5, 0.46, 0.2],
+            "attach": "Torso",
+            "at": [0, 0.34, 0.24],
+            "material": "Skin"
+          },
+          {
+            "name": "BootL",
+            "shape": "box",
+            "size": [0.26, 0.28, 0.3],
+            "attach": "LegL",
+            "at": [0, -0.3, 0.03],
+            "material": "Accent",
+            "hidden": true
+          },
+          {
+            "name": "BootR",
+            "shape": "box",
+            "size": [0.26, 0.28, 0.3],
+            "attach": "LegR",
+            "at": [0, -0.3, 0.03],
+            "material": "Accent",
+            "hidden": true
+          },
+          {
+            "name": "Crown",
+            "shape": "torus",
+            "size": [0.36, 0.07, 0.36],
+            "attach": "Head",
+            "at": [0, 0.35, 0],
+            "material": "Accent",
+            "hidden": true
+          }
         ]
       },
       "defaultOutfit": "swamp-wader",
@@ -198,7 +359,11 @@
           "id": "golden-tide",
           "name": "Golden Tide",
           "meshes": { "show": ["Crown"] },
-          "materials": { "Body": "#e0b341", "Trim": "#2a7fbf", "Accent": { "color": "#f2c14e", "emissive": "#5a4310" } },
+          "materials": {
+            "Body": "#e0b341",
+            "Trim": "#2a7fbf",
+            "Accent": { "color": "#f2c14e", "emissive": "#5a4310" }
+          },
           "stats": { "power": 6, "defense": 4, "hp": 22, "initialDistance": 2, "speed": 1, "acceleration": 1 },
           "abilities": [],
           "flavor": "Crowned king of the flood plain by a committee of three frogs. The vote was unanimous."
@@ -225,9 +390,32 @@
           "Eyes": "#1f2a44"
         },
         "parts": [
-          { "name": "Visor", "shape": "box", "size": [0.3, 0.07, 0.04], "attach": "Head", "at": [0, 0.4, 0.16], "material": "Trim" },
-          { "name": "GridPlate", "shape": "box", "size": [0.36, 0.54, 0.03], "attach": "Torso", "at": [0, 0.45, 0.16], "material": "Accent", "hidden": true },
-          { "name": "Scarf", "shape": "torus", "size": [0.4, 0.1, 0.34], "attach": "Torso", "at": [0, 0.88, 0], "material": "Accent", "hidden": true }
+          {
+            "name": "Visor",
+            "shape": "box",
+            "size": [0.3, 0.07, 0.04],
+            "attach": "Head",
+            "at": [0, 0.4, 0.16],
+            "material": "Trim"
+          },
+          {
+            "name": "GridPlate",
+            "shape": "box",
+            "size": [0.36, 0.54, 0.03],
+            "attach": "Torso",
+            "at": [0, 0.45, 0.16],
+            "material": "Accent",
+            "hidden": true
+          },
+          {
+            "name": "Scarf",
+            "shape": "torus",
+            "size": [0.4, 0.1, 0.34],
+            "attach": "Torso",
+            "at": [0, 0.88, 0],
+            "material": "Accent",
+            "hidden": true
+          }
         ]
       },
       "defaultOutfit": "sketch",
@@ -243,7 +431,13 @@
           "id": "blueprint",
           "name": "Blueprint",
           "meshes": { "show": ["GridPlate"] },
-          "materials": { "Body": "#2f5fa8", "Skin": "#cfe0ff", "Limbs": "#1d3866", "Trim": "#ffffff", "Accent": "#9cc3ff" },
+          "materials": {
+            "Body": "#2f5fa8",
+            "Skin": "#cfe0ff",
+            "Limbs": "#1d3866",
+            "Trim": "#ffffff",
+            "Accent": "#9cc3ff"
+          },
           "stats": { "power": 2, "defense": 4, "hp": 20, "initialDistance": 5, "speed": 3, "acceleration": 2 },
           "abilities": [],
           "flavor": "Every line measured twice. The plan is to win; the details are in the margins."
@@ -252,7 +446,14 @@
           "id": "grid-runner",
           "name": "Grid Runner",
           "meshes": { "show": ["GridPlate", "Scarf"] },
-          "materials": { "Body": "#1b1b24", "Skin": "#2a2a38", "Limbs": "#101018", "Trim": { "color": "#39ff9a", "emissive": "#13804a" }, "Accent": { "color": "#39ff9a", "emissive": "#0e6a3c" }, "Eyes": { "color": "#39ff9a", "emissive": "#13804a" } },
+          "materials": {
+            "Body": "#1b1b24",
+            "Skin": "#2a2a38",
+            "Limbs": "#101018",
+            "Trim": { "color": "#39ff9a", "emissive": "#13804a" },
+            "Accent": { "color": "#39ff9a", "emissive": "#0e6a3c" },
+            "Eyes": { "color": "#39ff9a", "emissive": "#13804a" }
+          },
           "stats": { "power": 3, "defense": 2, "hp": 17, "initialDistance": 3, "speed": 6, "acceleration": 5 },
           "abilities": [],
           "flavor": "Lit along every edge. It never takes a diagonal step, and it never needs to."
@@ -280,12 +481,59 @@
           "Eyes": "#2a0a05"
         },
         "parts": [
-          { "name": "Hair", "shape": "box", "size": [0.42, 0.42, 0.16], "attach": "Head", "at": [0, 0.22, -0.15], "material": "Hair" },
-          { "name": "Spike1", "shape": "cone", "size": [0.08, 0.2, 0.08], "attach": "Head", "at": [-0.12, 0.42, 0], "rotationDeg": [0, 0, 15], "material": "Accent" },
-          { "name": "Spike2", "shape": "cone", "size": [0.09, 0.25, 0.09], "attach": "Head", "at": [0, 0.47, 0], "material": "Accent" },
-          { "name": "Spike3", "shape": "cone", "size": [0.08, 0.2, 0.08], "attach": "Head", "at": [0.12, 0.42, 0], "rotationDeg": [0, 0, -15], "material": "Accent" },
-          { "name": "Cape", "shape": "box", "size": [0.6, 1.0, 0.03], "attach": "Torso", "at": [0, 0.15, -0.19], "rotationDeg": [6, 0, 0], "material": "Trim", "hidden": true },
-          { "name": "Skirt", "shape": "cone", "size": [0.72, 0.5, 0.6], "attach": "Torso", "at": [0, 0.02, 0], "material": "Body", "hidden": true }
+          {
+            "name": "Hair",
+            "shape": "box",
+            "size": [0.42, 0.42, 0.16],
+            "attach": "Head",
+            "at": [0, 0.22, -0.15],
+            "material": "Hair"
+          },
+          {
+            "name": "Spike1",
+            "shape": "cone",
+            "size": [0.08, 0.2, 0.08],
+            "attach": "Head",
+            "at": [-0.12, 0.42, 0],
+            "rotationDeg": [0, 0, 15],
+            "material": "Accent"
+          },
+          {
+            "name": "Spike2",
+            "shape": "cone",
+            "size": [0.09, 0.25, 0.09],
+            "attach": "Head",
+            "at": [0, 0.47, 0],
+            "material": "Accent"
+          },
+          {
+            "name": "Spike3",
+            "shape": "cone",
+            "size": [0.08, 0.2, 0.08],
+            "attach": "Head",
+            "at": [0.12, 0.42, 0],
+            "rotationDeg": [0, 0, -15],
+            "material": "Accent"
+          },
+          {
+            "name": "Cape",
+            "shape": "box",
+            "size": [0.6, 1.0, 0.03],
+            "attach": "Torso",
+            "at": [0, 0.15, -0.19],
+            "rotationDeg": [6, 0, 0],
+            "material": "Trim",
+            "hidden": true
+          },
+          {
+            "name": "Skirt",
+            "shape": "cone",
+            "size": [0.72, 0.5, 0.6],
+            "attach": "Torso",
+            "at": [0, 0.02, 0],
+            "material": "Body",
+            "hidden": true
+          }
         ]
       },
       "defaultOutfit": "ember-mantle",
@@ -302,7 +550,12 @@
           "id": "wildfire-queen",
           "name": "Wildfire Queen",
           "meshes": { "show": ["Cape", "Skirt"] },
-          "materials": { "Body": "#ff6a00", "Limbs": "#7a1d00", "Trim": { "color": "#ffe066", "emissive": "#7a5a00" }, "Accent": { "color": "#fff2b0", "emissive": "#806000" } },
+          "materials": {
+            "Body": "#ff6a00",
+            "Limbs": "#7a1d00",
+            "Trim": { "color": "#ffe066", "emissive": "#7a5a00" },
+            "Accent": { "color": "#fff2b0", "emissive": "#806000" }
+          },
           "stats": { "power": 7, "defense": 1, "hp": 16, "initialDistance": 2, "speed": 5, "acceleration": 5 },
           "abilities": [],
           "flavor": "Crowned by the blaze she started. The forest has filed a complaint."
@@ -330,12 +583,57 @@
           "Eyes": "#223333"
         },
         "parts": [
-          { "name": "Skirt", "shape": "cone", "size": [0.76, 0.45, 0.6], "attach": "Torso", "at": [0, -0.04, 0], "material": "Body" },
-          { "name": "HairBack", "shape": "box", "size": [0.42, 0.52, 0.14], "attach": "Head", "at": [0, 0.14, -0.16], "material": "Hair" },
-          { "name": "Bow", "shape": "torus", "size": [0.22, 0.09, 0.07], "attach": "Head", "at": [0, 0.44, -0.06], "material": "Accent" },
-          { "name": "HatBrim", "shape": "cylinder", "size": [0.64, 0.04, 0.64], "attach": "Head", "at": [0, 0.4, 0], "material": "Trim", "hidden": true },
-          { "name": "HatTop", "shape": "cylinder", "size": [0.34, 0.22, 0.34], "attach": "Head", "at": [0, 0.52, 0], "material": "Trim", "hidden": true },
-          { "name": "Satchel", "shape": "box", "size": [0.2, 0.22, 0.1], "attach": "Torso", "at": [0.3, 0.22, 0.16], "material": "Limbs", "hidden": true }
+          {
+            "name": "Skirt",
+            "shape": "cone",
+            "size": [0.76, 0.45, 0.6],
+            "attach": "Torso",
+            "at": [0, -0.04, 0],
+            "material": "Body"
+          },
+          {
+            "name": "HairBack",
+            "shape": "box",
+            "size": [0.42, 0.52, 0.14],
+            "attach": "Head",
+            "at": [0, 0.14, -0.16],
+            "material": "Hair"
+          },
+          {
+            "name": "Bow",
+            "shape": "torus",
+            "size": [0.22, 0.09, 0.07],
+            "attach": "Head",
+            "at": [0, 0.44, -0.06],
+            "material": "Accent"
+          },
+          {
+            "name": "HatBrim",
+            "shape": "cylinder",
+            "size": [0.64, 0.04, 0.64],
+            "attach": "Head",
+            "at": [0, 0.4, 0],
+            "material": "Trim",
+            "hidden": true
+          },
+          {
+            "name": "HatTop",
+            "shape": "cylinder",
+            "size": [0.34, 0.22, 0.34],
+            "attach": "Head",
+            "at": [0, 0.52, 0],
+            "material": "Trim",
+            "hidden": true
+          },
+          {
+            "name": "Satchel",
+            "shape": "box",
+            "size": [0.2, 0.22, 0.1],
+            "attach": "Torso",
+            "at": [0.3, 0.22, 0.16],
+            "material": "Limbs",
+            "hidden": true
+          }
         ]
       },
       "defaultOutfit": "garden-day",

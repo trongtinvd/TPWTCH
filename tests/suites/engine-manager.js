@@ -127,7 +127,11 @@ Tests.add('engine-manager', () => {
     const drawCmd = L.actions.find(c => c.t === 'draw') || L.actions[0];
     L.send(drawCmd);
     const last = s => got[s][got[s].length - 1];
-    check('manager log: an entry has its event lines', Array.isArray(last(t).ev) && last(t).ev.length > 0, JSON.stringify(last(t)));
+    check(
+      'manager log: an entry has its event lines',
+      Array.isArray(last(t).ev) && last(t).ev.length > 0,
+      JSON.stringify(last(t))
+    );
     check(
       'manager log: the first entry holds the game start (the opening draws)',
       got[t][0].ev.some(l => /deck → your hand/.test(l)),
@@ -136,7 +140,9 @@ Tests.add('engine-manager', () => {
     if (drawCmd.t === 'draw')
       check(
         'manager log: the foe hears of hidden cards only',
-        last(1 - t).ev.filter(l => /your foe's deck → your foe's hand/.test(l)).every(l => /^a hidden card/.test(l)) &&
+        last(1 - t)
+          .ev.filter(l => /your foe's deck → your foe's hand/.test(l))
+          .every(l => /^a hidden card/.test(l)) &&
           last(1 - t).ev.some(l => /your foe's deck → your foe's hand/.test(l)),
         JSON.stringify(last(1 - t).ev)
       );
@@ -153,6 +159,10 @@ Tests.add('engine-manager', () => {
     const c0 = rep.cmds[0];
     w.receive(0, { t: 'cmd', id: 2, rev: 0, cmd: c0.cmd });
     eq('watch: a client command is refused', [seen[seen.length - 1].error, w.rev()], ['watch', 0]);
-    eq('watch: play() plays the replay\'s next command and tells the clients', [w.play(c0.p, c0.cmd), w.rev(), seen[seen.length - 1].rev], [null, 1, 1]);
+    eq(
+      "watch: play() plays the replay's next command and tells the clients",
+      [w.play(c0.p, c0.cmd), w.rev(), seen[seen.length - 1].rev],
+      [null, 1, 1]
+    );
   }
 });

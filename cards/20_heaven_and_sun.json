@@ -36,7 +36,7 @@
       "may": false,
       "on": "summon",
       "in": ["board"],
-      "desc": {"text": "When this enters:\nExile 5 cards of your choice from your deck.", "of": "047f05e2"}
+      "desc": { "text": "When this enters:\nExile 5 cards of your choice from your deck.", "of": "047f05e2" }
     },
     {
       "name": "Noon",

@@ -452,12 +452,12 @@ Tests.add('engine-pool2', () => {
   // card goes from the GY back to the extra deck and its materials to the hand (sacrificed at resolution: a target the cost moved
   // would be illegal when rechecked) (a summon cannot go to a hand: the Scouts stay in exile). One summon at a time
   // (replay seed 42601183: the card went back while its summon stayed, and a second L4 was made)
+  eq('sourceCard: the card whose cast made the summon', run(u.g, ['sourceCard', ['$v', [hyd]]]), [u.hy]);
   eq(
-    'sourceCard: the card whose cast made the summon',
-    run(u.g, ['sourceCard', ['$v', [hyd]]]),
-    [u.hy]
+    'Undo Fusion: activated (Hydra the only target): this exiled, Hydra still there',
+    [go(u.g, 0, 'activate', { obj: u.h[0], i: 0 }), at(u.g, u.h[0]), at(u.g, hyd)],
+    [null, 'exile', 'z0f0 main']
   );
-  eq('Undo Fusion: activated (Hydra the only target): this exiled, Hydra still there', [go(u.g, 0, 'activate', { obj: u.h[0], i: 0 }), at(u.g, u.h[0]), at(u.g, hyd)], [null, 'exile', 'z0f0 main']);
   settle(u.g);
   eq(
     'Undo Fusion: Hydra sacrificed, its card back to the extra deck, hidden again; the Scout materials (summons) stay in exile',
@@ -511,11 +511,19 @@ Tests.add('engine-pool2', () => {
   u = fuGame(['30_depth_sea_fusion', '4_archer', '4_archer', '29_underworld_fusion']);
   run(u.g, ['gainAP', ['player', 'me'], num(3)], 0);
   pay5(u.g);
-  eq('Undo Fusion: no fusion summon of yours = refused (target)', (Board.move({ state: u.g, controller: 0 }, u.h[3], 'gy'), go(u.g, 0, 'activate', { obj: u.h[3], i: 0 })), 'target');
+  eq(
+    'Undo Fusion: no fusion summon of yours = refused (target)',
+    (Board.move({ state: u.g, controller: 0 }, u.h[3], 'gy'), go(u.g, 0, 'activate', { obj: u.h[3], i: 0 })),
+    'target'
+  );
   cast(u.g, 0, u.h[0]);
   settle(u.g, o => (o.includes(u.h[1]) ? [u.h[1]] : o.includes(u.h[2]) ? [u.h[2]] : o));
   const hy3 = mains(u.g, 0)[0];
-  eq('Depth Sea: the Archer cards paid to the GY, Hydra on the board', [at(u.g, u.h[1]), at(u.g, u.h[2]), !!hy3], ['gy', 'gy', true]);
+  eq(
+    'Depth Sea: the Archer cards paid to the GY, Hydra on the board',
+    [at(u.g, u.h[1]), at(u.g, u.h[2]), !!hy3],
+    ['gy', 'gy', true]
+  );
   go(u.g, 0, 'activate', { obj: u.h[3], i: 0 });
   settle(u.g);
   eq(

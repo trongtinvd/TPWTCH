@@ -16,14 +16,14 @@
       ["greaterThan", ["history", ["player", "foe"], "draws", "game"], ["value", 7]]
     ],
     "materials": [
-      {"name": "a", "where": ["or", ["isUnit", ["param", "a"]], ["isFrame", ["param", "a"], "summonUnit"]]},
+      { "name": "a", "where": ["or", ["isUnit", ["param", "a"]], ["isFrame", ["param", "a"], "summonUnit"]] },
       {
         "name": "b",
         "where": ["or", ["isEnchantment", ["param", "b"]], ["isFrame", ["param", "b"], "summonEnchantment"]]
       }
     ],
-    "desc": {"text": "Each player drew 8 or more cards this game (opening hands do not count).", "of": "bd42f848"},
-    "matDesc": {"text": "A unit and an enchantment.", "of": "f51e7a98"}
+    "desc": { "text": "Each player drew 8 or more cards this game (opening hands do not count).", "of": "bd42f848" },
+    "matDesc": { "text": "A unit and an enchantment.", "of": "f51e7a98" }
   },
   "defaultSpell": {
     "kind": "default",
@@ -100,7 +100,7 @@
       "may": false,
       "on": "summon",
       "in": ["board"],
-      "desc": {"text": "At the start of your turn:\nDraw a card.", "of": "bafe3647"}
+      "desc": { "text": "At the start of your turn:\nDraw a card.", "of": "bafe3647" }
     }
   ],
   "passive": []

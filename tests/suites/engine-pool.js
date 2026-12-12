@@ -20,7 +20,8 @@ Tests.add('engine-pool', () => {
 
   // ---- action points (owner 2026-12-12, the old rule the port left out): a Slow card costs 1 AP to cast (spendAP first in its
   // cost); Quick cards, extra deck units and tokens cost none. Creeping Parasite (old Flash) is Quick; War Drum pays 1 + its extra
-  const paysAP = c => JSON.stringify((c.defaultSpell.cost || [])[0]) === JSON.stringify(['spendAP', ['player', 'me'], num(1)]);
+  const paysAP = c =>
+    JSON.stringify((c.defaultSpell.cost || [])[0]) === JSON.stringify(['spendAP', ['player', 'me'], num(1)]);
   eq(
     'AP: every Slow card from a hand costs 1 action point, nothing else does',
     EngineCards.all()
@@ -32,13 +33,19 @@ Tests.add('engine-pool', () => {
     'AP: Creeping Parasite is Quick (no AP), War Drum Slow; Depth Sea Fusion Recover is a Slow ability',
     (() => {
       const c = id => EngineCards.all().find(x => x.id === id);
-      return [c('21_creeping_parasite').defaultSpell.speed, c('18_war_drum').defaultSpell.speed, c('30_depth_sea_fusion').activate.find(a => a.name === 'Recover').speed];
+      return [
+        c('21_creeping_parasite').defaultSpell.speed,
+        c('18_war_drum').defaultSpell.speed,
+        c('30_depth_sea_fusion').activate.find(a => a.name === 'Recover').speed,
+      ];
     })(),
     ['Quick', 'Slow', 'Slow']
   );
   eq(
     'shift: Hummingbird and Avatar shift left or right only (owner 2026-12-12)',
-    ['1_red_hummingbird', '32_avatar_of_rabies'].map(id => JSON.stringify(EngineCards.all().find(x => x.id === id)).includes('["shift",["self"],null,"horizontal"]')),
+    ['1_red_hummingbird', '32_avatar_of_rabies'].map(id =>
+      JSON.stringify(EngineCards.all().find(x => x.id === id)).includes('["shift",["self"],null,"horizontal"]')
+    ),
     [true, true]
   );
 
@@ -169,7 +176,7 @@ Tests.add('engine-pool', () => {
   // Depth Sea Fusion's Recover is Slow: only in its controller's own main step with the stack empty
   [st, ids] = game([], ['30_depth_sea_fusion']);
   Board.move({ state: st, controller: 1 }, ids[1][0], 'gy');
-  eq('Recover: Slow, refused in the foe\'s turn', go(st, 1, 'activate', { obj: ids[1][0], i: 0 }), 'turn');
+  eq("Recover: Slow, refused in the foe's turn", go(st, 1, 'activate', { obj: ids[1][0], i: 0 }), 'turn');
 
   // ---- a cost that cannot be paid is refused by the server before any question (owner 2026-12-12, replay seed 42601183: Vanguard
   // with no attack counter was offered and failed after its target, King Eye's clouds having turned the check off)

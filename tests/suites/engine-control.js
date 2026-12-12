@@ -173,7 +173,11 @@ Tests.add('engine-control', () => {
     const st = fresh(),
       w = unit(st, 'wolf', 0, 'z0f2'),
       w2 = unit(st, 'wolf', 0, 'z0f0');
-    eq('shift vertical: a unit to its own back row (any row, owner 2026-12-12)', run(st, ['shift', v(w), v(['z0b2']), 'vertical']), 1);
+    eq(
+      'shift vertical: a unit to its own back row (any row, owner 2026-12-12)',
+      run(st, ['shift', v(w), v(['z0b2']), 'vertical']),
+      1
+    );
     eq('shift all (no mode): a unit to the back row too', run(st, ['shift', v(w2), v(['z0b0'])]), 1);
     eq('shift all: and back up', run(st, ['shift', v(w2), v(['z0f0']), 'all']), 1);
     const opts = mode => {
@@ -184,13 +188,18 @@ Tests.add('engine-control', () => {
     eq('shift horizontal options: left and right, own side', opts('horizontal'), ['z0f1', 'z0f3']);
     eq('shift vertical options: own back and the facing zone', opts('vertical'), ['z0b2', 'z1f2']);
     eq('shift all options: the four', opts('all'), ['z0b2', 'z0f1', 'z0f3', 'z1f2']);
-    { const s3 = fresh(), x = unit(s3, 'wolf', 0, 'z0f2'); eq('shift: an unknown mode = 0', run(s3, ['shift', v(x), v([]), 'diagonal']), 0); }
+    {
+      const s3 = fresh(),
+        x = unit(s3, 'wolf', 0, 'z0f2');
+      eq('shift: an unknown mode = 0', run(s3, ['shift', v(x), v([]), 'diagonal']), 0);
+    }
     // the mode may be left out (cards and replays made before it: all)
     eq(
       'shift: the 2-argument shift (cards and replays made before the mode) is valid; a wrong mode is not',
       [
         NodeCatalog.check(['shift', ['self'], null], 'action', [], []).filter(e => e.level === 'error').length,
-        NodeCatalog.check(['shift', ['self'], null, 'up'], 'action', [], []).filter(e => e.level === 'error').length > 0,
+        NodeCatalog.check(['shift', ['self'], null, 'up'], 'action', [], []).filter(e => e.level === 'error').length >
+          0,
       ],
       [0, true]
     );

@@ -194,7 +194,9 @@ Tests.add('card-desc', () => {
   // every shipped card: no description written for nodes that changed since (owner 2026-12-11 warns in the builder; here it fails)
   eq(
     'desc: no shipped card has an outdated description',
-    EngineCards.all().filter(c => C.outdated(c).length).map(c => c.id + ' ' + JSON.stringify(C.outdated(c))),
+    EngineCards.all()
+      .filter(c => C.outdated(c).length)
+      .map(c => c.id + ' ' + JSON.stringify(C.outdated(c))),
     []
   );
 });

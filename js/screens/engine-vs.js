@@ -173,11 +173,14 @@ const EngineVs = (function () {
   function watchTick() {
     clearTimeout(rp.timer);
     if (!rp.playing) return;
-    rp.timer = setTimeout(() => {
-      if (!open_() || !rp.playing) return;
-      if (!watchStep()) ((rp.playing = false), drawBar());
-      else watchTick();
-    }, SPEEDS[rp.speed] + Math.min(rp.anim || 0, 2000) / (rp.speed === 3 ? 4 : 1));
+    rp.timer = setTimeout(
+      () => {
+        if (!open_() || !rp.playing) return;
+        if (!watchStep()) ((rp.playing = false), drawBar());
+        else watchTick();
+      },
+      SPEEDS[rp.speed] + Math.min(rp.anim || 0, 2000) / (rp.speed === 3 ? 4 : 1)
+    );
   }
   function watchSeat() {
     mgr.detach(rp.seat);
@@ -210,7 +213,8 @@ const EngineVs = (function () {
       m = rep.meta || {},
       a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(rep)], { type: 'application/json' }));
-    a.download = 'tpwtch-' + (m.kind || 'game') + '-seed' + (m.seed != null ? m.seed : 0) + '-' + rep.cmds.length + '.json';
+    a.download =
+      'tpwtch-' + (m.kind || 'game') + '-seed' + (m.seed != null ? m.seed : 0) + '-' + rep.cmds.length + '.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -227,7 +231,10 @@ const EngineVs = (function () {
         return x;
       },
       stop = () => (rp.playing = false),
-      info = mkDiv('vsInfo', 'Replay · ' + names[0] + ' vs ' + names[1] + ' · ' + rp.k + '/' + n + (rp.note ? ' · ' + rp.note : ''));
+      info = mkDiv(
+        'vsInfo',
+        'Replay · ' + names[0] + ' vs ' + names[1] + ' · ' + rp.k + '/' + n + (rp.note ? ' · ' + rp.note : '')
+      );
     bar.replaceChildren(
       info,
       b('⏮', () => (stop(), (rp.note = ''), watchAt(0)), 'To the start'),
@@ -245,17 +252,24 @@ const EngineVs = (function () {
       ),
       b('▶|', () => (stop(), watchStep()), 'One command forward'),
       b('⏭', () => (stop(), watchAt(n)), 'To the end'),
-      b('Speed ' + ['½', '1', '2', '8'][rp.speed] + '×', () => ((rp.speed = (rp.speed + 1) % SPEEDS.length), drawBar(), watchTick())),
+      b(
+        'Speed ' + ['½', '1', '2', '8'][rp.speed] + '×',
+        () => ((rp.speed = (rp.speed + 1) % SPEEDS.length), drawBar(), watchTick())
+      ),
       b('Seen as ' + names[rp.seat], watchSeat, 'Show the other player’s view'),
       b('Take over vs Bot', () => takeOver('bot')),
       b('Take over vs Self', () => takeOver('self')),
       b('Export', exportReplay, 'Download the replay file'),
-      b('Plain table', () => {
-        const rep = rp.rep,
-          k = rp.k;
-        close();
-        EngineTable.open({ mode: 'watch', rep, at: k });
-      }, 'The replay on the dev table'),
+      b(
+        'Plain table',
+        () => {
+          const rep = rp.rep,
+            k = rp.k;
+          close();
+          EngineTable.open({ mode: 'watch', rep, at: k });
+        },
+        'The replay on the dev table'
+      ),
       b('Exit', () => (close(), MenuUI.show()))
     );
   }

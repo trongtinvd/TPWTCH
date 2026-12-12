@@ -29,7 +29,7 @@
       "oncePerTurn": false,
       "on": "summon",
       "in": ["board"],
-      "desc": {"text": "Cost: exile the oldest card in your GY.\nDraw a card.", "of": "e1c5f60b"}
+      "desc": { "text": "Cost: exile the oldest card in your GY.\nDraw a card.", "of": "e1c5f60b" }
     }
   ],
   "trigger": [],

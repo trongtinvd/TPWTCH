@@ -127,19 +127,19 @@ Append to the character's `outfits`:
 }
 ```
 
-| Key          | Meaning                                                                                                                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`         | unique within the character                                                                                                                                                                      |
-| `model`      | a GLB that replaces the character's model for this outfit (optional)                                                                                                                             |
-| `meshes`     | `show` / `hide`: node names in the model (placeholder parts, or mesh / node names of the GLB). A name that is not found logs a warning                                                           |
-| `materials`  | by material name: a colour, or `{color, emissive, metalness, roughness}`. On a GLB the material names are the ones from Blender; the outfit recolours its own copies (the file is never changed) |
-| `parts`      | extra placeholder parts (also on a GLB: attached to the node named by `attach`)                                                                                                                  |
-| `visual`     | multiplied (scale) / added (offset, rotation, height) to the character's                                                                                                                         |
-| `stats`      | one number per stat id of `config/stats.json` (missing = shown as "-"; an unknown id is reported). `initialDistance`, `speed`, `acceleration` decide the turn order (`AvatarLogic.raceOf`); the others are not read yet                                                 |
-| `abilities`  | `[{ "id", "name", "text", "data" }]`: shown instead of the flavor text when not empty. `data` is kept untouched for the future ability system                                                    |
-| `flavor`     | shown while an outfit has no abilities                                                                                                                                                           |
-| `icon`       | the outfit's own icon (else the character's)                                                                                                                                                     |
-| `animations` | optional: an animation set name or inline set that replaces the character's for this outfit                                                                                                      |
+| Key          | Meaning                                                                                                                                                                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`         | unique within the character                                                                                                                                                                                             |
+| `model`      | a GLB that replaces the character's model for this outfit (optional)                                                                                                                                                    |
+| `meshes`     | `show` / `hide`: node names in the model (placeholder parts, or mesh / node names of the GLB). A name that is not found logs a warning                                                                                  |
+| `materials`  | by material name: a colour, or `{color, emissive, metalness, roughness}`. On a GLB the material names are the ones from Blender; the outfit recolours its own copies (the file is never changed)                        |
+| `parts`      | extra placeholder parts (also on a GLB: attached to the node named by `attach`)                                                                                                                                         |
+| `visual`     | multiplied (scale) / added (offset, rotation, height) to the character's                                                                                                                                                |
+| `stats`      | one number per stat id of `config/stats.json` (missing = shown as "-"; an unknown id is reported). `initialDistance`, `speed`, `acceleration` decide the turn order (`AvatarLogic.raceOf`); the others are not read yet |
+| `abilities`  | `[{ "id", "name", "text", "data" }]`: shown instead of the flavor text when not empty. `data` is kept untouched for the future ability system                                                                           |
+| `flavor`     | shown while an outfit has no abilities                                                                                                                                                                                  |
+| `icon`       | the outfit's own icon (else the character's)                                                                                                                                                                            |
+| `animations` | optional: an animation set name or inline set that replaces the character's for this outfit                                                                                                                             |
 
 The selection scene lists the outfits in this order; the small preview shows the same model in that outfit, the stats come from `stats`, the text from `abilities` / `flavor`.
 

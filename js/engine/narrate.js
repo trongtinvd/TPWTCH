@@ -5,7 +5,14 @@
 // summon: EngineView.idFor); seat null: everything, players named P1 / P2 (a debug trace).
 const EngineNarrate = (function () {
   const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
-  const STEPS = { start: 'start', draw: 'draw', main: 'main', combat: 'combat', combatEnded: 'combat ended', end: 'end' };
+  const STEPS = {
+    start: 'start',
+    draw: 'draw',
+    main: 'main',
+    combat: 'combat',
+    combatEnded: 'combat ended',
+    end: 'end',
+  };
   const REASONS = {
     cost: 'its cost cannot be paid',
     cond: 'its condition is not met',
@@ -85,22 +92,45 @@ const EngineNarrate = (function () {
         if (ev.to && ev.to.at === 'stack' && (ev.from.at === 'none' || how === 'cast')) return null; // the cast / activate / trigger line says it
         if (ev.to && ev.to.at === 'none' && st.objs[ev.what] && st.objs[ev.what].type !== 'summon') return null; // left the stack
         const own = st.objs[ev.what] ? st.objs[ev.what].owner : null;
-        if (ev.from && ev.from.at === 'none' && ev.to.at === 'board') return n(ev.what) + ' enters ' + place(W, ev.to, own);
+        if (ev.from && ev.from.at === 'none' && ev.to.at === 'board')
+          return n(ev.what) + ' enters ' + place(W, ev.to, own);
         if (ev.to && ev.to.at === 'none') return n(ev.what) + ' vanishes (' + place(W, ev.from, own) + ')';
-        return n(ev.what) + ': ' + place(W, ev.from, own) + ' → ' + place(W, ev.to, own) + (how ? ' (' + how + ')' : '');
+        return (
+          n(ev.what) + ': ' + place(W, ev.from, own) + ' → ' + place(W, ev.to, own) + (how ? ' (' + how + ')' : '')
+        );
       }
       case 'cast':
-        return W.Player(ev.player) + ' cast' + (seat === ev.player ? '' : 's') + ' ' + n(ev.what) + (ev.free ? ' for free' : '');
+        return (
+          W.Player(ev.player) +
+          ' cast' +
+          (seat === ev.player ? '' : 's') +
+          ' ' +
+          n(ev.what) +
+          (ev.free ? ' for free' : '')
+        );
       case 'activate':
         return W.Player(ev.player) + ' activate' + (seat === ev.player ? '' : 's') + ' ' + n(ev.what);
       case 'trigger':
         return 'Trigger: ' + n(ev.what) + ' goes on the stack';
       case 'triggerFailed':
         return (
-          'Trigger of ' + n(ev.self) + ' (' + spellName(st, ev.self, 'trigger', ev.index) + ') not used: ' + (REASONS[ev.why] || ev.why)
+          'Trigger of ' +
+          n(ev.self) +
+          ' (' +
+          spellName(st, ev.self, 'trigger', ev.index) +
+          ') not used: ' +
+          (REASONS[ev.why] || ev.why)
         );
       case 'castFailed':
-        return W.poss(ev.player) + ' ' + ev.kind + ' of ' + n(ev.card) + ' failed and was undone: ' + (REASONS[ev.why] || ev.why);
+        return (
+          W.poss(ev.player) +
+          ' ' +
+          ev.kind +
+          ' of ' +
+          n(ev.card) +
+          ' failed and was undone: ' +
+          (REASONS[ev.why] || ev.why)
+        );
       case 'resolve':
         return n(ev.what) + (ev.fizzled ? ' fizzles' : ' resolves');
       case 'countered':
@@ -127,10 +157,22 @@ const EngineNarrate = (function () {
       case 'healed':
         return n(ev.what) + ' heals ' + ev.n;
       case 'paid':
-        return (typeof ev.what === 'number' ? W.Player(ev.what) : n(ev.what)) + ' pay' + (ev.what === seat ? '' : 's') + ' ' + ev.n + ' life';
+        return (
+          (typeof ev.what === 'number' ? W.Player(ev.what) : n(ev.what)) +
+          ' pay' +
+          (ev.what === seat ? '' : 's') +
+          ' ' +
+          ev.n +
+          ' life'
+        );
       case 'counter':
         return (
-          n(ev.what) + (ev.n < 0 ? ' loses ' + -ev.n : ' gets ' + ev.n) + ' ' + ev.name + ' counter' + (Math.abs(ev.n) === 1 ? '' : 's')
+          n(ev.what) +
+          (ev.n < 0 ? ' loses ' + -ev.n : ' gets ' + ev.n) +
+          ' ' +
+          ev.name +
+          ' counter' +
+          (Math.abs(ev.n) === 1 ? '' : 's')
         );
       case 'choice':
         return (
@@ -158,13 +200,26 @@ const EngineNarrate = (function () {
       case 'declared':
         return W.Player(ev.player) + ' declare' + (seat === ev.player ? '' : 's') + ' ' + ev.name;
       case 'reorder':
-        return W.Player(ev.player) + ' reorder' + (seat === ev.player ? '' : 's') + ' the top ' + ev.n + ' of ' + W.poss(ev.whose) + ' deck';
+        return (
+          W.Player(ev.player) +
+          ' reorder' +
+          (seat === ev.player ? '' : 's') +
+          ' the top ' +
+          ev.n +
+          ' of ' +
+          W.poss(ev.whose) +
+          ' deck'
+        );
       case 'shuffle':
         return W.poss(ev.player != null ? ev.player : ev.whose) + ' deck is shuffled';
       case 'coinToss':
         return W.Player(ev.winner) + ' win' + (seat === ev.winner ? '' : 's') + ' the coin toss';
       case 'gameOver':
-        return 'Game over: ' + (ev.winner == null ? 'a draw' : W.player(ev.winner) + ' won') + (ev.why ? ' (' + ev.why + ')' : '');
+        return (
+          'Game over: ' +
+          (ev.winner == null ? 'a draw' : W.player(ev.winner) + ' won') +
+          (ev.why ? ' (' + ev.why + ')' : '')
+        );
       default: {
         const c = Object.assign({}, ev);
         delete c.seq;

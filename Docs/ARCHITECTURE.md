@@ -29,11 +29,11 @@ Simulation never touches Node3D, meshes, animations, cameras, VFX. It takes **Co
 
 Three parts that only exchange JSON. What is built is marked; the rest is the plan.
 
-| Part | Owns | Never does |
-| ---- | ---- | ---------- |
-| **Engine** | The rules: `(state, player, request) -> new state, events` or an error code. Legality, questions, stops, the turn's automatic steps, the seeded random numbers | Keep a game, wait, know who runs it (browser, game engine, terminal), pick for a player, word a message |
-| **Game manager** | The games and their full state, whose seat a request comes from, the version (`rev`), the history and replays, hiding what a seat may not see. All calculation is on this side | Rules, drawing |
-| **Client** (UI or bot) | Everything the player sees and does: asking, picking the only legal target by itself, automatic passes, warnings before an illegal play, wording, animations. Sends only the action it wants to take | Work out rules: it reads the legal actions and options it is sent |
+| Part                   | Owns                                                                                                                                                                                                 | Never does                                                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **Engine**             | The rules: `(state, player, request) -> new state, events` or an error code. Legality, questions, stops, the turn's automatic steps, the seeded random numbers                                       | Keep a game, wait, know who runs it (browser, game engine, terminal), pick for a player, word a message |
+| **Game manager**       | The games and their full state, whose seat a request comes from, the version (`rev`), the history and replays, hiding what a seat may not see. All calculation is on this side                       | Rules, drawing                                                                                          |
+| **Client** (UI or bot) | Everything the player sees and does: asking, picking the only legal target by itself, automatic passes, warnings before an illegal play, wording, animations. Sends only the action it wants to take | Work out rules: it reads the legal actions and options it is sent                                       |
 
 - **Requests are explicit** [built, Patch85]: a request holds every field of its command, no other field, the right types, else `shape`. No defaults, nothing implied.
 - **Reject or fizzle** [built]: a request that is illegal when it is sent gets an error code and changes nothing. A spell that was legal when cast and whose target became illegal fizzles at resolution without a warning (how much of it: the card's composition).
@@ -48,18 +48,18 @@ Three parts that only exchange JSON. What is built is marked; the rest is the pl
 
 **Commands** (player `p` is 0 / 1; anything else `player`; an unknown command `command`):
 
-| Command | Fields | Refused with |
-| ------- | ------ | ------------ |
-| `pass` `draw` `combat` `endCombat` `endTurn` | none | `turn` `open` `priority` `step` `ap` |
-| `cast` | `card` (id) | `card` `cond` `mode` `target` `cost`, timing as above |
-| `activate` | `obj` (id), `i` (number) | `ability` `place` `control` `once`, the same as cast |
-| `attack` | `obj` (id) | `step` `attacker` `cannot` `counter` |
-| `answer` | `ids` (list) | `choice` (none, or not yours), `answerOption` `answerTwice` `answerCount` |
-| `cancel` | none | `choice`, `cancel` (cannot be taken back) |
-| `setStop` | `role`, `kind`, `on` (true / false) | `stop` |
-| `surrender` `leave` | none | `over` |
-| `continue` | none | `result` (not decided), `over` (already said) |
-| `devAdd` (DEV ONLY, Card Builder) | `cardId` (a card of the game's cards) | `dev` (not a cfg.dev game), `card` (unknown or a token) |
+| Command                                      | Fields                                | Refused with                                                              |
+| -------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------- |
+| `pass` `draw` `combat` `endCombat` `endTurn` | none                                  | `turn` `open` `priority` `step` `ap`                                      |
+| `cast`                                       | `card` (id)                           | `card` `cond` `mode` `target` `cost`, timing as above                     |
+| `activate`                                   | `obj` (id), `i` (number)              | `ability` `place` `control` `once`, the same as cast                      |
+| `attack`                                     | `obj` (id)                            | `step` `attacker` `cannot` `counter`                                      |
+| `answer`                                     | `ids` (list)                          | `choice` (none, or not yours), `answerOption` `answerTwice` `answerCount` |
+| `cancel`                                     | none                                  | `choice`, `cancel` (cannot be taken back)                                 |
+| `setStop`                                    | `role`, `kind`, `on` (true / false)   | `stop`                                                                    |
+| `surrender` `leave`                          | none                                  | `over`                                                                    |
+| `continue`                                   | none                                  | `result` (not decided), `over` (already said)                             |
+| `devAdd` (DEV ONLY, Card Builder)            | `cardId` (a card of the game's cards) | `dev` (not a cfg.dev game), `card` (unknown or a token)                   |
 
 While a question waits only `answer`, `cancel`, `setStop`, `surrender`, `leave`, `devAdd` are legal (`choice`). After the end everything but `continue` is `over`; once both players continue the game goes on.
 
@@ -73,39 +73,39 @@ The interpreter for the card data in `CARD_DATA.md`. Spec = `CARD_DATA.md` + `RU
 
 **Files** (plain scripts in one global scope like `js/sim/`, listed in `index.html`; `tests/run.js` must also load `js/engine/`):
 
-| File | Holds |
-| ---- | ----- |
-| `js/dev/node-catalog.js` | Node signatures only (id, category, argument and return types, text template) and the validator. No game logic. Stays the one list of nodes. |
-| `js/engine/loader.js` | Load a card pool: validate every card, unique ids, Lesser Summon ids point to token frames, inline every capsule with its args (cycle check, size / time cap). Output: frozen flat cards. Never mutated afterwards. |
-| `js/engine/eval.js` | `Engine.run(tree, ctx)`: walks one prefix tree, looks each node up in the dictionary, returns its value. |
-| `js/engine/dict.js` | The base dictionary (node id -> implementation) and the map chain (below). |
-| `js/engine/nodes/*.js` | Implementations by category: `math`, `logic`, `flow` (Then, Combine, if), `meta` (param, fallback, map), `values`, `sets`, `actions`, `passives`, `events`. Each file registers into the base dictionary. |
-| `js/engine/text.js` | Card text (built 2026-12-06): `EngineText.card / spell / expr` print plain English from the card data (templates in the catalog; details in CARD_DATA.md "Validation and text"). Reads only card data and a pool, never a game state. |
-| `js/engine/stats.js` | Stage 4, Stats (built): the live game dictionary (board passives and map statuses, newest wins), `power`, `maxHp` (HP changes map it), `buff`, `setBase`, `addMap`, `prev`. |
-| `js/engine/damage.js` | Stage 5, Damage and life (built): damage statuses, current `hp` = `maxHp` - damage, `life`, `dealDamage`, `removeDamage`, `gainLife`, `payLife`, the state-based death and loss check `Damage.check`. |
-| `js/engine/nodes/fusion.js` | Extra deck rules: `extraDeckRule`, `materials`, `materialsOf`, printed stats (Patch82) |
-| `js/engine/nodes/history.js` | `history(who, kind, scope)` from the event log (Patch83) |
-| `js/engine/nodes/look.js` | `reveal`, `revealTo`, `lookReorder`, `declareName` (Patch84) |
-| `js/engine/board.js` | Stage 2, Board (built): zone and Summon objects, places, the one place change `moveTo` (one `move` event each: what, from, to, by, seq), suppression; rules `zoneUsable`, `rowFor`, `mainLeft` as dictionary functions. Board nodes (Summon*, `move`, `summons`, `zones`, `adjacent`, board values) in `nodes/board.js`. Cards (stage 3): card objects, piles, draw, mill. |
+| File                         | Holds                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `js/dev/node-catalog.js`     | Node signatures only (id, category, argument and return types, text template) and the validator. No game logic. Stays the one list of nodes.                                                                                                                                                                                                                               |
+| `js/engine/loader.js`        | Load a card pool: validate every card, unique ids, Lesser Summon ids point to token frames, inline every capsule with its args (cycle check, size / time cap). Output: frozen flat cards. Never mutated afterwards.                                                                                                                                                        |
+| `js/engine/eval.js`          | `Engine.run(tree, ctx)`: walks one prefix tree, looks each node up in the dictionary, returns its value.                                                                                                                                                                                                                                                                   |
+| `js/engine/dict.js`          | The base dictionary (node id -> implementation) and the map chain (below).                                                                                                                                                                                                                                                                                                 |
+| `js/engine/nodes/*.js`       | Implementations by category: `math`, `logic`, `flow` (Then, Combine, if), `meta` (param, fallback, map), `values`, `sets`, `actions`, `passives`, `events`. Each file registers into the base dictionary.                                                                                                                                                                  |
+| `js/engine/text.js`          | Card text (built 2026-12-06): `EngineText.card / spell / expr` print plain English from the card data (templates in the catalog; details in CARD_DATA.md "Validation and text"). Reads only card data and a pool, never a game state.                                                                                                                                      |
+| `js/engine/stats.js`         | Stage 4, Stats (built): the live game dictionary (board passives and map statuses, newest wins), `power`, `maxHp` (HP changes map it), `buff`, `setBase`, `addMap`, `prev`.                                                                                                                                                                                                |
+| `js/engine/damage.js`        | Stage 5, Damage and life (built): damage statuses, current `hp` = `maxHp` - damage, `life`, `dealDamage`, `removeDamage`, `gainLife`, `payLife`, the state-based death and loss check `Damage.check`.                                                                                                                                                                      |
+| `js/engine/nodes/fusion.js`  | Extra deck rules: `extraDeckRule`, `materials`, `materialsOf`, printed stats (Patch82)                                                                                                                                                                                                                                                                                     |
+| `js/engine/nodes/history.js` | `history(who, kind, scope)` from the event log (Patch83)                                                                                                                                                                                                                                                                                                                   |
+| `js/engine/nodes/look.js`    | `reveal`, `revealTo`, `lookReorder`, `declareName` (Patch84)                                                                                                                                                                                                                                                                                                               |
+| `js/engine/board.js`         | Stage 2, Board (built): zone and Summon objects, places, the one place change `moveTo` (one `move` event each: what, from, to, by, seq), suppression; rules `zoneUsable`, `rowFor`, `mainLeft` as dictionary functions. Board nodes (Summon*, `move`, `summons`, `zones`, `adjacent`, board values) in `nodes/board.js`. Cards (stage 3): card objects, piles, draw, mill. |
 
 **Build stages** (one patch each, named by what they add; renamed 2026-12-05 from "step 1 / 2a / 2b part 1 / 2b part 2a"):
 
-| # | Stage | Holds |
-| - | ----- | ----- |
-| 1 | Core | interpreter, values, dictionary, maps, loader |
-| 2 | Board | zones, Summon objects, `moveTo`, board nodes |
-| 3 | Cards | card objects, piles, stack pile, draw, mill |
-| 4 | Stats | game dictionary, power, HP, buff, setBase, addMap |
-| 5 | Damage and life | damage, current HP, life, pay life, death and loss check |
-| 6 | Targeting | `legalTarget`, `affects`, self / it / filter / all / any / pick / target, `Targets.declare` (built, Patch39); zone HP (built, Patch41); shields: owner adds them later |
-| 7 | Triggers | event nodes, matching with look-back, the pending queue `st.pending` (built, Patch43); stack order and `may` built in 10c |
-| 8 | Control and shift | `gainControl` (pure `controller` map), `shift` (the pile moves), `closestZone`, `Board.ctl` (built, Patch45) |
-| 9 | Hand and randomness | discard, shuffle (seeded), `nth`, `stackPos` (built, Patch48) |
-| 10 | Turn and stack | turns, priority, stack resolution, `hitStack`, expiry |
+| #   | Stage               | Holds                                                                                                                                                                  |
+| --- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Core                | interpreter, values, dictionary, maps, loader                                                                                                                          |
+| 2   | Board               | zones, Summon objects, `moveTo`, board nodes                                                                                                                           |
+| 3   | Cards               | card objects, piles, stack pile, draw, mill                                                                                                                            |
+| 4   | Stats               | game dictionary, power, HP, buff, setBase, addMap                                                                                                                      |
+| 5   | Damage and life     | damage, current HP, life, pay life, death and loss check                                                                                                               |
+| 6   | Targeting           | `legalTarget`, `affects`, self / it / filter / all / any / pick / target, `Targets.declare` (built, Patch39); zone HP (built, Patch41); shields: owner adds them later |
+| 7   | Triggers            | event nodes, matching with look-back, the pending queue `st.pending` (built, Patch43); stack order and `may` built in 10c                                              |
+| 8   | Control and shift   | `gainControl` (pure `controller` map), `shift` (the pile moves), `closestZone`, `Board.ctl` (built, Patch45)                                                           |
+| 9   | Hand and randomness | discard, shuffle (seeded), `nth`, `stackPos` (built, Patch48)                                                                                                          |
+| 10  | Turn and stack      | turns, priority, stack resolution, `hitStack`, expiry                                                                                                                  |
 
 **Stage 10 plan (owner 2026-12-05):** new `js/engine/turn.js` and `js/engine/stack.js`, tests first; the old `js/sim` (turn.js, priority.js transition tables, RULES.md stack/turn rules) is only a reference until the UI moves over. Sub-stages: 10a turn steps, action points, priority / passes, stops; 10b cast / activate, stack, resolve, stack HP (`hitStack`), death check; 10c triggers onto the stack and their order; 10d attacks and combat.
 
-**Stage 10a built** (`js/engine/turn.js`, suite `engine-turn.js`): the only writer of `st.turn` `{n, player, step, combats, ending, window, due, priority, passes}`, `st.ap`, `st.stops`, `st.race`. `Turn.begin(st)` (cfg `hand` 5, `drawPhase` 1, `drawAction` 2, `first` 0, `race`, `stops`; opening hands move as `deal`, not draw), `Turn.act(st, p, {t})` / `Turn.why` (null = legal, else a reason: turn, open, priority, step, ap, stop, command) with `pass`, `draw`, `combat`, `endCombat`, `endTurn`, `setStop`. Steps start -> draw -> main, combat, combatEnded, end; `flow` runs steps nobody needs. A step makes its window *due*; it opens once the stack is empty (10c will push pending triggers first). Two passes in a row on a non-empty stack call `Turn.resolver` (set by 10b). `Turn.ap`, `Turn.spendAP` (cards, any turn), `Turn.raceOf`, `Turn.order` (projection). Race: `cfg.race = [{distance, speed, acceleration}, ...]` (indices, not Player/Opponent), coin toss on `st.rng`.
+**Stage 10a built** (`js/engine/turn.js`, suite `engine-turn.js`): the only writer of `st.turn` `{n, player, step, combats, ending, window, due, priority, passes}`, `st.ap`, `st.stops`, `st.race`. `Turn.begin(st)` (cfg `hand` 5, `drawPhase` 1, `drawAction` 2, `first` 0, `race`, `stops`; opening hands move as `deal`, not draw), `Turn.act(st, p, {t})` / `Turn.why` (null = legal, else a reason: turn, open, priority, step, ap, stop, command) with `pass`, `draw`, `combat`, `endCombat`, `endTurn`, `setStop`. Steps start -> draw -> main, combat, combatEnded, end; `flow` runs steps nobody needs. A step makes its window _due_; it opens once the stack is empty (10c will push pending triggers first). Two passes in a row on a non-empty stack call `Turn.resolver` (set by 10b). `Turn.ap`, `Turn.spendAP` (cards, any turn), `Turn.raceOf`, `Turn.order` (projection). Race: `cfg.race = [{distance, speed, acceleration}, ...]` (indices, not Player/Opponent), coin toss on `st.rng`.
 
 **Stage 10b built** (`js/engine/stack.js`, suite `engine-stack.js`): commands `cast {card}` (a card's default spell from its owner's hand), `activate {obj, i}` (an activate spell of a summon or card, its `on` / `in`, by its controller; `oncePerTurn` = a `used` status until end of turn), `answer {ids}`. Cast: the card moves to the stack (`as: cast`), the condition is checked once, targets are declared (`Targets.declare`; kept as `o.stackObj.decl`, one id list per `Targets.nodesOf(spell)`), costs run (a falsy cost = illegal); any failure undoes the whole cast. Abilities are objects `a1..` (`Board.addAbility`), vanish when they leave the stack, and are not casts (`onCast` ignores them). Stack HP = `spellHp` / the spell's `hp` minus `stackDamage` statuses (`stackHp`, `hitStack`); `Stack.check` counters objects at -1 or less (card to GY `as: counter`, ability vanishes), then `Damage.check`; run after every cast, activate and resolve. Resolve: the top spell runs with the declared targets; then the card goes to the GY unless the spell moved it (`as: resolve`). Choices: a step missing an answer restores the state from before it (JSON snapshot without the pool; `st.ver` never reused) and records `st.choice {player, options, n, step, answers}`; every other command but `setStop` waits (`choice`); `answer` reruns the step with all answers. `Turn.why` of cast / activate / answer runs the step on a copy. Speed through the dictionary function `speedOf`. New node `count(set)`.
 
@@ -188,19 +188,19 @@ Layered: original, granted, disabled/removed, effective. Never delete; compute t
 
 Situations (`Sim.prSituation`): `choice` (a pending choice), `stack` (the stack is not empty), `window:foe` / `window:turn` (an empty-stack window), `idle` (the turn player acts). A push is noted once the object is on the stack, so push transitions start from `stack`. With `RULES.strictTurn` (the rules tests) a transition from another situation throws, like the turn transitions.
 
-| Transition (`Sim.PRIORITY`) | From | Effect |
-|---|---|---|
-| `objectPushed(controller)` | stack | passes = 0; priority -> other(controller) (spells, abilities) |
-| `pushedByEffect` | stack | passes = 0; priority stays (L4 playing a card from inside its effect) |
-| `attackDeclared(controller)` | stack, choice | passes = 0; priority -> other(controller), after the attack triggers |
-| `triggersPushed` | stack | passes = 0; priority -> the non-turn player |
-| `passed` | stack | passes++; returns `'resolve'` at 2 (the count stays until the object is done), else priority -> other |
-| `resolved` | idle, stack, window:* | passes = 0; priority -> the window holder if a window is open, else the turn player |
-| `windowOpened({kind, then, ev})` | idle, stack, choice | foe if the non-turn player wants the stop, else turn if the turn player does, else none; returns whether one opened |
-| `windowPassed(ev)` | window:* | foe -> turn when the turn player wants the same stop (Q49), else closes (priority -> turn player, except `end`); returns `{closed, kind, then}` |
-| `windowCancelled({kind, ev})` | any | closes that window if it is open (called by the turn transition `extraCombat` for `combatEnd`) |
-| `drawStepBegan` / `turnBegan` | idle | passes = 0; priority -> the turn player (`turnBegan` also clears `respond`) |
-| `gameStarted(first)` | idle | priority -> the first player of a race |
+| Transition (`Sim.PRIORITY`)      | From                  | Effect                                                                                                                                          |
+| -------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `objectPushed(controller)`       | stack                 | passes = 0; priority -> other(controller) (spells, abilities)                                                                                   |
+| `pushedByEffect`                 | stack                 | passes = 0; priority stays (L4 playing a card from inside its effect)                                                                           |
+| `attackDeclared(controller)`     | stack, choice         | passes = 0; priority -> other(controller), after the attack triggers                                                                            |
+| `triggersPushed`                 | stack                 | passes = 0; priority -> the non-turn player                                                                                                     |
+| `passed`                         | stack                 | passes++; returns `'resolve'` at 2 (the count stays until the object is done), else priority -> other                                           |
+| `resolved`                       | idle, stack, window:* | passes = 0; priority -> the window holder if a window is open, else the turn player                                                             |
+| `windowOpened({kind, then, ev})` | idle, stack, choice   | foe if the non-turn player wants the stop, else turn if the turn player does, else none; returns whether one opened                             |
+| `windowPassed(ev)`               | window:*              | foe -> turn when the turn player wants the same stop (Q49), else closes (priority -> turn player, except `end`); returns `{closed, kind, then}` |
+| `windowCancelled({kind, ev})`    | any                   | closes that window if it is open (called by the turn transition `extraCombat` for `combatEnd`)                                                  |
+| `drawStepBegan` / `turnBegan`    | idle                  | passes = 0; priority -> the turn player (`turnBegan` also clears `respond`)                                                                     |
+| `gameStarted(first)`             | idle                  | priority -> the first player of a race                                                                                                          |
 
 The deferred `then` command (a Combat / End turn press waiting for "main phase ended") still runs in `dispatch.js`. `tests/golden/priority.json` pins `[priority, passes, respond]` after every golden command (suite `golden-priority`).
 

@@ -55,13 +55,13 @@ Replaces the creature / enchantment card types and tokens below (Glyphcast doc u
 
 Every card is a spell; the frame is its data layout (full spec: `CARD_DATA.md` "Frames").
 
-| Frame              | Default spell                              | Makes                                   |
-| ------------------ | ------------------------------------------ | --------------------------------------- |
-| Spell              | any                                        | nothing by itself                       |
-| Summon Unit        | starts with `SummonUnit`                   | a Summon with power and HP, front row   |
-| Summon Enchantment | starts with `SummonEnchantment`            | a Summon with HP, no power, back row    |
-| Extra Deck Unit    | starts with `SummonUnit`; `summonRule` = condition + what the materials are | a Summon from the extra deck |
-| token (`token: true` on a summon frame) | only via `SummonLesserUnit` / `SummonLesserEnchantment` | a Lesser Summon, not deckable |
+| Frame                                   | Default spell                                                               | Makes                                 |
+| --------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------- |
+| Spell                                   | any                                                                         | nothing by itself                     |
+| Summon Unit                             | starts with `SummonUnit`                                                    | a Summon with power and HP, front row |
+| Summon Enchantment                      | starts with `SummonEnchantment`                                             | a Summon with HP, no power, back row  |
+| Extra Deck Unit                         | starts with `SummonUnit`; `summonRule` = condition + what the materials are | a Summon from the extra deck          |
+| token (`token: true` on a summon frame) | only via `SummonLesserUnit` / `SummonLesserEnchantment`                     | a Lesser Summon, not deckable         |
 
 A card resolves, runs its default spell, then goes to the GY (one-use wand). Speed (Slow / Fast), cost and condition are per spell. No universal mana.
 
@@ -92,8 +92,8 @@ Everything that changes a card or a player after it was printed/started is a **s
 | `ability` {to, link}                  | card                             | Ability layer (Avatar). The newest active one decides; `link` = the damage status that caused it.                                                                                           |
 | `nodamage`                            | card                             | Damage denied; expires at end of turn.                                                                                                                                                      |
 | `attacked`                            | card                             | Record: it attacked this phase; expires at end of turn or at a new combat phase.                                                                                                            |
-| `attackCounter`                       | card                             | **[proto]** Put on each creature the turn player controls when a combat phase starts; an Attack spends one; `expires:'combatEnd'` (also at turn end).                               |
-| `revealed` {to, zone}                 | card in hand / extra deck / deck | Revealed to that player while it stays in that zone (hand: Parasite; extra deck: Fusion cards; deck: L4 looked at it).                                                              |
+| `attackCounter`                       | card                             | **[proto]** Put on each creature the turn player controls when a combat phase starts; an Attack spends one; `expires:'combatEnd'` (also at turn end).                                       |
+| `revealed` {to, zone}                 | card in hand / extra deck / deck | Revealed to that player while it stays in that zone (hand: Parasite; extra deck: Fusion cards; deck: L4 looked at it).                                                                      |
 | `vault` {card}                        | card                             | A card exiled by it (Heaven and Sun); removed when it leaves, or when taken.                                                                                                                |
 | `extraPaid`                           | card                             | The optional additional cost was paid (War Drum).                                                                                                                                           |
 | `entered` {n}                         | card                             | Board entry order (orders aura sources).                                                                                                                                                    |
@@ -263,7 +263,7 @@ Paying life is losing life (P6, 2026-12-05): anything that checks lost life (War
 ## Player stats [not built]
 
 Power, Defense, HP, Initial Distance, Speed, Acceleration.
- Defined (name, icon, description) in `config/stats.json`; each avatar outfit gives them placeholder values (`config/avatars.json`, shown in the character selection scene). Gameplay does not read them yet; the duel's life is still the start dialog's Starting HP. A duel records each player's avatar (`state.avatars`: `{character, outfit}` ids, public); the Sim emits **`CardPlayed {iid, player}`** for every card played from a hand (presentation: the avatar's `playing_card`). See `Docs/AVATARS.md`.
+Defined (name, icon, description) in `config/stats.json`; each avatar outfit gives them placeholder values (`config/avatars.json`, shown in the character selection scene). Gameplay does not read them yet; the duel's life is still the start dialog's Starting HP. A duel records each player's avatar (`state.avatars`: `{character, outfit}` ids, public); the Sim emits **`CardPlayed {iid, player}`** for every card played from a hand (presentation: the avatar's `playing_card`). See `Docs/AVATARS.md`.
 
 ## Stat layers [not built]
 

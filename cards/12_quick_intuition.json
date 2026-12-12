@@ -57,7 +57,7 @@
       "oncePerTurn": false,
       "on": "card",
       "in": ["gy"],
-      "desc": {"text": "Cost: exile this card.\nCancel target foe attack.", "of": "2a8398fc"}
+      "desc": { "text": "Cost: exile this card.\nCancel target foe attack.", "of": "2a8398fc" }
     }
   ],
   "trigger": [],

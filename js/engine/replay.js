@@ -89,10 +89,26 @@ const Replay = (function () {
         t = st.turn,
         from = st.events.length;
       lines.push(
-        '#' + i + ' T' + t.n + ' ' + who(t.player) + ' ' + t.step + (t.window ? ' [stop ' + t.window.kind + ']' : '') +
-          ' prio ' + who(t.priority) + ' | AP ' + Turn.ap(st, 0) + '/' + Turn.ap(st, 1) +
+        '#' +
+          i +
+          ' T' +
+          t.n +
+          ' ' +
+          who(t.player) +
+          ' ' +
+          t.step +
+          (t.window ? ' [stop ' + t.window.kind + ']' : '') +
+          ' prio ' +
+          who(t.priority) +
+          ' | AP ' +
+          Turn.ap(st, 0) +
+          '/' +
+          Turn.ap(st, 1) +
           (st.stack.length ? ' | stack (top first): ' + st.stack.map(name).join(', ') : '') +
-          '\n  > ' + who(m.p) + ' ' + JSON.stringify(m.cmd)
+          '\n  > ' +
+          who(m.p) +
+          ' ' +
+          JSON.stringify(m.cmd)
       );
       let why;
       try {

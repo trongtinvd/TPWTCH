@@ -42,11 +42,7 @@
           "Then",
           [
             "move",
-            [
-              "filter",
-              ["summons", "any", "board", "all"],
-              ["equal", ["column", ["it"]], ["column", ["param", "col"]]]
-            ],
+            ["filter", ["summons", "any", "board", "all"], ["equal", ["column", ["it"]], ["column", ["param", "col"]]]],
             "exile"
           ],
           [

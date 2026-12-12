@@ -34,7 +34,9 @@ Tests.add('engine-replay', () => {
   const tr = Replay.trace(rep);
   check(
     'trace: one header per command with turn, step, priority and AP, then its event lines (owner 2026-12-12)',
-    !tr.problem && tr.lines.filter(l => /^#\d+ T\d+ P\d .* prio P\d \| AP \d+\/\d+/.test(l)).length === rep.cmds.length && tr.lines.some(l => /^    /.test(l)),
+    !tr.problem &&
+      tr.lines.filter(l => /^#\d+ T\d+ P\d .* prio P\d \| AP \d+\/\d+/.test(l)).length === rep.cmds.length &&
+      tr.lines.some(l => /^    /.test(l)),
     tr.lines.slice(0, 4).join(' / ')
   );
   eq('replay: not a replay', Replay.bad({ format: 'x' }), 'not a replay (format x)');
