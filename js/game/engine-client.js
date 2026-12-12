@@ -136,6 +136,17 @@ const EngineClient = (function () {
     if (has('endCombat')) return has('attack') ? null : has('endCombat');
     return (o.actions === 'off' ? !v.players[v.seat].ap : acts.length === 1) ? has('endTurn') : null;
   }
+  // a command the player should confirm first (owner 2026-12-12): ending the combat (End combat, or End turn during combat) while
+  // a summon could still attack. The text of the warning, or null
+  function endWarning(v, acts, cmd) {
+    if (!cmd || (cmd.t !== 'endCombat' && cmd.t !== 'endTurn') || !v.turn || v.turn.step !== 'combat') return null;
+    const n = acts.filter(c => c.t === 'attack').length;
+    if (!n) return null;
+    return (
+      (n === 1 ? 'A summon of yours can still attack.' : n + ' summons of yours can still attack.') +
+      (cmd.t === 'endTurn' ? ' End the combat and your turn?' : ' End the combat?')
+    );
+  }
   // an object's own commands as menu entries
   function menu(v, acts, id) {
     const o = v.objs[id] || {};
@@ -214,6 +225,7 @@ const EngineClient = (function () {
     optionAt,
     buttons,
     auto,
+    endWarning,
     menu,
     status,
     typeLine,

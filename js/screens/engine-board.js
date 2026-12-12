@@ -760,7 +760,7 @@ const EngineBoard = (function () {
       kids.push(b);
     }
     if (q && q.cancel) kids.push(button('Cancel', 'c-pass', () => send({ t: 'cancel' })));
-    if (!q) C.buttons(acts).forEach(b => kids.push(button(b.text, b.cls, b.cmd && (() => send(b.cmd)))));
+    if (!q) C.buttons(acts).forEach(b => kids.push(button(b.text, b.cls, b.cmd && (() => sendChecked(b.cmd)))));
     if (!v.result) kids.push(button('Surrender', 'c-atk', surrender));
     else {
       kids.push(button('Rematch', 'c-go', rematch));
@@ -987,6 +987,10 @@ const EngineBoard = (function () {
     $.inspect.replaceChildren(...kids);
   }
   // ---- piles: newest first; the deck lists only the cards this seat knows
+  // a row's tint by its position in the pile, newest strongest (as js/view/panels.js on the old board, which client.html does not
+  // load: the pile panel threw on its first row and showed nothing, owner 2026-12-12)
+  const posColor = (i, n, hue) =>
+    'hsla(' + hue + ',90%,58%,' + (0.12 + 0.5 * (n > 1 ? 1 - i / (n - 1) : 1)).toFixed(3) + ')';
   const pileIds = (p, k) =>
     k === 'deck' ? v.known[p].map(x => x.id) : k === 'extra' ? v.piles.extra[p] : v.piles[k][p].slice().reverse();
   function drawPile() {
@@ -1250,6 +1254,16 @@ const EngineBoard = (function () {
     if (cmd.t === 'cast' || cmd.t === 'activate') asker = cmd.card || cmd.obj;
     return true;
   }
+  // a command from the player's own hand (a button, a pass on empty space): ending a combat with attacks left asks first
+  // (owner 2026-12-12)
+  function sendChecked(cmd) {
+    const warn = C.endWarning(v, acts, cmd);
+    if (!warn) return send(cmd);
+    confirmBox(warn, cmd.t === 'endTurn' ? 'End turn' : 'End combat', 'Keep attacking').then(
+      ok => ok && open_() && acts.some(c => c.t === cmd.t) && send(cmd)
+    );
+    return true;
+  }
   // every state the manager sends: mine = {cmd} when it answers this client's command
   function update(msg, mine) {
     if (msg.t !== 'state' || !open_()) return;
@@ -1494,7 +1508,7 @@ const EngineBoard = (function () {
       twice = e.pointerType === 'touch' && now - lastTap < 400;
     lastTap = twice ? 0 : now;
     const pass = acts.find(c => c.t === 'pass') || (!v.players[v.seat].ap && acts.find(c => c.t === 'endTurn'));
-    if ((e.button === 2 || twice) && pass) return void send(pass);
+    if ((e.button === 2 || twice) && pass) return void sendChecked(pass);
     escape();
   }
   function escape() {

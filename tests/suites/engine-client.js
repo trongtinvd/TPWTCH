@@ -76,6 +76,27 @@ Tests.add('engine-client', () => {
       ['end', true],
     ]
   );
+  // ---- ending a combat with attacks left asks first (owner 2026-12-12: replay seed 42601183, a pass on empty space ended the turn)
+  {
+    const inCombat = { turn: { step: 'combat' } },
+      atk = { t: 'attack', obj: 's1' },
+      endC = { t: 'endCombat' },
+      endT = { t: 'endTurn' };
+    eq(
+      'client: endWarning: End combat / End turn in combat with an attack left = a warning',
+      [!!C.endWarning(inCombat, [atk, endC, endT], endC), !!C.endWarning(inCombat, [atk, endC, endT], endT)],
+      [true, true]
+    );
+    eq(
+      'client: endWarning: none when no attack is left, in main, or for another command',
+      [
+        C.endWarning(inCombat, [endC, endT], endT),
+        C.endWarning({ turn: { step: 'main' } }, [atk, endT], endT),
+        C.endWarning(inCombat, [atk, endC], atk),
+      ],
+      [null, null, null]
+    );
+  }
   // ---- what it does by itself (the old board's Actions, Auto turn and mute counters)
   const auto = (list, o, w) => {
     const r = C.auto(
