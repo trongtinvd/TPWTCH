@@ -42,7 +42,7 @@ Every spell has a structure; the builder shows only the fields of its kind.
   speed,            // default: Slow|Quick; activate: Slow|Fast
   hp,               // stack HP (activate, trigger); the card's spellHp for the default spell
   oncePerTurn,      // activate, trigger (owner 2026-12-14): read from history, see RULES "Triggers"
-  when, may,        // trigger only: the event node; may = optional: the player who puts it on the stack answers yes / no
+  when, may,        // trigger only: the event node; may = optional (default true, owner 2026-12-14; false = mandatory): the player who puts it on the stack answers yes / no
   cond,             // Condition: a number expression, no action nodes
   cost: [..],       // Cost; paid when put on the stack, kept if countered
   params: [{name, value}],   // real parameters, e.g. target = target(me, summons(foe, board, all), value(1), required)

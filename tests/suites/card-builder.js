@@ -252,7 +252,7 @@ Tests.add('cardbuilder', () => {
     [1, 'Slow', false, [], false, ['hand']]
   );
   eq('cb: a summon frame spell works on the board', (s => s.in)(C.newSpell('trigger', 'summonUnit')), ['board']);
-  eq('cb: a trigger is must by default', C.newSpell('trigger').may, false);
+  eq('cb: a trigger is optional by default (owner 2026-12-14)', C.newSpell('trigger').may, true);
   check(
     'cb: the speeds of the default spell are Slow / Quick',
     errs(C.checkSpell(Object.assign(sp('default', [draw1]), { speed: 'Fast' }), [], [])).length === 1

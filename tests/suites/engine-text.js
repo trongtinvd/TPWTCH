@@ -233,6 +233,7 @@ Tests.add('engine-text', () => {
       sp('trigger', [['dealDamage', ['eventObj', 'subject'], ['eventAmount'], 'normal']], {
         when: ['onDamaged', foeS, 'combat'],
         in: ['board'],
+        may: false,
       }),
     ],
   });

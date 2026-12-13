@@ -9,7 +9,7 @@ Tests.add('engine-triggers', () => {
     return Object.assign(c, more);
   };
   const trig = (frame, when, more) =>
-    Object.assign(NodeCatalog.newSpell('trigger', frame), { when, effect: [['value', 1]] }, more);
+    Object.assign(NodeCatalog.newSpell('trigger', frame), { when, effect: [['value', 1]], may: false }, more);
   const U = (when, more) => [trig('summonUnit', when, more)];
   const anyMain = ['summons', 'any', 'board', 'main'];
   const play = () => Object.assign(NodeCatalog.newSpell('default'), { effect: [['value', 1]] });

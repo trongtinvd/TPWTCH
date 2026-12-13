@@ -10,7 +10,7 @@ Tests.add('engine-control', () => {
     return Object.assign(c, more);
   };
   const trig = (frame, when, more) =>
-    Object.assign(NodeCatalog.newSpell('trigger', frame), { when, effect: [['value', 1]] }, more);
+    Object.assign(NodeCatalog.newSpell('trigger', frame), { when, effect: [['value', 1]], may: false }, more);
   const pas = (frame, effect) => Object.assign(NodeCatalog.newSpell('passive', frame), { effect });
   const play = () => Object.assign(NodeCatalog.newSpell('default'), { effect: [['value', 1]] });
   const pool = EngineLoader.load([

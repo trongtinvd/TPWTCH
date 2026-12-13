@@ -1409,7 +1409,7 @@ const NodeCatalog = (function () {
     if (k.hp) s.hp = 1; // the default spell uses the card's spell HP
     if (k.once) s.oncePerTurn = false;
     if (k.when) s.when = null;
-    if (k.may) s.may = false;
+    if (k.may) s.may = true; // triggers are optional by default; may: false makes one mandatory (owner 2026-12-14)
     if (!k.noStack) {
       s.cond = null;
       s.cost = [];

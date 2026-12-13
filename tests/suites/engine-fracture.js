@@ -17,6 +17,7 @@ Tests.add('engine-fracture', () => {
   boon.defaultSpell.effect = [['note', 'holder']];
   boon.trigger = [
     Object.assign(C.newSpell('trigger', 'spell'), {
+      may: false,
       name: 'Boon Draw',
       when: ['onDraw', me],
       effect: [['gainLife', me, num(1)]],

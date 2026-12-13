@@ -15,7 +15,7 @@ Tests.add('engine-stack-triggers', () => {
     self = ['self'],
     anyMain = ['summons', 'any', 'board', 'main'];
   const trig = (when, effect, more) =>
-    Object.assign(NodeCatalog.newSpell('trigger', 'summonUnit'), { when, effect }, more);
+    Object.assign(NodeCatalog.newSpell('trigger', 'summonUnit'), { when, effect, may: false }, more);
   const unitCard = (id, trigger, hp) => card(id, 'summonUnit', { summonPower: 1, summonHp: hp || 3, trigger });
   const spell = (id, speed, effect) => {
     const c = card(id, 'spell', { spellHp: 0 });

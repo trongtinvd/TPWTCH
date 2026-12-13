@@ -23,6 +23,7 @@ Tests.add('engine-ygo-engine', () => {
       name: 'Echo',
       when: ['onMove', ['self'], 'any', 'gy'],
       oncePerTurn: true,
+      may: false,
       in: ['gy'],
       effect: [['gainLife', me, num(1)]],
     }),

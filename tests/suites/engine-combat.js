@@ -15,7 +15,8 @@ Tests.add('engine-combat', () => {
     num = x => ['value', x],
     self = ['self'],
     v = x => ['$v', x];
-  const trig = (when, effect) => Object.assign(NodeCatalog.newSpell('trigger', 'summonUnit'), { when, effect });
+  const trig = (when, effect) =>
+    Object.assign(NodeCatalog.newSpell('trigger', 'summonUnit'), { when, effect, may: false });
   const unit = (id, power, hp, trigger) =>
     card(id, 'summonUnit', { summonPower: power, summonHp: hp, trigger: trigger || [] });
   const spell = (id, speed, effect) => {
