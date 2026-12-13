@@ -14,27 +14,22 @@
     // any arrival on the board is a summon (owner 2026-12-13): from a pile, the stack or nowhere (a Lesser Summon)
     summons: (st, e, p) =>
       e.type === 'move' && e.from.at !== 'board' && e.to.at === 'board' && e.player === p ? 1 : 0,
+    // a death = a move from the board to a GY, nothing else (owner 2026-12-13, like onDies): not a bounce, a move to the deck,
+    // an exile, nor a Lesser Summon vanishing
     deaths: (st, e, p) =>
-      e.type === 'move' &&
-      e.from.at === 'board' &&
-      e.to.at !== 'board' &&
-      e.to.at !== 'exile' &&
-      st.objs[e.what].owner === p
-        ? 1
-        : 0,
+      e.type === 'move' && e.from.at === 'board' && e.to.at === 'gy' && st.objs[e.what].owner === p ? 1 : 0,
     damageDealt: (st, e, p) => (e.type === 'damage' && e.player === p ? e.n : 0),
     damageTaken: taken,
     lifeGained: amount('life'),
     lifePaid: paid,
     lifeLost: (st, e, p) => taken(st, e, p) + paid(st, e, p), // paid life is lost life (P6)
     attacks: (st, e, p) => (e.type === 'move' && e.as === 'attack' && st.objs[e.what].owner === p ? 1 : 0),
-    // owner 2026-12-12: a unit summon of p's leaving the board as a death (Bloodline Recollector); a card or Summon of p's put
+    // owner 2026-12-12: a unit summon of p's dying, board -> GY (Bloodline Recollector); a card of p's put
     // into a GY from anywhere (Darklight Phoenix)
     unitDeaths: (st, e, p) =>
       e.type === 'move' &&
       e.from.at === 'board' &&
-      e.to.at !== 'board' &&
-      e.to.at !== 'exile' &&
+      e.to.at === 'gy' &&
       st.objs[e.what].owner === p &&
       e.summon &&
       e.kind === 'unit'

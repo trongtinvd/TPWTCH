@@ -134,6 +134,11 @@ Tests.add('engine-summon-rule', () => {
     [1, 'hand']
   );
   eq('back in the hand it is a card again', [Board.isCard(st.objs[wolf]), summoned(st, wolf)], [true, 0]);
+  eq(
+    'a bounce is not a death (owner 2026-12-13: board -> GY only): deaths and unitDeaths unchanged',
+    [run(st, ['history', me, 'deaths', 'game']), run(st, ['history', me, 'unitDeaths', 'game'])],
+    [1, 1]
+  );
   run(st, ['move', v(h), 'deckBottom']);
   eq('to the deck: the bottom of its owner’s deck', [at(st, h), st.deck[0][st.deck[0].length - 1]], ['deck', h]);
   const hy = Board.addCard(st, 'hydra', 0, 'extra');
@@ -197,12 +202,24 @@ Tests.add('engine-summon-rule', () => {
   eq('a map given in the GY ends when the card is revived', [run(st, ['power', v(w4)]), st.objs[w4].statuses], [3, []]);
 
   // ---- Lesser Summons
+  let h0;
   [st, ids] = game([]);
   const s = run(st, ['SummonLesserUnit', ['string', 'shard']]);
   check('a Lesser Summon is made', !!s && at(st, s) === 'board');
   eq('a Lesser Summon is "summoned" and is not a card', [summoned(st, s), Board.isCard(st.objs[s])], [1, false]);
   eq('history: a Lesser Summon counts as a summon made', run(st, ['history', me, 'summons', 'game']), 1);
   eq('a Lesser Summon sent to the hand vanishes', [run(st, ['move', v(s), 'hand']), st.objs[s].place.at], [1, 'none']);
+  const s2 = run(st, ['SummonLesserUnit', ['string', 'shard']]);
+  run(st, ['move', v(s2), 'exile']);
+  run(st, ['move', v((h0 = Board.addCard(st, 'wolf', 0, 'hand'))), 'board']);
+  run(st, ['move', v(h0), 'deckTop']);
+  run(st, ['move', v(h0), 'board']);
+  run(st, ['move', v(h0), 'exile']);
+  eq(
+    'not deaths: Lesser Summons vanishing (hand, exile), a summon to the deck or to exile',
+    [run(st, ['history', me, 'deaths', 'game']), run(st, ['history', me, 'unitDeaths', 'game'])],
+    [0, 0]
+  );
 
   // ---- an enchantment card lands in the back row
   [st, ids] = game(['wall']);
