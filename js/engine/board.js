@@ -102,6 +102,8 @@ const Board = (function () {
     return ev;
   }
   function moveTo(ctx, o, to, by, as, pre) {
+    // only a unit, enchantment or extra deck unit card can be summoned, whichever way it would reach the board (owner 2026-12-13)
+    if (to.at === 'board' && isCard(o) && !summonable(ctx.state, o)) return 0;
     const st = ctx.state,
       ev = pre || prepare(st, o, to, by, as),
       from = o.place,
@@ -362,6 +364,7 @@ const Board = (function () {
   function summonCard(ctx, cardId, owner, controller, zone, role, anyRow, self) {
     const st = ctx.state,
       c = st.pool[cardId];
+    if (!summonable(st, { type: 'card', cardId })) return null; // a spell or a token frame is never summoned as a card
     let o = obj(st, self);
     if (!o || !isCard(o) || o.cardId !== cardId || o.place.at === 'none') {
       if (self != null) return null; // that card is not there any more (or is on the board already)

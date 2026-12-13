@@ -127,6 +127,35 @@ Tests.add('engine-summon-rule', () => {
     0
   );
 
+  // ---- only unit, enchantment and extra deck unit cards can ever be summoned, whichever way they would reach the board
+  const sp = Board.addCard(st, 'bolt', 0, 'hand'),
+    freeZone = Object.keys(st.zones).find(
+      k => st.zones[k].owner === 0 && st.zones[k].row === 'front' && !st.zones[k].main
+    );
+  eq(
+    'a spell card can not be placed onto the board (Board.place)',
+    [Board.place(st, sp, freeZone, 'main'), at(st, sp)],
+    [0, 'hand']
+  );
+  eq(
+    'a spell card can not summon itself (Board.summon with the card itself)',
+    [
+      Board.summon(Engine.ctx({ state: st, controller: 0 }), 'bolt', 0, 0, freeZone, 'main', false, false, sp),
+      at(st, sp),
+    ],
+    [null, 'hand']
+  );
+  eq(
+    'nothing became a summon: no spell card is "summoned", the zone is still empty',
+    [summoned(st, sp), Board.isCard(st.objs[sp]), st.zones[freeZone].main],
+    [0, true, null]
+  );
+  eq(
+    'a summonable card: unit, enchantment, extra deck unit yes; spell and token frame no',
+    ['wolf', 'wall', 'hydra', 'bolt', 'shard'].map(id => Board.summonable(st, { type: 'card', cardId: id })),
+    [true, true, true, false, false]
+  );
+
   // ---- a summoned card can go anywhere a card can
   eq(
     'bounce: the summoned card goes to its owner’s hand',
