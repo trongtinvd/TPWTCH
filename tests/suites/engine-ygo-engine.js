@@ -44,7 +44,37 @@ Tests.add('engine-ygo-engine', () => {
   const wrap = card('wrap', 'spell', { name: 'Wrap' });
   wrap.defaultSpell.effect = [['capsule', 'millcap']];
   // the extra deck card "duo": slot 1 names Pup, slot 2 is any unit card or summon
-  const pool = EngineLoader.load([filler, pup, brute, payer, echo, twice, millcap, wrap]);
+  const duo = card('duo', 'extraDeckUnit', { name: 'Duo', summonPower: 3, summonHp: 3 });
+  duo.summonRule = {
+    kind: 'rule',
+    condition: null,
+    materials: [
+      { name: 'm1', where: ['sameText', ['name', ['param', 'm1']], str('Pup')] },
+      { name: 'm2', where: ['isFrame', ['param', 'm2'], 'summonUnit'] },
+    ],
+  };
+  // king: counts for any slot that names a card; aloof: can never be a material (both: passives that work everywhere)
+  const everywhere = ['hand', 'board', 'gy', 'exile', 'deck'];
+  const king = card('king', 'summonUnit', { name: 'King', summonPower: 1, summonHp: 2 });
+  king.passive = [
+    spell('passive', {
+      name: 'Substitute',
+      in: everywhere,
+      effect: [
+        ['passiveMap', ['self'], 'materialFits', ['or', ['prev'], ['namedSlot', ['callArg', 2], ['callArg', 3]]]],
+      ],
+    }),
+  ];
+  const aloof = card('aloof', 'summonUnit', { name: 'Aloof', summonPower: 5, summonHp: 5 });
+  aloof.passive = [
+    spell('passive', { name: 'Aloof', in: everywhere, effect: [['passiveMap', ['self'], 'materialFits', num(0)]] }),
+  ];
+  // shy: never a material, but only while it is in a GY (its passive's "in" names the GY only)
+  const shy = card('shy', 'summonUnit', { name: 'Shy', summonPower: 2, summonHp: 2 });
+  shy.passive = [
+    spell('passive', { name: 'Shy', in: ['gy'], effect: [['passiveMap', ['self'], 'materialFits', num(0)]] }),
+  ];
+  const pool = EngineLoader.load([filler, pup, brute, payer, echo, twice, millcap, wrap, duo, king, aloof, shy]);
   eq('ygo engine: fixture cards load', pool.errors, []);
 
   const none = { opp: {}, own: {} };
@@ -256,6 +286,62 @@ Tests.add('engine-ygo-engine', () => {
     st.deck[0].slice(-3).slice().sort(),
     three.slice().sort()
   );
+
+  // ======== E8: materialFits, namedSlot, include ========
+  st = game();
+  const dx = add(st, 'duo', 0, 'extra');
+  const gp = add(st, 'pup', 0, 'gy'),
+    gb = add(st, 'brute', 0, 'gy'),
+    gk = add(st, 'king', 0, 'gy'),
+    ga = add(st, 'aloof', 0, 'gy'),
+    gf = add(st, 'filler', 0, 'gy');
+  const rule = (from, inc) => run(st, ['extraDeckRule', v([dx]), v(from)].concat(inc ? [v(inc)] : []));
+  eq(
+    'namedSlot: slot 1 names a card, slot 2 does not, no slot 3',
+    [
+      run(st, ['namedSlot', v([dx]), num(1)]),
+      run(st, ['namedSlot', v([dx]), num(2)]),
+      run(st, ['namedSlot', v([dx]), num(3)]),
+    ],
+    [1, 0, 0]
+  );
+  eq(
+    'materialFits: the base meaning is the slot’s own check',
+    [
+      run(st, ['materialFits', v([gp]), v([dx]), num(1)]),
+      run(st, ['materialFits', v([gb]), v([dx]), num(1)]),
+      run(st, ['materialFits', v([gb]), v([dx]), num(2)]),
+    ],
+    [1, 0, 1]
+  );
+  eq('materials: Pup + Brute meet the rule; Brute alone does not', [rule([gp, gb]), rule([gb])], [1, 0]);
+  eq(
+    'materialFits map (King): counts for the slot that names a card',
+    [rule([gk, gb]), run(st, ['materialFits', v([gk]), v([dx]), num(1)])],
+    [1, 1]
+  );
+  eq(
+    'materialFits map (King): still fits a slot it fits anyway (a unit)',
+    run(st, ['materialFits', v([gk]), v([dx]), num(2)]),
+    1
+  );
+  eq(
+    'materialFits map (Aloof): never a material',
+    [rule([gp, ga]), run(st, ['materialFits', v([ga]), v([dx]), num(2)])],
+    [0, 0]
+  );
+  eq(
+    'include: met only when the included object is one of the materials',
+    [rule([gp, gb, gk], [gb]), rule([gp, gb], [gf]), rule([gp, gb], [ga])],
+    [1, 0, 0]
+  );
+  eq('include: two objects included', [rule([gp, gb, gk], [gk, gb]), rule([gp, gb, gk], [gp, gk])], [1, 1]);
+  const hs = add(st, 'shy', 0, 'hand');
+  eq('passive off the board: not in a place its "in" does not name (Shy in hand is a material)', rule([gp, hs]), 1);
+  run(st, ['move', v([hs]), 'gy']);
+  eq('passive off the board: works where its "in" names the place (Shy in the GY is not)', rule([gp, hs]), 0);
+  const picked = run(st, ['materials', 'me', v([dx]), v([gp, gb, gk]), v([gk])]);
+  eq('materials with include: the included one is among the picks', [picked.length, picked.includes(gk)], [2, true]);
 
   // ======== E9: damageOn ========
   st = game();

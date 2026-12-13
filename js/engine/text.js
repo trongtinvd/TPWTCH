@@ -55,6 +55,8 @@ const EngineText = (function () {
       case 'in':
       case 'to':
         return mode + ' ' + (!isSet || ph.single ? text(ph) : art(ph.sg));
+      case 'incl':
+        return ', including ' + (isSet ? ph.pl : text(ph));
       case 'among':
         return ' among the ' + (isSet ? ph.pl : text(ph));
       case 's':
@@ -409,6 +411,7 @@ const EngineText = (function () {
           (n[1] === 'foe' ? "your foe's" : 'your') +
           ' choice among ' +
           fmt(R(n[3], ctx), 'pl') +
+          (n[4] != null ? ', including ' + fmt(R(n[4], ctx), 'each') : '') +
           ')';
       return { sg: t, pl: t, noun: 'material', single: false, noEach: true };
     },

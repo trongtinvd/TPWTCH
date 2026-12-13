@@ -547,8 +547,8 @@ const NodeCatalog = (function () {
       'set',
       'set',
       'materials',
-      [E('chooser', ['me', 'foe']), S('card', 'set'), S('from', 'set')],
-      'The chooser picks one object of "from" per material slot of the extra deck card (at resolution). Empty if its summon rule is not met.'
+      [E('chooser', ['me', 'foe']), S('card', 'set'), S('from', 'set'), S('include', 'set', { tail: true })],
+      'The chooser picks one object of "from" per material slot of the extra deck card (at resolution). Empty if its summon rule is not met. Include (optional): objects that must be among the materials (a Tearlaments card fusing with itself).'
     ),
     N(
       'shuffled',
@@ -776,8 +776,16 @@ const NodeCatalog = (function () {
       'value',
       'num',
       'summon rule met',
-      [S('card', 'set'), S('from', 'set')],
-      '1 if the extra deck card’s condition holds and every material slot can be filled with a different object of "from".'
+      [S('card', 'set'), S('from', 'set'), S('include', 'set', { tail: true })],
+      '1 if the extra deck card’s condition holds and every material slot can be filled with a different object of "from". Include (optional): objects that must be among the materials.'
+    ),
+    N(
+      'namedSlot',
+      'value',
+      'num',
+      'slot names a card',
+      [S('card', 'set'), S('slot', 'num')],
+      '1 if material slot n (1 = the first) of the extra deck card asks for a card by its name (its check reads the name). For a map on materialFits (King of the Swamp).'
     ),
     N(
       'movedBy',
@@ -1029,7 +1037,8 @@ const NodeCatalog = (function () {
         extra: "Return {what:each} to [their|its] owner's extra deck",
       },
     },
-    extraDeckRule: '{card:poss} summon rule is met with {from:pl}',
+    extraDeckRule: '{card:poss} summon rule is met with {from:pl}{include:incl|}',
+    namedSlot: 'material {slot} of {card} names a card',
     movedBy: 'how {what} last moved',
     arrivedFrom: 'where {what} last entered the board from',
     spellContains: 'a spell of {what} uses {node}',
@@ -1258,6 +1267,7 @@ const NodeCatalog = (function () {
     'summonAs', // what a unit summon of a player makes (Draconic Visitor)
     'diesAtLethal', // indestructible maps it
     'attackIsDirect', // attacksDirectly maps it
+    'materialFits', // owner 2026-12-14: can this object fill this material slot (Kaleido-Heart, King of the Swamp)
   ];
   const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)

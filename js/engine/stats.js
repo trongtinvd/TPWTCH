@@ -261,6 +261,21 @@ const Stats = (function () {
     for (const o of Object.values(st.objs))
       if (o.place.at !== 'none')
         for (const s of o.statuses) if (s.kind === 'map') layers.push({ seq: s.seq, holder: o.id, s });
+    // a passive works off the board too where its "in" names the place (owner 2026-12-14: King of the Swamp / Kaleido-Heart
+    // in a hand or GY); its time = the object's latest move (it arrived there then)
+    let arrived = null;
+    for (const o of Object.values(st.objs)) {
+      const w = Triggers.where(o.place);
+      if (!w || w === 'board' || !(Board.isCard(o) || Board.isSummon(o))) continue;
+      for (const { sp } of spellsOf(st, o, 'passive')) {
+        if (!sp.in || !sp.in.includes(w)) continue;
+        if (!arrived) {
+          arrived = {};
+          for (const e of st.events) if (e.type === 'move') arrived[e.what] = e.seq;
+        }
+        layers.push({ seq: arrived[o.id] || 0, o, sp });
+      }
+    }
     if (st.players)
       st.players.forEach((pl, p) => {
         for (const s of pl.statuses) if (s.kind === 'map') layers.push({ seq: s.seq, holder: p, s });
@@ -281,7 +296,7 @@ const Stats = (function () {
             dict: d,
             controller: Board.ctl(Engine.ctx({ state: st, dict: d }), L.o.id), // read below it (pure maps, owner 2026-12-05)
             self: L.o.id,
-            card: { cardId: L.o.source.cardId, owner: L.o.owner },
+            card: { cardId: L.o.source ? L.o.source.cardId : L.o.cardId, owner: L.o.owner },
           }).results;
         else entries = Engine.runSpell(L.sp, { state: st, dict: d, controller: L.p, self: L.p }).results; // a player's passive
         for (const e of entries)

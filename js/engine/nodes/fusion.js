@@ -19,37 +19,65 @@
     return c && c.frame === 'extraDeckUnit' && c.summonRule ? { id, rule: c.summonRule } : null;
   }
   const bind = (ctx, r, bound) => Engine.withFields(ctx, { self: r.id, params: bound });
-  const fits = (ctx, r, slot, bound, x) =>
-    truthy(bind(ctx, r, Object.assign({}, bound, { [slot.name]: [x] })).ev(slot.where));
-  // can slots i.. be filled with distinct objects of "from", given the ones bound so far?
-  function fillable(ctx, r, from, i, bound) {
-    const slot = r.rule.materials[i];
-    if (!slot) return true;
-    const used = Object.values(bound).flat();
+  // materialFits(candidate, extraCard, slot) (owner 2026-12-14): a mappable engine rule, the candidate first, so a passiveMap on a
+  // card changes only the checks about that card (Kaleido-Heart: never a material; King of the Swamp: any slot that names a card).
+  // Base meaning: the slot's own predicate (slot = 1 for the first), with the slots before it bound as picked (ctx.matBound)
+  R('materialFits', (ctx, a) => {
+    const x = set(ctx, a[0])[0],
+      r = ruleOf(ctx, a[1]),
+      slot = r && r.rule.materials[Math.floor(Engine.num(ctx.ev(a[2]))) - 1];
+    if (x == null || !slot) return 0;
+    return truthy(bind(ctx, r, Object.assign({}, ctx.matBound || {}, { [slot.name]: [x] })).ev(slot.where)) ? 1 : 0;
+  });
+  const fits = (ctx, r, i, bound, x) =>
+    truthy(
+      Dict.need(ctx.dict, 'materialFits')(Engine.withFields(ctx, { matBound: bound }), [
+        ['$v', [x]],
+        ['$v', [r.id]],
+        ['$v', i + 1],
+      ])
+    );
+  // namedSlot(extraCard, slot): 1 if that slot's predicate reads a card name (uses the name node): a "named" material
+  const usesName = t => Array.isArray(t) && (t[0] === 'name' || t.some(usesName));
+  R('namedSlot', (ctx, a) => {
+    const r = ruleOf(ctx, a[0]),
+      slot = r && r.rule.materials[Math.floor(Engine.num(ctx.ev(a[1]))) - 1];
+    return slot && usesName(slot.where) ? 1 : 0;
+  });
+  // can slots i.. be filled with distinct objects of "from", given the ones bound so far, so that every object of "inc" (the
+  // include slot, owner 2026-12-14: the Tearlaments card itself) is one of the materials?
+  function fillable(ctx, r, from, i, bound, inc) {
+    const slot = r.rule.materials[i],
+      used = Object.values(bound).flat();
+    if (!slot) return inc.every(x => used.includes(x));
+    if (inc.filter(x => !used.includes(x)).length > r.rule.materials.length - i) return false;
     return from.some(
       x =>
         !used.includes(x) &&
-        fits(ctx, r, slot, bound, x) &&
-        fillable(ctx, r, from, i + 1, Object.assign({}, bound, { [slot.name]: [x] }))
+        fits(ctx, r, i, bound, x) &&
+        fillable(ctx, r, from, i + 1, Object.assign({}, bound, { [slot.name]: [x] }), inc)
     );
   }
-  const met = (ctx, r, from) =>
-    (r.rule.condition == null || truthy(bind(ctx, r, {}).ev(r.rule.condition))) && fillable(ctx, r, from, 0, {});
-  // extraDeckRule(card, from): 1 when its condition holds and every slot can be filled from "from"
+  const met = (ctx, r, from, inc) =>
+    (r.rule.condition == null || truthy(bind(ctx, r, {}).ev(r.rule.condition))) && fillable(ctx, r, from, 0, {}, inc);
+  // the include slot: objects that must be among the materials (optional; none = [])
+  const incOf = (ctx, x) => (x == null ? [] : [...new Set(set(ctx, x))]);
+  // extraDeckRule(card, from, include?): 1 when its condition holds and every slot can be filled from "from" (with "include")
   R('extraDeckRule', (ctx, a) => {
     const r = ruleOf(ctx, a[0]);
-    return r && met(ctx, r, [...new Set(set(ctx, a[1]))]) ? 1 : 0;
+    return r && met(ctx, r, [...new Set(set(ctx, a[1]))], incOf(ctx, a[2])) ? 1 : 0;
   });
-  // materials(chooser, card, from): the chooser picks one object per slot, in order (only picks that can still be completed);
-  // empty when the rule is not met or a slot is left unanswered
+  // materials(chooser, card, from, include?): the chooser picks one object per slot, in order (only picks that can still be
+  // completed, the include slot too); empty when the rule is not met or a slot is left unanswered
   R('materials', (ctx, a) => {
     const w = ctx.ev(a[0]),
       p = w === 'foe' ? 1 - ctx.controller : ctx.controller,
       r = ruleOf(ctx, a[1]);
     if (!r) return [];
     const from = [...new Set(set(ctx, a[2]))],
+      inc = incOf(ctx, a[3]),
       slots = r.rule.materials;
-    if (!met(ctx, r, from)) return [];
+    if (!met(ctx, r, from, inc)) return [];
     let bound = {};
     const out = [];
     for (let i = 0; i < slots.length; i++) {
@@ -57,8 +85,8 @@
         options = from.filter(
           x =>
             !out.includes(x) &&
-            fits(ctx, r, m, bound, x) &&
-            fillable(ctx, r, from, i + 1, Object.assign({}, bound, { [m.name]: [x] }))
+            fits(ctx, r, i, bound, x) &&
+            fillable(ctx, r, from, i + 1, Object.assign({}, bound, { [m.name]: [x] }), inc)
         ),
         about = { kind: 'material', card: r.id, i: i + 1, of: slots.length },
         [x] = Targets.choose(ctx, p, options, 1, about, 0); // none = the fusion is cancelled
