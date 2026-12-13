@@ -1,0 +1,63 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "51_tearlaments_havnis",
+  "name": "Tearlaments Havnis",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Aqua", "Tearlaments"],
+  "art": "assets/3dModels/cards/51_tearlaments_havnis.glb",
+  "spellHp": 3,
+  "summonHp": 2,
+  "summonPower": 3,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Havnis Answers",
+      "kind": "trigger",
+      "hp": 3,
+      "oncePerTurn": false,
+      "when": ["onMove", ["union", ["stackObjects", "ability"], ["stackObjects", "trigger"]], "any", "stack"],
+      "may": true,
+      "cond": [
+        "count",
+        [
+          "filter",
+          ["eventObj", "subject"],
+          [
+            "and",
+            ["equal", ["controller", ["it"]], ["player", "foe"]],
+            ["count", ["filter", ["sourceCard", ["it"]], ["and", ["isIn", ["it"], "board"], ["isUnit", ["it"]]]]]
+          ]
+        ]
+      ],
+      "cost": [["Combine", ["reveal", ["self"]], ["value", 1]]],
+      "params": [],
+      "effect": [["Then", ["SummonUnit", null, "main"], ["mill", ["player", "me"], ["value", 3]]]],
+      "in": ["hand"]
+    },
+    {
+      "name": "Tearlaments Fusion",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": true,
+      "when": ["onMove", ["self"], "any", "gy"],
+      "may": true,
+      "cond": ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+      "cost": [],
+      "params": [],
+      "effect": [["capsule", "49_tearlaments_fusion"]],
+      "in": ["gy"]
+    }
+  ],
+  "passive": []
+}

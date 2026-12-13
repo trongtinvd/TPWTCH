@@ -1,0 +1,126 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "55_tearlaments_kaleido_heart",
+  "name": "Tearlaments Kaleido-Heart",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Fiend", "Tearlaments"],
+  "art": "assets/3dModels/cards/55_tearlaments_kaleido_heart.glb",
+  "spellHp": 2,
+  "summonHp": 5,
+  "summonPower": 5,
+  "summonRule": {
+    "kind": "rule",
+    "condition": null,
+    "materials": [
+      {"name": "r", "where": ["sameText", ["name", ["param", "r"]], ["string", "Tearlaments Reinoheart"]]},
+      {
+        "name": "a",
+        "where": [
+          "and",
+          ["hasType", ["param", "a"], "Aqua"],
+          [
+            "or",
+            ["isUnit", ["param", "a"]],
+            ["isFrame", ["param", "a"], "summonUnit"],
+            ["isFrame", ["param", "a"], "extraDeckUnit"]
+          ]
+        ]
+      },
+      {
+        "name": "b",
+        "where": [
+          "and",
+          ["hasType", ["param", "b"], "Aqua"],
+          [
+            "or",
+            ["isUnit", ["param", "b"]],
+            ["isFrame", ["param", "b"], "summonUnit"],
+            ["isFrame", ["param", "b"], "extraDeckUnit"]
+          ]
+        ]
+      }
+    ]
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Kaleido Tide",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": true,
+      "when": [
+        "anyEvent",
+        ["onEnter", ["self"]],
+        [
+          "onMove",
+          [
+            "filter",
+            ["cards", ["player", "me"], "gy"],
+            [
+              "and",
+              ["hasType", ["it"], "Aqua"],
+              ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ]
+          ],
+          "any",
+          "gy"
+        ]
+      ],
+      "may": true,
+      "cond": [
+        "or",
+        ["count", ["intersect", ["eventObj", "subject"], ["self"]]],
+        ["sameText", ["movedBy", ["eventObj", "subject"]], ["string", "effect"]]
+      ],
+      "cost": [],
+      "params": [
+        {"name": "t", "value": ["target", "me", ["summons", "foe", "board", "main"], ["value", 1], "required"]}
+      ],
+      "effect": [["Then", ["move", ["param", "t"], "deckTop"], ["shuffle", ["owner", ["param", "t"]]]]],
+      "in": ["board"]
+    },
+    {
+      "name": "Kaleido Returns",
+      "kind": "trigger",
+      "hp": 3,
+      "oncePerTurn": true,
+      "when": ["onMove", ["self"], "any", "gy"],
+      "may": true,
+      "cond": ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "Then",
+          ["move", ["self"], "board"],
+          [
+            "any",
+            "me",
+            ["filter", ["cards", ["player", "me"], "deck"], ["hasType", ["it"], "Tearlaments"]],
+            ["value", 1],
+            ["move", ["it"], "gy"]
+          ]
+        ]
+      ],
+      "in": ["gy"]
+    }
+  ],
+  "passive": [
+    {
+      "name": "Not a Material",
+      "kind": "passive",
+      "effect": [["passiveMap", ["self"], "materialFits", ["value", 0]]],
+      "in": ["hand", "board", "gy", "exile", "deck"]
+    }
+  ]
+}

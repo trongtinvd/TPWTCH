@@ -66,6 +66,7 @@ Tests.add('card-files', () => {
     'beta',
     'Core Set',
     'MTG: Reality Fracture',
+    'YGO: Tearlaments Ishizu',
   ]);
   const next = Math.max(...E.ids().map(id => parseInt(id, 10))) + 1; // the number after the highest
   eq('pool: the id of a new card', [E.newId('Fire Ball!'), E.newId('')], [next + '_fire_ball', next + '_card']);

@@ -1,0 +1,151 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "56_tearlaments_rulkallos",
+  "name": "Tearlaments Rulkallos",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Aqua", "Tearlaments"],
+  "art": "assets/3dModels/cards/56_tearlaments_rulkallos.glb",
+  "spellHp": 3,
+  "summonHp": 4,
+  "summonPower": 5,
+  "summonRule": {
+    "kind": "rule",
+    "condition": null,
+    "materials": [
+      {"name": "k", "where": ["sameText", ["name", ["param", "k"]], ["string", "Tearlaments Kitkallos"]]},
+      {
+        "name": "a",
+        "where": [
+          "and",
+          ["hasType", ["param", "a"], "Tearlaments"],
+          [
+            "or",
+            ["isUnit", ["param", "a"]],
+            ["isFrame", ["param", "a"], "summonUnit"],
+            ["isFrame", ["param", "a"], "extraDeckUnit"]
+          ]
+        ]
+      }
+    ]
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [
+    {
+      "name": "Rulkallos Refuses",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 3,
+      "oncePerTurn": true,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "x",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["stackObjects", "any"],
+              [
+                "and",
+                ["equal", ["controller", ["it"]], ["player", "foe"]],
+                [
+                  "or",
+                  ["spellContains", ["it"], ["string", "SummonUnit"]],
+                  ["spellContains", ["it"], ["string", "SummonEnchantment"]],
+                  ["spellContains", ["it"], ["string", "SummonLesserUnit"]],
+                  ["spellContains", ["it"], ["string", "SummonLesserEnchantment"]],
+                  ["spellContains", ["it"], ["string", "castFree"]],
+                  ["spellContains", ["it"], ["string", "move"]]
+                ]
+              ]
+            ],
+            ["value", 1],
+            "required"
+          ]
+        }
+      ],
+      "effect": [
+        [
+          "Then",
+          [
+            "Combine",
+            ["hitStack", ["param", "x"], ["value", 5]],
+            [
+              "dealDamage",
+              ["filter", ["sourceCard", ["param", "x"]], ["isIn", ["it"], "board"]],
+              ["value", 5],
+              "normal"
+            ]
+          ],
+          [
+            "any",
+            "me",
+            [
+              "filter",
+              ["union", ["cards", ["player", "me"], "hand"], ["summons", "me", "board", "main"]],
+              ["hasType", ["it"], "Tearlaments"]
+            ],
+            ["value", 1],
+            ["move", ["it"], "gy"],
+            "Send a Tearlaments card from your hand or board to the GY"
+          ]
+        ]
+      ],
+      "in": ["board"]
+    }
+  ],
+  "trigger": [
+    {
+      "name": "Rulkallos Returns",
+      "kind": "trigger",
+      "hp": 0,
+      "oncePerTurn": false,
+      "when": ["onMove", ["self"], "any", "gy"],
+      "may": true,
+      "cond": [
+        "and",
+        ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+        ["sameText", ["arrivedFrom", ["self"]], ["string", "stack"]]
+      ],
+      "cost": [],
+      "params": [],
+      "effect": [["move", ["self"], "board"]],
+      "in": ["gy"]
+    }
+  ],
+  "passive": [
+    {
+      "name": "Rulkallos Shelters",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          [
+            "filter",
+            ["summons", "me", "board", "main"],
+            [
+              "and",
+              ["hasType", ["it"], "Aqua"],
+              ["isUnit", ["it"]],
+              ["not", ["count", ["intersect", ["it"], ["self"]]]]
+            ]
+          ],
+          "diesAtLethal",
+          ["lessThan", ["add", ["hp", ["callArg", 1]], ["damageOn", ["callArg", 1], "combat", "any"]], ["value", 0]]
+        ]
+      ],
+      "in": ["board"]
+    }
+  ]
+}

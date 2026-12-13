@@ -1,0 +1,76 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "49_tearlaments_fusion",
+  "name": "Tearlaments Fusion",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Tearlaments"],
+  "art": "assets/3dModels/cards/49_tearlaments_fusion.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [
+      [
+        "Then",
+        ["isIn", ["self"], "gy"],
+        [
+          "any",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "extra"],
+            [
+              "extraDeckRule",
+              ["it"],
+              [
+                "union",
+                ["cards", ["player", "me"], "hand"],
+                ["summons", "me", "board", "main"],
+                ["cards", ["player", "me"], "gy"]
+              ],
+              ["self"]
+            ]
+          ],
+          ["value", 1],
+          [
+            "Combine",
+            ["reveal", ["it"]],
+            [
+              "Then",
+              [
+                "move",
+                [
+                  "shuffled",
+                  [
+                    "materials",
+                    "me",
+                    ["it"],
+                    [
+                      "union",
+                      ["cards", ["player", "me"], "hand"],
+                      ["summons", "me", "board", "main"],
+                      ["cards", ["player", "me"], "gy"]
+                    ],
+                    ["self"]
+                  ]
+                ],
+                "deckBottom"
+              ],
+              ["castFree", ["it"], "both"]
+            ]
+          ],
+          "Pick an extra deck unit to fusion summon"
+        ]
+      ]
+    ]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

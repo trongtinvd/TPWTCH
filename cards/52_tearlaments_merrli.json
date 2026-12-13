@@ -1,0 +1,52 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "52_tearlaments_merrli",
+  "name": "Tearlaments Merrli",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Aqua", "Tearlaments"],
+  "art": "assets/3dModels/cards/52_tearlaments_merrli.glb",
+  "spellHp": 2,
+  "summonHp": 4,
+  "summonPower": 1,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Merrli Weeps",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": false,
+      "when": ["onEnter", ["self"]],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["mill", ["player", "me"], ["value", 3]]],
+      "in": ["board"]
+    },
+    {
+      "name": "Tearlaments Fusion",
+      "kind": "trigger",
+      "hp": 2,
+      "oncePerTurn": true,
+      "when": ["onMove", ["self"], "any", "gy"],
+      "may": true,
+      "cond": ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+      "cost": [],
+      "params": [],
+      "effect": [["capsule", "49_tearlaments_fusion"]],
+      "in": ["gy"]
+    }
+  ],
+  "passive": []
+}

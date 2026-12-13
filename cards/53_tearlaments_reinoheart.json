@@ -1,0 +1,91 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "53_tearlaments_reinoheart",
+  "name": "Tearlaments Reinoheart",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Warrior", "Tearlaments"],
+  "art": "assets/3dModels/cards/53_tearlaments_reinoheart.glb",
+  "spellHp": 1,
+  "summonHp": 4,
+  "summonPower": 3,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Reinoheart Calls",
+      "kind": "trigger",
+      "hp": 3,
+      "oncePerTurn": false,
+      "when": ["onEnter", ["self"]],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "any",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "deck"],
+            ["and", ["hasType", ["it"], "Tearlaments"], ["isFrame", ["it"], "summonUnit"]]
+          ],
+          ["value", 1],
+          ["move", ["it"], "gy"]
+        ]
+      ],
+      "in": ["board"]
+    },
+    {
+      "name": "Reinoheart Returns",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": false,
+      "when": ["onMove", ["self"], "any", "gy"],
+      "may": true,
+      "cond": ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+      "cost": [["Combine", ["reveal", ["param", "r"]], ["value", 1]]],
+      "params": [
+        {
+          "name": "r",
+          "value": [
+            "target",
+            "me",
+            [
+              "union",
+              [
+                "filter",
+                ["cards", ["player", "me"], "hand"],
+                ["and", ["hasType", ["it"], "Tearlaments"], ["isFrame", ["it"], "summonUnit"]]
+              ],
+              ["filter", ["summons", "me", "board", "main"], ["hasType", ["it"], "Tearlaments"]]
+            ],
+            ["value", 1],
+            "required",
+            "Reveal a Tearlaments unit from your hand or board"
+          ]
+        }
+      ],
+      "effect": [
+        [
+          "Then",
+          ["move", ["self"], "board"],
+          ["addMap", ["self"], "cardDest", ["string", "exile"], "leaves"],
+          ["move", ["param", "r"], "gy"]
+        ]
+      ],
+      "in": ["gy"]
+    }
+  ],
+  "passive": []
+}

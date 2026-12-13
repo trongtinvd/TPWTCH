@@ -1,0 +1,73 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "50_tearlaments_scheiren",
+  "name": "Tearlaments Scheiren",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Aqua", "Tearlaments"],
+  "art": "assets/3dModels/cards/50_tearlaments_scheiren.glb",
+  "spellHp": 0,
+  "summonHp": 2,
+  "summonPower": 3,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [
+    {
+      "name": "Scheiren Rises",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 3,
+      "oncePerTurn": false,
+      "cond": [
+        "greaterThan",
+        [
+          "count",
+          ["filter", ["except", ["cards", ["player", "me"], "hand"], ["self"]], ["isFrame", ["it"], "summonUnit"]]
+        ],
+        ["value", 0]
+      ],
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "Then",
+          ["SummonUnit", null, "main"],
+          [
+            "any",
+            "me",
+            ["filter", ["cards", ["player", "me"], "hand"], ["isFrame", ["it"], "summonUnit"]],
+            ["value", 1],
+            ["move", ["it"], "gy"],
+            "Send a unit from your hand to the GY"
+          ],
+          ["mill", ["player", "me"], ["value", 3]]
+        ]
+      ],
+      "in": ["hand"]
+    }
+  ],
+  "trigger": [
+    {
+      "name": "Tearlaments Fusion",
+      "kind": "trigger",
+      "hp": 3,
+      "oncePerTurn": true,
+      "when": ["onMove", ["self"], "any", "gy"],
+      "may": true,
+      "cond": ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+      "cost": [],
+      "params": [],
+      "effect": [["capsule", "49_tearlaments_fusion"]],
+      "in": ["gy"]
+    }
+  ],
+  "passive": []
+}
