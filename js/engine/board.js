@@ -114,12 +114,12 @@ const Board = (function () {
         : null; // a shift takes its supports along
     if (!pre && T()) T().before(st, ev);
     lift(st, o);
-    if (from.at === 'board' && to.at !== 'board')
-      o.statuses = []; // leaving the board ends every status
-    else if (isCard(o) && to.at === 'board') o.statuses = o.statuses.filter(s => !LANDING_ENDS.includes(s.kind));
+    // leaving the board ends every status; so does entering it: a card enters the board fresh, without the maps and counters it
+    // got on the stack or in a pile (owner 2026-12-13, after review)
+    if ((from.at === 'board') !== (to.at === 'board')) o.statuses = [];
     else if (isCard(o)) {
-      // a card's status lives in its place, unless it keeps (RULES Statuses); what it got on the stack only lasts if it lands on
-      // the board (owner 2026-12-13: countered, those maps and counters end)
+      // a card's status lives in its place, unless it keeps (RULES Statuses); what it got on the stack ends when it leaves the
+      // stack (countered: owner 2026-12-13)
       const since = from.at === 'stack' ? o.stackSince : null;
       o.statuses = o.statuses.filter(s => s.keep && !(since != null && s.seq > since));
     }
@@ -141,9 +141,6 @@ const Board = (function () {
     if (mainLeft) mainLeft(ctx, [['$v', [o.id, from.zone]]]);
     return 1;
   }
-  // a card landing on the board keeps the maps and counters it got on the stack (owner 2026-12-13); not its stack damage, nor
-  // who it was revealed to (it is public now)
-  const LANDING_ENDS = ['stackDamage', 'revealed'];
   // the summon side of a card: its printed stats (kind, power, HP) and the "summoned" type; the card side: its card values only
   function becomeSummon(st, o) {
     const c = st.pool[o.cardId] || {},

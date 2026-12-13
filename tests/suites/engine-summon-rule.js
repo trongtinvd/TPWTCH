@@ -155,16 +155,17 @@ Tests.add('engine-summon-rule', () => {
     [true, 1]
   );
 
-  // ---- maps given on the stack stay on the summon; countered, they end
+  // ---- a card enters the board fresh (owner 2026-12-13, after review): maps given on the stack or in a pile end when it enters;
+  // countered, the maps it got on the stack end too
   [st, ids] = game(['wolf', 'wolf']);
   const [w1, w2] = ids[0];
   cast(st, 0, w1);
   run(st, ['addMap', v(w1), 'power', ['add', ['prev'], num(4)], 'never']);
   settle(st);
   eq(
-    'a map given while it was on the stack stays when it lands',
-    [at(st, w1), run(st, ['power', v(w1)])],
-    ['board', 7]
+    'a map given while it was on the stack ends when it lands',
+    [at(st, w1), run(st, ['power', v(w1)]), st.objs[w1].statuses],
+    ['board', 3, []]
   );
   // (the first wolf is in the front zone it picked; the second one is countered)
   cast(st, 0, w2);
@@ -179,6 +180,21 @@ Tests.add('engine-summon-rule', () => {
     []
   );
   eq('countered: it went to the GY by rule', Board.lastMove(st, w2, e => e.to.at === 'gy').by, 'rule');
+
+  [st, ids] = game(['wolf', 'wolf']);
+  const [w3, w4] = ids[0];
+  run(st, ['addMap', v(w3), 'power', ['add', ['prev'], num(4)], 'never']);
+  run(st, ['addCounter', v(w3), ['string', 'mark'], num(1)]);
+  run(st, ['move', v(w3), 'board']);
+  eq(
+    'a map and a counter given in the hand end when the card is moved onto the board',
+    [run(st, ['power', v(w3)]), st.objs[w3].statuses],
+    [3, []]
+  );
+  run(st, ['move', v(w4), 'gy']);
+  run(st, ['addMap', v(w4), 'power', ['add', ['prev'], num(4)], 'never']);
+  run(st, ['move', v(w4), 'board']);
+  eq('a map given in the GY ends when the card is revived', [run(st, ['power', v(w4)]), st.objs[w4].statuses], [3, []]);
 
   // ---- Lesser Summons
   [st, ids] = game([]);
