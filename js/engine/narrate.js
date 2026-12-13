@@ -92,8 +92,14 @@ const EngineNarrate = (function () {
         if (ev.to && ev.to.at === 'stack' && (ev.from.at === 'none' || how === 'cast')) return null; // the cast / activate / trigger line says it
         if (ev.to && ev.to.at === 'none' && st.objs[ev.what] && st.objs[ev.what].type !== 'summon') return null; // left the stack
         const own = st.objs[ev.what] ? st.objs[ev.what].owner : null;
-        if (ev.from && ev.from.at === 'none' && ev.to.at === 'board')
-          return n(ev.what) + ' enters ' + place(W, ev.to, own);
+        // an arrival on the board is a summon (owner 2026-12-13): where it came from, unless from nowhere (a Lesser Summon)
+        if (ev.from && ev.from.at !== 'board' && ev.to.at === 'board')
+          return (
+            n(ev.what) +
+            ' enters ' +
+            place(W, ev.to, own) +
+            (ev.from.at === 'none' ? '' : ' from ' + place(W, ev.from, own))
+          );
         if (ev.to && ev.to.at === 'none') return n(ev.what) + ' vanishes (' + place(W, ev.from, own) + ')';
         return (
           n(ev.what) + ': ' + place(W, ev.from, own) + ' → ' + place(W, ev.to, own) + (how ? ' (' + how + ')' : '')

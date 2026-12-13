@@ -39,6 +39,30 @@ Tests.add('engine-narrate', () => {
     JSON.stringify(res)
   );
 
+  // a summon entering the board says where it came from (owner 2026-12-13); a Lesser Summon comes from nowhere
+  [st, ids] = game(['4_archer']);
+  const caster = ids[0][0];
+  from = st.events.length;
+  go(st, 0, 'cast', { card: caster });
+  for (let i = 0; i < 20 && (st.choice || st.stack.length); i++)
+    if (st.choice) go(st, st.choice.player, 'answer', { ids: st.choice.options.slice(0, st.choice.n) });
+    else go(st, st.turn.priority, 'pass');
+  const ent = N.events(st, from, 1).filter(l => /enters/.test(l));
+  check(
+    'narrate: a cast summon enters from the stack',
+    ent.length === 1 && / enters .* from the stack$/.test(ent[0]),
+    JSON.stringify(ent)
+  );
+  Board.move({ state: st, controller: 0 }, caster, 'gy');
+  from = st.events.length;
+  Engine.run(['move', ['$v', [caster]], 'board'], { state: st, controller: 0, choose: (w, o, k) => o.slice(0, k) });
+  const rev = N.events(st, from, 0).filter(l => /enters/.test(l));
+  check(
+    'narrate: a revived summon enters from your GY',
+    rev.length === 1 && / enters .* from your GY$/.test(rev[0]),
+    JSON.stringify(rev)
+  );
+
   // a draw: the owner sees the card, the foe a hidden card
   [st, ids] = game();
   from = st.events.length;
