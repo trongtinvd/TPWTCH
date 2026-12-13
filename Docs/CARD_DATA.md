@@ -29,6 +29,7 @@ How cards are written (the Summons redesign, spec agreed 2026-12-05; see `RULES.
 - **Lesser Summons** = a Summon Unit / Enchantment frame with `token: true`: not deckable, only made by `SummonLesserUnit(cardId)` / `SummonLesserEnchantment(cardId)`, looked up like a capsule. A non-token card of the same frame works too: a Lesser copy of it (P4, built Patch69).
 - **Extra Deck Unit (owner 2026-12-10) [built, Patch82]**: `summonRule.condition` is a pure number expression (e.g. `greaterThan(history(me, draws, game), 7)`). `summonRule.materials` = one slot per material `{name, where}`; `where` says only **what** the material is (a predicate on `param(name)`; it may read the slots before it), e.g. `a: isUnit(param(a))`, `b: equal(printedHp(param(b)), printedHp(param(a)))`. The default spell is just `SummonUnit(_, main)`: no payment, no material parameters.
 - **Fusions**: the fusion card says where materials come from, who picks and what happens to them. `extraDeckRule(card, from)` = the condition holds and every slot can be filled with different objects of `from`. `materials(chooser, card, from)` = one pick per slot at resolution (only picks that can still be completed; empty when the rule is not met). Pattern: `fu = target(me, filter(cards(me, extra), extraDeckRule(it, FROM)), 1)`, `Then(move(materials(me, #fu, FROM), exile), castFree(#fu, both))`. Targeting a card in an extra deck reveals it to both players. The target is checked again at resolution: the rule lost = nothing is paid.
+- **Include and material maps (owner 2026-12-14)**: `extraDeckRule(card, from, include)` / `materials(chooser, card, from, include)`: the optional `include` set must be among the materials (a Tearlaments card fusing with itself). Every slot check goes through the engine function `materialFits(candidate, extraCard, slot)` (slot 1 = the first; base = the slot's own predicate), so a `passiveMap` on a card changes only the checks about it: `passiveMap(self, materialFits, 0)` = never a material (Kaleido-Heart); `or(prev(), namedSlot(callArg(2), callArg(3)))` = also fits any slot that names a card (King of the Swamp). `namedSlot(card, n)` = the slot's predicate reads a name (uses `name`).
 - **Materials history**: the move of materials is marked `{as: material, pays, job}`, the cast made by the same spell carries the same `job`, the summon keeps its `cast`; `materialsOf(summon)` reads them, so each summon has only its own.
 - **Cards or summons as materials**: piles hold cards, the board holds summons (summoned cards: `isFrame` still sees their frame, 2026-12-13). A rule that should take both says `or(isUnit(x), isFrame(x, summonUnit))`.
 
@@ -40,7 +41,7 @@ Every spell has a structure; the builder shows only the fields of its kind.
 { name, kind: default|activate|trigger|passive,
   speed,            // default: Slow|Quick; activate: Slow|Fast
   hp,               // stack HP (activate, trigger); the card's spellHp for the default spell
-  oncePerTurn,      // activate only
+  oncePerTurn,      // activate, trigger (owner 2026-12-14): read from history, see RULES "Triggers"
   when, may,        // trigger only: the event node; may = optional: the player who puts it on the stack answers yes / no
   cond,             // Condition: a number expression, no action nodes
   cost: [..],       // Cost; paid when put on the stack, kept if countered
@@ -108,6 +109,7 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 | `gainedLife(player, n)` **[built 2026-12-12]**                                         | right after a player gains life, at once (Ajani Resolute's passive)                           |
 | `summonAs(player, cardId)` **[built 2026-12-12]**                                      | what a unit summon of that player makes; another id = a Lesser Summon of it (Draconic Visitor) |
 | `diesAtLethal(summon)`, `attackIsDirect(summon)` **[built 2026-12-12]**                | the `indestructible` / `attacksDirectly` passives                                             |
+| `materialFits(candidate, extraCard, slot)` **[built 2026-12-14]**                      | can this object fill this material slot (Kaleido-Heart: never; King of the Swamp: named slots) |
 | `mainLeft({main, zone})` **[built, Patch80]**                                          | the supports when their main left (Shieldguard)                                               |
 | `enterCombat(p)`, `combatCost(p)` **[built, Patch76]**, `drawCount(p)`, `handLimit(p)` | skip combat (Deep Sea Shark), cheaper or extra combats, extra draws                           |
 | `controller(x)`, `printed(x)`                                                          | control switch, "is a copy of"                                                                |
