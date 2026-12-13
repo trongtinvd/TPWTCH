@@ -11,7 +11,9 @@
     mills: moved('mill'),
     discards: moved('discard'),
     casts: (st, e, p) => (e.type === 'cast' && e.player === p ? 1 : 0),
-    summons: (st, e, p) => (e.type === 'move' && e.from.at === 'none' && e.to.at === 'board' && e.player === p ? 1 : 0),
+    // any arrival on the board is a summon (owner 2026-12-13): from a pile, the stack or nowhere (a Lesser Summon)
+    summons: (st, e, p) =>
+      e.type === 'move' && e.from.at !== 'board' && e.to.at === 'board' && e.player === p ? 1 : 0,
     deaths: (st, e, p) =>
       e.type === 'move' &&
       e.from.at === 'board' &&

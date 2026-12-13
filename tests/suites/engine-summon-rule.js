@@ -86,6 +86,7 @@ Tests.add('engine-summon-rule', () => {
   eq('cast: it has its printed power and HP', [run(st, ['power', v(wolf)]), run(st, ['hp', v(wolf)])], [3, 2]);
   eq('cast: its owner and controller are the caster', [st.objs[wolf].owner, Board.ctl(st, wolf)], [0, 0]);
   eq('no numbering: the name shown is the printed name', Board.label(st.objs[wolf]), 'wolf');
+  eq('history: a cast summon card counts as a summon made', run(st, ['history', me, 'summons', 'game']), 1);
   const boltId = ids[0][1];
   cast(st, 0, boltId);
   settle(st);
@@ -114,6 +115,7 @@ Tests.add('engine-summon-rule', () => {
     [at(st, wolf), summoned(st, wolf), run(st, ['power', v(wolf)])],
     ['board', 1, 3]
   );
+  eq('history: a revive (a move to the board) counts as a summon made', run(st, ['history', me, 'summons', 'game']), 2);
   const h = Board.addCard(st, 'healer', 0, 'hand');
   run(st, ['move', v(h), 'board']);
   Turn.flow(st);
@@ -183,6 +185,7 @@ Tests.add('engine-summon-rule', () => {
   const s = run(st, ['SummonLesserUnit', ['string', 'shard']]);
   check('a Lesser Summon is made', !!s && at(st, s) === 'board');
   eq('a Lesser Summon is "summoned" and is not a card', [summoned(st, s), Board.isCard(st.objs[s])], [1, false]);
+  eq('history: a Lesser Summon counts as a summon made', run(st, ['history', me, 'summons', 'game']), 1);
   eq('a Lesser Summon sent to the hand vanishes', [run(st, ['move', v(s), 'hand']), st.objs[s].place.at], [1, 'none']);
 
   // ---- an enchantment card lands in the back row

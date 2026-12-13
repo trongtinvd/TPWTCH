@@ -94,6 +94,8 @@ const Board = (function () {
     if (as) Object.assign(ev, typeof as === 'string' ? { as } : as);
     // what it was when it moved (a summoned card turns back into a card when it leaves the board: history reads the event)
     if (isSummon(o)) Object.assign(ev, { summon: 1, kind: o.printed.kind });
+    // an arrival on the board (a summon, owner 2026-12-13): the player it arrives for (history summons)
+    if (to.at === 'board' && o.place.at !== 'board' && ev.player == null) ev.player = o.controller;
     // a main unit leaving the board: its power as it last was (lastPower: Retaliate after its death, Q24)
     if (isSummon(o) && o.printed.kind === 'unit' && o.place.role === 'main' && to.at !== 'board')
       ev.power = Engine.run(['power', ['$v', o.id]], { state: st });
