@@ -11,8 +11,9 @@ const EngineView = (function () {
     return (h >>> 0).toString(16).padStart(8, '0');
   }
   // a hidden card's place: no deck end, nothing else
+  // the stub id: the same while the card stays hidden; a new one each time it goes into a deck (o.deckIn, owner 2026-12-13)
   const stubOf = (st, seat, o) => ({
-    id: 'h' + fnv(st.cfg.seed + ':' + seat + ':' + o.id),
+    id: 'h' + fnv(st.cfg.seed + ':' + seat + ':' + o.id + (o.deckIn ? '#' + o.deckIn : '')),
     type: 'card',
     hidden: true,
     owner: o.owner,

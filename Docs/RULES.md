@@ -161,7 +161,7 @@ Gaining life adds to a player's life (`gainLife`); paying life (`payLife`) is lo
 
 ## Information (anti-cheat)
 
-- **Public to both players:** the board (unless hidden by a map), graveyards, exile, the stack. **Private to the owner:** hand, extra deck; a deck is known to nobody (its size is public). Cards change that (King Eye hides, Creeping Parasite and L4 reveal; targeting an extra deck card reveals it to both).
+- **Public to both players:** the board (unless hidden by a map), graveyards, exile, the stack. **Private to the owner:** hand, extra deck; a deck is known to nobody (its size is public). Cards change that (King Eye hides, Creeping Parasite and L4 reveal; targeting an extra deck card reveals it to both). A hidden card is shown to a seat that can not see it as a stub id; the stub stays the same while the card stays hidden, and a card that goes into a deck gets a **new** stub (owner 2026-12-13), so a card known before (a bounced summon) can not be followed through the deck.
 - Each seat gets only what it may see (`EngineView.see`): hidden cards are stubs whose ids are hashes of seed + seat + real id (stable while hidden); a question is detailed only for its chooser. Each seat has its own log, written with the ids that seat may name. The manager never sends hidden data to a client, so a modified client cannot read it.
 - What a player may try never tells them what is hidden ("Stack and priority").
 

@@ -125,6 +125,9 @@ const Board = (function () {
     }
     if (to.at === 'stack') o.stackSince = ev.seq;
     else delete o.stackSince;
+    // each time a card goes into a deck it is shuffled in anew (owner 2026-12-13): the seats that cannot see it get a new stub id
+    // for it (js/engine/view.js), so a card known before can not be followed through the deck
+    if (to.at === 'deck' && from.at !== 'deck') o.deckIn = (o.deckIn || 0) + 1;
     // the summon rule (owner 2026-12-13): a card arriving on the board is summoned (same object, same id); a summoned card
     // leaving it is a plain card again, under its owner's control
     if (isCard(o) && to.at === 'board') becomeSummon(st, o);

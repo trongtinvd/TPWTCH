@@ -147,6 +147,22 @@ Tests.add('engine-summon-rule', () => {
   run(st, ['move', v(hy), 'hand']);
   eq('an extra deck unit sent to the hand goes to the extra deck', at(st, hy), 'extra');
 
+  // ---- hidden information (owner 2026-12-13): a card going into a deck gets a new stub id for the seats that can not see it
+  const stub = (g, seat, id) => EngineView.idFor(g, seat, id);
+  const inHand1 = stub(st, 1, wolf);
+  eq('the foe sees the bounced card in the hand as a stub', [inHand1[0], inHand1 !== wolf], ['h', true]);
+  eq('the stub stays the same while the card stays hidden', stub(st, 1, wolf), inHand1);
+  run(st, ['move', v(wolf), 'deckTop']);
+  run(st, ['draw', me, num(1)]);
+  const inHand2 = stub(st, 1, wolf);
+  eq(
+    'drawn again after going into the deck: a new stub id',
+    [at(st, wolf), inHand2[0], inHand2 !== inHand1],
+    ['hand', 'h', true]
+  );
+  eq('the new stub still names the card for the engine (real)', EngineView.real(st, 1, inHand2), wolf);
+  eq('the owner sees the real id', stub(st, 0, wolf), wolf);
+
   // ---- control: a stolen summon goes back to its owner when it leaves
   [st, ids] = game([], ['wolf']);
   const theirs = ids[1][0];
