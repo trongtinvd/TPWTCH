@@ -375,14 +375,15 @@ Tests.add('engine-stack', () => {
   );
   eq('failed cast: the game goes on', [st.turn.priority, go(st, 0, 'endTurn')], [0, null]);
 
-  // ---- move only moves cards and summons: an ability on the stack has no card (fuzz seed 120: move threw)
+  // ---- an ability on the stack has no card (fuzz seed 120: move threw); moved off the stack it vanishes and counts as moved
+  // (owner 2026-12-14, replaces "not moved (0)")
   [st] = game([]);
   const gr = unit(st, 0, 'z0f1');
   go(st, 0, 'activate', { obj: gr, i: 1 });
   const ab = st.stack[0];
   eq(
-    'move: an ability on the stack is not moved (0)',
+    'move: an ability moved off the stack vanishes (1)',
     [Engine.run(['move', ['stackObjects', 'ability'], 'gy'], { state: st, controller: 0 }), st.stack, at(st, ab)],
-    [0, [ab], 'stack']
+    [1, [], 'none']
   );
 });

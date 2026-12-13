@@ -185,4 +185,17 @@ Tests.add('engine-ygo-engine', () => {
     'once'
   );
   eq('once per turn (activate): it resolved once', life(st, 0), t0 + 1);
+
+  // ======== E5: an activate or trigger moved off the stack vanishes ========
+  st = game();
+  const tw2 = add(st, 'twice', 0, 'hand');
+  go(st, 0, 'activate', { obj: tw2, i: 0 });
+  const ab = st.stack[0];
+  eq('stack move: fixture, an activate on the stack', st.objs[ab].type, 'ability');
+  eq('stack move: moving it to a deck returns 1', run(st, ['move', v([ab]), 'deckTop']), 1);
+  eq(
+    'stack move: it vanished, no card moved, the source stays in hand',
+    [st.stack.includes(ab), st.objs[ab].place.at, st.objs[tw2].place.at],
+    [false, 'none', 'hand']
+  );
 });

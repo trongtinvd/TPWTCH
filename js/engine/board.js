@@ -207,7 +207,11 @@ const Board = (function () {
       if (!d || d === 'stack' || !(PILES.includes(d) || d === 'deckTop' || d === 'deckBottom')) return 0;
       return moveTo(ctx, o, dest(d), by || 'effect', as);
     }
-    if (!isCard(o)) return 0; // abilities, triggers and attacks on the stack have no card: nothing to move (fuzz seed 120)
+    // an activate or trigger moved off the stack vanishes, and that counts as moved (owner 2026-12-14, Tearlaments Cryme); attacks
+    // and anything else without a card: nothing to move (fuzz seed 120)
+    if ((o.type === 'ability' || o.type === 'trigger') && o.place.at === 'stack' && to !== 'stack')
+      return moveTo(ctx, o, { at: 'none' }, by || 'effect', as) ? 1 : 0;
+    if (!isCard(o)) return 0;
     const d = rule(ctx, 'cardDest', id, to);
     if (!d || !(PILES.includes(d) || d === 'stack' || d === 'deckTop' || d === 'deckBottom')) return 0;
     const t = dest(d);
