@@ -326,6 +326,8 @@ const Stack = (function () {
       ask = choose;
     choose = (w, opts, n, ab, min) =>
       ask(w, opts, n, Object.assign({ trigger: Object.assign({ spell: t.spell }, about) }, ab), min); // every question says which trigger asks
+    if (sp.oncePerTurn && usedThisTurn(st, t.self, t.spell))
+      return log(st, Object.assign({ type: 'triggerFailed', why: 'once' }, about));
     if (sp.may) {
       const a = choose(t.controller, ['yes', 'no'], 1, { kind: 'may' });
       if (!a || a[0] !== 'yes') return log(st, Object.assign({ type: 'triggerFailed', why: 'may' }, about));
@@ -345,6 +347,18 @@ const Stack = (function () {
     if (!r) return;
     restore(st, s);
     log(st, Object.assign({ type: 'triggerFailed', why: r }, about));
+  }
+  // once per turn (activates and triggers, owner 2026-12-14): read from history, so the limit stays with the card wherever it goes
+  // this turn: did this spell of this source go on the stack this turn (resolved, countered or not)?
+  function usedThisTurn(st, src, ref) {
+    for (let i = st.events.length - 1; i >= 0; i--) {
+      const e = st.events[i];
+      if (e.type === 'step' && e.step === 'start') return false;
+      if (e.type !== 'move' || e.to.at !== 'stack' || (e.as !== 'activate' && e.as !== 'trigger')) continue;
+      const o = st.objs[e.what];
+      if (o && o.source === src && o.spell === ref) return true;
+    }
+    return false;
   }
   function putTriggers(st, choose) {
     const list = Triggers.take(st),
@@ -384,8 +398,7 @@ const Stack = (function () {
     if (Board.ctl(st, src.id) !== p) return 'control';
     const t = timing(st, p, a.sp);
     if (t) return t;
-    if (a.sp.oncePerTurn && src.statuses.some(s => s.kind === 'used' && s.spell === a.ref)) return 'once';
-    if (a.sp.oncePerTurn) Board.addStatus(st, src.id, { kind: 'used', spell: a.ref, until: 'endOfTurn', keep: true });
+    if (a.sp.oncePerTurn && usedThisTurn(st, src.id, a.ref)) return 'once';
     const ctx = { state: st, controller: p, self: src.id, choose };
     if (Board.isCard(src)) ctx.card = { cardId: src.cardId, owner: src.owner };
     const id = Board.addAbility(Engine.ctx({ state: st, controller: p }), src.id, cmd.i, p, 'ability', a.ref);

@@ -17,7 +17,29 @@ Tests.add('engine-ygo-engine', () => {
   const payer = card('payer', 'spell', { name: 'Payer' });
   Object.assign(payer.defaultSpell, { cost: [['discard', me, num(1)]], effect: [['mill', me, num(1)]] });
   // echo: a unit whose GY trigger is once per turn (gain 1 life when it is put into the GY)
-  const pool = EngineLoader.load([filler, pup, brute, payer]);
+  const echo = card('echo', 'summonUnit', { name: 'Echo', summonPower: 1, summonHp: 1 });
+  echo.trigger = [
+    spell('trigger', {
+      name: 'Echo',
+      when: ['onMove', ['self'], 'any', 'gy'],
+      oncePerTurn: true,
+      in: ['gy'],
+      effect: [['gainLife', me, num(1)]],
+    }),
+  ];
+  // twice: an activate (once per turn) that works in hand and on the board
+  const twice = card('twice', 'summonUnit', { name: 'Twice', summonPower: 1, summonHp: 1 });
+  twice.activate = [
+    spell('activate', {
+      name: 'Twice',
+      speed: 'Fast',
+      oncePerTurn: true,
+      in: ['hand', 'board'],
+      effect: [['gainLife', me, num(1)]],
+    }),
+  ];
+  // spellContains fixtures: a capsule-only card that mills, a spell that capsules it
+  const pool = EngineLoader.load([filler, pup, brute, payer, echo, twice]);
   eq('ygo engine: fixture cards load', pool.errors, []);
 
   const none = { opp: {}, own: {} };
@@ -123,4 +145,44 @@ Tests.add('engine-ygo-engine', () => {
   run(st, ['move', v([cub]), 'board']);
   eq('arrivedFrom: moved GY -> board reads "gy"', arrivedFrom(st, cub), 'gy');
   eq('arrivedFrom: a card never on the board reads ""', arrivedFrom(st, st.deck[0][0]), '');
+
+  // ======== E4: once per turn, read from history ========
+  st = game();
+  const e1 = add(st, 'echo', 0, 'hand');
+  const l0 = life(st, 0);
+  run(st, ['move', v([e1]), 'gy']);
+  settle(st);
+  eq('once per turn (trigger): the first time it triggers', life(st, 0), l0 + 1);
+  run(st, ['move', v([e1]), 'hand']);
+  run(st, ['move', v([e1]), 'gy']);
+  settle(st);
+  eq('once per turn (trigger): not a second time this turn, even after leaving the GY', life(st, 0), l0 + 1);
+  eq(
+    'once per turn (trigger): the skipped trigger is logged',
+    st.events.some(e => e.type === 'triggerFailed' && e.why === 'once'),
+    true
+  );
+  go(st, 0, 'endTurn');
+  settle(st);
+  go(st, 1, 'endTurn');
+  settle(st);
+  run(st, ['move', v([e1]), 'hand']);
+  run(st, ['move', v([e1]), 'gy']);
+  settle(st);
+  eq('once per turn (trigger): again on a later turn', life(st, 0), l0 + 2);
+  // activates: the limit follows the card across the board (history, not a status that ends when it enters)
+  st = game();
+  const tw = add(st, 'twice', 0, 'hand');
+  const t0 = life(st, 0);
+  go(st, 0, 'activate', { obj: tw, i: 0 });
+  settle(st);
+  put(st, 'twice', 0, 'z0f0'); // (a second Twice card, its own limit)
+  run(st, ['move', v([tw]), 'board']);
+  eq('once per turn (activate): fixture, the used card is on the board now', st.objs[tw].place.at, 'board');
+  eq(
+    'once per turn (activate): used in hand, refused on the board the same turn',
+    go(st, 0, 'activate', { obj: tw, i: 0 }),
+    'once'
+  );
+  eq('once per turn (activate): it resolved once', life(st, 0), t0 + 1);
 });

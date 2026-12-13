@@ -194,8 +194,6 @@ const EngineClient = (function () {
         return s.amount + ' ' + s.name + ' counter' + (s.amount === 1 ? '' : 's');
       case 'revealed':
         return 'Revealed';
-      case 'used':
-        return 'An ability was used this turn';
       case 'map':
         return 'Effect: ' + (FN[s.name] || s.name + ' is changed') + until;
       default:

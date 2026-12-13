@@ -1331,7 +1331,7 @@ const NodeCatalog = (function () {
   // where a frame's array spells work by default (summon frame: on the board; spell frame: in hand). Every spell is the card's: a
   // summoned card is the card itself (the summon rule, owner 2026-12-13), so "in" alone says where a spell works (no "on")
   const whereFor = frame => (SUMMON_FRAMES.includes(frame) ? { in: ['board'] } : { in: ['hand'] });
-  // a spell: {name, kind, speed, hp, oncePerTurn, when, may, cond, cost:[], params:[{name, value}], effect:[], in:[]}
+  // a spell: {name, kind, speed, hp, oncePerTurn (activate, trigger), when, may, cond, cost:[], params:[{name, value}], effect:[], in:[]}
   const SPELL_KINDS = {
     default: { label: 'Default spell', stmt: 'action', speeds: ['Slow', 'Quick'], params: true }, // runs when the card resolves
     activate: {
@@ -1343,7 +1343,17 @@ const NodeCatalog = (function () {
       params: true,
       where: true,
     },
-    trigger: { label: 'Trigger spell', stmt: 'action', when: true, hp: true, may: true, params: true, where: true },
+    // once per turn on triggers too (owner 2026-12-14); optional there, so older trigger files without the field stay valid
+    trigger: {
+      label: 'Trigger spell',
+      stmt: 'action',
+      when: true,
+      hp: true,
+      may: true,
+      once: 'optional',
+      params: true,
+      where: true,
+    },
     passive: { label: 'Passive spell', stmt: 'passive', noStack: true, where: true },
     // extra deck unit: condition + one predicate per material slot: WHAT it is (the fusion card says from where and what happens to it)
     rule: { label: 'Summon rule', rule: true },
@@ -1500,7 +1510,7 @@ const NodeCatalog = (function () {
       out.push({ path: path.concat('speed'), level: 'error', msg: 'speed must be ' + k.speeds.join(' or ') });
     if (k.hp && !(Number.isInteger(s.hp) && s.hp >= 0))
       out.push({ path: path.concat('hp'), level: 'error', msg: 'HP must be a whole number >= 0' });
-    if (k.once && typeof s.oncePerTurn !== 'boolean')
+    if (k.once && typeof s.oncePerTurn !== 'boolean' && !(k.once === 'optional' && s.oncePerTurn === undefined))
       out.push({ path: path.concat('oncePerTurn'), level: 'error', msg: 'once per turn must be true / false' });
     if (k.may && typeof s.may !== 'boolean')
       out.push({ path: path.concat('may'), level: 'error', msg: 'may must be true / false' });
