@@ -104,9 +104,9 @@ Tests.add('engine-pool', () => {
   settle(st);
   const [archer] = mains(st, 0);
   eq(
-    'Archer: the card resolves into a 3/2 main summon in a front zone; the card goes to the GY',
-    [power(st, archer), hp(st, archer), st.zones[st.objs[archer].place.zone].row, at(st, ids[0][0])],
-    [3, 2, 'front', 'gy']
+    'Archer: the card resolves into a 3/2 main summon in a front zone: the card itself (owner 2026-12-13)',
+    [power(st, archer), hp(st, archer), st.zones[st.objs[archer].place.zone].row, archer, st.gy[0].includes(archer)],
+    [3, 2, 'front', ids[0][0], false]
   );
   eq(
     'Archer: Volley pays 1 life on the stack, the foe takes 2',
@@ -137,6 +137,7 @@ Tests.add('engine-pool', () => {
   cast(st, 0, ids[0][0]);
   settle(st);
   const [charm] = mains(st, 0);
+  Board.addCard(st, 'filler', 0, 'gy'); // (the Charm card is on the board itself now: something else to exile)
   eq(
     'Charm: an enchantment summon in a back zone, HP 5',
     [st.zones[st.objs[charm].place.zone].row, hp(st, charm)],
@@ -548,9 +549,9 @@ Tests.add('engine-pool', () => {
     [['hand', 'hand'], ['4_archer']]
   );
   eq(
-    'Ambush: your foe casts Charm from their GY for free and draws 2 (+2 returned from their GY)',
-    [mains(st, 1).map(x => st.objs[x].source.cardId), at(st, foeGy), st.hand[1].length - foeHand],
-    [['6_charm'], 'gy', 4]
+    'Ambush: your foe casts Charm from their GY for free (the card lands on their board) and draws 2 (+2 returned from their GY)',
+    [mains(st, 1), st.hand[1].length - foeHand],
+    [[foeGy], 4]
   );
 
   // ---- Deep Sea Shark 6/4: enters: may pay 3: the foe's next combat button only ends the map; after your first combat: may

@@ -36,7 +36,20 @@
     const options = (named ? zones : Object.keys(st.zones)).filter(fits);
     if (!options.length) return 0;
     const [zone] = choose(ctx, p, options, 1);
-    return Board.summon(ctx, cardId, ctx.card ? ctx.card.owner : p, p, zone, role, lesser, named) || 0;
+    // not lesser: the card whose spell runs (ctx.self) goes onto the board itself (the summon rule, owner 2026-12-13)
+    return (
+      Board.summon(
+        ctx,
+        cardId,
+        ctx.card ? ctx.card.owner : p,
+        p,
+        zone,
+        role,
+        lesser,
+        named,
+        lesser ? null : ctx.self
+      ) || 0
+    );
   }
   const own = (ctx, frames) => {
     const c = card(ctx);
@@ -85,14 +98,16 @@
   R('SummonLesserEnchantment', lesser('summonEnchantment'));
   // move: 1 if anything moved (summons and cards; the stack is not a move target of a card text; extra: extra deck units only)
   const MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'board', 'extra'];
-  // to board: a Summon in a GY or exile comes back as a main summon of the spell's controller, in an empty usable zone of its row
-  // (rowFor) the controller picks; cards and summons already on the board do nothing (gap decision 4, owner 2026-12-05)
+  // to board: a unit, enchantment or extra deck unit card from any pile (not the stack) is summoned (owner 2026-12-13: any arrival
+  // on the board is a summon) as a main summon of the spell's controller, in an empty usable zone of its row (rowFor) the
+  // controller picks; summons already on the board and spell cards do nothing
   function revive(ctx, id) {
     const st = ctx.state,
       o = Board.obj(st, id),
       p = ctx.controller;
-    if (!Board.isSummon(o) || (o.place.at !== 'gy' && o.place.at !== 'exile') || (p !== 0 && p !== 1)) return 0;
-    const row = Board.rule(ctx, 'rowFor', o.printed.kind),
+    if (!Board.summonable(st, o) || o.place.at === 'stack' || (p !== 0 && p !== 1)) return 0;
+    const kind = st.pool[o.cardId].frame === 'summonEnchantment' ? 'enchantment' : 'unit',
+      row = Board.rule(ctx, 'rowFor', kind),
       options = Object.keys(st.zones).filter(k => {
         const z = st.zones[k];
         return z.owner === p && z.row === row && !z.main && Board.rule(ctx, 'zoneUsable', k);
@@ -100,9 +115,11 @@
     if (!options.length) return 0;
     const [zone] = choose(ctx, p, options, 1);
     if (!options.includes(zone)) return 0;
+    const was = o.controller;
     o.controller = p;
-    if (!Board.place(ctx, id, zone, 'main', 'effect')) return 0;
-    o.seq = st.seq; // a passive's time = when it entered
+    delete o.cast; // not summoned by a cast: no materials (materialsOf reads the latest summon)
+    if (!Board.place(ctx, id, zone, 'main', 'effect')) return ((o.controller = was), 0);
+    o.controller = p;
     return 1;
   }
   R('move', (ctx, a) => {
@@ -264,10 +281,13 @@
     'isUnit',
     every((st, o) => Board.isSummon(o) && o.printed.kind === 'unit')
   );
-  // isFrame(what, frame): every object is a card of that frame (spell, summonUnit, summonEnchantment, extraDeckUnit)
+  // isFrame(what, frame): every object is a card of that frame (spell, summonUnit, summonEnchantment, extraDeckUnit); a summoned
+  // card is still that card (the summon rule, owner 2026-12-13), a Lesser Summon is no card
   R(
     'isFrame',
-    every((st, o, x, ctx, a) => Board.isCard(o) && o.printed.frame === ctx.ev(a[1]))
+    every(
+      (st, o, x, ctx, a) => (Board.isCard(o) || (Board.isSummon(o) && !o.lesser)) && o.printed.frame === ctx.ev(a[1])
+    )
   );
   R(
     'isEnchantment',
@@ -371,7 +391,7 @@
     const st = ctx.state;
     return set(ctx, a[0]).reduce((s, x) => {
       const o = Board.obj(st, x);
-      if (!Board.isSummon(o)) return s;
+      if (!o || (!Board.isSummon(o) && !Board.isCard(o))) return s; // a summoned card that left is a card again (owner 2026-12-13)
       if (Board.onBoard(o)) return s + ctx.ev(['power', ['$v', x]]);
       const e = Board.lastMove(st, x, m => m.from.at === 'board' && m.to.at !== 'board');
       return s + ((e && e.power) || 0);
@@ -402,6 +422,7 @@
         const o = Board.obj(ctx.state, x),
           c = o && o.printed && ctx.state.pool[o.cardId || (o.source && o.source.cardId)];
         if (!o || !o.printed) return false;
+        if (type === 'summoned' && Board.isSummon(o)) return true; // the summon rule (owner 2026-12-13)
         return (c && c.typeKeys ? c.typeKeys : o.printed.types.map(t => t.toLowerCase())).includes(type);
       };
     return ids.length && ids.every(has) ? 1 : 0;

@@ -23,14 +23,23 @@
         ["spendAP", ["player", "me"], ["value", 1]],
         [
           "all",
-          ["pick", "me", ["filter", ["summons", "me", "gy", "all"], ["isUnit", ["it"]]], ["value", 1]],
+          [
+            "pick",
+            "me",
+            [
+              "filter",
+              ["cards", ["player", "me"], "gy"],
+              ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ],
+            ["value", 1]
+          ],
           ["Then", ["move", ["it"], "board"], ["attack", ["it"]]]
         ]
       ]
     ],
     "desc": {
       "text": "Cost: spend 1 action point.\nSummon the described enchantment and a Lesser Drummer.\nYou may spend 1 action point: return a unit from your GY to the board, and it attacks at once.",
-      "of": "db22ed25"
+      "of": "33864242"
     }
   },
   "activate": [],
@@ -69,7 +78,6 @@
           ["value", -1]
         ]
       ],
-      "on": "summon",
       "in": ["board"],
       "desc": {"text": "Foe summons in this column and the adjacent ones get -1 power and -1 HP.", "of": "7f80f387"}
     }

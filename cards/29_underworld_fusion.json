@@ -17,7 +17,11 @@
         "value": [
           "target",
           "me",
-          ["filter", ["cards", ["player", "me"], "extra"], ["extraDeckRule", ["it"], ["summons", "me", "gy", "all"]]],
+          [
+            "filter",
+            ["cards", ["player", "me"], "extra"],
+            ["extraDeckRule", ["it"], ["cards", ["player", "me"], "gy"]]
+          ],
           ["value", 1],
           "required"
         ]
@@ -26,13 +30,13 @@
     "effect": [
       [
         "Then",
-        ["move", ["materials", "me", ["param", "fu"], ["summons", "me", "gy", "all"]], "exile"],
+        ["move", ["materials", "me", ["param", "fu"], ["cards", ["player", "me"], "gy"]], "exile"],
         ["castFree", ["param", "fu"], "both"]
       ]
     ],
     "desc": {
-      "text": "Target a card in your extra deck whose condition is met and whose materials are among the summons in your GY.\nExile those materials, then cast that card for free.",
-      "of": "b197483a"
+      "text": "Target a card in your extra deck whose condition is met and whose materials are among the cards in your GY.\nExile those materials, then cast that card for free.",
+      "of": "c959dbde"
     }
   },
   "activate": [
@@ -71,7 +75,6 @@
         ]
       ],
       "oncePerTurn": false,
-      "on": "card",
       "in": ["gy"],
       "desc": {
         "text": "Cost: exile this card.\nTarget a fusion summon you control: sacrifice it, then return its card from your GY to your extra deck and its materials (cards only) from your GY or exile to your hand.",

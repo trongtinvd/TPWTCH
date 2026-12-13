@@ -403,7 +403,6 @@ const EngineView = (function () {
       cast = sp.kind === 'default';
     if (cast && !(Board.isCard(o) && o.place.at === 'hand')) return null;
     if (!cast) {
-      if (sp.on === (summon ? 'card' : 'summon')) return null;
       const w = Triggers.where(o.place),
         where = sp.in && sp.in.length ? sp.in : [summon ? 'board' : 'hand'];
       if (!w || !where.includes(w)) return null;

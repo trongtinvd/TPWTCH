@@ -1309,12 +1309,11 @@ const NodeCatalog = (function () {
     POWER_FRAMES = ['summonUnit', 'extraDeckUnit'],
     TOKEN_FRAMES = ['summonEnchantment', 'summonUnit'], // a token frame = a Lesser Summon, not deckable
     LOCKED = { summonEnchantment: 'SummonEnchantment', summonUnit: 'SummonUnit', extraDeckUnit: 'SummonUnit' }, // the default spell is locked to this node
-    ON = ['card', 'summon', 'both'],
     IN = ['hand', 'board', 'support', 'gy', 'exile', 'deck']; // support = under a zone's main summon (suspended there)
-  // where a frame's array spells live by default (summon frame: on the summon, on the board; spell frame: on the card, in hand)
-  const whereFor = frame =>
-    SUMMON_FRAMES.includes(frame) ? { on: 'summon', in: ['board'] } : { on: 'card', in: ['hand'] };
-  // a spell: {name, kind, speed, hp, oncePerTurn, when, may, cond, cost:[], params:[{name, value}], effect:[], on, in:[]}
+  // where a frame's array spells work by default (summon frame: on the board; spell frame: in hand). Every spell is the card's: a
+  // summoned card is the card itself (the summon rule, owner 2026-12-13), so "in" alone says where a spell works (no "on")
+  const whereFor = frame => (SUMMON_FRAMES.includes(frame) ? { in: ['board'] } : { in: ['hand'] });
+  // a spell: {name, kind, speed, hp, oncePerTurn, when, may, cond, cost:[], params:[{name, value}], effect:[], in:[]}
   const SPELL_KINDS = {
     default: { label: 'Default spell', stmt: 'action', speeds: ['Slow', 'Quick'], params: true }, // runs when the card resolves
     activate: {
@@ -1380,7 +1379,7 @@ const NodeCatalog = (function () {
       newW = whereFor(f);
     for (const l in LISTS)
       for (const s of c[l] || [])
-        if (JSON.stringify({ on: s.on, in: s.in }) === oldW) Object.assign(s, JSON.parse(JSON.stringify(newW)));
+        if (JSON.stringify({ in: s.in }) === oldW) Object.assign(s, JSON.parse(JSON.stringify(newW)));
     c.frame = f;
     return c;
   }
@@ -1513,18 +1512,20 @@ const NodeCatalog = (function () {
       }
     }
     if (k.where) {
-      if (!ON.includes(s.on))
-        out.push({ path: path.concat('on'), level: 'error', msg: 'on must be ' + ON.join(' / ') });
-      else if (frame === 'spell' && s.on !== 'card')
-        out.push({ path: path.concat('on'), level: 'error', msg: 'a spell frame makes no summon: on must be card' });
+      if (s.on !== undefined)
+        out.push({
+          path: path.concat('on'),
+          level: 'error',
+          msg: 'there is no "on" any more: "in" alone says where a spell works',
+        });
       if (!Array.isArray(s.in) || !s.in.length || s.in.some(z => !IN.includes(z)))
         out.push({ path: path.concat('in'), level: 'error', msg: 'in must list some of ' + IN.join(' / ') });
-      else {
-        if (s.on === 'card' && (s.in.includes('board') || s.in.includes('support')))
-          out.push({ path: path.concat('in'), level: 'error', msg: 'a card is never on the board (the summon is)' });
-        if (s.on === 'summon' && (s.in.includes('hand') || s.in.includes('deck')))
-          out.push({ path: path.concat('in'), level: 'error', msg: 'a summon is never in hand or deck' });
-      }
+      else if (frame === 'spell' && (s.in.includes('board') || s.in.includes('support')))
+        out.push({
+          path: path.concat('in'),
+          level: 'error',
+          msg: 'a spell card is never summoned: never on the board',
+        });
     }
     if (s.cond != null) refs(s.cond, path.concat('cond'));
     if (s.when != null) refs(s.when, path.concat('when'));
@@ -1725,7 +1726,6 @@ const NodeCatalog = (function () {
     POWER_FRAMES,
     TOKEN_FRAMES,
     LOCKED,
-    ON,
     IN,
     whereFor,
     SPELL_KINDS,

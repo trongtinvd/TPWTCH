@@ -29,7 +29,6 @@ Tests.add('engine-stack', () => {
         cost: [],
         params: [],
         effect,
-        on: 'summon',
         in: ['board'],
       },
       more

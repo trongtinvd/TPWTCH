@@ -245,23 +245,13 @@ Tests.add('cardbuilder', () => {
     C.checkSpell(sp('trigger', [draw1]), [], []).map(e => e.msg),
     ['empty event slot']
   );
-  eq('cb: a passive spell has no stack parts', Object.keys(C.newSpell('passive')), [
-    'name',
-    'kind',
-    'effect',
-    'on',
-    'in',
-  ]);
+  eq('cb: a passive spell has no stack parts', Object.keys(C.newSpell('passive')), ['name', 'kind', 'effect', 'in']);
   eq(
-    'cb: an activate spell: HP 1, Slow, not once per turn, no params, lives on the card in hand',
-    (s => [s.hp, s.speed, s.oncePerTurn, s.params, s.on, s.in])(C.newSpell('activate')),
-    [1, 'Slow', false, [], 'card', ['hand']]
+    'cb: an activate spell: HP 1, Slow, not once per turn, no params, works in hand, no "on" (owner 2026-12-13)',
+    (s => [s.hp, s.speed, s.oncePerTurn, s.params, 'on' in s, s.in])(C.newSpell('activate')),
+    [1, 'Slow', false, [], false, ['hand']]
   );
-  eq(
-    'cb: a summon frame spell lives on the summon, on the board',
-    (s => [s.on, s.in])(C.newSpell('trigger', 'summonUnit')),
-    ['summon', ['board']]
-  );
+  eq('cb: a summon frame spell works on the board', (s => s.in)(C.newSpell('trigger', 'summonUnit')), ['board']);
   eq('cb: a trigger is must by default', C.newSpell('trigger').may, false);
   check(
     'cb: the speeds of the default spell are Slow / Quick',
@@ -321,21 +311,18 @@ Tests.add('cardbuilder', () => {
     errs(C.checkSpell(Object.assign({}, fb, { params: fb.params.concat(fb.params) }), [], [])),
     ['two parameters named target']
   );
-  // where a spell works
-  const at = (on, inZ, frame) =>
-    errs(C.checkSpell(Object.assign(sp('activate', [draw1], frame), { on, in: inZ }), [], [], { frame }));
-  eq('cb: Scheiren: on card, in hand', at('card', ['hand'], 'summonUnit'), []);
-  eq('cb: a GY spell on both', at('both', ['gy'], 'summonUnit'), []);
-  eq('cb: a card is never on the board', at('card', ['board'], 'summonUnit'), [
-    'a card is never on the board (the summon is)',
+  // where a spell works (owner 2026-12-13: a summoned card is the card itself, so "in" alone says where; no "on")
+  const at = (inZ, frame, more) =>
+    errs(C.checkSpell(Object.assign(sp('activate', [draw1], frame), { in: inZ }, more), [], [], { frame }));
+  eq('cb: Scheiren: in hand', at(['hand'], 'summonUnit'), []);
+  eq('cb: a unit card spell in hand and on the board', at(['hand', 'board', 'gy'], 'summonUnit'), []);
+  eq('cb: a spell card is never on the board', at(['board'], 'spell'), [
+    'a spell card is never summoned: never on the board',
   ]);
-  eq('cb: a summon is never in hand', at('summon', ['hand'], 'summonUnit'), ['a summon is never in hand or deck']);
-  eq('cb: a spell frame makes no summon', at('summon', ['gy'], 'spell'), [
-    'a spell frame makes no summon: on must be card',
+  eq('cb: an old "on" field is an error', at(['gy'], 'summonUnit', { on: 'both' }), [
+    'there is no "on" any more: "in" alone says where a spell works',
   ]);
-  eq('cb: in must name zones', at('card', [], 'spell'), [
-    'in must list some of hand / board / support / gy / exile / deck',
-  ]);
+  eq('cb: in must name zones', at([], 'spell'), ['in must list some of hand / board / support / gy / exile / deck']);
   // ---- the frames
   for (const f of C.FRAMES) eq('cb: an empty ' + f + ' card has no error', errs(C.validateCard(card(f))), []);
   eq('cb: the frames', C.FRAMES, ['spell', 'summonEnchantment', 'summonUnit', 'extraDeckUnit']);
@@ -352,13 +339,9 @@ Tests.add('cardbuilder', () => {
     ['the default spell of this frame starts with SummonUnit (more statements may follow)']
   );
   eq(
-    'cb: a card is never a support (only summons are)',
-    errs(
-      C.validateCard(
-        card('spell', { activate: [Object.assign(sp('activate', [draw1]), { on: 'card', in: ['support'] })] })
-      )
-    ),
-    ['a card is never on the board (the summon is)']
+    'cb: a spell card is never a support (it is never summoned)',
+    errs(C.validateCard(card('spell', { activate: [Object.assign(sp('activate', [draw1]), { in: ['support'] })] }))),
+    ['a spell card is never summoned: never on the board']
   );
   eq(
     'cb: statements may follow the locked SummonUnit (War Drum style)',
@@ -408,7 +391,7 @@ Tests.add('cardbuilder', () => {
         activate: [
           Object.assign(
             sp('activate', [['Then', ['SummonUnit', null, 'main'], ['mill', ['player', 'me'], ['value', 1]]]]),
-            { on: 'card', in: ['hand'] }
+            { in: ['hand'] }
           ),
         ],
       })
@@ -451,11 +434,7 @@ Tests.add('cardbuilder', () => {
   const u = card('summonUnit');
   u.trigger.push(C.newSpell('trigger', 'summonUnit'));
   C.setFrame(u, 'spell');
-  eq(
-    'cb: back to a spell frame: the untouched parts follow',
-    [u.defaultSpell.effect, u.trigger[0].on, u.trigger[0].in],
-    [[], 'card', ['hand']]
-  );
+  eq('cb: back to a spell frame: the untouched parts follow', [u.defaultSpell.effect, u.trigger[0].in], [[], ['hand']]);
   const s = card('spell', { defaultSpell: sp('default', [draw1]) });
   C.setFrame(s, 'summonUnit');
   eq('cb: to a locked frame: the default spell is reset', s.defaultSpell.effect, [['SummonUnit', null, 'main']]);

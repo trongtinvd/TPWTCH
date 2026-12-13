@@ -31,7 +31,6 @@
       "cost": [],
       "params": [],
       "effect": [["move", ["self"], "board"]],
-      "on": "summon",
       "in": ["gy"],
       "desc": {
         "text": "When you enter combat, if a card or summon enter gy this turn: you may return this summon from gy onto the board",

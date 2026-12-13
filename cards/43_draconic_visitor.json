@@ -26,7 +26,6 @@
       "name": "Visitation",
       "kind": "passive",
       "effect": [["passiveMap", ["player", "me"], "summonAs", ["string", "46_dragon"]]],
-      "on": "summon",
       "in": ["board"],
       "desc": {"text": "If you world summon a unit from a spell, you summon a dragon instead", "of": "605bab3c"}
     },
@@ -34,7 +33,6 @@
       "name": "Skyborne",
       "kind": "passive",
       "effect": [["attacksDirectly", ["filter", ["summons", "me", "board", "main"], ["hasType", ["it"], "Dragon"]]]],
-      "on": "summon",
       "in": ["board"],
       "desc": {"text": "dragon you control have 'attack directly'", "of": "bc40dc98"}
     }

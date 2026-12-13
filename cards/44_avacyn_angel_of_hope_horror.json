@@ -48,7 +48,6 @@
           ]
         ]
       ],
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "when this card enter: put a hope counter or a horror counter on this summon",
@@ -79,7 +78,6 @@
         ["addCounter", ["eventObj", "subject"], ["string", "back in 1 turn"], ["value", 1]],
         ["addMap", ["player", "me"], "spellsOf", ["union", ["prev"], ["printedSpells", "48_back_in_1_turn"]], "never"]
       ],
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "if this card have a horror counter on it, summons you control have 'back in 1 turn'",
@@ -101,7 +99,6 @@
           ]
         ]
       ],
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "if this summon have a hope counter on it, summons you control have 'indestrucable'",

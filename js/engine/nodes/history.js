@@ -34,8 +34,8 @@
       e.to.at !== 'board' &&
       e.to.at !== 'exile' &&
       st.objs[e.what].owner === p &&
-      st.objs[e.what].type === 'summon' &&
-      st.objs[e.what].printed.kind === 'unit'
+      e.summon &&
+      e.kind === 'unit'
         ? 1
         : 0,
     toGy: (st, e, p) =>

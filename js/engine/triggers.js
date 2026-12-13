@@ -25,9 +25,8 @@ const Triggers = (function () {
   // the trigger spells of an object and the default "in" of each (summon: board, card: hand)
   function spellsOf(st, o) {
     if (!Board.isSummon(o) && !Board.isCard(o)) return [];
-    const not = Board.isSummon(o) ? 'card' : 'summon',
-      dflt = Board.isSummon(o) ? 'board' : 'hand';
-    return Stats.spellsOf(st, o, 'trigger').map(({ ref, sp }) => ({ ref, sp, ok: sp.on !== not, dflt }));
+    const dflt = Board.isSummon(o) ? 'board' : 'hand'; // one object: its "in" says where a spell works (owner 2026-12-13)
+    return Stats.spellsOf(st, o, 'trigger').map(({ ref, sp }) => ({ ref, sp, ok: true, dflt }));
   }
   const works = (sp, dflt, w) => !!w && (sp.in && sp.in.length ? sp.in : [dflt]).includes(w);
   const matched = new WeakMap(); // event -> Set of "object#index" already pending

@@ -232,15 +232,16 @@ Tests.add('engine-more-nodes', () => {
   for (const p of [0, 1]) for (let i = 0; i < 10; i++) Board.addCard(g2, 'filler', p, 'deck');
   Turn.begin(g2);
   const fl = Board.addCard(g2, 'filler', 1, 'gy'),
-    wc = Board.addCard(g2, 'wolf', 1, 'gy');
+    wc = Board.addCard(g2, 'wolf', 1, 'gy'),
+    ws = Board.summon(Engine.ctx({ state: g2, controller: 0 }), 'wolf', 0, 0, 'z0f0', 'main');
   eq(
     'isFrame: a card of that frame',
     [
       run(g2, ['isFrame', ['$v', [wc]], 'summonUnit']),
       run(g2, ['isFrame', ['$v', [fl]], 'summonUnit']),
-      run(g2, ['isFrame', ['$v', [w]], 'summonUnit']),
+      run(g2, ['isFrame', ['$v', [ws]], 'summonUnit']),
     ],
-    [1, 0, 0]
+    [1, 0, 1] // a summoned card is that card (owner 2026-12-13)
   );
   eq(
     'castFree: cast by its owner from its GY, on top of the stack, a free cast event',
@@ -254,7 +255,7 @@ Tests.add('engine-more-nodes', () => {
   );
   eq(
     'castFree: a card on the stack already / a summon = 0',
-    [run(g2, ['castFree', ['$v', [wc]], 'both']), run(g2, ['castFree', ['$v', [w]], 'both'])],
+    [run(g2, ['castFree', ['$v', [wc]], 'both']), run(g2, ['castFree', ['$v', [ws]], 'both'])],
     [0, 0]
   );
 
@@ -411,7 +412,11 @@ Tests.add('engine-more-nodes', () => {
   run(gm, ['move', ['$v', [namer]], 'gy']);
   eq('rename: ends with its source', [nm(cat), EngineView.see(gm, 1).objs[cat].name], ['Beast', 'Beast']);
   const cat2 = unit(gm, 'beast', 0, 'z0f2');
-  eq('rename: none = the numbered label as before', EngineView.see(gm, 0).objs[cat2].name, 'Beast #2');
+  eq(
+    'rename: none = the printed name (no numbering since owner 2026-12-13)',
+    EngineView.see(gm, 0).objs[cat2].name,
+    'Beast'
+  );
 
   // cantAttack: neither the attack command nor an effect's attack
   gm = fresh();

@@ -584,7 +584,7 @@ const EngineText = (function () {
         : null;
     return {
       pool,
-      self: o.self || (spell && spell.on) || 'card',
+      self: o.self || 'card', // a summoned card is the card itself (owner 2026-12-13): "this card"
       params: spell ? spell.params : null,
       seen: {}, // the target parameters already written in full
       materials: mats,

@@ -63,7 +63,6 @@
       ],
       "when": ["onEnter", ["self"]],
       "may": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "When this enters:\n4 times: pick the closest zone (any row, either side) that holds neither this nor a Vine. Put the summon there into the GY and summon a Lesser Vine in that zone.",
@@ -114,7 +113,6 @@
       ],
       "when": ["onTurnStart", ["player", "me"]],
       "may": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "At the start of your turn:\n4 times: pick the closest zone (any row, either side) that holds neither this nor a Vine. Put the summon there into the GY and summon a Lesser Vine in that zone.",

@@ -106,9 +106,9 @@ Tests.add('engine-pool2', () => {
   pass2(w.g);
   const guard = w.g.zones.z0f2.main;
   eq(
-    'Shieldguard: summoned on top: the Archer is beneath, the card is in the GY',
-    [w.g.objs[guard].source.cardId, w.g.zones.z0f2.supports, at(w.g, w.h[0]), at(w.g, w.mine)],
-    ['33_shieldguard', [w.mine], 'gy', 'z0f2 support']
+    'Shieldguard: the card itself summoned on top (owner 2026-12-13): the Archer is beneath',
+    [guard, w.g.zones.z0f2.supports, at(w.g, w.mine), w.g.gy[0].includes(w.h[0])],
+    [w.h[0], [w.mine], 'z0f2 support', false]
   );
   check(
     'Shieldguard: the covered summon did not leave the board',
@@ -403,7 +403,7 @@ Tests.add('engine-pool2', () => {
     return { g, h: h[0], hy };
   };
   const ruleMet = (g, hy, from) => run(g, ['extraDeckRule', ['$v', [hy]], from], 0);
-  const myGY = ['summons', 'me', 'gy', 'all'];
+  const myGY = ['cards', ['player', 'me'], 'gy']; // (owner 2026-12-13: Underworld Fusion takes its materials from the GY's cards)
   let u = fuGame(['29_underworld_fusion']);
   const a1 = die(u.g, '4_archer', 0),
     s1 = die(u.g, '14_scout', 0);
@@ -443,16 +443,15 @@ Tests.add('engine-pool2', () => {
   settle(u.g);
   const [hyd] = mains(u.g, 0);
   eq(
-    'Underworld: Hydra 8/8; its card and the fusion in the GY',
-    [power(u.g, hyd), hp(u.g, hyd), at(u.g, u.hy), at(u.g, u.h[0])],
-    [8, 8, 'gy', 'gy']
+    'Underworld: Hydra 8/8: the Hydra card itself on the board; the fusion in the GY',
+    [power(u.g, hyd), hp(u.g, hyd), hyd, at(u.g, u.h[0])],
+    [8, 8, u.hy, 'gy']
   );
   eq('materialsOf: the two Scouts', run(u.g, ['materialsOf', ['$v', [hyd]]]), [s1, s2]);
   // Undo Fusion (owner 2026-12-12): cost = exile this; target a fusion summon you control: at resolution it is sacrificed, then its
   // card goes from the GY back to the extra deck and its materials to the hand (sacrificed at resolution: a target the cost moved
-  // would be illegal when rechecked) (a summon cannot go to a hand: the Scouts stay in exile). One summon at a time
-  // (replay seed 42601183: the card went back while its summon stayed, and a second L4 was made)
-  eq('sourceCard: the card whose cast made the summon', run(u.g, ['sourceCard', ['$v', [hyd]]]), [u.hy]);
+  // would be illegal when rechecked). Since owner 2026-12-13 the materials are cards: the Scouts come back from exile to the hand
+  eq('sourceCard: a summoned card is its own card', run(u.g, ['sourceCard', ['$v', [hyd]]]), [u.hy]);
   eq(
     'Undo Fusion: activated (Hydra the only target): this exiled, Hydra still there',
     [go(u.g, 0, 'activate', { obj: u.h[0], i: 0 }), at(u.g, u.h[0]), at(u.g, hyd)],
@@ -460,29 +459,24 @@ Tests.add('engine-pool2', () => {
   );
   settle(u.g);
   eq(
-    'Undo Fusion: Hydra sacrificed, its card back to the extra deck, hidden again; the Scout materials (summons) stay in exile',
-    [at(u.g, hyd), at(u.g, u.hy), !!EngineView.see(u.g, 1).objs[u.hy], at(u.g, s1), at(u.g, s2)],
-    ['gy', 'extra', false, 'exile', 'exile']
+    'Undo Fusion: Hydra sacrificed (to the GY), then back to the extra deck, hidden again; the Scout materials to the hand',
+    [
+      Board.lastMove(u.g, hyd, e => e.from.at === 'board').to.at,
+      at(u.g, u.hy),
+      !!EngineView.see(u.g, 1).objs[u.hy],
+      at(u.g, s1),
+      at(u.g, s2),
+    ],
+    ['gy', 'extra', false, 'hand', 'hand']
   );
-  // a second Hydra: numbered, with its own materials only
+  // the Hydra card summoned again (owner 2026-12-13: no numbering; materialsOf reads the latest summon of the card)
   const uf2 = Board.addCard(u.g, '29_underworld_fusion', 0, 'hand');
   cast(u.g, 0, uf2);
   settle(u.g);
-  const hyd2 = mains(u.g, 0).find(x => x !== hyd);
-  eq(
-    'numbering: the second summon of a card is "Hydra #2"',
-    [hyd, hyd2].map(x => EngineView.see(u.g, 1).objs[x].name),
-    ['Hydra', 'Hydra #2']
-  );
-  eq(
-    'materialsOf: each summon has its own',
-    [hyd, hyd2].map(x => run(u.g, ['materialsOf', ['$v', [x]]])),
-    [
-      [s1, s2],
-      [a1, a2],
-    ]
-  );
-  eq('numbering: the name node reads the printed name', run(u.g, ['name', ['$v', [hyd2]]]), 'Hydra');
+  const [hyd2] = mains(u.g, 0);
+  eq('summoned again: the same card, the same name', [hyd2, EngineView.see(u.g, 1).objs[hyd2].name], [hyd, 'Hydra']);
+  eq('materialsOf: the latest summon’s materials only', run(u.g, ['materialsOf', ['$v', [hyd2]]]), [a1, a2]);
+  eq('the name node reads the printed name', run(u.g, ['name', ['$v', [hyd2]]]), 'Hydra');
   // the rule is lost before it resolves: nothing is paid
   u = fuGame(['29_underworld_fusion']);
   pay5(u.g);
@@ -527,9 +521,9 @@ Tests.add('engine-pool2', () => {
   go(u.g, 0, 'activate', { obj: u.h[3], i: 0 });
   settle(u.g);
   eq(
-    'Undo Fusion: Hydra in the GY, its card in the extra deck, the Archer cards back in the hand',
-    [at(u.g, hy3), at(u.g, u.hy), at(u.g, u.h[1]), at(u.g, u.h[2])],
-    ['gy', 'extra', 'hand', 'hand']
+    'Undo Fusion: the Hydra card (the summon itself) back in the extra deck, the Archer cards back in the hand',
+    [hy3, at(u.g, u.hy), at(u.g, u.h[1]), at(u.g, u.h[2])],
+    [u.hy, 'extra', 'hand', 'hand']
   );
   // the fusion summon leaves in response: the target is illegal, nothing comes back (Then)
   u = fuGame(['30_depth_sea_fusion', '4_archer', '4_archer', '29_underworld_fusion']);
@@ -543,9 +537,9 @@ Tests.add('engine-pool2', () => {
   run(u.g, ['move', ['$v', [hy4]], 'exile']);
   settle(u.g);
   eq(
-    'Undo Fusion: the target left in response: its card and the Archers stay in the GY',
-    [at(u.g, hy4), at(u.g, u.hy), at(u.g, u.h[1])],
-    ['exile', 'gy', 'gy']
+    'Undo Fusion: the target left in response: the Hydra card stays in exile, the Archers in the GY',
+    [hy4, at(u.g, u.hy), at(u.g, u.h[1])],
+    [u.hy, 'exile', 'gy']
   );
   // ---- Depth Sea Fusion: hand + board + deck, to the GY
   u = fuGame(['30_depth_sea_fusion', '4_archer', '2_heal']);
@@ -641,7 +635,6 @@ Tests.add('engine-pool2', () => {
     [mains(u.g, 0).length, u.g.events.some(e => e.type === 'triggerFailed' && e.why === 'target')],
     [1, true]
   );
-  // numbering counts every summon of the game, Lesser ones and both players'
   [st] = game();
   put(st, '9_shield_army', 0, 'z0f0');
   settle(st);
@@ -649,12 +642,11 @@ Tests.add('engine-pool2', () => {
   settle(st);
   const nv = EngineView.see(st, 0);
   eq(
-    'numbering: Shield Army and its Lesser copies, both players',
+    'no numbering (owner 2026-12-13): Shield Army and its Lesser copies all show the printed name',
     Object.values(nv.objs)
       .filter(o => o.type === 'summon')
-      .map(o => o.name)
-      .sort(),
-    ['Shield Army', 'Shield Army #2', 'Shield Army #3', 'Shield Army #4', 'Shield Army #5', 'Shield Army #6']
+      .map(o => o.name),
+    Array(6).fill('Shield Army')
   );
 
   // ---- history(who, kind, scope)
@@ -909,14 +901,9 @@ Tests.add('engine-pool2', () => {
   settle(q.g);
   const stolen = mains(q.g, 0).find(x => q.g.objs[x].source.cardId === '4_archer');
   eq(
-    'L4: its summon is yours on your side, owned by the foe; the card is in the foe’s GY',
-    [
-      q.g.objs[stolen].owner,
-      Board.ctl(q.g, stolen),
-      q.g.zones[q.g.objs[stolen].place.zone].owner,
-      q.g.gy[1].includes(q.ids[0]),
-    ],
-    [1, 0, 0, true]
+    'L4: the foe’s Archer card is summoned on your side, yours, owned by the foe',
+    [q.g.objs[stolen].owner, Board.ctl(q.g, stolen), q.g.zones[q.g.objs[stolen].place.zone].owner, stolen],
+    [1, 0, 0, q.ids[0]]
   );
   run(q.g, ['move', ['$v', [stolen]], 'gy']);
   check('L4: that summon dies into the foe’s GY', q.g.gy[1].includes(stolen));
@@ -977,6 +964,19 @@ Tests.add('engine-pool2', () => {
   go(q.g, 1, 'endTurn');
   settle(q.g);
   eq('L4: the start of your turn: draws 1, then the draw phase', [q.g.turn.player, q.g.hand[0].length - h0], [0, 2]);
+  // L4 reads the latest time it was summoned (owner 2026-12-13): bounced (to the extra deck) and summoned again without Heaven
+  // and Sun, the old materials no longer count
+  const lib = mains(q.g, 0).find(x => q.g.objs[x].cardId === '17_l4_the_librarian'),
+    hs = run(q.g, ['materialsOf', ['$v', [lib]]]).find(x => q.g.objs[x].cardId === '20_heaven_and_sun');
+  check('L4: summoned with Heaven and Sun (its materials)', !!hs);
+  run(q.g, ['move', ['$v', [lib]], 'hand']);
+  eq(
+    'L4: bounced: the card goes to the extra deck, still remembers its last summon',
+    [at(q.g, lib), !!run(q.g, ['materialsOf', ['$v', [lib]]]).length],
+    ['extra', true]
+  );
+  run(q.g, ['move', ['$v', [lib]], 'board']);
+  eq('L4: summoned again without a cast: no materials any more', run(q.g, ['materialsOf', ['$v', [lib]]]), []);
   // ---- a status never names a card the seat cannot see (found by the fuzz views)
   [st] = game();
   const src = Board.addCard(st, '2_heal', 1, 'hand');

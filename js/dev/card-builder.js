@@ -462,7 +462,7 @@ const CardBuilder = (function () {
       );
     row.appendChild(el('span', 'cb-spell-n', it.label));
     const first = it.rule ? s.condition : s.effect[0],
-      where = s.on ? ' · ' + s.on + ' in ' + (s.in || []).join('/') : '';
+      where = s.in ? ' · in ' + s.in.join('/') : '';
     row.appendChild(
       el(
         'span',
@@ -531,14 +531,8 @@ const CardBuilder = (function () {
     if (k.may) head.appendChild(checkbox('may (optional)', s.may, v => (s.may = v), 'Off = must'));
     b.appendChild(head);
     if (k.where) {
-      // where the spell works: on the card, the summon or both, in these zones (Q58: only spells naming the current zone work)
+      // where the spell works: in these places (a summoned card is the card itself, owner 2026-12-13: no "on" any more)
       const w = el('div', 'cb-shead');
-      w.appendChild(
-        field(
-          'On',
-          select(card.frame === 'spell' ? ['card'] : C.ON, s.on, v => (s.on = v))
-        )
-      );
       w.appendChild(el('span', 'cb-dim', 'in:'));
       for (const z of C.IN)
         w.appendChild(checkbox(z, s.in.includes(z), v => (s.in = C.IN.filter(x => (x === z ? v : s.in.includes(x))))));

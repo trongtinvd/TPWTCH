@@ -90,9 +90,9 @@ const Stack = (function () {
   const cardOf = (st, o) => st.pool[o.cardId] || null;
   function activates(st, o) {
     if (!Board.isSummon(o) && !Board.isCard(o)) return [];
-    const not = Board.isSummon(o) ? 'card' : 'summon',
-      dflt = Board.isSummon(o) ? 'board' : 'hand';
-    return Stats.spellsOf(st, o, 'activate').map(({ ref, sp }) => ({ ref, sp, ok: sp.on !== not, dflt }));
+    // one object (the summon rule, owner 2026-12-13): every spell is the card's; its "in" says where it works
+    const dflt = Board.isSummon(o) ? 'board' : 'hand';
+    return Stats.spellsOf(st, o, 'activate').map(({ ref, sp }) => ({ ref, sp, ok: true, dflt }));
   }
   function spellOf(st, o) {
     if (Board.isCard(o)) return cardOf(st, o).defaultSpell;

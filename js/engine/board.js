@@ -34,7 +34,6 @@ const Board = (function () {
       stack: [],
       events: [],
       pending: [],
-      made: {},
     };
     st.cfg = Object.assign({ life: 20, seed: 1 }, cfg);
     st.rng = st.cfg.seed >>> 0; // the seeded random generator's state (a plain number, so the state stays JSON)
@@ -93,6 +92,8 @@ const Board = (function () {
     if (o.lesser && to.at !== 'board') to = { at: 'none' }; // a Lesser Summon only exists on the board
     const ev = { type: 'move', what: o.id, from: o.place, to, by, seq: ++st.seq };
     if (as) Object.assign(ev, typeof as === 'string' ? { as } : as);
+    // what it was when it moved (a summoned card turns back into a card when it leaves the board: history reads the event)
+    if (isSummon(o)) Object.assign(ev, { summon: 1, kind: o.printed.kind });
     // a main unit leaving the board: its power as it last was (lastPower: Retaliate after its death, Q24)
     if (isSummon(o) && o.printed.kind === 'unit' && o.place.role === 'main' && to.at !== 'board')
       ev.power = Engine.run(['power', ['$v', o.id]], { state: st });
@@ -111,8 +112,21 @@ const Board = (function () {
         : null; // a shift takes its supports along
     if (!pre && T()) T().before(st, ev);
     lift(st, o);
-    if (from.at === 'board' && to.at !== 'board') o.statuses = []; // leaving the board ends every status
-    if (isCard(o)) o.statuses = o.statuses.filter(s => s.keep); // a card's status lives in its place, unless it keeps (RULES Statuses)
+    if (from.at === 'board' && to.at !== 'board')
+      o.statuses = []; // leaving the board ends every status
+    else if (isCard(o) && to.at === 'board') o.statuses = o.statuses.filter(s => !LANDING_ENDS.includes(s.kind));
+    else if (isCard(o)) {
+      // a card's status lives in its place, unless it keeps (RULES Statuses); what it got on the stack only lasts if it lands on
+      // the board (owner 2026-12-13: countered, those maps and counters end)
+      const since = from.at === 'stack' ? o.stackSince : null;
+      o.statuses = o.statuses.filter(s => s.keep && !(since != null && s.seq > since));
+    }
+    if (to.at === 'stack') o.stackSince = ev.seq;
+    else delete o.stackSince;
+    // the summon rule (owner 2026-12-13): a card arriving on the board is summoned (same object, same id); a summoned card
+    // leaving it is a plain card again, under its owner's control
+    if (isCard(o) && to.at === 'board') becomeSummon(st, o);
+    else if (isSummon(o) && !o.lesser && from.at === 'board' && to.at !== 'board') becomeCard(st, o);
     if (to.at === 'board') {
       const z = st.zones[to.zone];
       if (to.role === 'main') z.main = o.id;
@@ -125,6 +139,37 @@ const Board = (function () {
     if (mainLeft) mainLeft(ctx, [['$v', [o.id, from.zone]]]);
     return 1;
   }
+  // a card landing on the board keeps the maps and counters it got on the stack (owner 2026-12-13); not its stack damage, nor
+  // who it was revealed to (it is public now)
+  const LANDING_ENDS = ['stackDamage', 'revealed'];
+  // the summon side of a card: its printed stats (kind, power, HP) and the "summoned" type; the card side: its card values only
+  function becomeSummon(st, o) {
+    const c = st.pool[o.cardId] || {},
+      kind = c.frame === 'summonEnchantment' ? 'enchantment' : 'unit';
+    o.type = 'summon';
+    o.source = { cardId: o.cardId };
+    o.lesser = false;
+    o.printed = Object.assign({}, o.printed, {
+      kind,
+      power: kind === 'unit' ? c.summonPower : null,
+      hp: c.summonHp,
+    });
+    o.seq = st.seq;
+  }
+  function becomeCard(st, o) {
+    const c = st.pool[o.cardId] || {};
+    o.type = 'card';
+    delete o.source;
+    delete o.lesser;
+    delete o.seq;
+    o.controller = o.owner;
+    o.printed = { name: c.name, types: c.types || [], art: c.art || '', frame: c.frame };
+  }
+  // a card that can be summoned (a unit, an enchantment, an extra deck unit; not a token frame)
+  const summonable = (st, o) => {
+    const c = isCard(o) && st.pool[o.cardId];
+    return !!c && !c.token && ['summonUnit', 'summonEnchantment', 'extraDeckUnit'].includes(c.frame);
+  };
   // a summon somewhere on the board. Role main: the zone has no main. Role support: the zone has a main (goes on top of the supports).
   function canStand(ctx, o, zoneKey, role) {
     const z = ctx.state.zones[zoneKey];
@@ -141,15 +186,20 @@ const Board = (function () {
   // a move destination by name: gy, exile, hand, extra, stack, deckTop, deckBottom
   const dest = to =>
     to === 'deckTop' ? { at: 'deck', end: 'top' } : to === 'deckBottom' ? { at: 'deck', end: 'bottom' } : { at: to };
-  // move(what, to). A Summon: gy / exile only; hand and deck do nothing (owner ruling 2026-12-05: the move did not happen).
-  // A card: any pile of its owner, or the stack; where it really goes is the cardDest rule. Already there = 0.
+  // move(what, to). A summoned card: any pile of its owner (owner 2026-12-13: it is a card; cardDest decides), never the stack.
+  // A Lesser Summon: any pile, it vanishes. A card: any pile of its owner, or the stack; where it really goes is the cardDest
+  // rule. Already there = 0. The board: the move node (js/engine/nodes/board.js)
   function move(ctx, id, to, by, as) {
     if (!ctx.ev) ctx = Engine.withDict(ctx, ctx.dict || gameDict(ctx.state)); // called from outside with a plain {state, controller}
     const o = obj(ctx.state, id);
     if (!o || o.place.at === 'none') return 0;
     if (isSummon(o)) {
-      if ((to !== 'gy' && to !== 'exile') || o.place.at === to) return 0;
-      return moveTo(ctx, o, { at: to }, by || 'effect', as);
+      if (to === 'stack' || to === 'board' || !(PILES.includes(to) || to === 'deckTop' || to === 'deckBottom'))
+        return 0;
+      if (o.lesser) return moveTo(ctx, o, { at: 'none' }, by || 'effect', as);
+      const d = rule(ctx, 'cardDest', id, to);
+      if (!d || d === 'stack' || !(PILES.includes(d) || d === 'deckTop' || d === 'deckBottom')) return 0;
+      return moveTo(ctx, o, dest(d), by || 'effect', as);
     }
     if (!isCard(o)) return 0; // abilities, triggers and attacks on the stack have no card: nothing to move (fuzz seed 120)
     const d = rule(ctx, 'cardDest', id, to);
@@ -243,8 +293,7 @@ const Board = (function () {
       place: { at: pile },
     };
     // a spell of it works in the deck (Depth Sea Fusion): its owner always knows about it (js/engine/view.js)
-    if ([].concat(c.activate || [], c.trigger || []).some(sp => sp.on !== 'summon' && (sp.in || []).includes('deck')))
-      o.fromDeck = true;
+    if ([].concat(c.activate || [], c.trigger || []).some(sp => (sp.in || []).includes('deck'))) o.fromDeck = true;
     st.objs[o.id] = o;
     st[pile][owner].push(o.id);
     touch(st);
@@ -261,10 +310,13 @@ const Board = (function () {
   // anyRow: a zone named by the card (summon nodes) may be in either row (owner 2026-12-06, The Vine)
   // role top (Shieldguard, owner 2026-12-09): the new summon is the main; a main already there goes beneath it, on top of the
   // supports (as: cover; it does not leave the board, mainLeft is not run). The enter event keeps it as "over"
-  function summon(ctx, cardId, owner, controller, zone, role, lesser, anyRow) {
+  // Not lesser (the summon rule, owner 2026-12-13): the card itself goes onto the board: the card object `self` (the card whose
+  // spell runs) when it is that card, else a new card object of that card (put by the rules: tests, setups)
+  function summon(ctx, cardId, owner, controller, zone, role, lesser, anyRow, self) {
     const st = ctx.state,
       c = st.pool[cardId];
     if (!c) return null;
+    if (!lesser) return summonCard(ctx, cardId, owner, controller, zone, role, anyRow, self);
     const kind = c.frame === 'summonEnchantment' ? 'enchantment' : 'unit',
       o = {
         id: 's' + st.nextId,
@@ -282,9 +334,8 @@ const Board = (function () {
         },
         statuses: [],
         place: { at: 'none' },
-        lesser: !!lesser,
+        lesser: true,
         seq: 0,
-        no: (st.made[cardId] || 0) + 1, // the how many-th summon of this card this game (label: "Archer #2")
       };
     if (ctx.cast) o.cast = ctx.cast; // the cast that made it (materialsOf)
     const top = role === 'top';
@@ -293,7 +344,6 @@ const Board = (function () {
     const under = top && st.zones[zone] ? st.zones[zone].main : null;
     if (under ? !rule(ctx, 'zoneUsable', zone) : !canStand(ctx, o, zone, role)) return null;
     st.nextId++;
-    st.made[cardId] = o.no;
     st.objs[o.id] = o;
     if (under) moveTo(ctx, st.objs[under], { at: 'board', zone, role: 'support' }, 'effect', 'cover');
     moveTo(
@@ -306,9 +356,51 @@ const Board = (function () {
     o.seq = st.seq;
     return o.id;
   }
-  // the name shown for an object (owner 2026-12-10): every summon of a card after the first one this game is numbered, Lesser ones
-  // too. The name node (card texts, "named Vine") reads the printed name
-  const label = o => (isSummon(o) && o.no > 1 ? o.printed.name + ' #' + o.no : o.printed ? o.printed.name : '');
+  // the card side of summon(): the card object lands on the board (role top: it covers the main there, Shieldguard)
+  function summonCard(ctx, cardId, owner, controller, zone, role, anyRow, self) {
+    const st = ctx.state,
+      c = st.pool[cardId];
+    let o = obj(st, self);
+    if (!o || !isCard(o) || o.cardId !== cardId || o.place.at === 'none') {
+      if (self != null) return null; // that card is not there any more (or is on the board already)
+      o = {
+        id: 'c' + st.nextCard,
+        type: 'card',
+        owner,
+        controller: owner,
+        cardId,
+        statuses: [],
+        place: { at: 'none' },
+      };
+      o.printed = { name: c.name, types: c.types || [], art: c.art || '', frame: c.frame };
+    }
+    const kind = c.frame === 'summonEnchantment' ? 'enchantment' : 'unit',
+      top = role === 'top';
+    if (top) role = 'main';
+    if (!anyRow && role === 'main' && st.zones[zone] && st.zones[zone].row !== rule(ctx, 'rowFor', kind)) return null;
+    const under = top && st.zones[zone] ? st.zones[zone].main : null;
+    if (under ? !rule(ctx, 'zoneUsable', zone) : !canStand(ctx, o, zone, role)) return null;
+    if (!st.objs[o.id]) {
+      st.nextCard++;
+      st.objs[o.id] = o;
+    }
+    o.controller = controller;
+    if (ctx.cast)
+      o.cast = ctx.cast; // the cast that made it (materialsOf): the latest summon of this card
+    else delete o.cast;
+    if (under) moveTo(ctx, st.objs[under], { at: 'board', zone, role: 'support' }, 'effect', 'cover');
+    moveTo(
+      ctx,
+      o,
+      { at: 'board', zone, role },
+      'effect',
+      Object.assign({ player: controller }, under ? { over: under } : {})
+    );
+    o.controller = controller;
+    return o.id;
+  }
+  // the name shown for an object: its printed name (no numbering since owner 2026-12-13). The name node reads it too
+  const label = o => (o && o.printed ? o.printed.name : '');
   // cards in a hand, a deck or an extra deck revealed to players while they stay there (a status: it ends with any move)
   function reveal(st, ids, players) {
     let k = 0;
@@ -504,6 +596,7 @@ const Board = (function () {
     ctl,
     distance,
     summon,
+    summonable,
     rise,
     label,
     reveal,

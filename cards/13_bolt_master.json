@@ -40,7 +40,6 @@
       ],
       "when": ["onEnter", ["self"]],
       "may": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {"text": "When this enters:\nPut a Superbolt from your deck into your hand.", "of": "1a02e49a"}
     }

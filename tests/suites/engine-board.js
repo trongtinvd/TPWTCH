@@ -163,16 +163,11 @@ Tests.add('engine-board', () => {
   eq('main leaves: a normal support of a lesser main still goes to the GY', st.objs[under].place, { at: 'gy' });
   eq('move: vanish recorded as a move to none', moves(st)[0], [lv, 'z0f1 main', 'none', 'effect']);
   st.events.length = 0;
-  eq(
-    'move: a Summon to hand does nothing (0, no event)',
-    [run(st, ['move', ['$v', [a]], 'hand']), st.objs[a].place, st.events],
-    [0, { at: 'gy' }, []]
-  );
-  eq(
-    'move: nor to the deck',
-    [run(st, ['move', ['$v', [a]], 'deckTop']), run(st, ['move', ['$v', [a]], 'deckBottom'])],
-    [0, 0]
-  );
+  // the summon rule (owner 2026-12-13): a summoned card that left the board is a plain card again, it can go anywhere
+  eq('move: in the GY it is a card again', [Board.isCard(st.objs[a]), Board.isSummon(st.objs[a])], [true, false]);
+  eq('move: so it can go to the hand', [run(st, ['move', ['$v', [a]], 'hand']), st.objs[a].place], [1, { at: 'hand' }]);
+  eq('move: and to the deck', [run(st, ['move', ['$v', [a]], 'deckTop']), st.objs[a].place], [1, { at: 'deck' }]);
+  run(st, ['move', ['$v', [a]], 'gy']);
   eq(
     'move: GY -> exile',
     [run(st, ['move', ['$v', [a]], 'exile']), st.gy[0].includes(a), st.exile[0]],
@@ -255,7 +250,11 @@ Tests.add('engine-board', () => {
     [[q, ql], [qs], [ql]]
   );
   eq('summons: the foe’s, any place', run(st, ['summons', 'foe', 'any', 'all']), [qf]);
-  eq('summons: in the GY', run(st, ['summons', 'me', 'gy', 'all']), [qe]);
+  eq(
+    'summons: none in the GY (a summon that left the board is a card again, owner 2026-12-13)',
+    run(st, ['summons', 'me', 'gy', 'all']),
+    []
+  );
   eq('summons: seen from player 1', run(st, ['summons', 'me', 'board', 'all'], 1), [qf]);
   eq('zones: my empty front', run(st, ['zones', 'me', 'front', 'empty']), ['z0f1', 'z0f2', 'z0f3', 'z0f4']);
   eq('zones: occupied, any side', run(st, ['zones', 'any', 'any', 'occupied']), ['z0f0', 'z0b1', 'z1f0']);
@@ -277,9 +276,14 @@ Tests.add('engine-board', () => {
     [1, 0, 1]
   );
   eq(
-    'isUnit / isEnchantment',
-    [run(st, ['isUnit', ['$v', [q]]]), run(st, ['isUnit', ['$v', [qe]]]), run(st, ['isEnchantment', ['$v', [qe, ql]]])],
-    [1, 0, 1]
+    'isUnit / isEnchantment (summons only: the card in the GY is neither)',
+    [
+      run(st, ['isUnit', ['$v', [q]]]),
+      run(st, ['isUnit', ['$v', [qe]]]),
+      run(st, ['isEnchantment', ['$v', [qe]]]),
+      run(st, ['isEnchantment', ['$v', [ql]]]),
+    ],
+    [1, 0, 0, 1]
   );
   eq('isSummon of nothing is 0', run(st, ['isSummon', ['$v', []]]), 0);
   eq(
@@ -313,6 +317,6 @@ Tests.add('engine-board', () => {
   );
   check('values: the state version moves on every change (Engine.call cache)', st.ver > 0);
   const v0 = st.ver;
-  run(st, ['move', ['$v', [q]], 'hand']);
-  eq('values: a move that did not happen keeps the version', st.ver, v0);
+  run(st, ['move', ['$v', [q]], 'stack']);
+  eq('values: a move that did not happen keeps the version (a summon never goes to the stack)', st.ver, v0);
 });

@@ -73,22 +73,27 @@
   R('materialsOf', (ctx, a) => {
     const st = ctx.state;
     return set(ctx, a[0]).flatMap(id => {
+      // the latest summon of a card (owner 2026-12-13: L4 reads the latest time it was summoned), also after it left the board
       const o = Board.obj(st, id),
-        cast = Board.isSummon(o) && o.cast ? st.events.find(e => e.type === 'move' && e.seq === o.cast) : null;
+        cast = o && o.cast ? st.events.find(e => e.type === 'move' && e.seq === o.cast) : null;
       if (!cast || cast.job == null) return [];
       return st.events
         .filter(e => e.type === 'move' && e.as === 'material' && e.job === cast.job && e.pays === cast.what)
         .map(e => e.what);
     });
   });
-  // sourceCard(what): the card whose cast made each summon (its cast move), wherever that card is now (owner 2026-12-12, Undo
-  // Fusion: the card goes back, not any card of the same id)
+  // sourceCard(what): the card of each summon: a summoned card is its own card (the summon rule, owner 2026-12-13); a Lesser
+  // Summon: the card whose cast made it (its cast move), wherever that card is now
   R('sourceCard', (ctx, a) => {
     const st = ctx.state,
       out = [];
     for (const id of set(ctx, a[0])) {
-      const o = Board.obj(st, id),
-        cast = Board.isSummon(o) && o.cast ? st.events.find(e => e.type === 'move' && e.seq === o.cast) : null;
+      const o = Board.obj(st, id);
+      if (o && o.cardId && (Board.isCard(o) || (Board.isSummon(o) && !o.lesser))) {
+        if (!out.includes(o.id)) out.push(o.id);
+        continue;
+      }
+      const cast = Board.isSummon(o) && o.cast ? st.events.find(e => e.type === 'move' && e.seq === o.cast) : null;
       if (cast && Board.isCard(Board.obj(st, cast.what)) && !out.includes(cast.what)) out.push(cast.what);
     }
     return out;

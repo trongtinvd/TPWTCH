@@ -275,12 +275,14 @@ const Fuzz = (function () {
     for (const o of Object.values(st.objs)) {
       const at = o.place.at;
       if (at !== 'none' && !seen[o.id]) bad.push(o.id + ' placed ' + JSON.stringify(o.place) + ' but in no list');
+      // the summon rule (owner 2026-12-13): a card on the board is a summon (same object); summons are only on the board
       if (o.type === 'card') {
         cards++;
         if (at === 'board' || at === 'none') bad.push('card ' + o.id + ' at ' + at);
       } else if (o.type === 'summon') {
-        if (!['board', 'gy', 'exile', 'none'].includes(at))
-          bad.push('summon ' + o.id + ' at ' + at + ' (Summons: board, GY, exile only)');
+        if (!o.lesser) cards++;
+        if (!o.lesser && at !== 'board')
+          bad.push('summoned card ' + o.id + ' at ' + at + ' (a summon is only on the board)');
         if (o.lesser && at !== 'board' && at !== 'none') bad.push('Lesser Summon ' + o.id + ' at ' + at);
       } else if (at !== 'stack' && at !== 'none') bad.push(o.type + ' ' + o.id + ' at ' + at + ' (stack only)');
     }

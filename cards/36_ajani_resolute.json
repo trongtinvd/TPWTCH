@@ -32,7 +32,6 @@
       "cost": [],
       "params": [],
       "effect": [["gainLife", ["player", "me"], ["value", 1]]],
-      "on": "summon",
       "in": ["board"],
       "desc": {"text": "at the start of your turn: gain 1 life", "of": "0cac4314"}
     }
@@ -49,7 +48,6 @@
           ["Combine", ["prev"], ["addCounter", ["self"], ["string", "life"], ["callArg", 2]]]
         ]
       ],
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "whenever you gain life, put a life counter on this card for each life you gain",
@@ -73,7 +71,6 @@
           ["multiply", ["value", 2], ["divide", ["counters", ["self"], ["string", "life"]], ["value", 4]]]
         ]
       ],
-      "on": "summon",
       "in": ["board"],
       "desc": {"text": "For every four life counter on this summon, Summons you control gain +2/+2", "of": "8eca23cd"}
     }

@@ -29,7 +29,6 @@
       "effect": [["shift", ["self"], null, "horizontal"]],
       "when": ["onAttack", ["summons", "any", "board", "main"]],
       "may": true,
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "When a summon attacks:\nYou may shift this to a free zone left or right of it.",
@@ -53,7 +52,6 @@
       ],
       "when": ["onDamaged", ["self"], "combat"],
       "may": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "When this takes combat damage:\nDeal 1 damage to another target main summon.",
@@ -83,7 +81,6 @@
           ]
         ]
       ],
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "A summon this deals damage to (even 0) loses all its spells and has the spells of Avatar of Rabies until it leaves the board.",

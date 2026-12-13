@@ -32,7 +32,6 @@
       "cost": [],
       "params": [],
       "effect": [["attack", ["self"]]],
-      "on": "summon",
       "in": ["board"],
       "desc": {"text": "'enter and strike'", "of": "ddccf876"}
     }
@@ -42,12 +41,35 @@
       "name": "Graveyard Growth",
       "kind": "passive",
       "effect": [
-        ["buff", ["self"], "power", ["count", ["summons", "any", "gy", "all"]]],
-        ["buff", ["self"], "hp", ["count", ["summons", "any", "gy", "all"]]]
+        [
+          "buff",
+          ["self"],
+          "power",
+          [
+            "count",
+            [
+              "filter",
+              ["cards", ["players", "any"], "gy"],
+              ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ]
+          ]
+        ],
+        [
+          "buff",
+          ["self"],
+          "hp",
+          [
+            "count",
+            [
+              "filter",
+              ["cards", ["players", "any"], "gy"],
+              ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ]
+          ]
+        ]
       ],
-      "on": "summon",
       "in": ["board"],
-      "desc": {"text": "this card get +x/+x where x is the number of summon in both player gy", "of": "2e0532bd"}
+      "desc": {"text": "this card get +x/+x where x is the number of summon in both player gy", "of": "52ecd751"}
     }
   ]
 }

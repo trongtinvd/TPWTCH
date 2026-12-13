@@ -155,7 +155,7 @@ Tests.add('engine-text', () => {
     types: ['Instrument'],
     spellHp: 1,
     summonHp: 3,
-    passive: [sp('passive', [['buff', myS, 'power', v(1)]], { on: 'summon', in: ['board'] })],
+    passive: [sp('passive', [['buff', myS, 'power', v(1)]], { in: ['board'] })],
   });
   eq(
     'text: War Drum',
@@ -195,7 +195,6 @@ Tests.add('engine-text', () => {
         when: ['onDies', ['self']],
         may: true,
         hp: 2,
-        on: 'summon',
         in: ['board'],
       }),
     ],
@@ -205,7 +204,6 @@ Tests.add('engine-text', () => {
         hp: 1,
         oncePerTurn: true,
         cost: [['payLife', me, v(1)]],
-        on: 'summon',
         in: ['gy'],
       }),
     ],
@@ -215,7 +213,7 @@ Tests.add('engine-text', () => {
   eq(
     'text: trigger with may',
     wt.spells.find(s => s.kind === 'trigger').text,
-    'Trigger, HP 2: When this summon dies, you may draw 1 card.'
+    'Trigger, HP 2: When this card dies, you may draw 1 card.'
   );
   eq(
     'text: activate head (Fast, once, where)',
@@ -223,20 +221,17 @@ Tests.add('engine-text', () => {
     'Activate, HP 1, once per turn, in the GY: Fast. Pay 1 life; gain 1 life.'
   );
   const mayFoe = card('summonUnit', {
-    trigger: [
-      sp('trigger', [['draw', foe, v(1)]], { when: ['onDies', ['self']], may: true, on: 'summon', in: ['board'] }),
-    ],
+    trigger: [sp('trigger', [['draw', foe, v(1)]], { when: ['onDies', ['self']], may: true, in: ['board'] })],
   });
   eq(
     'text: may with another subject',
     EngineText.spell(mayFoe.trigger[0], mayFoe).text,
-    'Trigger, HP 1: When this summon dies, you may: your foe draws 1 card.'
+    'Trigger, HP 1: When this card dies, you may: your foe draws 1 card.'
   );
   const trig = card('summonUnit', {
     trigger: [
       sp('trigger', [['dealDamage', ['eventObj', 'subject'], ['eventAmount'], 'normal']], {
         when: ['onDamaged', foeS, 'combat'],
-        on: 'summon',
         in: ['board'],
       }),
     ],

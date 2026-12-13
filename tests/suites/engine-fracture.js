@@ -334,7 +334,7 @@ Tests.add('engine-fracture', () => {
   const emS = mains(st, 0).find(id => nameOf(st, id) === 'Emrakul, the Exigent Doom');
   eq('Emrakul: cast free from exile (no AP), a 12/12', [!!emS, Turn.ap(st, 0), emS && power(st, emS)], [true, apE, 12]);
 
-  // ---- Tarmogoyf: 0 AP, +X/+X (Summons in both GYs), attacks on entering
+  // ---- Tarmogoyf: 0 AP, +X/+X (X = the unit cards in both GYs, owner 2026-12-13), attacks on entering
   [st, ids] = game(['41_tarmogoyf']);
   const d1 = put(st, 'pup', 0, 'z0f0'),
     d2 = put(st, 'wisp', 1, 'z1b0');
@@ -345,8 +345,15 @@ Tests.add('engine-fracture', () => {
   cast(st, 0, ids[0][0]);
   settle(st);
   const goyf = mains(st, 0).find(id => nameOf(st, id) === 'Tarmogoyf');
-  eq('Tarmogoyf: free, 0/1 + 2 Summons in the GYs = 2/3', [Turn.ap(st, 0), power(st, goyf), hp(st, goyf)], [apT, 2, 3]);
-  eq('Tarmogoyf: attacked on entering (2 to the empty column)', life(st, 1), lT - 2);
+  eq(
+    'Tarmogoyf: free, 0/1 + 1 unit card in the GYs (the pup; the wisp is an enchantment) = 1/2',
+    [Turn.ap(st, 0), power(st, goyf), hp(st, goyf)],
+    [apT, 1, 2]
+  );
+  eq('Tarmogoyf: attacked on entering (1 to the empty column)', life(st, 1), lT - 1);
+  Board.addCard(st, '29_underworld_fusion', 1, 'gy');
+  Board.move({ state: st, controller: 1 }, Board.addCard(st, '34_widow_maker', 1, 'extra'), 'gy');
+  eq('Tarmogoyf: an extra deck unit card counts, a spell card does not', power(st, goyf), 2);
 
   // ---- Lightning Bolt: 3 damage to anything with HP, a spell on the stack too; Flashback from the GY
   [st, ids] = game(['42_lightning_bolt'], ['3_zap']); // Zap: spell HP 0
@@ -490,9 +497,7 @@ Tests.add('engine-fracture', () => {
   );
   eq(
     'texts: anyEvent reads as one trigger',
-    EngineText.card(pool.cards['35_aerid_konstrari'], { pool: [] }).text.includes(
-      'enters the board or this summon dies'
-    ),
+    EngineText.card(pool.cards['35_aerid_konstrari'], { pool: [] }).text.includes('enters the board or this card dies'),
     true
   );
   check(

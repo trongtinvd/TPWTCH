@@ -234,16 +234,13 @@ Tests.add('engine-cards', () => {
     card: { cardId: 'wolf', owner: 0 },
   }).results[0];
   run(st, ['move', v([sm]), 'gy']);
+  // the summon rule (owner 2026-12-13): the summon made without a card object (no self) is a new card; in the GY a card again
   eq(
-    'cards: my hand / deck / gy (never summons)',
+    'cards: my hand / deck / gy (a summon that died is a card in the GY)',
     [run(st, ['cards', me, 'hand']), run(st, ['cards', me, 'deck']), run(st, ['cards', me, 'gy'])],
-    [[a1], [a3], [a2]]
+    [[a1], [a3], [a2, sm]]
   );
-  eq(
-    'summons: the GY holds the summon, cards() leaves it out',
-    [st.gy[0], run(st, ['summons', 'me', 'gy', 'all'])],
-    [[a2, sm], [sm]]
-  );
+  eq('summons: none in the GY', [st.gy[0], run(st, ['summons', 'me', 'gy', 'all'])], [[a2, sm], []]);
   eq('cards: the foe’s deck', run(st, ['cards', foe, 'deck']), ['c4']);
   eq('cards: an unknown pile = empty', run(st, ['cards', me, 'board']), []);
   eq(

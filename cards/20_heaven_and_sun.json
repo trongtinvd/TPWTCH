@@ -34,7 +34,6 @@
       ],
       "when": ["onEnter", ["self"]],
       "may": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {"text": "When this enters:\nExile 5 cards of your choice from your deck.", "of": "047f05e2"}
     },
@@ -59,7 +58,6 @@
       ],
       "when": ["onTurnStart", ["player", "me"]],
       "may": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "At the start of your turn:\nYour foe picks one of the cards this summon exiled. Put it into your hand.",

@@ -34,7 +34,6 @@
         ["addCounter", ["self"], ["string", "doom"], ["value", 1]],
         ["addCounter", ["self"], ["string", "time"], ["value", 5]]
       ],
-      "on": "card",
       "in": ["hand"],
       "desc": {"text": "you can reveal this card from you hand and exile it", "of": "1e0de4af"}
     },
@@ -52,7 +51,6 @@
       "cost": [],
       "params": [],
       "effect": [["castFree", ["self"], "cost"]],
-      "on": "card",
       "in": ["exile"],
       "desc": {
         "text": "if 5 turn had passed since this card become exile, you can play it ignoring the cost",
@@ -71,7 +69,6 @@
       "cost": [],
       "params": [],
       "effect": [["removeCounter", ["self"], ["string", "time"], ["value", 1]]],
-      "on": "card",
       "in": ["exile"]
     }
   ],

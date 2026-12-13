@@ -74,7 +74,6 @@
       "effect": [["move", ["pick", "foe", ["union", ["param", "x"], ["param", "y"]], ["value", 1]], "gy"]],
       "when": ["onEnter", ["self"]],
       "may": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "When this enters:\nTarget two adjacent foe main summons. Your foe puts one of them into the GY.",
@@ -116,7 +115,6 @@
       "effect": [["move", ["pick", "foe", ["union", ["param", "x"], ["param", "y"]], ["value", 1]], "gy"]],
       "when": ["onAttack", ["self"]],
       "may": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "When this attacks:\nTarget two adjacent foe main summons. Your foe puts one of them into the GY.",
@@ -158,7 +156,6 @@
         ]
       ],
       "may": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "When a foe summon enters next to another one on your foe’s side:\nTarget unit you control attacks.",

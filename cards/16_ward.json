@@ -27,7 +27,6 @@
       "params": [],
       "effect": [["gainLife", ["player", "me"], ["value", 3]]],
       "oncePerTurn": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "If you have lost life (paid life counts):\nCost: put this summon into the GY.\nGain 3 life.",

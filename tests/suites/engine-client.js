@@ -26,9 +26,9 @@ Tests.add('engine-client', () => {
 
   // ---- faces and badges
   eq(
-    'client: a unit is a creature face, without its number',
+    'client: a unit is a creature face, with its printed name (no numbering since owner 2026-12-13)',
     [C.face(v.objs[foe]).type, C.face(v.objs[foe]).name, v.objs[foe].name],
-    ['creature', 'Archer', 'Archer #2']
+    ['creature', 'Archer', 'Archer']
   );
   eq(
     'client: enchantment, Slow spell, extra deck',

@@ -48,7 +48,6 @@
       "effect": [["lookReorder", ["player", "me"], ["player", "foe"], ["value", 3]]],
       "when": ["onEnter", ["self"]],
       "may": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "When this enters:\nIf Heaven and Sun was used to summon it:\nLook at the top 3 cards of your foe’s deck, then put them back on top in any order.",
@@ -81,7 +80,6 @@
       ],
       "when": ["onEnter", ["self"]],
       "may": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "When this enters:\nDeclare a card name, then look at the top card of your foe’s deck. If it has that name, you may cast it for free, then repeat this.",
@@ -98,7 +96,6 @@
       "effect": [["draw", ["player", "me"], ["value", 1]]],
       "when": ["onTurnStart", ["player", "me"]],
       "may": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {"text": "At the start of your turn:\nDraw a card.", "of": "bafe3647"}
     }

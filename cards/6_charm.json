@@ -27,7 +27,6 @@
       "params": [],
       "effect": [["draw", ["player", "me"], ["value", 1]]],
       "oncePerTurn": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {"text": "Cost: exile the oldest card in your GY.\nDraw a card.", "of": "e1c5f60b"}
     }

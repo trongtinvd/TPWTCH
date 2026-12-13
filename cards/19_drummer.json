@@ -53,7 +53,6 @@
           ["value", 1]
         ]
       ],
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "Your summons in this column and the adjacent ones (this one too) get +1 power and +1 HP.",

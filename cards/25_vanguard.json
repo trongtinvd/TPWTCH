@@ -35,7 +35,6 @@
         ]
       ],
       "oncePerTurn": false,
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "Cost: remove an attack counter from this summon.\nDeal 3 temporary non-lethal damage to target main summon.",

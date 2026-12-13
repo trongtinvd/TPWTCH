@@ -75,7 +75,6 @@ Tests.add('card-desc', () => {
     cost: [['payLife', me, v(3)]],
     may: true,
     hp: 2,
-    on: 'summon',
     in: ['board'],
   });
   const unit = card('summonUnit', { trigger: [trig] }),
@@ -89,7 +88,7 @@ Tests.add('card-desc', () => {
     ['effect', 'Summon the described enchantment.'],
   ]);
   eq('boxes: When / If / Cost / Effect on their own lines', lines(ub[1]), [
-    ['when', 'When this summon dies'],
+    ['when', 'When this card dies'],
     ['if', 'If your life is less than 10'],
     ['cost', 'Cost: pay 3 life'],
     ['effect', 'Effect: you may draw 1 card.'],
@@ -99,7 +98,6 @@ Tests.add('card-desc', () => {
     name: 'Rise',
     speed: 'Fast',
     oncePerTurn: true,
-    on: 'summon',
     in: ['gy'],
   });
   const ab = T.boxes(card('summonUnit', { activate: [act] }))[1];

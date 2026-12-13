@@ -110,7 +110,7 @@ Tests.add('engine-triggers', () => {
   const ce = unit(st, 'cellar', 0, 'z0f2', 'support');
   take(st);
   unit(st, 'wolf', 1);
-  eq('a support: only its spells naming "support" work (Q58)', take(st), [[ce, 1, 'move', 's3']]);
+  eq('a support: only its spells naming "support" work (Q58)', take(st), [[ce, 1, 'move', 'c3']]);
   st = fresh();
   const sc = Board.addCard(st, 'scroll', 0, 'hand'),
     d1 = Board.addCard(st, 'wolf', 0, 'deck');

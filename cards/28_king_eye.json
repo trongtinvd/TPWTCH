@@ -35,7 +35,6 @@
           ["players", "me"]
         ]
       ],
-      "on": "summon",
       "in": ["board"],
       "desc": {
         "text": "A black cloud covers each of your other zones: only you can see those zones and the summons in them.\nYour foe can target a cloud: the effect passes to what is underneath, and fizzles if nothing there is legal.",

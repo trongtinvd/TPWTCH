@@ -53,7 +53,6 @@
       "cost": [["spendAP", ["player", "me"], ["value", 1]], ["move", ["self"], "exile"]],
       "params": [],
       "effect": [["capsule", "42_lightning_bolt"]],
-      "on": "card",
       "in": ["gy"],
       "desc": {
         "text": "You can play this card from gy by paying 1 ap and exile it from gy as additional cost",
