@@ -61,7 +61,12 @@ Tests.add('card-files', () => {
     [EngineDecks.byId('7_bolt').packs, EngineDecks.byId('7_bolt').types, EngineDecks.byId('3_zap').packs],
     [['Core Set', 'Alpha'], ['Mage'], []]
   );
-  eq('pool: the packs in use, each once, sorted', EngineDecks.packs(), ['Alpha', 'beta', 'Core Set', 'MTG: Reality Fracture']);
+  eq('pool: the packs in use, each once, sorted', EngineDecks.packs(), [
+    'Alpha',
+    'beta',
+    'Core Set',
+    'MTG: Reality Fracture',
+  ]);
   const next = Math.max(...E.ids().map(id => parseInt(id, 10))) + 1; // the number after the highest
   eq('pool: the id of a new card', [E.newId('Fire Ball!'), E.newId('')], [next + '_fire_ball', next + '_card']);
   E.put(Object.assign(E.get('2_heal'), { id: next + '_fire_ball', name: 'Fire Ball' }));
