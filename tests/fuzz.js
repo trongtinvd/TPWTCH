@@ -33,7 +33,7 @@ const Fuzz = (function () {
   const nodes = () => NodeCatalog.NODES.filter(n => Dict.BASE.table[n.id] && !SKIP.includes(n.id));
   // leaves: nodes with no required slot (what a slot gets once the tree is deep enough)
   // shallow: every required slot takes a type that has leaves (deep slots: actions, passives, events, args)
-  const isLeaf = d => d.args.every(a => a.kind !== 'slot' || a.opt || a.rest);
+  const isLeaf = d => d.args.every(a => a.kind !== 'slot' || a.opt || (a.rest && a.t === 'arg')); // a list slot of a deep type always adds one more node (anyEvent in anyEvent .., seed 52)
   const shallow = d =>
     d.args.every(a => a.kind !== 'slot' || a.opt || !['action', 'passive', 'event', 'arg'].includes(a.t));
   const WEIGHT = { effect: 6, summon: 2, function: 3, set: 3, value: 3, math: 2, meta: 1, passive: 4, event: 4 };
