@@ -235,6 +235,19 @@ Tests.add('engine-ygo-engine', () => {
     [false, 'none', 'hand']
   );
 
+  eq('sourceCard: an activate that vanished still names its card (history object)', run(st, ['sourceCard', v([ab])]), [
+    tw2,
+  ]);
+  st = game();
+  const tw4 = put(st, 'twice', 0, 'z0f0');
+  go(st, 0, 'activate', { obj: tw4, i: 0 });
+  eq(
+    'sourceCard: an activate on the stack = the card of its source summon',
+    run(st, ['sourceCard', ['stackObjects', 'ability']]),
+    [tw4]
+  );
+  settle(st);
+
   // ======== E6: spellContains ========
   st = game();
   const pc = add(st, 'pup', 0, 'hand'),

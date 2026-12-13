@@ -111,11 +111,16 @@
     });
   });
   // sourceCard(what): the card of each summon: a summoned card is its own card (the summon rule, owner 2026-12-13); a Lesser
-  // Summon: the card whose cast made it (its cast move), wherever that card is now
+  // Summon: the card whose cast made it (its cast move), wherever that card is now; an activate / trigger: its source's card
   R('sourceCard', (ctx, a) => {
     const st = ctx.state,
       out = [];
-    for (const id of set(ctx, a[0])) {
+    for (const x of set(ctx, a[0])) {
+      // an activate or trigger on the stack: the card of its source (owner 2026-12-14, Havnis / Herald / Rulkallos); a player's
+      // spell has none
+      const ab = Board.obj(st, x),
+        id = ab && (ab.type === 'ability' || ab.type === 'trigger') ? ab.source : x;
+      if (id === 0 || id === 1 || id == null) continue;
       const o = Board.obj(st, id);
       if (o && o.cardId && (Board.isCard(o) || (Board.isSummon(o) && !o.lesser))) {
         if (!out.includes(o.id)) out.push(o.id);

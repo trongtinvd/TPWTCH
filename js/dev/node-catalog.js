@@ -572,7 +572,7 @@ const NodeCatalog = (function () {
       'set',
       'card of',
       [S('what', 'set')],
-      'The card whose cast made each summon (read from the game’s history), wherever it is now.'
+      'The card whose cast made each summon (read from the game’s history), wherever it is now. An activate or trigger spell on the stack: the card of the summon or card it came from (none for a player’s spell).'
     ),
     N(
       'players',
