@@ -46,6 +46,41 @@
     moves: (st, e, p) =>
       e.type === 'move' && ['card', 'summon'].includes(st.objs[e.what].type) && st.objs[e.what].owner === p ? 1 : 0,
   };
+  // ---- one object's own moves (owner 2026-12-14, the Yu-Gi-Oh pack: "sent by a spell", "summoned from the stack"), read from
+  // the event log. The first object of the set; none = ''
+  const firstOf = (ctx, x) => {
+    const v = ctx.ev(x);
+    return Array.isArray(v) ? v[0] : v;
+  };
+  const arrival = (e, id) => e.type === 'move' && e.what === id && e.to.at === 'board' && e.from.at !== 'board';
+  // movedBy(what): how its latest move was made: effect (a spell's effect), cost (paying a spell's cost), rule, setup. A death
+  // (moved by the rule at HP -1 or less) looks one step back, to the latest damage dealt to it since it last entered the board:
+  // combat damage = combat, else effect (dying from a spell's damage counts as sent by a spell, owner 2026-12-14)
+  Dict.register('movedBy', (ctx, a) => {
+    const st = ctx.state,
+      id = firstOf(ctx, a[0]);
+    if (!st || id == null) return '';
+    for (let i = st.events.length - 1; i >= 0; i--) {
+      const e = st.events[i];
+      if (e.type !== 'move' || e.what !== id) continue;
+      if (e.as !== 'dies') return e.by || '';
+      for (let j = i - 1; j >= 0 && !arrival(st.events[j], id); j--) {
+        const d = st.events[j];
+        if (d.type === 'damage' && d.what === id) return (d.flags || []).includes('combat') ? 'combat' : 'effect';
+      }
+      return e.by || '';
+    }
+    return '';
+  });
+  // arrivedFrom(what): where it came from the last time it entered the board (stack, hand, gy, exile, deck, extra; none = a
+  // Lesser Summon made from nothing); never on the board = ''
+  Dict.register('arrivedFrom', (ctx, a) => {
+    const st = ctx.state,
+      id = firstOf(ctx, a[0]);
+    if (!st || id == null) return '';
+    for (let i = st.events.length - 1; i >= 0; i--) if (arrival(st.events[i], id)) return st.events[i].from.at;
+    return '';
+  });
   // read once per game state version (a condition may ask it for every card)
   const cache = new WeakMap();
   Dict.register('history', (ctx, a) => {

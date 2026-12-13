@@ -224,7 +224,15 @@ const Stack = (function () {
     ctx.params = d.params;
     const fixed = fixNodes(sp).map(t => Engine.num(Engine.run(t[1], ctx)));
     ctx.fixed = fixedOf(sp, fixed);
-    if (!(skip && skip.cost)) for (const t of sp.cost || []) if (!Engine.truthy(Engine.run(t, ctx))) return 'cost';
+    if (!(skip && skip.cost)) {
+      // moves made here are logged as costs (Board moveTo reads ctx.paying; owner 2026-12-14)
+      ctx.paying = true;
+      try {
+        for (const t of sp.cost || []) if (!Engine.truthy(Engine.run(t, ctx))) return 'cost';
+      } finally {
+        delete ctx.paying;
+      }
+    }
     const so = { decl };
     if (fixed.length) so.fixed = fixed;
     if (m.list.length) so.modes = m.list;

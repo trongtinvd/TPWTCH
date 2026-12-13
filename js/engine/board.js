@@ -102,6 +102,8 @@ const Board = (function () {
     return ev;
   }
   function moveTo(ctx, o, to, by, as, pre) {
+    // a move made while a spell's cost is being paid is logged as a cost (owner 2026-12-14: history tells a cost from an effect)
+    if (by === 'effect' && ctx.paying) by = 'cost';
     // only a unit, enchantment or extra deck unit card can be summoned, whichever way it would reach the board (owner 2026-12-13)
     if (to.at === 'board' && isCard(o) && !summonable(ctx.state, o)) return 0;
     const st = ctx.state,

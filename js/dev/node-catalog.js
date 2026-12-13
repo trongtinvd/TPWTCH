@@ -771,6 +771,22 @@ const NodeCatalog = (function () {
       [S('card', 'set'), S('from', 'set')],
       '1 if the extra deck card’s condition holds and every material slot can be filled with a different object of "from".'
     ),
+    N(
+      'movedBy',
+      'value',
+      'str',
+      'how it last moved',
+      [S('what', 'set')],
+      'How the object’s latest move was made, read from the history: "effect" (by a spell’s effect), "cost" (paying a spell’s cost), "rule" or "setup". A death looks one step back, at the damage that killed it: "combat" for an attack’s damage, "effect" for a spell’s. Never moved: "". Compare with sameText.'
+    ),
+    N(
+      'arrivedFrom',
+      'value',
+      'str',
+      'where it last entered from',
+      [S('what', 'set')],
+      'Where the object came from the last time it entered the board, read from the history: "stack" (cast), "hand", "gy", "exile", "deck", "extra", "none" (a Lesser Summon). Never on the board: "". Compare with sameText.'
+    ),
     N('hp', 'value', 'num', 'HP of', [S('what', 'set')], 'Current HP (the sum for several).'),
     N(
       'stackPos',
@@ -990,6 +1006,8 @@ const NodeCatalog = (function () {
       },
     },
     extraDeckRule: '{card:poss} summon rule is met with {from:pl}',
+    movedBy: 'how {what} last moved',
+    arrivedFrom: 'where {what} last entered the board from',
     rise: 'Make {what:each} the main summon of its zone',
     shift: {
       t: 'Shift {what} to {mode}{zone:among|}',
