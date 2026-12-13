@@ -84,6 +84,17 @@ const Targets = (function () {
   });
   // union(set ..): every object of the sets, each once, in order (Patch70)
   R('union', (ctx, a) => [...new Set(a.flatMap(x => set(ctx, x)))]);
+  // shuffled(set): the same objects in a random order (seeded rng; owner 2026-12-14: with move(.., deckBottom), the Tearlaments
+  // fusion's random deck-bottom order)
+  R('shuffled', (ctx, a) => {
+    const out = set(ctx, a[0]).slice();
+    if (!ctx.state) return out;
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Board.random(ctx.state) * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  });
   // except(a, b): the objects of a that are not in b (The Vine)
   R('except', (ctx, a) => {
     const b = set(ctx, a[1]);

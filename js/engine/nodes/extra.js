@@ -110,4 +110,56 @@
       ? 1
       : 0;
   });
+  // ---- spellContains(what, node) (owner 2026-12-14, Tearlaments Rulkallos): 1 if a spell of the objects uses that node anywhere
+  // (condition, event, cost, effect, parameters). Capsules are already inlined by the loader, so the spells they call count too.
+  // Reads the trees only, runs nothing. A card on the stack: the spell it was cast with; an activate / trigger on the stack: its
+  // own spell; any other card or summon: all its spells (default, activate, trigger, passive, granted ones included)
+  const uses = (tree, name) =>
+    Array.isArray(tree) && (tree[0] === name || tree.some(x => Array.isArray(x) && uses(x, name)));
+  const spellUses = (sp, name) =>
+    !!sp &&
+    [sp.cond, sp.when, sp.effect, sp.cost, (sp.params || []).map(p => p.value)].some(t => t != null && uses(t, name));
+  function spellsIn(st, o) {
+    if (o.type === 'ability' || o.type === 'trigger') return [Stats.spellAt(st, o.spell)];
+    const c = o.cardId && st.pool[o.cardId];
+    if (!c) return [];
+    if (o.place.at === 'stack') return [c.defaultSpell];
+    return [c.defaultSpell].concat(
+      ...['activate', 'trigger', 'passive'].map(k => Stats.spellsOf(st, o, k).map(e => e.sp))
+    );
+  }
+  R('spellContains', (ctx, a) => {
+    const st = ctx.state,
+      name = ctx.ev(a[1]);
+    if (typeof name !== 'string' || !name) return 0;
+    return set(ctx, a[0]).some(x => {
+      const o = Board.obj(st, x);
+      return !!o && spellsIn(st, o).some(sp => spellUses(sp, name));
+    })
+      ? 1
+      : 0;
+  });
+  // ---- damageOn(what, from, whose) (owner 2026-12-14, Rulkallos / Winda): the damage on the objects now (removed damage
+  // gone), counted by where it came from (combat = an attack's damage and strike back, spell = any other) and by who dealt it
+  // (me / foe: seen from the player asking)
+  R('damageOn', (ctx, a) => {
+    const st = ctx.state,
+      from = ctx.ev(a[1]),
+      whose = ctx.ev(a[2]);
+    return set(ctx, a[0]).reduce((sum, x) => {
+      const h = holderOf(st, x);
+      if (!h) return sum;
+      return (
+        sum +
+        h.statuses.reduce((t, s) => {
+          if (s.kind !== 'damage') return t;
+          const combat = (s.flags || []).includes('combat');
+          if ((from === 'combat' && !combat) || (from === 'spell' && combat)) return t;
+          if ((whose === 'me' && s.player !== ctx.controller) || (whose === 'foe' && s.player !== 1 - ctx.controller))
+            return t;
+          return t + s.amount;
+        }, 0)
+      );
+    }, 0);
+  });
 })();

@@ -93,7 +93,7 @@ const Damage = (function () {
         dealt(ctx, x, 0); // 0 damage: nothing is damaged, but it was dealt
         continue;
       }
-      const s = { kind: 'damage', amount: d, orig: d, flags, source: ctx.self || null };
+      const s = { kind: 'damage', amount: d, orig: d, flags, source: ctx.self || null, player: ctx.controller }; // player: who dealt it (damageOn)
       if (flags.includes('temporary')) s.until = 'endOfTurn';
       add(st, h, s);
       const ev = event(st, { type: 'damage', what: x, n: d, source: ctx.self || null, player: ctx.controller, flags });

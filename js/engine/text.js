@@ -412,6 +412,11 @@ const EngineText = (function () {
           ')';
       return { sg: t, pl: t, noun: 'material', single: false, noEach: true };
     },
+    shuffled: (n, ctx) => {
+      const S = R(n[1], ctx),
+        w = ' in a random order';
+      return { sg: (S.sg || text(S)) + w, pl: (S.pl || text(S)) + w, noun: S.noun, single: S.single, noEach: true };
+    },
     materialsOf: (n, ctx) => set(['material', 'materials'], '', 'used to summon ' + fmt(R(n[1], ctx), 'each')),
     sourceCard: (n, ctx) => set(['card', 'cards'], '', 'that summoned ' + fmt(R(n[1], ctx), 'each')),
     closestZone: (n, ctx) => {

@@ -39,7 +39,12 @@ Tests.add('engine-ygo-engine', () => {
     }),
   ];
   // spellContains fixtures: a capsule-only card that mills, a spell that capsules it
-  const pool = EngineLoader.load([filler, pup, brute, payer, echo, twice]);
+  const millcap = card('millcap', 'spell', { name: 'Millcap', capsule: true });
+  millcap.defaultSpell.effect = [['mill', me, num(1)]];
+  const wrap = card('wrap', 'spell', { name: 'Wrap' });
+  wrap.defaultSpell.effect = [['capsule', 'millcap']];
+  // the extra deck card "duo": slot 1 names Pup, slot 2 is any unit card or summon
+  const pool = EngineLoader.load([filler, pup, brute, payer, echo, twice, millcap, wrap]);
   eq('ygo engine: fixture cards load', pool.errors, []);
 
   const none = { opp: {}, own: {} };
@@ -197,5 +202,99 @@ Tests.add('engine-ygo-engine', () => {
     'stack move: it vanished, no card moved, the source stays in hand',
     [st.stack.includes(ab), st.objs[ab].place.at, st.objs[tw2].place.at],
     [false, 'none', 'hand']
+  );
+
+  // ======== E6: spellContains ========
+  st = game();
+  const pc = add(st, 'pup', 0, 'hand'),
+    fl = add(st, 'filler', 0, 'hand'),
+    wr = add(st, 'wrap', 0, 'hand');
+  eq(
+    'spellContains: a unit card’s spells use SummonUnit; a draw spell does not',
+    [run(st, ['spellContains', v([pc]), str('SummonUnit')]), run(st, ['spellContains', v([fl]), str('SummonUnit')])],
+    [1, 0]
+  );
+  eq('spellContains: the draw spell uses draw', run(st, ['spellContains', v([fl]), str('draw')]), 1);
+  eq('spellContains: looks inside the capsules a spell calls', run(st, ['spellContains', v([wr]), str('mill')]), 1);
+  go(st, 0, 'cast', { card: wr });
+  eq(
+    'spellContains: a card on the stack = the spell it was cast with',
+    [
+      run(st, ['spellContains', ['stackObjects', 'spell'], str('mill')]),
+      run(st, ['spellContains', ['stackObjects', 'spell'], str('draw')]),
+    ],
+    [1, 0]
+  );
+  settle(st);
+  const tw3 = add(st, 'twice', 0, 'hand');
+  go(st, 0, 'activate', { obj: tw3, i: 0 });
+  eq(
+    'spellContains: an activate on the stack = its own spell only (not the card’s default spell)',
+    [
+      run(st, ['spellContains', ['stackObjects', 'ability'], str('gainLife')]),
+      run(st, ['spellContains', ['stackObjects', 'ability'], str('SummonUnit')]),
+    ],
+    [1, 0]
+  );
+  eq(
+    'spellContains: an unknown node name or nothing = 0',
+    [run(st, ['spellContains', v([pc]), str('nope')]), run(st, ['spellContains', v([]), str('draw')])],
+    [0, 0]
+  );
+
+  // ======== E7: shuffled ========
+  st = game();
+  const deck = st.deck[0].slice();
+  const sh = run(st, ['shuffled', ['cards', me, 'deck']]);
+  eq('shuffled: the same objects', sh.slice().sort(), deck.slice().sort());
+  eq('shuffled: in another order (seeded)', sh.join() !== deck.join(), true);
+  eq('shuffled: empty stays empty', run(st, ['shuffled', v([])]), []);
+  const three = st.hand[0].slice(0, 3);
+  run(st, ['move', ['shuffled', v(three)], 'deckBottom']);
+  eq(
+    'shuffled: with move to the deck bottom, the cards end at the bottom',
+    st.deck[0].slice(-3).slice().sort(),
+    three.slice().sort()
+  );
+
+  // ======== E9: damageOn ========
+  st = game();
+  const d1 = put(st, 'brute', 1, 'z1f0');
+  run(st, ['dealDamage', v([d1]), num(2), 'combat'], 0);
+  run(st, ['dealDamage', v([d1]), num(3), 'normal'], 0);
+  run(st, ['dealDamage', v([d1]), num(4), 'normal'], 1);
+  const dmg = (from, whose, p) => run(st, ['damageOn', v([d1]), from, whose], p);
+  eq('damageOn: all / combat / spells', [dmg('any', 'any'), dmg('combat', 'any'), dmg('spell', 'any')], [9, 2, 7]);
+  eq(
+    'damageOn: whose = the player who dealt it, read from the asking player’s side',
+    [dmg('spell', 'foe', 1), dmg('spell', 'me', 1), dmg('any', 'foe', 0), dmg('combat', 'me', 1)],
+    [3, 4, 4, 0]
+  );
+  run(st, ['removeDamage', v([d1]), num(4)]);
+  eq('damageOn: removed damage no longer counts', dmg('any', 'any'), 5);
+  // a diesAtLethal map that ignores combat damage (Rulkallos-like)
+  const p2 = put(st, 'pup', 1, 'z1f1'),
+    p3 = put(st, 'pup', 1, 'z1f2');
+  const tough = x =>
+    run(
+      st,
+      [
+        'addMap',
+        v([x]),
+        'diesAtLethal',
+        ['lessThan', ['add', ['hp', ['callArg', 1]], ['damageOn', ['callArg', 1], 'combat', 'any']], num(0)],
+        'endOfTurn',
+      ],
+      1
+    );
+  tough(p2);
+  tough(p3);
+  run(st, ['dealDamage', v([p2]), num(5), 'combat'], 0);
+  run(st, ['dealDamage', v([p3]), num(5), 'normal'], 0);
+  Damage.check(st);
+  eq(
+    'damageOn + diesAtLethal: lethal combat damage ignored, lethal spell damage kills',
+    [st.objs[p2].place.at, st.objs[p3].place.at],
+    ['board', 'gy']
   );
 });

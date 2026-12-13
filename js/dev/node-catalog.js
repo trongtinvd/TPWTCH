@@ -551,6 +551,14 @@ const NodeCatalog = (function () {
       'The chooser picks one object of "from" per material slot of the extra deck card (at resolution). Empty if its summon rule is not met.'
     ),
     N(
+      'shuffled',
+      'set',
+      'set',
+      'shuffled',
+      [S('set', 'set')],
+      'The same objects in a random order. With move(.., deckBottom): put cards on the bottom of the deck in random order.'
+    ),
+    N(
       'materialsOf',
       'set',
       'set',
@@ -787,6 +795,22 @@ const NodeCatalog = (function () {
       [S('what', 'set')],
       'Where the object came from the last time it entered the board, read from the history: "stack" (cast), "hand", "gy", "exile", "deck", "extra", "none" (a Lesser Summon). Never on the board: "". Compare with sameText.'
     ),
+    N(
+      'spellContains',
+      'value',
+      'num',
+      'spell uses',
+      [S('what', 'set'), S('node', 'str')],
+      '1 if a spell of the objects uses that node anywhere (capsules it calls included). A card on the stack: the spell it was cast with; an activate or trigger on the stack: its own spell; anything else: all its spells. Reads only, runs nothing.'
+    ),
+    N(
+      'damageOn',
+      'value',
+      'num',
+      'damage on',
+      [S('what', 'set'), E('from', ['any', 'combat', 'spell']), E('whose', ['any', 'me', 'foe'])],
+      'The damage on the objects now (the sum), by where it came from (combat = attacks and strike back, spell = any other) and by who dealt it.'
+    ),
     N('hp', 'value', 'num', 'HP of', [S('what', 'set')], 'Current HP (the sum for several).'),
     N(
       'stackPos',
@@ -1008,6 +1032,14 @@ const NodeCatalog = (function () {
     extraDeckRule: '{card:poss} summon rule is met with {from:pl}',
     movedBy: 'how {what} last moved',
     arrivedFrom: 'where {what} last entered the board from',
+    spellContains: 'a spell of {what} uses {node}',
+    damageOn: {
+      t: 'the {from}damage {whose}on {what}',
+      words: {
+        from: { any: '', combat: 'combat ', spell: 'spell ' },
+        whose: { any: '', me: 'you dealt ', foe: 'your foe dealt ' },
+      },
+    },
     rise: 'Make {what:each} the main summon of its zone',
     shift: {
       t: 'Shift {what} to {mode}{zone:among|}',
