@@ -44,9 +44,9 @@ Tests.add('engine-text', () => {
   );
   eq('text: cards in a pile', ex(['move', ['cards', me, 'gy'], 'exile']), 'Exile each card in your GY');
   eq(
-    'text: summons in a GY',
-    ex(['move', ['summons', 'foe', 'gy', 'main'], 'deckTop']),
-    "Put each main summon in your foe's GY on top of its owner's deck"
+    'text: summons on the board to the deck (a bounce, owner 2026-12-13)',
+    ex(['move', ['summons', 'foe', 'board', 'main'], 'deckTop']),
+    "Put each foe main summon on top of its owner's deck"
   );
   eq(
     'text: pick',

@@ -11,7 +11,7 @@ Pick a **story** (series of **stages**). Each stage is a duel vs an NPC with nar
 
 - **Positional combat:** 5 columns, 20 zones; attacks go down a column (front -> back -> player).
 - **Action points:** one per own turn, unspent ones stay (shown as stars under the life bar). An action point pays for: the Draw action, a Slow card, or entering combat. Quick cards and abilities are free (some cards spend points too).
-- **Summons, not creatures:** every card is a spell (a one-use wand); units and enchantments are Summons the spells make, several per zone (a main summon and its supports).
+- **Summons, not creatures:** a unit or enchantment card is cast like a spell and, when it resolves, the card itself goes onto the board as a summon; several summons can share a zone (a main summon and its supports). Lesser Summons (tokens) exist only on the board.
 - **Extra deck:** Extra Deck Units with a summon rule (condition + what the materials are), summoned by Fusion cards.
 - **Distance/Speed/Acceleration turn order:** no fixed alternation; streaks possible.
 - **Shared stack** with HP-based countering.

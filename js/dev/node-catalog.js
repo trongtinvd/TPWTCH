@@ -604,7 +604,7 @@ const NodeCatalog = (function () {
       'set',
       'summons',
       [E('of', WHO), E('at', ['board', 'gy', 'exile', 'any']), E('role', ['all', 'main', 'support', 'lesser'])],
-      'Summons (never in hand or deck). Off the board they are suppressed.'
+      'Summons: everything on the board (mains, supports, Lesser Summons). A summon is always on the board (owner 2026-12-13): off it, a summoned card is a card again (use cards for a pile), so gy and exile find none.'
     ),
     N(
       'cards',
@@ -612,7 +612,7 @@ const NodeCatalog = (function () {
       'set',
       'cards',
       [S('whose', 'player'), E('pile', PILES)],
-      'The cards in a player’s pile. Never counts summons.'
+      'The cards in a player’s pile. A summoned card that left the board is one of them; one on the board is not.'
     ),
     N(
       'zones',
@@ -1117,7 +1117,7 @@ const NodeCatalog = (function () {
           summons: 'the number of summons made',
           deaths: 'the number of deaths',
           unitDeaths: 'the number of unit deaths',
-          toGy: 'the number of cards and summons put into a GY',
+          toGy: 'the number of cards put into a GY',
           damageDealt: 'the damage dealt',
           damageTaken: 'the damage taken',
           lifeGained: 'the life gained',
