@@ -165,6 +165,21 @@ Tests.add('engine-ygo-engine', () => {
     ['effect', '']
   );
 
+  // a cardDest map (Reinoheart: exiled when it leaves the board) also holds when it dies or dies with its main
+  st = game();
+  const ex = put(st, 'pup', 1, 'z1f0'),
+    exTop = put(st, 'brute', 1, 'z1f1'),
+    exSup = Board.summon(Engine.ctx({ state: st, controller: 1 }), 'pup', 1, 1, 'z1f1', 'support');
+  for (const x of [ex, exSup]) run(st, ['addMap', v([x]), 'cardDest', str('exile'), 'leaves'], 1);
+  run(st, ['dealDamage', v([ex]), num(3), 'normal']);
+  Damage.check(st);
+  run(st, ['move', v([exTop]), 'gy']);
+  eq(
+    'cardDest map: a summon that dies or dies with its main goes where the map says (exile), not counted as a death',
+    [st.objs[ex].place.at, st.objs[exSup].place.at, run(st, ['history', ['players', 'any'], 'deaths', 'game'])],
+    ['exile', 'exile', 1]
+  );
+
   // ======== E3: arrivedFrom ========
   st = game();
   const cub = add(st, 'pup', 0, 'hand');

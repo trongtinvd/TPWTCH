@@ -221,16 +221,22 @@ const Board = (function () {
     return moveTo(ctx, o, t, by || 'effect', as);
   }
   // summons moved together (Damage.check: deaths at once): every "before" look sees the board before the whole batch
+  // where a summon moved by a rule really goes (a death, a support dying with its main): cardDest decides, as for any move to a
+  // pile (owner 2026-12-14: Reinoheart's "exile it when it leaves the board" map holds when it dies too)
+  function ruleDest(ctx, o, to) {
+    const d = o.lesser ? to : rule(ctx, 'cardDest', o.id, to);
+    return d && d !== 'stack' && d !== 'board' ? dest(d) : { at: to };
+  }
   function moveAll(ctx, ids, to, by, as) {
     if (!ctx.ev) ctx = Engine.withDict(ctx, ctx.dict || gameDict(ctx.state));
     const st = ctx.state,
       list = ids.map(id => obj(st, id)).filter(o => isSummon(o) && onBoard(o)),
       lookBack = new Map(list.map(o => [o.id, o.place])),
-      evs = list.map(o => prepare(st, o, { at: to }, by, as));
+      evs = list.map(o => prepare(st, o, ruleDest(ctx, o, to), by, as));
     if (T()) evs.forEach(ev => T().before(st, ev, lookBack));
     let n = 0;
     list.forEach((o, i) => {
-      if (o.place === evs[i].from) n += moveTo(ctx, o, { at: to }, by, as, evs[i]); // still where it was
+      if (o.place === evs[i].from) n += moveTo(ctx, o, evs[i].to, by, as, evs[i]); // still where it was
     });
     return n;
   }
@@ -520,7 +526,7 @@ const Board = (function () {
     const st = ctx.state,
       z = st.zones[[].concat(ctx.ev(a[0])).find(x => isZone(st, x))];
     let n = 0;
-    for (const id of z.supports.slice()) n += moveTo(ctx, st.objs[id], { at: 'gy' }, 'rule');
+    for (const id of z.supports.slice()) n += moveTo(ctx, st.objs[id], ruleDest(ctx, st.objs[id], 'gy'), 'rule');
     return n;
   });
   // ---- randomness (stage 9): mulberry32 on st.rng; the same seed gives the same game
