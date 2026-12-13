@@ -69,7 +69,10 @@
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "this card get +x/+x where x is the number of summon in both player gy", "of": "52ecd751"}
+      "desc": {
+        "text": "This summon gets +X/+X, where X is the number of unit cards in both players' GYs.",
+        "of": "52ecd751"
+      }
     }
   ]
 }

@@ -50,7 +50,10 @@
         ]
       ],
       "in": ["hand"],
-      "desc": {"text": "at the start of you turn; you may revive X where X is this summon's name", "of": "0b3e9bee"}
+      "desc": {
+        "text": "At the start of your turn: for each card in your GY with a \"back in 1 turn\" counter, remove that counter, then you may return that card to the board.",
+        "of": "0b3e9bee"
+      }
     }
   ],
   "passive": []
