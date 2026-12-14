@@ -153,6 +153,11 @@ Tests.add('engine-ygo-cards', () => {
   run(st, ['move', v([r3]), 'deckBottom']);
   settle(st);
   eq('Reinoheart: it left the GY before the trigger resolved: it stays in the deck', at(st, r3), 'deck');
+  eq(
+    'log: the trigger is named by its card as seen when it went on the stack (the card is in a deck now)',
+    EngineNarrate.events(st, 0, 1).filter(l => /resolves$/.test(l) && /Reinoheart Returns/.test(l)),
+    ['Tearlaments Reinoheart: Reinoheart Returns resolves']
+  );
   st = game();
   const r2 = put(st, 'reino', 0, 'z0f0');
   const deckTears = () => st.deck[0].filter(id => st.objs[id].printed.types.includes('Tearlaments'));

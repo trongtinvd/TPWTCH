@@ -40,8 +40,10 @@ const EngineNarrate = (function () {
       }
       if (o.type === 'attack') return name(o.source) + "'s attack";
       if (o.type === 'ability' || o.type === 'trigger') {
-        const sp = o.spell && Stats.spellAt(st, o.spell);
-        return name(o.source) + ': ' + ((sp && sp.name) || (o.type === 'trigger' ? 'trigger' : 'ability'));
+        const sp = o.spell && Stats.spellAt(st, o.spell),
+          so = st.objs[o.source],
+          src = so && o.srcAt && seen(o.srcAt) ? Board.label(so) || so.id : name(o.source); // as seen when it went on
+        return src + ': ' + ((sp && sp.name) || (o.type === 'trigger' ? 'trigger' : 'ability'));
       }
       if (hidden(id)) return 'a hidden card';
       return Board.label(o) || o.id;

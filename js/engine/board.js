@@ -472,6 +472,10 @@ const Board = (function () {
         place: { at: 'none' },
       };
     if (spell) o.spell = spell;
+    // where its source was when it went on the stack (the log names it by that, owner 2026-12-14: a trigger whose card went into
+    // a deck before it resolved read "a hidden card")
+    const so = st.objs[source];
+    if (so && so.place) o.srcAt = Object.assign({}, so.place);
     st.objs[o.id] = o;
     moveTo(ctx, o, { at: 'stack' }, 'rule', t === 'ability' ? 'activate' : t);
     return o.id;
