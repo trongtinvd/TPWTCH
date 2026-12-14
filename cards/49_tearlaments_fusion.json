@@ -68,7 +68,11 @@
           "Pick an extra deck unit to fusion summon"
         ]
       ]
-    ]
+    ],
+    "desc": {
+      "text": "Reveal a extra deck unit, shuffle its materials from your hand/field/gy to your deck, if you do, cast that spell.",
+      "of": "7c8da764"
+    }
   },
   "activate": [],
   "trigger": [],

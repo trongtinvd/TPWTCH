@@ -17,7 +17,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "1 AP; summon this card", "of": "76ba0d07"}
   },
   "activate": [],
   "trigger": [
@@ -32,20 +33,25 @@
       "cost": [],
       "params": [],
       "effect": [["mill", ["player", "me"], ["value", 3]]],
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "When this card enter: mill 3 cards.", "of": "eed092ae"}
     },
     {
       "name": "Tearlaments Fusion",
       "kind": "trigger",
       "hp": 2,
       "oncePerTurn": true,
-      "when": ["onMove", ["self"], "any", "gy"],
+      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
       "may": true,
-      "cond": ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+      "cond": null,
       "cost": [],
       "params": [],
       "effect": [["capsule", "49_tearlaments_fusion"]],
-      "in": ["gy"]
+      "in": ["gy"],
+      "desc": {
+        "text": "If this card is sent to GY by a spell: Reveal a extra deck unit, shuffle its materials from your hand/field/gy to your deck, if you do, cast that spell.",
+        "of": "048117a1"
+      }
     }
   ],
   "passive": []

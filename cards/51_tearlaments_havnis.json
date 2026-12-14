@@ -17,7 +17,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "1 AP; summon this card", "of": "76ba0d07"}
   },
   "activate": [],
   "trigger": [
@@ -26,37 +27,51 @@
       "kind": "trigger",
       "hp": 3,
       "oncePerTurn": false,
-      "when": ["onMove", ["union", ["stackObjects", "ability"], ["stackObjects", "trigger"]], "any", "stack"],
-      "may": true,
-      "cond": [
-        "count",
+      "when": [
+        "onMove",
+        ["union", ["stackObjects", "ability"], ["stackObjects", "trigger"]],
+        "any",
+        "stack",
         [
-          "filter",
-          ["eventObj", "subject"],
+          "count",
           [
-            "and",
-            ["equal", ["controller", ["it"]], ["player", "foe"]],
-            ["count", ["filter", ["sourceCard", ["it"]], ["and", ["isIn", ["it"], "board"], ["isUnit", ["it"]]]]]
+            "filter",
+            ["eventObj", "subject"],
+            [
+              "and",
+              ["equal", ["controller", ["it"]], ["player", "foe"]],
+              ["count", ["filter", ["sourceCard", ["it"]], ["and", ["isIn", ["it"], "board"], ["isUnit", ["it"]]]]]
+            ]
           ]
         ]
       ],
+      "may": true,
+      "cond": null,
       "cost": [["Combine", ["reveal", ["self"]], ["value", 1]]],
       "params": [],
       "effect": [["Then", ["SummonUnit", null, "main"], ["mill", ["player", "me"], ["value", 3]]]],
-      "in": ["hand"]
+      "in": ["hand"],
+      "desc": {
+        "text": "When a summoned unit your opponent control cast a spell: reveal this card from your hand: summon this card, mill 3 cards.",
+        "of": "86f03b0e"
+      }
     },
     {
       "name": "Tearlaments Fusion",
       "kind": "trigger",
       "hp": 1,
       "oncePerTurn": true,
-      "when": ["onMove", ["self"], "any", "gy"],
+      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
       "may": true,
-      "cond": ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+      "cond": null,
       "cost": [],
       "params": [],
       "effect": [["capsule", "49_tearlaments_fusion"]],
-      "in": ["gy"]
+      "in": ["gy"],
+      "desc": {
+        "text": "If this card is sent to GY by a spell: Reveal a extra deck unit, shuffle its materials from your hand/field/gy to your deck, if you do, cast that spell.",
+        "of": "048117a1"
+      }
     }
   ],
   "passive": []

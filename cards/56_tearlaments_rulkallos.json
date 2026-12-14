@@ -27,7 +27,9 @@
           ]
         ]
       }
-    ]
+    ],
+    "desc": {"text": "None", "of": "77074ba4"},
+    "matDesc": {"text": "Tearlaments Kitkallos + 1 \"Tearlaments\"", "of": "e5f84b76"}
   },
   "defaultSpell": {
     "name": "",
@@ -36,7 +38,8 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "Rulkallos cannot cast herself.", "of": "d5c0e36f"}
   },
   "activate": [
     {
@@ -102,7 +105,11 @@
           ]
         ]
       ],
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "Target a spell that would summon one or more unit: deal 5 damage to that spell and the summon casted that spell, then send a \"Tearlaments\" from your hand or field to GY.",
+        "of": "359d73b8"
+      }
     }
   ],
   "trigger": [
@@ -111,17 +118,24 @@
       "kind": "trigger",
       "hp": 0,
       "oncePerTurn": false,
-      "when": ["onMove", ["self"], "any", "gy"],
-      "may": true,
-      "cond": [
-        "and",
-        ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
-        ["sameText", ["arrivedFrom", ["self"]], ["string", "stack"]]
+      "when": [
+        "onMove",
+        ["self"],
+        "board",
+        "gy",
+        [
+          "and",
+          ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+          ["sameText", ["arrivedFrom", ["self"]], ["string", "stack"]]
+        ]
       ],
+      "may": true,
+      "cond": null,
       "cost": [],
       "params": [],
-      "effect": [["move", ["self"], "board"]],
-      "in": ["gy"]
+      "effect": [["Then", ["isIn", ["self"], "gy"], ["move", ["self"], "board"]]],
+      "in": ["gy"],
+      "desc": {"text": "If this casted summon dies: revive it.", "of": "e036184a"}
     }
   ],
   "passive": [
@@ -145,7 +159,8 @@
           ["lessThan", ["add", ["hp", ["callArg", 1]], ["damageOn", ["callArg", 1], "combat", "any"]], ["value", 0]]
         ]
       ],
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "Aqua units you control cannot die from combat damage.", "of": "92b8182f"}
     }
   ]
 }

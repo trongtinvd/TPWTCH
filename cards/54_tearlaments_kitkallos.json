@@ -39,16 +39,19 @@
           ]
         ]
       }
-    ]
+    ],
+    "matDesc": {"text": "1 \"Tearlaments\" + 1 Aqua", "of": "f2ea789e"},
+    "desc": {"text": "None", "of": "77074ba4"}
   },
   "defaultSpell": {
     "name": "",
     "kind": "default",
     "speed": "Slow",
-    "cond": null,
+    "cond": ["value", 0],
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "Kitkallos cannot cast itself.", "of": "a66a4cd9"}
   },
   "activate": [
     {
@@ -89,7 +92,11 @@
           ["move", ["param", "t"], "gy"]
         ]
       ],
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "Target a unit you control; summon a \"Tearlaments\" from your hand or GY, then send that target to GY.",
+        "of": "7d4dae20"
+      }
     }
   ],
   "trigger": [
@@ -118,20 +125,25 @@
           "Take a Tearlaments card from your deck"
         ]
       ],
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When this card enter: take a \"Tearlaments\"from your deck and add it to hand or send it to GY.",
+        "of": "24803bf5"
+      }
     },
     {
       "name": "Kitkallos Sinks",
       "kind": "trigger",
       "hp": 2,
       "oncePerTurn": true,
-      "when": ["onMove", ["self"], "any", "gy"],
+      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
       "may": true,
-      "cond": ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+      "cond": null,
       "cost": [],
       "params": [],
       "effect": [["mill", ["player", "me"], ["value", 5]]],
-      "in": ["gy"]
+      "in": ["gy"],
+      "desc": {"text": "If this card is sent to GY by a spell: mill 3 card", "of": "5cdc3c9e"}
     }
   ],
   "passive": []

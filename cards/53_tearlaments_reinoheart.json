@@ -17,7 +17,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "1 AP; summon this card", "of": "76ba0d07"}
   },
   "activate": [],
   "trigger": [
@@ -44,16 +45,17 @@
           ["move", ["it"], "gy"]
         ]
       ],
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {"text": "When this card enter: send a \"Tearlaments\" unit from your deck to GY.", "of": "d44b78fb"}
     },
     {
       "name": "Reinoheart Returns",
       "kind": "trigger",
       "hp": 1,
       "oncePerTurn": false,
-      "when": ["onMove", ["self"], "any", "gy"],
+      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
       "may": true,
-      "cond": ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+      "cond": null,
       "cost": [["Combine", ["reveal", ["param", "r"]], ["value", 1]]],
       "params": [
         {
@@ -79,12 +81,17 @@
       "effect": [
         [
           "Then",
+          ["isIn", ["self"], "gy"],
           ["move", ["self"], "board"],
           ["addMap", ["self"], "cardDest", ["string", "exile"], "leaves"],
           ["move", ["param", "r"], "gy"]
         ]
       ],
-      "in": ["gy"]
+      "in": ["gy"],
+      "desc": {
+        "text": "If this card is sent to gy by a spell: you can revive this card (but exile it when it leave the board), then send another \"Tearlaments\" from your hand or board to GY.",
+        "of": "eb45a2fb"
+      }
     }
   ],
   "passive": []

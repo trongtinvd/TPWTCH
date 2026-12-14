@@ -40,16 +40,19 @@
           ]
         ]
       }
-    ]
+    ],
+    "matDesc": {"text": "\"Tearlaments Reinoheart\" + 2 Aqua", "of": "e3d1c5b1"},
+    "desc": {"text": "None", "of": "77074ba4"}
   },
   "defaultSpell": {
     "name": "",
     "kind": "default",
     "speed": "Slow",
-    "cond": null,
+    "cond": ["value", 0],
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "Kaleido-Heart cannot cast himself.", "of": "a66a4cd9"}
   },
   "activate": [],
   "trigger": [
@@ -73,35 +76,37 @@
             ]
           ],
           "any",
-          "gy"
+          "gy",
+          ["sameText", ["movedBy", ["eventObj", "subject"]], ["string", "effect"]]
         ]
       ],
       "may": true,
-      "cond": [
-        "or",
-        ["count", ["intersect", ["eventObj", "subject"], ["self"]]],
-        ["sameText", ["movedBy", ["eventObj", "subject"]], ["string", "effect"]]
-      ],
+      "cond": null,
       "cost": [],
       "params": [
         {"name": "t", "value": ["target", "me", ["summons", "foe", "board", "main"], ["value", 1], "required"]}
       ],
       "effect": [["Then", ["move", ["param", "t"], "deckTop"], ["shuffle", ["owner", ["param", "t"]]]]],
-      "in": ["board"]
+      "in": ["board"],
+      "desc": {
+        "text": "When this card enter or when a Aqua unit is put from your hand or GY into the deck: target a main summoned your opponent control; shuffle it into the deck.",
+        "of": "cd97eb72"
+      }
     },
     {
       "name": "Kaleido Returns",
       "kind": "trigger",
       "hp": 3,
       "oncePerTurn": true,
-      "when": ["onMove", ["self"], "any", "gy"],
+      "when": ["onMove", ["self"], "board", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
       "may": true,
-      "cond": ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+      "cond": null,
       "cost": [],
       "params": [],
       "effect": [
         [
           "Then",
+          ["isIn", ["self"], "gy"],
           ["move", ["self"], "board"],
           [
             "any",
@@ -112,7 +117,11 @@
           ]
         ]
       ],
-      "in": ["gy"]
+      "in": ["gy"],
+      "desc": {
+        "text": "If this card die from a spell: revive this card, then send a \"Tearlaments\" from your deck to GY.",
+        "of": "44d3b446"
+      }
     }
   ],
   "passive": [
@@ -120,7 +129,8 @@
       "name": "Not a Material",
       "kind": "passive",
       "effect": [["passiveMap", ["self"], "materialFits", ["value", 0]]],
-      "in": ["hand", "board", "gy", "exile", "deck"]
+      "in": ["hand", "board", "gy", "exile", "deck"],
+      "desc": {"text": "Tearlaments Reinoheart cannot be used as fusion material.", "of": "5347eaa5"}
     }
   ]
 }
