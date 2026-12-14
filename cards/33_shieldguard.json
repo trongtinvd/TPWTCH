@@ -24,7 +24,7 @@
       "speed": "Fast",
       "hp": 1,
       "cond": null,
-      "cost": [],
+      "cost": [["Combine", ["reveal", ["self"]], ["value", 1]]],
       "params": [
         {
           "name": "mine",
@@ -63,8 +63,8 @@
       "oncePerTurn": false,
       "in": ["hand"],
       "desc": {
-        "text": "Target a main summon you control in the column of a foe’s attack.\nSummon this card on top of it.",
-        "of": "79e83e3f"
+        "text": "Reveal this card, target a main summon you control in the column of a foe’s attack.\nSummon this card on top of it.",
+        "of": "b5b095c3"
       }
     }
   ],

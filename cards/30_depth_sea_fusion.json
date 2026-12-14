@@ -69,12 +69,15 @@
       "speed": "Slow",
       "hp": 1,
       "cond": null,
-      "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+      "cost": [["Combine", ["reveal", ["self"]], ["value", 1]], ["spendAP", ["player", "me"], ["value", 1]]],
       "params": [],
       "effect": [["move", ["self"], "hand"]],
       "oncePerTurn": false,
       "in": ["deck", "gy"],
-      "desc": {"text": "Cost: spend 1 action point.\nReturn this card to your hand.", "of": "36e89410"}
+      "desc": {
+        "text": "Cost: reveal this card, spend 1 action point.\nReturn this card to your hand.",
+        "of": "7f4e7968"
+      }
     }
   ],
   "trigger": [],

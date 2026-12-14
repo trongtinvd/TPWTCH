@@ -242,8 +242,23 @@ Tests.add('cardbuilder', () => {
   );
   eq(
     'cb: a trigger needs an event',
-    C.checkSpell(sp('trigger', [draw1]), [], []).map(e => e.msg),
+    C.checkSpell(sp('trigger', [draw1]), [], [])
+      .filter(e => e.level !== 'warn')
+      .map(e => e.msg),
     ['empty event slot']
+  );
+  // a spell used from a hidden place should reveal its card in its cost: a warning, never an error (owner 2026-12-14)
+  const hid = Object.assign(sp('activate', [draw1]), { in: ['hand'] }),
+    warns = s2 => C.checkSpell(s2, [], [], { frame: 'summonUnit' }).filter(e => e.level === 'warn').length;
+  eq(
+    'cb: from the hand without reveal(self) in the cost = a warning; with it, or on the board only = none',
+    [
+      warns(hid),
+      warns(Object.assign({}, hid, { cost: [['Combine', ['reveal', ['self']], ['value', 1]]] })),
+      warns(Object.assign({}, hid, { in: ['board'] })),
+      errs(C.checkSpell(hid, [], [], { frame: 'summonUnit' })),
+    ],
+    [1, 0, 0, []]
   );
   eq('cb: a passive spell has no stack parts', Object.keys(C.newSpell('passive')), ['name', 'kind', 'effect', 'in']);
   eq(

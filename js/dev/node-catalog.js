@@ -1476,7 +1476,8 @@ const NodeCatalog = (function () {
     return c;
   }
   // a saved card, or why it cannot be one: the errors and empty slots a playable card may not have (a parameter may be empty)
-  const notReady = c => validateCard(c).filter(e => e.level === 'error' || !e.path.includes('params'));
+  const notReady = c =>
+    validateCard(c).filter(e => e.level !== 'warn' && (e.level === 'error' || !e.path.includes('params'))); // a warning never keeps a card out
   // ---- written descriptions (owner 2026-12-11): an optional text per spell, desc: {text, of}; a summon rule has two, desc (the
   // condition) and matDesc (the materials). Data only, never run. "of" = the nodes it was written for (a hash): when they change the
   // text is outdated until it is written again. Name, HP, speed, once per turn and place are shown beside the text, not part of it
@@ -1618,6 +1619,21 @@ const NodeCatalog = (function () {
         });
       if (!Array.isArray(s.in) || !s.in.length || s.in.some(z => !IN.includes(z)))
         out.push({ path: path.concat('in'), level: 'error', msg: 'in must list some of ' + IN.join(' / ') });
+      // a spell used from a hidden place gives its card away by its name: its cost should reveal the card (owner 2026-12-14)
+      else if (
+        (s.kind === 'activate' || s.kind === 'trigger') &&
+        !(c && c.capsule) &&
+        s.in.some(z => z === 'hand' || z === 'deck') &&
+        !JSON.stringify(s.cost || []).includes('["reveal",["self"]]')
+      )
+        out.push({
+          path: path.concat('cost'),
+          level: 'warn',
+          msg:
+            'it works from a hidden place (' +
+            s.in.filter(z => z === 'hand' || z === 'deck').join(' / ') +
+            '): its cost should reveal this card (reveal(self))',
+        });
       else if (frame === 'spell' && (s.in.includes('board') || s.in.includes('support')))
         out.push({
           path: path.concat('in'),

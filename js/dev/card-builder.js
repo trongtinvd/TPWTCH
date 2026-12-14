@@ -997,17 +997,20 @@ const CardBuilder = (function () {
       b.appendChild(el('div', 'cb-hint', '"Add to hand" needs the game on the left (it has ended).'));
     // what is still wrong or missing
     const errs = problems.filter(e => e.level === 'error'),
-      empty = problems.filter(e => e.level === 'empty');
-    const v = el('div', 'cb-valid ' + (errs.length ? 'bad' : empty.length ? 'warn' : 'ok'));
+      empty = problems.filter(e => e.level === 'empty'),
+      warns = problems.filter(e => e.level === 'warn'); // allowed, but probably a mistake (owner 2026-12-14)
+    const v = el('div', 'cb-valid ' + (errs.length ? 'bad' : empty.length || warns.length ? 'warn' : 'ok'));
     v.textContent = errs.length
       ? errs.length + ' error(s)'
-      : empty.length
-        ? 'No error, ' + empty.length + ' empty slot(s)'
+      : empty.length || warns.length
+        ? 'No error' +
+          (empty.length ? ', ' + empty.length + ' empty slot(s)' : '') +
+          (warns.length ? ', ' + warns.length + ' warning(s)' : '')
         : 'The card is complete';
     b.appendChild(v);
     const ul = el('ul', 'cb-plist');
     errs
-      .concat(empty)
+      .concat(empty, warns)
       .slice(0, 12)
       .forEach(e => ul.appendChild(el('li', e.level, key(e.path) + ': ' + e.msg)));
     b.appendChild(ul);

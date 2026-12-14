@@ -35,7 +35,7 @@
         ],
         ["value", 0]
       ],
-      "cost": [],
+      "cost": [["Combine", ["reveal", ["self"]], ["value", 1]]],
       "params": [],
       "effect": [
         [
@@ -54,8 +54,8 @@
       ],
       "in": ["hand"],
       "desc": {
-        "text": "If you have another unit on hand: summon this card, discard another unit from hand, mill 3 cards.",
-        "of": "97695918"
+        "text": "If you have another unit on hand: reveal this card; summon this card, discard another unit from hand, mill 3 cards.",
+        "of": "204d9226"
       }
     }
   ],
