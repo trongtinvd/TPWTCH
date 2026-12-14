@@ -362,6 +362,9 @@ const Stack = (function () {
     return false;
   }
   function putTriggers(st, choose) {
+    // the game is over (and not both players chose to go on): the triggers wait, nothing goes on the stack (owner 2026-12-14:
+    // Aerid's Surge went on the stack after "Game over"); they go on if the game goes on
+    if (st.result && (st.goOn || []).length < 2) return;
     const list = Triggers.take(st),
       tp = st.turn.player;
     for (const p of [tp, 1 - tp]) {

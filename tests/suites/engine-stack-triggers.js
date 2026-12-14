@@ -200,6 +200,16 @@ Tests.add('engine-stack-triggers', () => {
   go(st, 0, 'answer', { ids: ['t' + seerAt] });
   eq('order + may: a mandatory one left out goes on anyway (last to resolve)', st.stack.length, 2);
 
+  // ---- the game is over: triggers wait, nothing goes on the stack (owner 2026-12-14)
+  [st] = game();
+  st.result = { winner: 0, why: 'life' };
+  put(st, 'seer', 0, 'z0f1');
+  eq(
+    'game over: the enter trigger waits, the stack stays empty, no question',
+    [st.stack.length, st.choice, st.pending.length],
+    [0, null, 1]
+  );
+
   // ---- may: the trigger's controller says yes / no when it goes on the stack
   [st] = game();
   put(st, 'seer', 0, 'z0f1');
