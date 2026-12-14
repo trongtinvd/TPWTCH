@@ -72,6 +72,21 @@ const EngineNarrate = (function () {
     };
     return { player, Player, poss, name, zone, list, moved };
   }
+  // what a trigger does, after its name (owner 2026-12-14: "Surge" alone did not say it gains an action point): its written
+  // description, else the generated text
+  function what(st, id) {
+    const o = st.objs[id],
+      sp = o && o.spell && Stats.spellAt(st, o.spell);
+    if (!sp) return '';
+    let t = sp.desc && sp.desc.text;
+    if (!t)
+      try {
+        t = EngineText.spell(sp, Stats.spellCard(st, o.spell), { pool: Object.values(st.pool) }).text;
+      } catch (e) {
+        t = '';
+      }
+    return t ? ' (' + String(t).replace(/\s+/g, ' ').trim() + ')' : '';
+  }
   // a place in words; a pile is its owner's ("your hand", "P2's GY")
   function place(W, pl, owner) {
     if (!pl) return '?';
@@ -132,7 +147,7 @@ const EngineNarrate = (function () {
       case 'activate':
         return W.Player(ev.player) + ' activate' + (seat === ev.player ? '' : 's') + ' ' + n(ev.what);
       case 'trigger':
-        return 'Trigger: ' + n(ev.what) + ' goes on the stack';
+        return 'Trigger: ' + n(ev.what) + ' goes on the stack' + what(st, ev.what);
       case 'triggerFailed':
         return (
           'Trigger of ' +
