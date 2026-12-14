@@ -254,6 +254,14 @@ Tests.add('engine-ygo-engine', () => {
     [at(st, g1), at(st, g2), life(st, 0)],
     ['gy', 'gy', gl + 1]
   );
+  {
+    const ln = EngineNarrate.events(st, 0, 0).find(l => /^Trigger: Grave: Grave goes on the stack/.test(l)) || '';
+    eq(
+      'log: a trigger with no written text shows its generated sentence without the kind / name / HP head',
+      [ln !== '', /\(Trigger, /.test(ln), /HP/.test(ln), /gain 1 life/.test(ln)],
+      [true, false, false, true]
+    );
+  }
 
   // ======== E3: arrivedFrom ========
   st = game();

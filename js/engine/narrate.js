@@ -83,7 +83,7 @@ const EngineNarrate = (function () {
     let t = sp.desc && sp.desc.text;
     if (!t)
       try {
-        t = EngineText.spell(sp, Stats.spellCard(st, o.spell), { pool: Object.values(st.pool) }).text;
+        t = EngineText.spell(sp, Stats.spellCard(st, o.spell), { pool: Object.values(st.pool) }).body; // no kind / name / HP head
       } catch (e) {
         t = '';
       }
