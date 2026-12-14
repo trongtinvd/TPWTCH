@@ -31,7 +31,11 @@ Tests.add('engine-match', () => {
     ['Full Pool', true, ids.length]
   );
   eq('decks: Full Pool is a legal deck', D.problem(full.cards, full.extra), null);
-  check('decks: too small', /at least/.test(D.problem(ids.slice(0, 3), [])));
+  eq(
+    'decks: any size, even empty (owner 2026-12-14)',
+    [D.problem(ids.slice(0, 3), []), D.problem([], [])],
+    [null, null]
+  );
   check('decks: singleton', /singleton/.test(D.problem(ids.slice(0, 10).concat(ids[0]), [])));
   check('decks: unknown card', /Unknown/.test(D.problem(ids.slice(0, 10).concat('nope'), [])));
   check('decks: a token cannot be put in a deck', /Unknown/.test(D.problem(ids.slice(0, 10).concat('19_drummer'), [])));
