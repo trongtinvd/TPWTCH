@@ -50,7 +50,8 @@ const Combat = (function () {
       src = st.objs[id],
       k = Board.addAbility(Engine.ctx({ state: st, controller: p }), id, null, p, 'attack');
     st.objs[k].stackObj = { zone: src.place.zone };
-    log(st, { type: 'attack', what: id, attack: k, player: p });
+    // one event: emit logs it and matches the triggers (it was logged twice, "X attacks" twice, owner 2026-12-14)
+    st.ver++;
     Triggers.emit(st, { type: 'attack', what: id, attack: k, player: p });
     return k;
   }

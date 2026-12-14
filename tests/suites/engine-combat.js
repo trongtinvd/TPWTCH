@@ -106,6 +106,11 @@ Tests.add('engine-combat', () => {
     );
     check('attack: ... and is not offered', !EngineView.actions(s2, 0).some(c => c.t === 'attack' && c.obj === tot));
     eq('attack: a unit with 0 power can', go(s2, 0, 'attack', { obj: zero }), null);
+    eq(
+      'attack: one attack event (logged once, owner 2026-12-14)',
+      s2.events.filter(e => e.type === 'attack' && e.what === zero).length,
+      1
+    );
     eq('attack(): an effect cannot make it attack either', run(s2, ['attack', ['$v', [tot]]]), 0);
   }
 
