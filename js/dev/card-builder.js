@@ -541,7 +541,8 @@ const CardBuilder = (function () {
     const code = el('div', 'cb-code');
     if (k.when) part(code, 'when', () => rowsFor(code, s.when, ['when'], 'event', 0));
     if (!k.noStack) {
-      part(code, 'if', () => rowsFor(code, s.cond, ['cond'], 'num', 0, { opt: true }));
+      // a trigger's condition is its event's "if" (owner 2026-12-14)
+      if (!k.when) part(code, 'if', () => rowsFor(code, s.cond, ['cond'], 'num', 0, { opt: true }));
       part(code, 'cost', () => listRows(code, s.cost, ['cost'], 'action', 0));
     }
     if (k.params) part(code, 'params', () => namedRows(code, s.params, 'params', 'value', 'any', 'parameter'));

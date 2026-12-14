@@ -111,13 +111,19 @@
       "kind": "trigger",
       "hp": 0,
       "oncePerTurn": false,
-      "when": ["onMove", ["self"], "any", "gy"],
-      "may": true,
-      "cond": [
-        "and",
-        ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
-        ["sameText", ["arrivedFrom", ["self"]], ["string", "stack"]]
+      "when": [
+        "onMove",
+        ["self"],
+        "any",
+        "gy",
+        [
+          "and",
+          ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+          ["sameText", ["arrivedFrom", ["self"]], ["string", "stack"]]
+        ]
       ],
+      "may": true,
+      "cond": null,
       "cost": [],
       "params": [],
       "effect": [["move", ["self"], "board"]],

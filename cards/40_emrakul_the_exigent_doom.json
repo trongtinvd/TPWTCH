@@ -63,9 +63,13 @@
       "name": "Countdown",
       "kind": "trigger",
       "hp": 1,
-      "when": ["onTurnStart", ["player", "me"]],
+      "when": [
+        "onTurnStart",
+        ["player", "me"],
+        ["greaterThan", ["counters", ["self"], ["string", "time"]], ["value", 0]]
+      ],
       "may": false,
-      "cond": ["greaterThan", ["counters", ["self"], ["string", "time"]], ["value", 0]],
+      "cond": null,
       "cost": [],
       "params": [],
       "effect": [["removeCounter", ["self"], ["string", "time"], ["value", 1]]],

@@ -97,17 +97,25 @@ const Triggers = (function () {
     const e = evt(ctx);
     return e.type === 'move' && placeIs(e.from, from) && placeIs(e.to, to) && set(ctx, a[0]).includes(e.what) ? 1 : 0;
   };
-  R('onMove', (ctx, a) => isMove(ctx, a, ctx.ev(a[1]), ctx.ev(a[2])));
-  R('onEnter', (ctx, a) => {
+  // every event node but anyEvent takes an optional last argument, its condition ("if", owner 2026-12-14): checked when the event
+  // matches, so a trigger whose condition is false does not happen at all (no question, nothing logged). n = the node's own
+  // arguments before it
+  const E = (name, n, fn) =>
+    R(name, (ctx, a) => {
+      const r = fn(ctx, a);
+      return r && a[n] != null && !Engine.truthy(ctx.ev(a[n])) ? 0 : r;
+    });
+  E('onMove', 3, (ctx, a) => isMove(ctx, a, ctx.ev(a[1]), ctx.ev(a[2])));
+  E('onEnter', 1, (ctx, a) => {
     const e = evt(ctx);
     return e.type === 'move' && e.from.at !== 'board' ? isMove(ctx, a, 'any', 'board') : 0;
   });
-  R('onLeave', (ctx, a) => {
+  E('onLeave', 1, (ctx, a) => {
     const e = evt(ctx);
     return e.type === 'move' && e.to.at !== 'board' ? isMove(ctx, a, 'board', 'any') : 0;
   });
-  R('onDies', (ctx, a) => isMove(ctx, a, 'board', 'gy'));
-  R('onDamaged', (ctx, a) => {
+  E('onDies', 1, (ctx, a) => isMove(ctx, a, 'board', 'gy'));
+  E('onDamaged', 2, (ctx, a) => {
     const e = evt(ctx),
       by = ctx.ev(a[1]);
     if (e.type !== 'damage' || !set(ctx, a[0]).includes(e.what)) return 0;
@@ -115,25 +123,25 @@ const Triggers = (function () {
     if (by === 'attack') return +(combat && !e.flags.includes('strikeBack')); // an attack hit it (not a strike back)
     return by === 'combat' ? +combat : by === 'effect' ? +!combat : 1;
   });
-  R('onAttack', (ctx, a) => (evt(ctx).type === 'attack' && set(ctx, a[0]).includes(evt(ctx).what) ? 1 : 0));
+  E('onAttack', 1, (ctx, a) => (evt(ctx).type === 'attack' && set(ctx, a[0]).includes(evt(ctx).what) ? 1 : 0));
   // player events: the event's player is one of the players named
   const playerEvent = type => (ctx, a) => (evt(ctx).type === type && set(ctx, a[0]).includes(evt(ctx).player) ? 1 : 0);
   // a player gains life: eventAmount = how much (owner 2026-12-12)
-  R('onGainLife', (ctx, a) => (evt(ctx).type === 'life' && set(ctx, a[0]).includes(evt(ctx).what) ? 1 : 0));
-  R('onTurnStart', playerEvent('turnStart'));
+  E('onGainLife', 1, (ctx, a) => (evt(ctx).type === 'life' && set(ctx, a[0]).includes(evt(ctx).what) ? 1 : 0));
+  E('onTurnStart', 1, playerEvent('turnStart'));
   // anyEvent(events ..): any one of them (owner 2026-12-12: "when this enters or dies" is one trigger, Aerid Konstrari)
   R('anyEvent', (ctx, a) => (a.some(x => Engine.truthy(ctx.ev(x))) ? 1 : 0));
-  R('onTurnEnd', playerEvent('turnEnd'));
-  R('onCombatStart', playerEvent('combatStart'));
-  R('onCombatEnd', playerEvent('combatEnd'));
+  E('onTurnEnd', 1, playerEvent('turnEnd'));
+  E('onCombatStart', 1, playerEvent('combatStart'));
+  E('onCombatEnd', 1, playerEvent('combatEnd'));
   // a draw: a card moved as "draw"; the drawer = the card's owner
-  R('onDraw', (ctx, a) => {
+  E('onDraw', 1, (ctx, a) => {
     const e = evt(ctx),
       o = e.type === 'move' && e.as === 'draw' ? Board.obj(ctx.state, e.what) : null;
     return o && set(ctx, a[0]).includes(o.owner) ? 1 : 0;
   });
   // a cast: a card put on the stack; the caster = its controller there
-  R('onCast', (ctx, a) => {
+  E('onCast', 1, (ctx, a) => {
     const e = evt(ctx),
       o = e.type === 'move' && e.to.at === 'stack' ? Board.obj(ctx.state, e.what) : null;
     if (!Board.isCard(o)) return 0; // an activated ability is not a cast

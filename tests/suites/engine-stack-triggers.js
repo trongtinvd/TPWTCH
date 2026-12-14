@@ -33,9 +33,10 @@ Tests.add('engine-stack-triggers', () => {
     unitCard('thorn', [trig(['onDamaged', self, 'any'], [['gainLife', me, ['eventAmount']]])]),
     unitCard('phoenix', [trig(['onDies', self], [['gainLife', me, num(3)]])], 1),
     unitCard('seer', [trig(['onEnter', self], [['draw', me, num(1)]], { may: true })]),
+    // a trigger's condition is its event's "if" (owner 2026-12-14)
     unitCard('picky', [
-      trig(['onEnter', self], [['gainLife', me, num(5)]], {
-        cond: ['equal', ['count', ['cards', me, 'hand']], num(0)],
+      trig(['onEnter', self, ['equal', ['count', ['cards', me, 'hand']], num(0)]], [['gainLife', me, num(5)]], {
+        may: true,
       }),
     ]),
     unitCard('aimer', [
@@ -181,17 +182,16 @@ Tests.add('engine-stack-triggers', () => {
   go(st, 0, 'answer', { ids: ['yes'] });
   eq('may: yes = on the stack', kinds(st).length, 1);
 
-  // ---- cond once, when it goes on the stack
+  // ---- the event's condition (owner 2026-12-14): checked when the event happens; false = no trigger at all (no may question)
   [st] = game(['filler']);
   put(st, 'picky', 0, 'z0f1');
-  eq('cond: false when it would go on the stack = it is dropped', st.stack, []);
-  check(
-    'cond: logged as a failed trigger',
-    st.events.some(e => e.type === 'triggerFailed' && e.why === 'cond')
-  );
+  eq('event if: false = nothing on the stack and no question', [st.stack, st.choice], [[], null]);
+  check('event if: not even a failed trigger in the log', !st.events.some(e => e.type === 'triggerFailed'));
   [st] = game();
   put(st, 'picky', 0, 'z0f1');
-  eq('cond: true = on the stack', kinds(st).length, 1);
+  eq('event if: true = its may question', (st.choice || {}).options, ['yes', 'no']);
+  go(st, 0, 'answer', { ids: ['yes'] });
+  eq('event if: true = on the stack', kinds(st).length, 1);
   Board.addCard(st, 'filler', 0, 'hand');
   pass2(st);
   eq('cond: not checked again at resolution (owner: once)', life(st, 0), 25);

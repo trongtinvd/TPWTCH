@@ -39,19 +39,20 @@
       "name": "Foreseen Pages",
       "kind": "trigger",
       "hp": 5,
-      "cond": [
-        "count",
-        ["filter", ["materialsOf", ["self"]], ["sameText", ["name", ["it"]], ["string", "Heaven and Sun"]]]
-      ],
+      "cond": null,
       "cost": [],
       "params": [],
       "effect": [["lookReorder", ["player", "me"], ["player", "foe"], ["value", 3]]],
-      "when": ["onEnter", ["self"]],
+      "when": [
+        "onEnter",
+        ["self"],
+        ["count", ["filter", ["materialsOf", ["self"]], ["sameText", ["name", ["it"]], ["string", "Heaven and Sun"]]]]
+      ],
       "may": false,
       "in": ["board"],
       "desc": {
         "text": "When this enters:\nIf Heaven and Sun was used to summon it:\nLook at the top 3 cards of your foe’s deck, then put them back on top in any order.",
-        "of": "c50a2b07"
+        "of": "a324a6d2"
       }
     },
     {

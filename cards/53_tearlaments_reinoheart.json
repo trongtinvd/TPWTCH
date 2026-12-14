@@ -51,9 +51,9 @@
       "kind": "trigger",
       "hp": 1,
       "oncePerTurn": false,
-      "when": ["onMove", ["self"], "any", "gy"],
+      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
       "may": true,
-      "cond": ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+      "cond": null,
       "cost": [["Combine", ["reveal", ["param", "r"]], ["value", 1]]],
       "params": [
         {

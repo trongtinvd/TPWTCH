@@ -73,15 +73,12 @@
             ]
           ],
           "any",
-          "gy"
+          "gy",
+          ["sameText", ["movedBy", ["eventObj", "subject"]], ["string", "effect"]]
         ]
       ],
       "may": true,
-      "cond": [
-        "or",
-        ["count", ["intersect", ["eventObj", "subject"], ["self"]]],
-        ["sameText", ["movedBy", ["eventObj", "subject"]], ["string", "effect"]]
-      ],
+      "cond": null,
       "cost": [],
       "params": [
         {"name": "t", "value": ["target", "me", ["summons", "foe", "board", "main"], ["value", 1], "required"]}
@@ -94,9 +91,9 @@
       "kind": "trigger",
       "hp": 3,
       "oncePerTurn": true,
-      "when": ["onMove", ["self"], "any", "gy"],
+      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
       "may": true,
-      "cond": ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+      "cond": null,
       "cost": [],
       "params": [],
       "effect": [

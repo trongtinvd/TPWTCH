@@ -22,16 +22,20 @@
       "name": "Back in 1 turn",
       "kind": "trigger",
       "hp": 1,
-      "when": ["onTurnStart", ["player", "me"]],
-      "may": false,
-      "cond": [
-        "count",
+      "when": [
+        "onTurnStart",
+        ["player", "me"],
         [
-          "filter",
-          ["cards", ["player", "me"], "gy"],
-          ["greaterThan", ["counters", ["it"], ["string", "back in 1 turn"]], ["value", 0]]
+          "count",
+          [
+            "filter",
+            ["cards", ["player", "me"], "gy"],
+            ["greaterThan", ["counters", ["it"], ["string", "back in 1 turn"]], ["value", 0]]
+          ]
         ]
       ],
+      "may": false,
+      "cond": null,
       "cost": [],
       "params": [],
       "effect": [
@@ -52,7 +56,7 @@
       "in": ["hand"],
       "desc": {
         "text": "At the start of your turn: for each card in your GY with a \"back in 1 turn\" counter, remove that counter, then you may return that card to the board.",
-        "of": "0b3e9bee"
+        "of": "2b0f22f7"
       }
     }
   ],
