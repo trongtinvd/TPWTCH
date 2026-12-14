@@ -279,7 +279,9 @@ const EngineBoard = (function () {
   }
 
   // ---- the view -> meshes (they glide to their place in frame())
+  let deaths = 0; // death animations started by the last syncScene (render waits for them)
   function syncScene() {
+    deaths = 0;
     const want = new Map(),
       canAct = new Set(acts.map(c => c.card || c.obj).filter(Boolean)),
       attackers = new Set(
@@ -360,6 +362,11 @@ const EngineBoard = (function () {
           continue;
         }
         Object.assign(m.userData, { tx: pl.zm.position.x, ty: 0.2, tz: pl.zm.position.z, dying: true });
+        // a summon that died plays its death first, then glides to the GY (owner 2026-12-14): combat, spell damage or plain
+        if (o.place.at === 'gy' && o.died && m.userData.zoneKey && DEATH[o.died]) {
+          m.userData.anim = { kind: o.died, t0: performance.now(), x: m.position.x, y: m.userData.by, z: m.position.z };
+          deaths++;
+        }
       }
     for (const p of [0, 1])
       for (const k of ['deck', 'extra', 'gy', 'exile']) {
@@ -423,7 +430,7 @@ const EngineBoard = (function () {
         S.models.set(z.main, g);
       }
     for (const [id, g] of S.models)
-      if (!want.has(id)) {
+      if (!want.has(id) && !((S.cards.get(id) || {}).userData || {}).anim) {
         scene3.remove(g);
         g.userData.dispose();
         S.models.delete(id);
@@ -438,6 +445,66 @@ const EngineBoard = (function () {
     ))
       m.material.emissive.setHex(m === hot ? (m.userData.base ? ZONE_FX.hover : ZONE_FX.plain) : m.userData.base);
     S.dirty = true;
+  }
+  // ---- death animations (owner 2026-12-14): the card and its model on the board, DEATH_MS long, then the card glides to the GY.
+  // combat: knocked back, tumbling over; spell: burns up, spinning while it rises and shrinks; plain (sacrificed, moved by a
+  // spell, died with its main): sinks into the ground
+  const DEATH_MS = 850,
+    DEATH_RING = { combat: 0xff3b3b, spell: 0xffa020, plain: 0x9aa4b8 }; // a ring spreading on the board: what killed it, at a glance
+  const DEATH = {
+    combat: (t, s) => ({ dy: Math.sin(Math.PI * t) * 1.1, dz: s * 1.3 * t, rx: s * 2.2 * t, ry: 0, k: 1, ky: 1 }),
+    spell: t => ({ dy: 0.7 * t, dz: 0, rx: 0, ry: 4 * Math.PI * t * t, k: 1 - 0.85 * t, ky: 1 - 0.85 * t }),
+    plain: t => ({ dy: -0.45 * t, dz: 0, rx: 0, ry: 0, k: 1 - 0.3 * t, ky: Math.max(0.03, 1 - t) }),
+  };
+  // one frame of a death; false = it is over (the card is back to normal and glides on, its model goes)
+  function deathFrame(id, m, u) {
+    const a = u.anim,
+      t = Math.min(1, (performance.now() - a.t0) / DEATH_MS),
+      g = S.models.get(id),
+      side = u.side ? -1 : 1, // knocked back towards its own side
+      f = DEATH[a.kind](t, side);
+    if (!a.ring) {
+      a.ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.35, 0.5, 40),
+        new THREE.MeshBasicMaterial({
+          color: DEATH_RING[a.kind],
+          transparent: true,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      a.ring.rotation.x = -Math.PI / 2;
+      scene3.add(a.ring);
+    }
+    a.ring.position.set(a.x, a.y + 0.05 + (S.lift[u.side] || 0), a.z);
+    a.ring.scale.setScalar(1 + 2.2 * t);
+    a.ring.material.opacity = 0.9 * (1 - t);
+    if (t >= 1) {
+      scene3.remove(a.ring);
+      a.ring.geometry.dispose();
+      a.ring.material.dispose();
+      delete u.anim;
+      m.rotation.set(0, 0, 0);
+      m.scale.set(1, 1, 1);
+      if (g && !(v && Object.values(v.zones).some(z => z.main === id))) {
+        scene3.remove(g);
+        g.userData.dispose();
+        S.models.delete(id);
+      }
+      S.dirty = true;
+      return false;
+    }
+    m.position.set(a.x, a.y + f.dy + (S.lift[u.side] || 0), a.z + f.dz);
+    m.rotation.set(f.rx, f.ry, 0);
+    m.scale.set(f.k, 1, f.k);
+    if (g) {
+      if (!g.userData.base) g.userData.base = g.scale.clone();
+      const b = g.userData.base;
+      g.position.set(m.position.x, m.position.y + 0.06, m.position.z);
+      g.rotation.set(f.rx, (u.side ? 0 : Math.PI) + f.ry, 0);
+      g.scale.set(b.x * f.k, b.y * f.ky, b.z * f.k);
+    }
+    return true;
   }
   function frame() {
     raf = requestAnimationFrame(frame);
@@ -467,6 +534,10 @@ const EngineBoard = (function () {
       const u = m.userData;
       glow = glow || !!u.glow;
       if (drag && drag.on && drag.id === id) {
+        busy = true;
+        continue;
+      }
+      if (u.anim && deathFrame(id, m, u)) {
         busy = true;
         continue;
       }
@@ -1354,7 +1425,7 @@ const EngineBoard = (function () {
     d.hits.forEach(float);
     const flights = d.stack.filter(id => v.objs[id].type !== 'attack');
     flights.forEach(id => fly(v.objs[id], spots.get(id)));
-    return flights.length ? FLY_MS : d.hits.length ? 700 : 0;
+    return Math.max(flights.length ? FLY_MS : d.hits.length ? 700 : 0, deaths ? DEATH_MS + 150 : 0);
   }
   function logHits(a, b) {
     C.diff(a, b).hits.forEach(h =>

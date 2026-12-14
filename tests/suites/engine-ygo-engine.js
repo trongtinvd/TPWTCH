@@ -156,6 +156,15 @@ Tests.add('engine-ygo-engine', () => {
   eq('movedBy: a summon killed by combat damage reads "combat"', movedBy(st, b), 'combat');
   run(st, ['move', v([c]), 'gy']);
   eq('movedBy: a summon moved to the GY by a spell reads "effect"', movedBy(st, c), 'effect');
+  {
+    // the seat view says how a card in a GY died lately, for the client's death animations (owner 2026-12-14)
+    const sv = EngineView.see(st, 0);
+    eq(
+      'view: died = spell / combat / plain',
+      [sv.objs[a].died, sv.objs[b].died, sv.objs[c].died],
+      ['spell', 'combat', 'plain']
+    );
+  }
   // the latest damage since it last entered the board: older damage from before does not count
   run(st, ['move', v([a]), 'board']);
   run(st, ['dealDamage', v([a]), num(3), 'combat']);
