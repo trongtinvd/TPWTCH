@@ -2,7 +2,7 @@
 // id, name, type creature / enchantment / spell, timing, hp, atk, extra, text), the built-in decks, the deck checks and the deck list
 // a game is set up with (js/game/engine-match.js). Tokens (Lesser Summons) never go in a deck. No DOM.
 const EngineDecks = (function () {
-  const MIN = 10,
+  const MIN = 0, // an empty deck is allowed (owner 2026-12-14)
     MAX = 100, // the editor grid is 10 x 10
     EXTRA = 20; // the extra deck grid is 10 x 2
   let cache = null;

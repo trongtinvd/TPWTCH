@@ -33,9 +33,10 @@ Tests.add('engine-stack-triggers', () => {
     unitCard('thorn', [trig(['onDamaged', self, 'any'], [['gainLife', me, ['eventAmount']]])]),
     unitCard('phoenix', [trig(['onDies', self], [['gainLife', me, num(3)]])], 1),
     unitCard('seer', [trig(['onEnter', self], [['draw', me, num(1)]], { may: true })]),
+    // a trigger's condition is its event's "if" (owner 2026-12-14)
     unitCard('picky', [
-      trig(['onEnter', self], [['gainLife', me, num(5)]], {
-        cond: ['equal', ['count', ['cards', me, 'hand']], num(0)],
+      trig(['onEnter', self, ['equal', ['count', ['cards', me, 'hand']], num(0)]], [['gainLife', me, num(5)]], {
+        may: true,
       }),
     ]),
     unitCard('aimer', [
@@ -167,6 +168,38 @@ Tests.add('engine-stack-triggers', () => {
     [about.triggers[1].self, about.triggers[0].self]
   );
 
+  // ---- the order question and optional triggers (owner 2026-12-14): one left out = declined, one listed = yes (no second question)
+  const both = () => {
+    const [g] = game();
+    put(g, 'watcher', 0, 'z0f2');
+    pass2(g);
+    Board.summon(Engine.ctx({ state: g, controller: 0 }), 'seer', 0, 0, 'z0f1', 'main');
+    Turn.flow(g);
+    return g;
+  };
+  st = both();
+  const oa = st.choice.about,
+    seerAt = oa.triggers.findIndex(t => t.may),
+    watcherAt = oa.triggers.findIndex(t => !t.may);
+  eq(
+    'order + may: the question marks the optional trigger; at least the mandatory ones must be listed',
+    [oa.kind, oa.triggers.map(t => t.may).sort(), st.choice.min, st.choice.n],
+    ['order', [false, true], 1, 2]
+  );
+  eq('order + may: leaving the optional one out', go(st, 0, 'answer', { ids: ['t' + watcherAt] }), null);
+  eq(
+    'order + may: it is declined (logged), only the mandatory one on the stack, no yes / no question',
+    [st.stack.length, st.choice, st.events.some(e => e.type === 'triggerFailed' && e.why === 'may')],
+    [1, null, true]
+  );
+  st = both();
+  go(st, 0, 'answer', { ids: ['t' + seerAt, 't' + watcherAt] });
+  eq('order + may: listing it = yes: both on the stack, no second question', [st.stack.length, st.choice], [2, null]);
+  st = both();
+  eq('order + may: the mandatory one cannot be left out alone', go(st, 0, 'answer', { ids: [] }), 'answerCount');
+  go(st, 0, 'answer', { ids: ['t' + seerAt] });
+  eq('order + may: a mandatory one left out goes on anyway (last to resolve)', st.stack.length, 2);
+
   // ---- may: the trigger's controller says yes / no when it goes on the stack
   [st] = game();
   put(st, 'seer', 0, 'z0f1');
@@ -181,17 +214,16 @@ Tests.add('engine-stack-triggers', () => {
   go(st, 0, 'answer', { ids: ['yes'] });
   eq('may: yes = on the stack', kinds(st).length, 1);
 
-  // ---- cond once, when it goes on the stack
+  // ---- the event's condition (owner 2026-12-14): checked when the event happens; false = no trigger at all (no may question)
   [st] = game(['filler']);
   put(st, 'picky', 0, 'z0f1');
-  eq('cond: false when it would go on the stack = it is dropped', st.stack, []);
-  check(
-    'cond: logged as a failed trigger',
-    st.events.some(e => e.type === 'triggerFailed' && e.why === 'cond')
-  );
+  eq('event if: false = nothing on the stack and no question', [st.stack, st.choice], [[], null]);
+  check('event if: not even a failed trigger in the log', !st.events.some(e => e.type === 'triggerFailed'));
   [st] = game();
   put(st, 'picky', 0, 'z0f1');
-  eq('cond: true = on the stack', kinds(st).length, 1);
+  eq('event if: true = its may question', (st.choice || {}).options, ['yes', 'no']);
+  go(st, 0, 'answer', { ids: ['yes'] });
+  eq('event if: true = on the stack', kinds(st).length, 1);
   Board.addCard(st, 'filler', 0, 'hand');
   pass2(st);
   eq('cond: not checked again at resolution (owner: once)', life(st, 0), 25);

@@ -958,6 +958,13 @@ const NodeCatalog = (function () {
   function N(id, cat, ret, label, args, doc) {
     return { id, cat, ret, label, args, doc };
   }
+  // every trigger event but anyEvent ends with an optional condition (owner 2026-12-14): checked when the event happens, so a
+  // trigger whose condition is false does not happen at all (no question to its controller). A trigger has no other condition
+  for (const n of NODES)
+    if (n.cat === 'event' && n.id !== 'anyEvent') {
+      n.args.push(S('if', 'num', { tail: true }));
+      n.doc += ' If (optional): a condition checked when the event happens; false = the trigger does not happen.';
+    }
   const byId = Object.fromEntries(NODES.map(n => [n.id, n]));
   // ---- card text templates (js/engine/text.js reads them; structural nodes such as sets, flow and meta are written in text.js).
   // {arg} = an argument; {arg:mode|text if empty}; modes: each (a set as an object: "each foe summon"), one ("one of the ..."),
@@ -1208,6 +1215,12 @@ const NodeCatalog = (function () {
     countBits: 'the number of steps of ({mask}) that happened',
   };
   for (const id in TEXT) if (byId[id]) byId[id].text = TEXT[id];
+  // an event's condition: ", if ..." after the event (owner 2026-12-14)
+  for (const n of NODES)
+    if (n.cat === 'event' && n.id !== 'anyEvent' && n.text) {
+      if (typeof n.text === 'string') n.text += '{if:ifc|}';
+      else if (n.text.t) n.text = Object.assign({}, n.text, { t: n.text.t + '{if:ifc|}' });
+    }
   const accepts = (slotType, ret) => (ACCEPTS[slotType] || []).includes(ret);
   // a new node: enums take their first option, literals 0 / '', slots are empty (null), a rest list starts empty
   function make(id) {
@@ -1560,7 +1573,13 @@ const NodeCatalog = (function () {
       check(s.when, 'event', path.concat('when'), out);
       if (s.when != null) checkPure(s.when, path.concat('when'), out, 'a trigger event');
     }
-    if (!k.noStack && s.cond != null) {
+    if (k.when && s.cond != null)
+      out.push({
+        path: path.concat('cond'),
+        level: 'error',
+        msg: 'a trigger has no condition of its own: put it in its event’s "if" (checked when the event happens)',
+      });
+    else if (!k.noStack && s.cond != null) {
       check(s.cond, 'num', path.concat('cond'), out);
       checkPure(s.cond, path.concat('cond'), out);
     }

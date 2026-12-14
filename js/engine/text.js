@@ -91,6 +91,7 @@ const EngineText = (function () {
       if (a.rest) return body(n.slice(i + 1).flatMap(x => stmts([x], ctx)));
       const val = n[i + 1];
       if (val == null) return alt != null ? alt : EMPTY;
+      if (mode === 'ifc') return ', if ' + cond(val, ctx); // an event's condition (owner 2026-12-14)
       const ph = R(val, ctx),
         s = fmt(ph, mode, a.t);
       if (!subj) {

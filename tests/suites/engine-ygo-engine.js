@@ -70,12 +70,23 @@ Tests.add('engine-ygo-engine', () => {
   aloof.passive = [
     spell('passive', { name: 'Aloof', in: everywhere, effect: [['passiveMap', ['self'], 'materialFits', num(0)]] }),
   ];
+  // grave: gains 1 life when it dies, if a spell killed it (its event's condition reads the move being matched, the look before)
+  const grave = card('grave', 'summonUnit', { name: 'Grave', summonPower: 1, summonHp: 1 });
+  grave.trigger = [
+    spell('trigger', {
+      name: 'Grave',
+      when: ['onDies', ['self'], ['sameText', ['movedBy', ['self']], str('effect')]],
+      may: false,
+      in: ['board'],
+      effect: [['gainLife', me, num(1)]],
+    }),
+  ];
   // shy: never a material, but only while it is in a GY (its passive's "in" names the GY only)
   const shy = card('shy', 'summonUnit', { name: 'Shy', summonPower: 2, summonHp: 2 });
   shy.passive = [
     spell('passive', { name: 'Shy', in: ['gy'], effect: [['passiveMap', ['self'], 'materialFits', num(0)]] }),
   ];
-  const pool = EngineLoader.load([filler, pup, brute, payer, echo, twice, millcap, wrap, duo, king, aloof, shy]);
+  const pool = EngineLoader.load([filler, pup, brute, payer, echo, twice, millcap, wrap, duo, king, aloof, shy, grave]);
   eq('ygo engine: fixture cards load', pool.errors, []);
 
   const none = { opp: {}, own: {} };
@@ -107,6 +118,7 @@ Tests.add('engine-ygo-engine', () => {
   const movedBy = (st, id) => run(st, ['movedBy', v([id])]);
   const arrivedFrom = (st, id) => run(st, ['arrivedFrom', v([id])]);
   const life = (st, p) => run(st, ['life', v(p)]);
+  const at = (st, id) => st.objs[id].place.at;
 
   // ======== E1 + E2: costs are logged as costs; movedBy reads the cause of the latest move ========
   let st = game();
@@ -144,6 +156,15 @@ Tests.add('engine-ygo-engine', () => {
   eq('movedBy: a summon killed by combat damage reads "combat"', movedBy(st, b), 'combat');
   run(st, ['move', v([c]), 'gy']);
   eq('movedBy: a summon moved to the GY by a spell reads "effect"', movedBy(st, c), 'effect');
+  {
+    // the seat view says how a card in a GY died lately, for the client's death animations (owner 2026-12-14)
+    const sv = EngineView.see(st, 0);
+    eq(
+      'view: died = spell / combat / plain',
+      [sv.objs[a].died, sv.objs[b].died, sv.objs[c].died],
+      ['spell', 'combat', 'plain']
+    );
+  }
   // the latest damage since it last entered the board: older damage from before does not count
   run(st, ['move', v([a]), 'board']);
   run(st, ['dealDamage', v([a]), num(3), 'combat']);
@@ -178,6 +199,21 @@ Tests.add('engine-ygo-engine', () => {
     'cardDest map: a summon that dies or dies with its main goes where the map says (exile), not counted as a death',
     [st.objs[ex].place.at, st.objs[exSup].place.at, run(st, ['history', ['players', 'any'], 'deaths', 'game'])],
     ['exile', 'exile', 1]
+  );
+
+  // an event's condition at the look before a death: movedBy sees the death being matched (owner 2026-12-14)
+  st = game();
+  const g1 = put(st, 'grave', 0, 'z0f0'),
+    g2 = put(st, 'grave', 0, 'z0f1');
+  const gl = life(st, 0);
+  run(st, ['dealDamage', v([g1]), num(3), 'normal'], 1);
+  run(st, ['dealDamage', v([g2]), num(3), 'combat'], 1);
+  Damage.check(st);
+  settle(st);
+  eq(
+    'event if: dies by a spell = triggers; dies in combat = no trigger',
+    [at(st, g1), at(st, g2), life(st, 0)],
+    ['gy', 'gy', gl + 1]
   );
 
   // ======== E3: arrivedFrom ========

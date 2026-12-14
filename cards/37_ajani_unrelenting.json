@@ -50,14 +50,14 @@
       "name": "Muster",
       "kind": "trigger",
       "hp": 1,
-      "when": ["onCast", ["player", "me"]],
+      "when": ["onCast", ["player", "me"], ["isFrame", ["eventObj", "subject"], "summonUnit"]],
       "may": false,
-      "cond": ["isFrame", ["eventObj", "subject"], "summonUnit"],
+      "cond": null,
       "cost": [],
       "params": [],
       "effect": [["capsule", "47_amass", ["arg", "name", ["string", "Cadet"]], ["arg", "n", ["value", 2]]]],
       "in": ["board"],
-      "desc": {"text": "whenever you play a summon spell: 'amass' cadet 2", "of": "d8145f3a"}
+      "desc": {"text": "whenever you play a summon spell: 'amass' cadet 2", "of": "f9a8739f"}
     },
     {
       "name": "Enter and Strike",

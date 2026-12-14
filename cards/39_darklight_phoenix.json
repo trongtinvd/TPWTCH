@@ -25,16 +25,20 @@
       "name": "Rekindle",
       "kind": "trigger",
       "hp": 1,
-      "when": ["onCombatStart", ["player", "me"]],
+      "when": [
+        "onCombatStart",
+        ["player", "me"],
+        ["greaterThan", ["history", ["players", "any"], "toGy", "turn"], ["value", 0]]
+      ],
       "may": true,
-      "cond": ["greaterThan", ["history", ["players", "any"], "toGy", "turn"], ["value", 0]],
+      "cond": null,
       "cost": [],
       "params": [],
       "effect": [["move", ["self"], "board"]],
       "in": ["gy"],
       "desc": {
         "text": "When you enter combat, if a card was put into a GY this turn: you may return this card from your GY to the board.",
-        "of": "0f59957e"
+        "of": "735a8745"
       }
     }
   ],

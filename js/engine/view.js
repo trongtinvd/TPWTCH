@@ -131,6 +131,27 @@ const EngineView = (function () {
     if (hid) return cloudStub(st, seat, o).id;
     return o && o.type === 'card' && !visible(o, seat, all) ? stubOf(st, seat, o).id : x;
   }
+  // how a card in a GY got there, if it died lately (owner 2026-12-14: the client animates combat deaths, spell damage deaths and
+  // deaths without damage differently): its latest move was board -> GY; a death by the rule = the latest damage since it entered
+  // (combat or spell); moved there by a spell, a cost or with its main = plain. Only the recent history is read (LOOK events)
+  const LOOK = 400;
+  function diedHow(st, id) {
+    const ev = st.events,
+      stop = Math.max(0, ev.length - LOOK);
+    for (let i = ev.length - 1; i >= stop; i--) {
+      const e = ev[i];
+      if (e.type !== 'move' || e.what !== id) continue;
+      if (!e.from || e.from.at !== 'board' || e.to.at !== 'gy') return null;
+      if (e.as !== 'dies') return 'plain';
+      for (let j = i - 1; j >= stop; j--) {
+        const d = ev[j];
+        if (d.type === 'move' && d.what === id && d.to.at === 'board') break;
+        if (d.type === 'damage' && d.what === id) return (d.flags || []).includes('combat') ? 'combat' : 'spell';
+      }
+      return 'plain';
+    }
+    return null;
+  }
   function objView(st, seat, all, o) {
     const place = clone(o.place),
       ctl = Board.ctl(st, o.id);
@@ -160,6 +181,10 @@ const EngineView = (function () {
         v.printed = { power: o.printed.frame === 'summonEnchantment' ? null : c.summonPower, hp: c.summonHp };
       if (o.place.at === 'stack')
         Object.assign(v, { stackHp: run(st, ['stackHp', ['$v', o.id]]), targets: targetsOf(st, seat, all, o) });
+      if (o.place.at === 'gy') {
+        const d = diedHow(st, o.id);
+        if (d) v.died = d;
+      }
       return v;
     }
     if (o.type === 'summon' && o.place.at === 'board' && clouded(st, seat, all, o.id)) return cloudStub(st, seat, o);

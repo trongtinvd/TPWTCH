@@ -317,9 +317,10 @@ const Stack = (function () {
   }
   // ---- triggers (stage 10c, owner 2026-12-05): the pending ones go on the stack whenever a player would get priority. The turn
   // player's go on first, then the other player's (they resolve first); a player with two or more orders them (answer = resolve
-  // order, first resolves first, every trigger named). Each one: may (yes / no by its controller), then like an
+  // order, first resolves first; an optional one left out is declined). Each one: may (yes / no by its controller, unless it was
+  // ordered), then like an
   // activate: cond once, targets, costs; a failure drops that trigger only (its own partial costs undone)
-  function putTrigger(st, t, choose) {
+  function putTrigger(st, t, choose, said) {
     const sp = Triggers.spellOf(st, t),
       src = st.objs[t.self],
       about = { self: t.self, index: t.index, spell: t.spell },
@@ -328,7 +329,7 @@ const Stack = (function () {
       ask(w, opts, n, Object.assign({ trigger: Object.assign({ spell: t.spell }, about) }, ab), min); // every question says which trigger asks
     if (sp.oncePerTurn && usedThisTurn(st, t.self, t.spell))
       return log(st, Object.assign({ type: 'triggerFailed', why: 'once' }, about));
-    if (sp.may) {
+    if (sp.may && !said) {
       const a = choose(t.controller, ['yes', 'no'], 1, { kind: 'may' });
       if (!a || a[0] !== 'yes') return log(st, Object.assign({ type: 'triggerFailed', why: 'may' }, about));
     }
@@ -364,19 +365,42 @@ const Stack = (function () {
     const list = Triggers.take(st),
       tp = st.turn.player;
     for (const p of [tp, 1 - tp]) {
-      const g = list.filter(t => t.controller === p);
-      let order = g;
+      // past its once-per-turn limit: dropped before the order question (it would not go on the stack anyway)
+      const g = list.filter(t => {
+        if (t.controller !== p) return false;
+        const sp = Triggers.spellOf(st, t);
+        if (!(sp.oncePerTurn && usedThisTurn(st, t.self, t.spell))) return true;
+        log(st, { type: 'triggerFailed', why: 'once', self: t.self, index: t.index, spell: t.spell });
+        return false;
+      });
+      let order = g,
+        said = false;
       if (g.length > 1) {
-        const opts = g.map((_, i) => 't' + i),
+        // the order question (owner 2026-12-14): the answer lists the triggers to put on the stack, first resolves first. An
+        // optional (may) trigger left out = "no", one listed = "yes" (no second question); a mandatory one left out goes last
+        const may = g.map(t => !!Triggers.spellOf(st, t).may),
+          opts = g.map((_, i) => 't' + i),
           ans =
-            choose(p, opts, g.length, {
-              kind: 'order',
-              triggers: g.map(t => ({ self: t.self, index: t.index, spell: t.spell })),
-            }) || [],
+            choose(
+              p,
+              opts,
+              g.length,
+              {
+                kind: 'order',
+                triggers: g.map((t, i) => ({ self: t.self, index: t.index, spell: t.spell, may: may[i] })),
+              },
+              may.filter(m => !m).length
+            ) || [],
           picked = [...new Set(ans)].filter(x => opts.includes(x));
-        order = picked.concat(opts.filter(x => !picked.includes(x))).map(x => g[+x.slice(1)]);
+        for (const x of opts)
+          if (!picked.includes(x) && may[+x.slice(1)]) {
+            const t = g[+x.slice(1)];
+            log(st, { type: 'triggerFailed', why: 'may', self: t.self, index: t.index, spell: t.spell });
+          }
+        order = picked.concat(opts.filter(x => !picked.includes(x) && !may[+x.slice(1)])).map(x => g[+x.slice(1)]);
+        said = true;
       }
-      for (const t of order.slice().reverse()) putTrigger(st, t, choose); // the last to resolve goes on first
+      for (const t of order.slice().reverse()) putTrigger(st, t, choose, said); // the last to resolve goes on first
     }
     st.turn.passes = 0;
     return null;

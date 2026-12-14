@@ -137,6 +137,20 @@ Tests.add('engine-ygo-cards', () => {
   run(st, ['dealDamage', v([r1]), num(9), 'normal'], 1);
   Damage.check(st);
   eq('Reinoheart: killed after that, it is exiled', at(st, r1), 'exile');
+  // its trigger checks the card is still in the GY (owner 2026-12-14: a fusion put it in the deck first, it came back from there)
+  st = game();
+  const r3 = add(st, 'reino', 0, 'hand');
+  add(st, 'scheiren', 0, 'hand');
+  run(st, ['move', v([r3]), 'gy']);
+  Turn.flow(st);
+  while (st.choice)
+    go(st, st.choice.player, 'answer', {
+      ids: st.choice.options.includes('yes') ? ['yes'] : st.choice.options.slice(0, st.choice.n),
+    });
+  eq('Reinoheart: its trigger is on the stack', st.stack.length, 1);
+  run(st, ['move', v([r3]), 'deckBottom']);
+  settle(st);
+  eq('Reinoheart: it left the GY before the trigger resolved: it stays in the deck', at(st, r3), 'deck');
   st = game();
   const r2 = put(st, 'reino', 0, 'z0f0');
   const deckTears = () => st.deck[0].filter(id => st.objs[id].printed.types.includes('Tearlaments'));

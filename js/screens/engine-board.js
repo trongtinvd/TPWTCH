@@ -61,6 +61,7 @@ const EngineBoard = (function () {
     over = false,
     endBox = null, // closes the result dialog (a rematch started from the other client) // the result dialog was shown
     picks = [],
+    binned = [], // the order question: the optional triggers dragged onto the bin (owner 2026-12-14)
     query = '',
     asker = null, // the id of the card whose cast / activation is asking (null: the top of the stack)
     wish = null, // {card, zone}: a unit dropped on a zone goes there when it resolves, if it can
@@ -278,7 +279,9 @@ const EngineBoard = (function () {
   }
 
   // ---- the view -> meshes (they glide to their place in frame())
+  let deaths = 0; // death animations started by the last syncScene (render waits for them)
   function syncScene() {
+    deaths = 0;
     const want = new Map(),
       canAct = new Set(acts.map(c => c.card || c.obj).filter(Boolean)),
       attackers = new Set(
@@ -359,6 +362,11 @@ const EngineBoard = (function () {
           continue;
         }
         Object.assign(m.userData, { tx: pl.zm.position.x, ty: 0.2, tz: pl.zm.position.z, dying: true });
+        // a summon that died plays its death first, then glides to the GY (owner 2026-12-14): combat, spell damage or plain
+        if (o.place.at === 'gy' && o.died && m.userData.zoneKey && DEATH[o.died]) {
+          m.userData.anim = { kind: o.died, t0: performance.now(), x: m.position.x, y: m.userData.by, z: m.position.z };
+          deaths++;
+        }
       }
     for (const p of [0, 1])
       for (const k of ['deck', 'extra', 'gy', 'exile']) {
@@ -422,7 +430,7 @@ const EngineBoard = (function () {
         S.models.set(z.main, g);
       }
     for (const [id, g] of S.models)
-      if (!want.has(id)) {
+      if (!want.has(id) && !((S.cards.get(id) || {}).userData || {}).anim) {
         scene3.remove(g);
         g.userData.dispose();
         S.models.delete(id);
@@ -437,6 +445,66 @@ const EngineBoard = (function () {
     ))
       m.material.emissive.setHex(m === hot ? (m.userData.base ? ZONE_FX.hover : ZONE_FX.plain) : m.userData.base);
     S.dirty = true;
+  }
+  // ---- death animations (owner 2026-12-14): the card and its model on the board, DEATH_MS long, then the card glides to the GY.
+  // combat: knocked back, tumbling over; spell: burns up, spinning while it rises and shrinks; plain (sacrificed, moved by a
+  // spell, died with its main): sinks into the ground
+  const DEATH_MS = 850,
+    DEATH_RING = { combat: 0xff3b3b, spell: 0xffa020, plain: 0x9aa4b8 }; // a ring spreading on the board: what killed it, at a glance
+  const DEATH = {
+    combat: (t, s) => ({ dy: Math.sin(Math.PI * t) * 1.1, dz: s * 1.3 * t, rx: s * 2.2 * t, ry: 0, k: 1, ky: 1 }),
+    spell: t => ({ dy: 0.7 * t, dz: 0, rx: 0, ry: 4 * Math.PI * t * t, k: 1 - 0.85 * t, ky: 1 - 0.85 * t }),
+    plain: t => ({ dy: -0.45 * t, dz: 0, rx: 0, ry: 0, k: 1 - 0.3 * t, ky: Math.max(0.03, 1 - t) }),
+  };
+  // one frame of a death; false = it is over (the card is back to normal and glides on, its model goes)
+  function deathFrame(id, m, u) {
+    const a = u.anim,
+      t = Math.min(1, (performance.now() - a.t0) / DEATH_MS),
+      g = S.models.get(id),
+      side = u.side ? -1 : 1, // knocked back towards its own side
+      f = DEATH[a.kind](t, side);
+    if (!a.ring) {
+      a.ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.35, 0.5, 40),
+        new THREE.MeshBasicMaterial({
+          color: DEATH_RING[a.kind],
+          transparent: true,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      a.ring.rotation.x = -Math.PI / 2;
+      scene3.add(a.ring);
+    }
+    a.ring.position.set(a.x, a.y + 0.05 + (S.lift[u.side] || 0), a.z);
+    a.ring.scale.setScalar(1 + 2.2 * t);
+    a.ring.material.opacity = 0.9 * (1 - t);
+    if (t >= 1) {
+      scene3.remove(a.ring);
+      a.ring.geometry.dispose();
+      a.ring.material.dispose();
+      delete u.anim;
+      m.rotation.set(0, 0, 0);
+      m.scale.set(1, 1, 1);
+      if (g && !(v && Object.values(v.zones).some(z => z.main === id))) {
+        scene3.remove(g);
+        g.userData.dispose();
+        S.models.delete(id);
+      }
+      S.dirty = true;
+      return false;
+    }
+    m.position.set(a.x, a.y + f.dy + (S.lift[u.side] || 0), a.z + f.dz);
+    m.rotation.set(f.rx, f.ry, 0);
+    m.scale.set(f.k, 1, f.k);
+    if (g) {
+      if (!g.userData.base) g.userData.base = g.scale.clone();
+      const b = g.userData.base;
+      g.position.set(m.position.x, m.position.y + 0.06, m.position.z);
+      g.rotation.set(f.rx, (u.side ? 0 : Math.PI) + f.ry, 0);
+      g.scale.set(b.x * f.k, b.y * f.ky, b.z * f.k);
+    }
+    return true;
   }
   function frame() {
     raf = requestAnimationFrame(frame);
@@ -466,6 +534,10 @@ const EngineBoard = (function () {
       const u = m.userData;
       glow = glow || !!u.glow;
       if (drag && drag.on && drag.id === id) {
+        busy = true;
+        continue;
+      }
+      if (u.anim && deathFrame(id, m, u)) {
         busy = true;
         continue;
       }
@@ -757,7 +829,11 @@ const EngineBoard = (function () {
   // the buttons of a question: Confirm (with the picks made) and Cancel
   function askButtons(q) {
     const out = [];
-    if (q.confirm) {
+    if (q.confirm && (v.choice.about || {}).kind === 'order') {
+      // the order: the picked ones first, then the rest in their order; the binned ones are left out (declined)
+      const rest = v.choice.options.filter(x => !picks.includes(x) && !binned.includes(x));
+      out.push(button('Confirm', 'c-go', () => answer(picks.concat(rest))));
+    } else if (q.confirm) {
       const b = button('Confirm (' + picks.length + '/' + L.wants(v.choice) + ')', 'c-go', () => answer(picks));
       b.disabled = !L.ready(v.choice, picks.length);
       out.push(b);
@@ -866,7 +942,9 @@ const EngineBoard = (function () {
       rows = [],
       keep = ($.pick.querySelector('.tlist') || {}).scrollTop || 0;
     $.pick.replaceChildren(el('div', 'mt', q.title));
-    if ((c.about || {}).trigger) $.pick.appendChild(SpellBoxes.draw(c.about.trigger.boxes));
+    // the asking trigger's text scrolls on its own, so a long text (the node view) never pushes the answers out (owner 2026-12-14)
+    if ((c.about || {}).trigger)
+      $.pick.appendChild(el('div', 'ptext')).appendChild(SpellBoxes.draw(c.about.trigger.boxes));
     (c.shown || []).forEach(id => {
       const o = v.objs[id];
       if (!o) return;
@@ -886,7 +964,22 @@ const EngineBoard = (function () {
       b.onclick = fn;
       return b;
     }
+    // the order question (owner 2026-12-14): an optional trigger dragged onto the bin is declined; a click on a binned one takes it
+    // back. Confirm sends the picked ones in order, then the others not in the bin
+    const order = (c.about || {}).kind === 'order',
+      optional = x => order && ((c.about.triggers || [])[+String(x).slice(1)] || {}).may,
+      bin = order && q.list.some(optional) ? el('div', 'tbin') : null;
+    if (bin) {
+      bin.appendChild(el('div', 'tbhd', '🗑 Drag optional triggers here to skip them'));
+      binned.forEach(x => {
+        const op = C.option(v, x),
+          b = row(op.obj, op.text, () => ((binned = binned.filter(y => y !== x)), render()));
+        b.classList.add('binned');
+        bin.appendChild(b);
+      });
+    }
     q.list.forEach(x => {
+      if (binned.includes(x)) return;
       const i = picks.indexOf(x),
         op = C.option(v, x),
         label = op.text,
@@ -897,6 +990,7 @@ const EngineBoard = (function () {
         b.classList.add('sel');
         if (c.n > 1) b.prepend(el('span', 'ord', i + 1));
       }
+      if (bin && optional(x)) dragToBin(b, x, bin);
       rows.push([b, label.toLowerCase()]);
       box.appendChild(b);
     });
@@ -915,7 +1009,57 @@ const EngineBoard = (function () {
       $.pick.appendChild(r);
     }
     if (q.list.length) $.pick.appendChild(box);
+    if (bin) $.pick.appendChild(bin);
     box.scrollTop = keep;
+  }
+  // an optional trigger's row in the order question: dragged (mouse or touch) and let go over the bin = skipped. A short press is
+  // still a click (it picks the order)
+  function dragToBin(b, x, bin) {
+    b.onpointerdown = e => {
+      if (e.button !== 0) return;
+      e.stopPropagation(); // not a drag of the whole panel
+      const x0 = e.clientX,
+        y0 = e.clientY;
+      let ghost = null;
+      const move = ev => {
+          if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+          if (!ghost) {
+            ghost = b.cloneNode(true);
+            ghost.classList.add('tghost');
+            document.body.appendChild(ghost);
+            b.onclick = null; // a drag is not a click
+            setTimeout(() => (b.onclick = () => pickOption(x)), 0);
+          }
+          Object.assign(ghost.style, { left: ev.clientX + 'px', top: ev.clientY + 'px' });
+          const r = bin.getBoundingClientRect();
+          bin.classList.toggle(
+            'over',
+            ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom
+          );
+        },
+        up = ev => {
+          removeEventListener('pointermove', move);
+          removeEventListener('pointerup', up);
+          removeEventListener('pointercancel', up);
+          if (!ghost) return;
+          ghost.remove();
+          const r = bin.getBoundingClientRect();
+          if (
+            ev.type === 'pointerup' &&
+            ev.clientX >= r.left &&
+            ev.clientX <= r.right &&
+            ev.clientY >= r.top &&
+            ev.clientY <= r.bottom
+          ) {
+            binned = binned.concat([x]);
+            picks = picks.filter(y => y !== x);
+          }
+          render();
+        };
+      addEventListener('pointermove', move);
+      addEventListener('pointerup', up);
+      addEventListener('pointercancel', up);
+    };
   }
   // ---- the inspector
   function setHover(h) {
@@ -1250,9 +1394,12 @@ const EngineBoard = (function () {
     });
     v = nv;
     acts = myTurnToAct() && !v.result ? link.actions : [];
-    if (v.choice && !v.choice.waiting) picks = picks.filter(x => v.choice.options.includes(x));
-    else {
+    if (v.choice && !v.choice.waiting) {
+      picks = picks.filter(x => v.choice.options.includes(x));
+      binned = binned.filter(x => v.choice.options.includes(x));
+    } else {
       picks = [];
+      binned = [];
       query = '';
     }
     const q = C.ask(v, askerName());
@@ -1278,7 +1425,7 @@ const EngineBoard = (function () {
     d.hits.forEach(float);
     const flights = d.stack.filter(id => v.objs[id].type !== 'attack');
     flights.forEach(id => fly(v.objs[id], spots.get(id)));
-    return flights.length ? FLY_MS : d.hits.length ? 700 : 0;
+    return Math.max(flights.length ? FLY_MS : d.hits.length ? 700 : 0, deaths ? DEATH_MS + 150 : 0);
   }
   function logHits(a, b) {
     C.diff(a, b).hits.forEach(h =>
@@ -1330,7 +1477,7 @@ const EngineBoard = (function () {
       } else {
         if (!nv.choice || (cmd.t !== 'answer' && cmd.t !== 'cast' && cmd.t !== 'activate' && cmd.t !== 'setStop'))
           asker = null; // asked at resolution: the top of the stack asks
-        if (cmd.t !== 'setStop') picks = [];
+        if (cmd.t !== 'setStop') ((picks = []), (binned = []));
         if (cmd.t === 'setStop' && mode === 'bot') Settings.set('engineStops', nv.players[nv.seat].stops); // the default for the next game
       }
     } else if (!msg.error && !msg.full) asker = null; // the other player acted: our cast no longer asks
@@ -1658,6 +1805,7 @@ const EngineBoard = (function () {
     over = false;
     v = sel = hover = openPile = asker = wish = drag = hot = null;
     picks = [];
+    binned = [];
     lines = [];
     muted = new Set();
     note = query = '';

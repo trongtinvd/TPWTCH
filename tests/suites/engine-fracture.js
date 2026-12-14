@@ -196,6 +196,12 @@ Tests.add('engine-fracture', () => {
     [nameOf(st, aerid), Turn.ap(st, 0)],
     ['Aerid Konstrari', apBefore]
   );
+  check(
+    'Aerid: the log says what its trigger does (its written text, owner 2026-12-14)',
+    EngineNarrate.events(st, 0, 1).some(l =>
+      /^Trigger: Aerid Konstrari: Surge goes on the stack \(when this card enter or die: you gain 1 AP\)$/.test(l)
+    )
+  );
   put(st, 'pup', 0, 'z0f4');
   go(st, 0, 'combat');
   go(st, 0, 'attack', { obj: aerid });

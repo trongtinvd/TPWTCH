@@ -153,12 +153,12 @@ Tests.add('engine-track', () => {
         .map(o => o.name);
     eq('every track has one mark per box', bad, []);
     eq(
-      'tracked: only what has a mark (Charm: its action point cost; Underworld Fusion in hand has nothing to judge there)',
+      'tracked: only what has a mark (Charm: its action point cost; Underworld Fusion in hand has nothing to judge there; Shield Army: its trigger’s condition is in its event since 2026-12-14, judged only when the event happens)',
       Object.values(v.objs)
         .filter(o => o.track)
         .map(o => o.name)
         .sort(),
-      ['Charm', 'Deep Sea Shark', 'Shield Army', 'Widow Maker']
+      ['Charm', 'Deep Sea Shark', 'Widow Maker']
     );
     eq(
       'the game is unchanged (state, version, log)',
@@ -168,12 +168,12 @@ Tests.add('engine-track', () => {
     const shark = Object.values(v.objs).find(o => o.name === 'Deep Sea Shark'),
       sb = v.cards[shark.cardId].boxes;
     eq(
-      'Shark: its two triggers: the 3 life cost payable; the second combat If not met, its cost (the foe draws 5) payable',
+      'Shark: its two triggers: the 3 life cost payable; the second combat: its cost (the foe draws 5) payable (its condition is in its event)',
       sb
         .map((b, i) => [b.kind, shark.track[i]])
         .filter(x => x[0] === 'trigger')
         .map(x => x[1]),
-      [{ cost: true }, { if: { ok: false, nums: [] }, cost: true }]
+      [{ cost: true }, { cost: true }]
     );
   }
 });

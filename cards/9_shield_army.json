@@ -23,16 +23,16 @@
       "name": "Muster",
       "kind": "trigger",
       "hp": 1,
-      "cond": ["not", ["isLesser", ["self"]]],
+      "cond": null,
       "cost": [],
       "params": [],
       "effect": [["repeat", ["value", 2], ["SummonLesserUnit", "9_shield_army", null]]],
-      "when": ["onEnter", ["self"]],
+      "when": ["onEnter", ["self"], ["not", ["isLesser", ["self"]]]],
       "may": false,
       "in": ["board"],
       "desc": {
         "text": "When this enters:\nIf this is not a Lesser Summon:\nSummon 2 Lesser copies of it in empty front zones.",
-        "of": "15f37805"
+        "of": "0182d140"
       }
     }
   ],

@@ -53,6 +53,13 @@
     return Array.isArray(v) ? v[0] : v;
   };
   const arrival = (e, id) => e.type === 'move' && e.what === id && e.to.at === 'board' && e.from.at !== 'board';
+  // the events to read: the history, plus the move a trigger is being matched against when it is not in the history yet (the
+  // look before a move: an event's condition reads it as the latest move, owner 2026-12-14)
+  const eventsOf = ctx => {
+    const st = ctx.state,
+      e = ctx.event;
+    return e && e.type === 'move' && !st.events.includes(e) ? st.events.concat([e]) : st.events;
+  };
   // movedBy(what): how its latest move was made: effect (a spell's effect), cost (paying a spell's cost), rule, setup. A death
   // (moved by the rule at HP -1 or less) looks one step back, to the latest damage dealt to it since it last entered the board:
   // combat damage = combat, else effect (dying from a spell's damage counts as sent by a spell, owner 2026-12-14)
@@ -60,12 +67,13 @@
     const st = ctx.state,
       id = firstOf(ctx, a[0]);
     if (!st || id == null) return '';
-    for (let i = st.events.length - 1; i >= 0; i--) {
-      const e = st.events[i];
+    const evs = eventsOf(ctx);
+    for (let i = evs.length - 1; i >= 0; i--) {
+      const e = evs[i];
       if (e.type !== 'move' || e.what !== id) continue;
       if (e.as !== 'dies') return e.by || '';
-      for (let j = i - 1; j >= 0 && !arrival(st.events[j], id); j--) {
-        const d = st.events[j];
+      for (let j = i - 1; j >= 0 && !arrival(evs[j], id); j--) {
+        const d = evs[j];
         if (d.type === 'damage' && d.what === id) return (d.flags || []).includes('combat') ? 'combat' : 'effect';
       }
       return e.by || '';
@@ -78,7 +86,8 @@
     const st = ctx.state,
       id = firstOf(ctx, a[0]);
     if (!st || id == null) return '';
-    for (let i = st.events.length - 1; i >= 0; i--) if (arrival(st.events[i], id)) return st.events[i].from.at;
+    const evs = eventsOf(ctx);
+    for (let i = evs.length - 1; i >= 0; i--) if (arrival(evs[i], id)) return evs[i].from.at;
     return '';
   });
   // read once per game state version (a condition may ask it for every card)

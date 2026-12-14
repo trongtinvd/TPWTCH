@@ -39,16 +39,16 @@
       "name": "Feeding Frenzy",
       "kind": "trigger",
       "hp": 1,
-      "cond": ["equal", ["combats", ["player", "me"]], ["value", 1]],
+      "cond": null,
       "cost": [["draw", ["player", "foe"], ["value", 5]]],
       "params": [],
       "effect": [["enterCombat", ["player", "me"]]],
-      "when": ["onCombatEnd", ["player", "me"]],
+      "when": ["onCombatEnd", ["player", "me"], ["equal", ["combats", ["player", "me"]], ["value", 1]]],
       "may": true,
       "in": ["board"],
       "desc": {
         "text": "When your first combat of the turn ends, you may:\nCost: your foe draws 5 cards.\nEnter a second combat at once.",
-        "of": "109ce400"
+        "of": "b53f5723"
       }
     }
   ],

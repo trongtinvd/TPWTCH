@@ -80,6 +80,17 @@ Tests.add('engine-narrate', () => {
     JSON.stringify(theirs)
   );
   check('narrate: the action point spent', mine.includes('You spend an action point (draw)'), JSON.stringify(mine));
+  // a card both seats saw (in a GY) going into a deck is named for the foe too (owner 2026-12-14)
+  const seenId = st.hand[0][0];
+  Engine.run(['move', ['$v', [seenId]], 'gy'], { state: st, controller: 0 });
+  from = st.events.length;
+  Engine.run(['move', ['$v', [seenId]], 'deckBottom'], { state: st, controller: 0 });
+  const back = N.events(st, from, 1);
+  check(
+    'narrate: a card from a GY into a deck is named for the foe',
+    back.length === 1 && !/hidden/.test(back[0]) && /your foe's GY → your foe's deck/.test(back[0]),
+    JSON.stringify(back)
+  );
 
   // a choice says what it is about; an ability by its card and name; a failed activation says why
   [st, ids] = game(['5_throwing_bandages']);
