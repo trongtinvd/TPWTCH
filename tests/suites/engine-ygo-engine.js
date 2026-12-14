@@ -81,12 +81,51 @@ Tests.add('engine-ygo-engine', () => {
       effect: [['gainLife', me, num(1)]],
     }),
   ];
+  // spellContains with a word, castsSummon: a spell that moves a card to the hand, one that moves one onto the board, one that
+  // casts the spell cards of its hand for free, one that casts the unit cards of its hand for free (owner 2026-12-14, Rulkallos)
+  const mk = (id, eff) => {
+    const c = card(id, 'spell', { name: id });
+    c.defaultSpell.effect = [eff];
+    return c;
+  };
+  const toHand = mk('toHand', ['move', ['cards', me, 'gy'], 'hand']),
+    toBoard = mk('toBoard', ['move', ['cards', me, 'gy'], 'board']),
+    freeSpells = mk('freeSpells', [
+      'all',
+      ['filter', ['cards', me, 'hand'], ['isFrame', ['it'], 'spell']],
+      ['castFree', ['it'], 'both'],
+    ]),
+    freeUnits = mk('freeUnits', [
+      'any',
+      'me',
+      ['filter', ['cards', me, 'hand'], ['isFrame', ['it'], 'summonUnit']],
+      num(1),
+      ['castFree', ['it'], 'both'],
+    ]);
   // shy: never a material, but only while it is in a GY (its passive's "in" names the GY only)
   const shy = card('shy', 'summonUnit', { name: 'Shy', summonPower: 2, summonHp: 2 });
   shy.passive = [
     spell('passive', { name: 'Shy', in: ['gy'], effect: [['passiveMap', ['self'], 'materialFits', num(0)]] }),
   ];
-  const pool = EngineLoader.load([filler, pup, brute, payer, echo, twice, millcap, wrap, duo, king, aloof, shy, grave]);
+  const pool = EngineLoader.load([
+    filler,
+    pup,
+    brute,
+    payer,
+    echo,
+    twice,
+    millcap,
+    wrap,
+    duo,
+    king,
+    aloof,
+    shy,
+    grave,
+    toHand,
+    toBoard,
+    freeSpells,
+    freeUnits,
+  ]);
   eq('ygo engine: fixture cards load', pool.errors, []);
 
   const none = { opp: {}, own: {} };
@@ -336,6 +375,29 @@ Tests.add('engine-ygo-engine', () => {
     [run(st, ['spellContains', v([pc]), str('nope')]), run(st, ['spellContains', v([]), str('draw')])],
     [0, 0]
   );
+
+  // a word that must be among the node's own arguments; castsSummon reads what a castFree would cast, now
+  st = game();
+  const th = add(st, 'toHand', 0, 'hand'),
+    tb = add(st, 'toBoard', 0, 'hand'),
+    fs = add(st, 'freeSpells', 0, 'hand'),
+    fu = add(st, 'freeUnits', 0, 'hand');
+  const sc = (x, ...w) => run(st, ['spellContains', v([x])].concat(w.map(str)));
+  eq(
+    'spellContains with: move onto the board, not any move',
+    [sc(th, 'move'), sc(th, 'move', 'board'), sc(tb, 'move', 'board')],
+    [1, 0, 1]
+  );
+  const cs = x => run(st, ['castsSummon', v([x])]);
+  eq('castsSummon: no unit card in the hand to cast = 0', cs(fu), 0);
+  add(st, 'pup', 0, 'hand');
+  const rngAt = st.rng;
+  eq(
+    'castsSummon: a unit card it would cast = 1; one that casts spell cards = 0; no castFree = 0',
+    [cs(fu), cs(fs), cs(th)],
+    [1, 0, 0]
+  );
+  eq('castsSummon: asks nothing and uses no randomness', [st.choice, st.rng], [null, rngAt]);
 
   // ======== E7: shuffled ========
   st = game();

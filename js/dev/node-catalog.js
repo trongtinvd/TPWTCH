@@ -808,8 +808,16 @@ const NodeCatalog = (function () {
       'value',
       'num',
       'spell uses',
-      [S('what', 'set'), S('node', 'str')],
-      '1 if a spell of the objects uses that node anywhere (capsules it calls included). A card on the stack: the spell it was cast with; an activate or trigger on the stack: its own spell; anything else: all its spells. Reads only, runs nothing.'
+      [S('what', 'set'), S('node', 'str'), S('with', 'str', { tail: true })],
+      '1 if a spell of the objects uses that node anywhere (capsules it calls included). A card on the stack: the spell it was cast with; an activate or trigger on the stack: its own spell; anything else: all its spells. With (optional): only a node that has this word among its own arguments (move with "board" = a move onto the board). Reads only, runs nothing.'
+    ),
+    N(
+      'castsSummon',
+      'value',
+      'num',
+      'casts a summon',
+      [S('what', 'set')],
+      '1 if a castFree in a spell of the objects would cast a unit, enchantment or extra deck unit card, its cards read now (as its controller; "it" inside all / any / filter = each object of their set). Reads only: no question, no randomness used. Parameters are not known yet.'
     ),
     N(
       'damageOn',
@@ -1048,7 +1056,8 @@ const NodeCatalog = (function () {
     namedSlot: 'material {slot} of {card} names a card',
     movedBy: 'how {what} last moved',
     arrivedFrom: 'where {what} last entered the board from',
-    spellContains: 'a spell of {what} uses {node}',
+    spellContains: 'a spell of {what} uses {node}{with:with|}',
+    castsSummon: 'a spell of {what} casts a unit or enchantment for free',
     damageOn: {
       t: 'the {from}damage {whose}on {what}',
       words: {

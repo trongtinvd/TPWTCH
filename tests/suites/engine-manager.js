@@ -82,7 +82,7 @@ Tests.add('engine-manager', () => {
   sp.history(msg => (hist = msg));
   eq('manager: history = the seat’s whole log', hist.log.length, g.host.rep.cmds.length);
   // ---- bots, and each seat's log names only what it may see
-  const bg = make(12, [0, 1]), // a seed whose random cards give a full bot game (seed 11 wins by effect in 4 steps since the fuzz isLeaf fix)
+  const bg = make(13, [0, 1]), // a seed whose random cards give a full bot game (the random cards change when the catalog grows: seed 12 stopped early once castsSummon joined)
     links = [EngineLink.direct(bg, 0), EngineLink.direct(bg, 1)],
     leaks = [],
     seen = [0, 0];

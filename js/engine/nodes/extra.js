@@ -114,11 +114,16 @@
   // (condition, event, cost, effect, parameters). Capsules are already inlined by the loader, so the spells they call count too.
   // Reads the trees only, runs nothing. A card on the stack: the spell it was cast with; an activate / trigger on the stack: its
   // own spell; any other card or summon: all its spells (default, activate, trigger, passive, granted ones included)
-  const uses = (tree, name) =>
-    Array.isArray(tree) && (tree[0] === name || tree.some(x => Array.isArray(x) && uses(x, name)));
-  const spellUses = (sp, name) =>
+  // a node named `name` anywhere in the tree; with `arg`: only one that has that literal among its own arguments (move to 'board')
+  const uses = (tree, name, arg) =>
+    Array.isArray(tree) &&
+    ((tree[0] === name && (arg == null || tree.slice(1).includes(arg))) ||
+      tree.some(x => Array.isArray(x) && uses(x, name, arg)));
+  const spellUses = (sp, name, arg) =>
     !!sp &&
-    [sp.cond, sp.when, sp.effect, sp.cost, (sp.params || []).map(p => p.value)].some(t => t != null && uses(t, name));
+    [sp.cond, sp.when, sp.effect, sp.cost, (sp.params || []).map(p => p.value)].some(
+      t => t != null && uses(t, name, arg)
+    );
   function spellsIn(st, o) {
     if (o.type === 'ability' || o.type === 'trigger') return [Stats.spellAt(st, o.spell)];
     const c = o.cardId && st.pool[o.cardId];
@@ -128,16 +133,78 @@
       ...['activate', 'trigger', 'passive'].map(k => Stats.spellsOf(st, o, k).map(e => e.sp))
     );
   }
+  // spellContains(what, node, with?): with = a word that must be one of that node's own arguments (owner 2026-12-14:
+  // spellContains(x, "move", "board") = a move onto the board, not any move)
   R('spellContains', (ctx, a) => {
     const st = ctx.state,
-      name = ctx.ev(a[1]);
+      name = ctx.ev(a[1]),
+      arg = a[2] == null ? null : ctx.ev(a[2]);
     if (typeof name !== 'string' || !name) return 0;
     return set(ctx, a[0]).some(x => {
       const o = Board.obj(st, x);
-      return !!o && spellsIn(st, o).some(sp => spellUses(sp, name));
+      return !!o && spellsIn(st, o).some(sp => spellUses(sp, name, arg || null));
     })
       ? 1
       : 0;
+  });
+  // ---- castsSummon(what) (owner 2026-12-14, Tearlaments Rulkallos): 1 if a castFree in a spell of the objects (as for
+  // spellContains) would cast a card that summons (a unit, enchantment or extra deck unit card), its cards read now: in the
+  // state as it is, as its controller, `it` inside all / any / filter read as each object of that node's set. Reads only: no
+  // question is asked (a pick gives nothing), the random generator is left as it was. Parameters are not known yet (empty)
+  const SUMMONS = ['summonUnit', 'summonEnchantment', 'extraDeckUnit'];
+  const LOOP = { all: [0, 1], any: [1, 3], filter: [0, 1] }; // node: [its set, the part that reads it]
+  function castFrees(tree, ctxs, out) {
+    if (!Array.isArray(tree) || out.hit || out.n > 2000) return;
+    out.n++;
+    if (typeof tree[0] !== 'string') return void tree.forEach(x => castFrees(x, ctxs, out)); // a list of statements
+    if (tree[0] === 'castFree')
+      for (const c of ctxs)
+        if (
+          set(c, tree[1]).some(id =>
+            SUMMONS.includes((c.state.pool[(Board.obj(c.state, id) || {}).cardId] || {}).frame)
+          )
+        )
+          return void (out.hit = true);
+    const loop = LOOP[tree[0]];
+    tree.slice(1).forEach((x, i) => {
+      if (!Array.isArray(x)) return;
+      if (loop && i === loop[1])
+        castFrees(
+          x,
+          ctxs
+            .flatMap(c =>
+              set(c, tree[1 + loop[0]])
+                .slice(0, 60)
+                .map(y => each(c, y))
+            )
+            .slice(0, 200),
+          out
+        );
+      else castFrees(x, ctxs, out);
+    });
+  }
+  const each = (ctx, x) =>
+    Engine.withFields(ctx, { it: x, outers: (ctx.outers || []).concat([ctx.it == null ? null : ctx.it]) });
+  R('castsSummon', (ctx, a) => {
+    const st = ctx.state,
+      rng = st.rng;
+    try {
+      return set(ctx, a[0]).some(x => {
+        const o = Board.obj(st, x);
+        if (!o) return false;
+        const self = o.type === 'ability' || o.type === 'trigger' ? o.source : o.id,
+          base = Engine.ctx({ state: st, controller: Board.ctl(st, o.id), self, choose: () => [] }),
+          out = { hit: false, n: 0 };
+        for (const sp of spellsIn(st, o)) if (sp) castFrees(sp.effect, [base], out);
+        return out.hit;
+      })
+        ? 1
+        : 0;
+    } catch (e) {
+      return 0;
+    } finally {
+      st.rng = rng;
+    }
   });
   // ---- damageOn(what, from, whose) (owner 2026-12-14, Rulkallos / Winda): the damage on the objects now (removed damage
   // gone), counted by where it came from (combat = an attack's damage and strike back, spell = any other) and by who dealt it

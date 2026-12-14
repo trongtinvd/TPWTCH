@@ -55,6 +55,8 @@ const EngineText = (function () {
       case 'in':
       case 'to':
         return mode + ' ' + (!isSet || ph.single ? text(ph) : art(ph.sg));
+      case 'with':
+        return ' with ' + text(ph);
       case 'incl':
         return ', including ' + (isSet ? ph.pl : text(ph));
       case 'among':

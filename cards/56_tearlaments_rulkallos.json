@@ -68,8 +68,8 @@
                   ["spellContains", ["it"], ["string", "SummonEnchantment"]],
                   ["spellContains", ["it"], ["string", "SummonLesserUnit"]],
                   ["spellContains", ["it"], ["string", "SummonLesserEnchantment"]],
-                  ["spellContains", ["it"], ["string", "castFree"]],
-                  ["spellContains", ["it"], ["string", "move"]]
+                  ["spellContains", ["it"], ["string", "move"], ["string", "board"]],
+                  ["castsSummon", ["it"]]
                 ]
               ]
             ],
@@ -108,7 +108,7 @@
       "in": ["board"],
       "desc": {
         "text": "Target a spell that would summon one or more unit: deal 5 damage to that spell and the summon casted that spell, then send a \"Tearlaments\" from your hand or field to GY.",
-        "of": "359d73b8"
+        "of": "6d321e71"
       }
     }
   ],

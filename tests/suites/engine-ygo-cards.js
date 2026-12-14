@@ -8,7 +8,9 @@ Tests.add('engine-ygo-cards', () => {
   const C = NodeCatalog;
   const filler = Object.assign(C.setFrame(C.emptyCard(), 'spell'), { id: 'filler', name: 'Filler', spellHp: 1 });
   filler.defaultSpell.effect = [['draw', me, num(1)]];
-  const pool = EngineLoader.load(EngineCards.all().concat([filler]));
+  const seek = Object.assign(C.setFrame(C.emptyCard(), 'spell'), { id: 'seek', name: 'Seek', spellHp: 1 });
+  seek.defaultSpell.effect = [['move', ['cards', me, 'deck'], 'hand']];
+  const pool = EngineLoader.load(EngineCards.all().concat([filler, seek]));
   eq('ygo cards: every card loads', pool.errors, []);
   const ID = {
     fusion: '49_tearlaments_fusion',
@@ -192,6 +194,11 @@ Tests.add('engine-ygo-cards', () => {
   toTurn(st, 1);
   const foeUnit = add(st, 'havnis', 1, 'hand'),
     tear = add(st, 'merrli', 0, 'hand');
+  const sk = add(st, 'seek', 1, 'hand');
+  eq('Rulkallos: the foe casts a spell that moves cards to its hand', go(st, 1, 'cast', { card: sk }), null);
+  eq('Rulkallos: not a summon: nothing to refuse', go(st, 0, 'activate', { obj: R, i: 0 }) != null, true);
+  settle(st);
+  toTurn(st, 1);
   eq('Rulkallos: the foe casts a unit', go(st, 1, 'cast', { card: foeUnit }), null);
   eq(
     'Rulkallos: the foe unit spell is on the stack, Rulkallos’ controller holds priority',
