@@ -51,7 +51,26 @@ const EngineNarrate = (function () {
       return z ? poss(z.owner) + ' ' + FINGERS[z.column] + ' ' + z.row : String(k);
     };
     const list = ids => (ids && ids.length ? ids.map(name).join(', ') : 'nothing');
-    return { player, Player, poss, name, zone, list };
+    // a card in a move: named when both seats saw it at either end (a GY, exile, the stack, or a zone of the board no King Eye
+    // cloud hides from this seat now), even if it is hidden now (owner 2026-12-14: fusion materials from a GY or the board into a
+    // deck read "a hidden card")
+    const SEEN = ['gy', 'exile', 'stack'];
+    const inSight = zone => {
+      if (seat == null || Targets.noClouds(Engine.ctx({ state: st }))) return true;
+      try {
+        const v = Engine.call({ state: st }, 'visibleTo', [zone]);
+        return (Array.isArray(v) ? v : [v]).includes(seat);
+      } catch (e) {
+        return false;
+      }
+    };
+    const seen = p => !!p && (SEEN.includes(p.at) || (p.at === 'board' && inSight(p.zone)));
+    const moved = ev => {
+      const o = st.objs[ev.what];
+      if (o && (Board.isCard(o) || Board.isSummon(o)) && (seen(ev.from) || seen(ev.to))) return Board.label(o) || o.id;
+      return name(ev.what);
+    };
+    return { player, Player, poss, name, zone, list, moved };
   }
   // a place in words; a pile is its owner's ("your hand", "P2's GY")
   function place(W, pl, owner) {
@@ -91,19 +110,15 @@ const EngineNarrate = (function () {
         const how = ev.as || ev.by || '';
         if (ev.to && ev.to.at === 'stack' && (ev.from.at === 'none' || how === 'cast')) return null; // the cast / activate / trigger line says it
         if (ev.to && ev.to.at === 'none' && st.objs[ev.what] && st.objs[ev.what].type !== 'summon') return null; // left the stack
-        const own = st.objs[ev.what] ? st.objs[ev.what].owner : null;
+        const own = st.objs[ev.what] ? st.objs[ev.what].owner : null,
+          n = () => W.moved(ev);
         // an arrival on the board is a summon (owner 2026-12-13): where it came from, unless from nowhere (a Lesser Summon)
         if (ev.from && ev.from.at !== 'board' && ev.to.at === 'board')
           return (
-            n(ev.what) +
-            ' enters ' +
-            place(W, ev.to, own) +
-            (ev.from.at === 'none' ? '' : ' from ' + place(W, ev.from, own))
+            n() + ' enters ' + place(W, ev.to, own) + (ev.from.at === 'none' ? '' : ' from ' + place(W, ev.from, own))
           );
-        if (ev.to && ev.to.at === 'none') return n(ev.what) + ' vanishes (' + place(W, ev.from, own) + ')';
-        return (
-          n(ev.what) + ': ' + place(W, ev.from, own) + ' → ' + place(W, ev.to, own) + (how ? ' (' + how + ')' : '')
-        );
+        if (ev.to && ev.to.at === 'none') return n() + ' vanishes (' + place(W, ev.from, own) + ')';
+        return n() + ': ' + place(W, ev.from, own) + ' → ' + place(W, ev.to, own) + (how ? ' (' + how + ')' : '');
       }
       case 'cast':
         return (
