@@ -126,7 +126,7 @@
       "cond": null,
       "cost": [],
       "params": [],
-      "effect": [["move", ["self"], "board"]],
+      "effect": [["Then", ["isIn", ["self"], "gy"], ["move", ["self"], "board"]]],
       "in": ["gy"]
     }
   ],

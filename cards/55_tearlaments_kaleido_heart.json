@@ -99,6 +99,7 @@
       "effect": [
         [
           "Then",
+          ["isIn", ["self"], "gy"],
           ["move", ["self"], "board"],
           [
             "any",
