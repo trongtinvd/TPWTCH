@@ -61,6 +61,7 @@ const EngineBoard = (function () {
     over = false,
     endBox = null, // closes the result dialog (a rematch started from the other client) // the result dialog was shown
     picks = [],
+    binned = [], // the order question: the optional triggers dragged onto the bin (owner 2026-12-14)
     query = '',
     asker = null, // the id of the card whose cast / activation is asking (null: the top of the stack)
     wish = null, // {card, zone}: a unit dropped on a zone goes there when it resolves, if it can
@@ -757,7 +758,11 @@ const EngineBoard = (function () {
   // the buttons of a question: Confirm (with the picks made) and Cancel
   function askButtons(q) {
     const out = [];
-    if (q.confirm) {
+    if (q.confirm && (v.choice.about || {}).kind === 'order') {
+      // the order: the picked ones first, then the rest in their order; the binned ones are left out (declined)
+      const rest = v.choice.options.filter(x => !picks.includes(x) && !binned.includes(x));
+      out.push(button('Confirm', 'c-go', () => answer(picks.concat(rest))));
+    } else if (q.confirm) {
       const b = button('Confirm (' + picks.length + '/' + L.wants(v.choice) + ')', 'c-go', () => answer(picks));
       b.disabled = !L.ready(v.choice, picks.length);
       out.push(b);
@@ -866,7 +871,9 @@ const EngineBoard = (function () {
       rows = [],
       keep = ($.pick.querySelector('.tlist') || {}).scrollTop || 0;
     $.pick.replaceChildren(el('div', 'mt', q.title));
-    if ((c.about || {}).trigger) $.pick.appendChild(SpellBoxes.draw(c.about.trigger.boxes));
+    // the asking trigger's text scrolls on its own, so a long text (the node view) never pushes the answers out (owner 2026-12-14)
+    if ((c.about || {}).trigger)
+      $.pick.appendChild(el('div', 'ptext')).appendChild(SpellBoxes.draw(c.about.trigger.boxes));
     (c.shown || []).forEach(id => {
       const o = v.objs[id];
       if (!o) return;
@@ -886,7 +893,22 @@ const EngineBoard = (function () {
       b.onclick = fn;
       return b;
     }
+    // the order question (owner 2026-12-14): an optional trigger dragged onto the bin is declined; a click on a binned one takes it
+    // back. Confirm sends the picked ones in order, then the others not in the bin
+    const order = (c.about || {}).kind === 'order',
+      optional = x => order && ((c.about.triggers || [])[+String(x).slice(1)] || {}).may,
+      bin = order && q.list.some(optional) ? el('div', 'tbin') : null;
+    if (bin) {
+      bin.appendChild(el('div', 'tbhd', '🗑 Drag optional triggers here to skip them'));
+      binned.forEach(x => {
+        const op = C.option(v, x),
+          b = row(op.obj, op.text, () => ((binned = binned.filter(y => y !== x)), render()));
+        b.classList.add('binned');
+        bin.appendChild(b);
+      });
+    }
     q.list.forEach(x => {
+      if (binned.includes(x)) return;
       const i = picks.indexOf(x),
         op = C.option(v, x),
         label = op.text,
@@ -897,6 +919,7 @@ const EngineBoard = (function () {
         b.classList.add('sel');
         if (c.n > 1) b.prepend(el('span', 'ord', i + 1));
       }
+      if (bin && optional(x)) dragToBin(b, x, bin);
       rows.push([b, label.toLowerCase()]);
       box.appendChild(b);
     });
@@ -915,7 +938,57 @@ const EngineBoard = (function () {
       $.pick.appendChild(r);
     }
     if (q.list.length) $.pick.appendChild(box);
+    if (bin) $.pick.appendChild(bin);
     box.scrollTop = keep;
+  }
+  // an optional trigger's row in the order question: dragged (mouse or touch) and let go over the bin = skipped. A short press is
+  // still a click (it picks the order)
+  function dragToBin(b, x, bin) {
+    b.onpointerdown = e => {
+      if (e.button !== 0) return;
+      e.stopPropagation(); // not a drag of the whole panel
+      const x0 = e.clientX,
+        y0 = e.clientY;
+      let ghost = null;
+      const move = ev => {
+          if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+          if (!ghost) {
+            ghost = b.cloneNode(true);
+            ghost.classList.add('tghost');
+            document.body.appendChild(ghost);
+            b.onclick = null; // a drag is not a click
+            setTimeout(() => (b.onclick = () => pickOption(x)), 0);
+          }
+          Object.assign(ghost.style, { left: ev.clientX + 'px', top: ev.clientY + 'px' });
+          const r = bin.getBoundingClientRect();
+          bin.classList.toggle(
+            'over',
+            ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom
+          );
+        },
+        up = ev => {
+          removeEventListener('pointermove', move);
+          removeEventListener('pointerup', up);
+          removeEventListener('pointercancel', up);
+          if (!ghost) return;
+          ghost.remove();
+          const r = bin.getBoundingClientRect();
+          if (
+            ev.type === 'pointerup' &&
+            ev.clientX >= r.left &&
+            ev.clientX <= r.right &&
+            ev.clientY >= r.top &&
+            ev.clientY <= r.bottom
+          ) {
+            binned = binned.concat([x]);
+            picks = picks.filter(y => y !== x);
+          }
+          render();
+        };
+      addEventListener('pointermove', move);
+      addEventListener('pointerup', up);
+      addEventListener('pointercancel', up);
+    };
   }
   // ---- the inspector
   function setHover(h) {
@@ -1250,9 +1323,12 @@ const EngineBoard = (function () {
     });
     v = nv;
     acts = myTurnToAct() && !v.result ? link.actions : [];
-    if (v.choice && !v.choice.waiting) picks = picks.filter(x => v.choice.options.includes(x));
-    else {
+    if (v.choice && !v.choice.waiting) {
+      picks = picks.filter(x => v.choice.options.includes(x));
+      binned = binned.filter(x => v.choice.options.includes(x));
+    } else {
       picks = [];
+      binned = [];
       query = '';
     }
     const q = C.ask(v, askerName());
@@ -1330,7 +1406,7 @@ const EngineBoard = (function () {
       } else {
         if (!nv.choice || (cmd.t !== 'answer' && cmd.t !== 'cast' && cmd.t !== 'activate' && cmd.t !== 'setStop'))
           asker = null; // asked at resolution: the top of the stack asks
-        if (cmd.t !== 'setStop') picks = [];
+        if (cmd.t !== 'setStop') ((picks = []), (binned = []));
         if (cmd.t === 'setStop' && mode === 'bot') Settings.set('engineStops', nv.players[nv.seat].stops); // the default for the next game
       }
     } else if (!msg.error && !msg.full) asker = null; // the other player acted: our cast no longer asks
@@ -1658,6 +1734,7 @@ const EngineBoard = (function () {
     over = false;
     v = sel = hover = openPile = asker = wish = drag = hot = null;
     picks = [];
+    binned = [];
     lines = [];
     muted = new Set();
     note = query = '';
