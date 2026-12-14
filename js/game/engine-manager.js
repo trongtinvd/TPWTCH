@@ -33,20 +33,35 @@ const EngineManager = (function () {
     };
     const rev = () => host.rep.cmds.length;
     let evAt = 0; // the engine events already written into the logs
+    // the game's start (setup, the first turn's start up to the first command) is its own part of the first entry, and every
+    // entry says the turn and step it was sent in (owner 2026-12-14: the exported log reads turn by turn, like the replay)
+    const startAt = rev() === 0 ? host.state.events.length : 0;
+    const when = () => ({ turn: host.state.turn.n, step: host.state.turn.step, tp: host.state.turn.player });
+    let at = when();
     const waiting = () => host.waitingFor();
     // every accepted command goes into both logs, with the ids each seat may name now (the state after it); a stop is a seat's
     // own setting: the other seat never hears of it
     host.onSend((p, cmd) => {
       const n = rev() - 1,
         st = host.state,
-        from = evAt;
+        sent = at,
+        start = n === 0 && startAt > 0 ? startAt : 0,
+        from = Math.max(evAt, start);
       evAt = st.events.length;
+      at = when();
       for (const s of [0, 1]) {
         if (s !== p && cmd.t === 'setStop') continue;
         const c = JSON.parse(JSON.stringify(cmd)),
           id = x => EngineView.idFor(host.state, s, x);
-        if (c.card != null) c.card = id(c.card);
-        if (c.obj != null) c.obj = id(c.obj);
+        // the names a seat may see, kept with the command (a Lesser Summon that is gone later still reads "Cadet", not "s1")
+        const seenName = x => {
+          const o = st.objs[x];
+          return o && id(x) === x ? Board.label(o) || null : null;
+        };
+        if (c.card != null) ((c.cardName = seenName(c.card)), (c.card = id(c.card)));
+        if (c.obj != null) ((c.objName = seenName(c.obj)), (c.obj = id(c.obj)));
+        if (c.cardName == null) delete c.cardName;
+        if (c.objName == null) delete c.objName;
         if (Array.isArray(c.ids)) c.ids = c.ids.map(id);
         if (c.t === 'devAdd') {
           // a hand is private: the owner's log names the card, the other seat only hears that a card was added
@@ -55,7 +70,21 @@ const EngineManager = (function () {
         }
         // ev: what the command made happen, as lines in this seat's words, only what it may see (js/engine/narrate.js, owner
         // 2026-12-12); the first command's entry also holds the game's start
-        logs[s].push({ n, p, cmd: c, ev: EngineNarrate.events(st, from, s) });
+        const entry = {
+          n,
+          p,
+          cmd: c,
+          ev: EngineNarrate.events(st, from, s),
+          turn: sent.turn,
+          step: sent.step,
+          tp: sent.tp,
+        };
+        if (start)
+          entry.start = st.events
+            .slice(0, start)
+            .map(e => EngineNarrate.line(st, e, s))
+            .filter(Boolean);
+        logs[s].push(entry);
       }
     });
     function stateOf(s, extra) {

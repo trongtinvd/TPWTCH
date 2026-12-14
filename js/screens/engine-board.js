@@ -861,9 +861,27 @@ const EngineBoard = (function () {
         'TPWTCH game log, seat ' + (v.seat + 1) + ' (' + names.join(' vs ') + '), ' + new Date().toISOString(),
         '',
       ];
+      // turn by turn (owner 2026-12-14): a header at each turn's start step, a line at each step, each command with the step it
+      // was sent in; the lines are this seat's (hidden information stays hidden)
+      let turn = 0;
+      const lines = list => {
+        for (const t of list || []) {
+          const m = /^· (.+) (\S+) step$/.exec(t);
+          if (m && m[2] === 'start') {
+            turn++;
+            out.push('', '══════ Turn ' + turn + ' · ' + m[1] + ' turn ══════');
+          }
+          if (m) out.push('── ' + m[1] + ' ' + m[2] + ' step ──');
+          else if (!/^— .* turn starts —$/.test(t)) out.push('    ' + t);
+        }
+      };
       for (const e of (msg && msg.log) || []) {
-        out.push('#' + e.n + ' ' + nameOf(e.p) + ': ' + L.label(v, e.cmd));
-        for (const t of e.ev || []) out.push('    ' + t);
+        if (e.start) {
+          out.push('══════ Game start ══════');
+          lines(e.start);
+        }
+        out.push('#' + e.n + (e.step ? ' [' + e.step + ']' : '') + ' ' + nameOf(e.p) + ': ' + L.label(v, e.cmd));
+        lines(e.ev);
       }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([out.join('\n') + '\n'], { type: 'text/plain' }));
@@ -1483,8 +1501,13 @@ const EngineBoard = (function () {
     } else if (!msg.error && !msg.full) asker = null; // the other player acted: our cast no longer asks
     for (const e of msg.log || [])
       if (e.cmd.t !== 'pass' && e.cmd.t !== 'setStop')
-        lines.push({ c: e.p === nv.seat ? 'p' : 'o', t: nameOf(e.p) + ': ' + L.label(nv, e.cmd), ev: e.ev || [] });
-      else if (e.ev && e.ev.length) lines.push({ c: 'q', t: '', ev: e.ev }); // a pass: only its events (with All events on)
+        lines.push({
+          c: e.p === nv.seat ? 'p' : 'o',
+          t: nameOf(e.p) + ': ' + L.label(nv, e.cmd),
+          ev: (e.start || []).concat(e.ev || []),
+        });
+      else if ((e.start || []).concat(e.ev || []).length)
+        lines.push({ c: 'q', t: '', ev: (e.start || []).concat(e.ev || []) }); // a pass: only its events (with All events on)
     if (before && !msg.full) logHits(before, nv);
     const ms = render();
     if (note) fade();
@@ -1821,8 +1844,13 @@ const EngineBoard = (function () {
     for (const e of (opts.first && opts.first.log) || [])
       // the hello: the game so far
       if (e.cmd.t !== 'pass' && e.cmd.t !== 'setStop')
-        lines.push({ c: e.p === v.seat ? 'p' : 'o', t: nameOf(e.p) + ': ' + L.label(v, e.cmd), ev: e.ev || [] });
-      else if (e.ev && e.ev.length) lines.push({ c: 'q', t: '', ev: e.ev });
+        lines.push({
+          c: e.p === v.seat ? 'p' : 'o',
+          t: nameOf(e.p) + ': ' + L.label(v, e.cmd),
+          ev: (e.start || []).concat(e.ev || []),
+        });
+      else if ((e.start || []).concat(e.ev || []).length)
+        lines.push({ c: 'q', t: '', ev: (e.start || []).concat(e.ev || []) });
     render();
     next(600);
   }

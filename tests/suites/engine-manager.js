@@ -81,6 +81,23 @@ Tests.add('engine-manager', () => {
   let hist = null;
   sp.history(msg => (hist = msg));
   eq('manager: history = the seat’s whole log', hist.log.length, g.host.rep.cmds.length);
+  // the game's start is its own part of the first entry; every entry says the turn and step it was sent in (owner 2026-12-14)
+  const e0 = hist.log[0];
+  eq(
+    'manager: the first entry holds the game start (the deal) apart from what its command made',
+    [Array.isArray(e0.start) && e0.start.some(l => /\(deal\)$/.test(l)), (e0.ev || []).some(l => /\(deal\)$/.test(l))],
+    [true, false]
+  );
+  eq(
+    'manager: entries say the turn and step they were sent in',
+    [typeof e0.turn, typeof e0.step, hist.log[1].start],
+    ['number', 'string', undefined]
+  );
+  eq(
+    'manager: a command keeps the name the seat saw (a Lesser Summon gone later is not an id)',
+    EngineTableLogic.label({ objs: {} }, { t: 'attack', obj: 's9', objName: 'Cadet' }),
+    'Attack with Cadet'
+  );
   // ---- bots, and each seat's log names only what it may see
   const bg = make(13, [0, 1]), // a seed whose random cards give a full bot game (the random cards change when the catalog grows: seed 12 stopped early once castsSummon joined)
     links = [EngineLink.direct(bg, 0), EngineLink.direct(bg, 1)],

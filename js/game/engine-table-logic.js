@@ -92,11 +92,11 @@ const EngineTableLogic = (function () {
       case 'endTurn':
         return 'End turn';
       case 'cast':
-        return 'Cast ' + nameOf(v, cmd.card);
+        return 'Cast ' + (cmd.cardName || nameOf(v, cmd.card));
       case 'activate':
-        return 'Activate ' + nameOf(v, cmd.obj) + ' #' + (cmd.i + 1);
+        return 'Activate ' + (cmd.objName || nameOf(v, cmd.obj)) + ' #' + (cmd.i + 1);
       case 'attack':
-        return 'Attack with ' + nameOf(v, cmd.obj);
+        return 'Attack with ' + (cmd.objName || nameOf(v, cmd.obj));
       case 'cancel':
         return 'Cancel';
       case 'surrender':
