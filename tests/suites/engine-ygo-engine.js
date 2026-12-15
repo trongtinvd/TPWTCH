@@ -89,6 +89,8 @@ Tests.add('engine-ygo-engine', () => {
     return c;
   };
   const toHand = mk('toHand', ['move', ['cards', me, 'gy'], 'hand']),
+    // a spell moving summons from the board to the GY: "board" is in its set, not an argument of the move (owner 2026-12-15)
+    offBoard = mk('offBoard', ['move', ['summons', 'any', 'board', 'main'], 'gy']),
     toBoard = mk('toBoard', ['move', ['cards', me, 'gy'], 'board']),
     freeSpells = mk('freeSpells', [
       'all',
@@ -178,6 +180,7 @@ Tests.add('engine-ygo-engine', () => {
     grave,
     toHand,
     toBoard,
+    offBoard,
     freeSpells,
     freeUnits,
   ]);
@@ -450,6 +453,12 @@ Tests.add('engine-ygo-engine', () => {
     'spellContains with: move onto the board, not any move',
     [sc(th, 'move'), sc(th, 'move', 'board'), sc(tb, 'move', 'board')],
     [1, 0, 1]
+  );
+  const ob = add(st, 'offBoard', 0, 'hand');
+  eq(
+    'spellContains with: a move from the board to the GY is no move onto the board (owner 2026-12-15)',
+    [sc(ob, 'move'), sc(ob, 'move', 'board')],
+    [1, 0]
   );
   const cs = x => run(st, ['castsSummon', v([x])]);
   eq('castsSummon: no unit card in the hand to cast = 0', cs(fu), 0);
