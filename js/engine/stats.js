@@ -313,10 +313,24 @@ const Stats = (function () {
   // the live game dictionary: always the dictionary of the state as it is now, so a spell that changes the board mid-way reads
   // the new passives and statuses (inline maps and capsule maps sit on top of it)
   const lives = new WeakMap();
+  // spellsUsable(object) (owner 2026-12-16, Gravekeeper's Trap: "cards in your foe's GY cannot be used"): a mappable engine rule,
+  // 1 by default; 0 = the object's activate spells cannot be activated and its trigger spells (and a default spell cast as a
+  // trigger) do not trigger. Its passives still work (a passive deciding which passives work would read itself)
+  const USABLE = () => 1,
+    usableFn = new WeakMap(); // state -> {ver, f}: the rule as the game dictionary has it now
+  R('spellsUsable', USABLE);
+  function usable(st, o) {
+    if (!st || !st.zones || !o || o.id == null) return true;
+    let m = usableFn.get(st);
+    if (!m || m.ver !== st.ver) usableFn.set(st, (m = { ver: st.ver, f: Dict.need(dict(st), 'spellsUsable') }));
+    const f = m.f;
+    if (f === USABLE) return true; // no map on it: the usual case, nothing to run
+    return Engine.truthy(f(Engine.ctx({ state: st }), [['$v', [o.id]]]));
+  }
   function live(st) {
     if (!st || !st.zones) return Dict.BASE;
     if (!lives.has(st)) lives.set(st, Object.freeze({ live: () => dict(st), parent: null }));
     return lives.get(st);
   }
-  return { STATS, mapName, dict, live, hasStat, spellsOf, spellAt, spellCard, spellMaps, keyOf };
+  return { STATS, mapName, dict, live, hasStat, spellsOf, spellAt, spellCard, spellMaps, keyOf, usable };
 })();

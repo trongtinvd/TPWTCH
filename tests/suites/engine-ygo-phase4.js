@@ -61,7 +61,42 @@ Tests.add('engine-ygo-phase4', () => {
     cost: [['if', ['slowTiming', me], ['note', 'free at Slow timing'], ['spendAP', me, num(1)]]],
     effect: [['gainLife', me, num(1)]],
   });
-  const pool = EngineLoader.load([filler, pup, lurker, stalker, counter, lampCap, lampUser, lampCheck, lamp, pricey]);
+  // warden: the foe's GY cards cannot use their activates / triggers; ghost: a GY activate and a "sent to the GY" trigger
+  const warden = card('warden', 'summonUnit', { name: 'Warden', summonPower: 1, summonHp: 5 });
+  warden.passive = [
+    spell('passive', {
+      name: 'Seal',
+      in: ['board'],
+      effect: [['passiveMap', ['cards', foe, 'gy'], 'spellsUsable', num(0)]],
+    }),
+  ];
+  const ghost = card('ghost', 'summonUnit', { name: 'Ghost', summonPower: 1, summonHp: 1 });
+  ghost.activate = [
+    spell('activate', { name: 'Haunt', speed: 'Fast', in: ['gy'], effect: [['gainLife', me, num(2)]] }),
+  ];
+  ghost.trigger = [
+    spell('trigger', {
+      name: 'Wail',
+      when: ['onMove', ['self'], 'any', 'gy'],
+      may: false,
+      in: ['gy'],
+      effect: [['gainLife', me, num(1)]],
+    }),
+  ];
+  const pool = EngineLoader.load([
+    warden,
+    ghost,
+    filler,
+    pup,
+    lurker,
+    stalker,
+    counter,
+    lampCap,
+    lampUser,
+    lampCheck,
+    lamp,
+    pricey,
+  ]);
   eq('ygo phase 4 engine: fixture cards load', pool.errors, []);
   eq(
     'validator: a default spell cast as a trigger and "one or more" are valid',
@@ -193,6 +228,41 @@ Tests.add('engine-ygo-phase4', () => {
       [1, 1, 0, 0]
     );
     eq('mentions: exact text only', run(st, ['mentions', ['$v', [ids[1]]], 'old lamp']), 0);
+  }
+  // ======== spellsUsable ========
+  {
+    const st = game(),
+      g1 = add(st, 'ghost', 1, 'hand'),
+      g0 = add(st, 'ghost', 0, 'hand');
+    run(st, ['move', ['$v', [g1]], 'gy'], 0);
+    eq('spellsUsable: without the passive, the GY trigger is pending', st.pending.length, 1);
+    st.pending = [];
+    put(st, 'warden', 0, 'z0f0');
+    run(st, ['move', ['$v', [g0]], 'gy'], 0);
+    const g2 = add(st, 'ghost', 1, 'hand');
+    run(st, ['move', ['$v', [g2]], 'gy'], 0);
+    eq(
+      'spellsUsable: with the passive, only my own card’s trigger is pending',
+      st.pending.map(t => t.self),
+      [g0]
+    );
+    st.pending = [];
+    go(st, 0, 'cast', { card: add(st, 'pricey', 0, 'hand') }); // the foe gets priority
+    eq('spellsUsable: the foe’s GY activate is refused', go(st, 1, 'activate', { obj: g1, i: 0 }), 'ability');
+    eq(
+      'spellsUsable: not offered to the foe',
+      EngineView.actions(st, 1).some(c => c.t === 'activate' && c.obj === g1),
+      false
+    );
+  }
+  {
+    // the same without Warden: it can be used
+    const st = game(),
+      g1 = add(st, 'ghost', 1, 'hand');
+    run(st, ['move', ['$v', [g1]], 'gy'], 0);
+    st.pending = [];
+    go(st, 0, 'cast', { card: add(st, 'pricey', 0, 'hand') });
+    eq('spellsUsable: without the passive the foe’s GY activate works', go(st, 1, 'activate', { obj: g1, i: 0 }), null);
   }
   // ======== text ========
   {

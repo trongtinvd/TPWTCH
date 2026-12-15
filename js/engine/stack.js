@@ -92,7 +92,10 @@ const Stack = (function () {
     if (!Board.isSummon(o) && !Board.isCard(o)) return [];
     // one object (the summon rule, owner 2026-12-13): every spell is the card's; its "in" says where it works
     const dflt = Board.isSummon(o) ? 'board' : 'hand';
-    return Stats.spellsOf(st, o, 'activate').map(({ ref, sp }) => ({ ref, sp, ok: true, dflt }));
+    const list = Stats.spellsOf(st, o, 'activate');
+    if (!list.length) return [];
+    const ok = Stats.usable(st, o); // spellsUsable (Gravekeeper's Trap)
+    return list.map(({ ref, sp }) => ({ ref, sp, ok, dflt }));
   }
   function spellOf(st, o) {
     if (Board.isCard(o)) return cardOf(st, o).defaultSpell;

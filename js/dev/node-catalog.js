@@ -1183,7 +1183,14 @@ const NodeCatalog = (function () {
     win: '{who} [win|wins] the game',
     passiveMap: {
       t: 'For {what:each}, {name} becomes {to:bare}',
-      words: { name: { visibleTo: 'who can see it', enterCombat: 'entering a combat', combatCost: 'the combat cost' } },
+      words: {
+        name: {
+          visibleTo: 'who can see it',
+          enterCombat: 'entering a combat',
+          combatCost: 'the combat cost',
+          spellsUsable: 'whether its activate and trigger spells can be used',
+        },
+      },
     },
     buff: { t: '{what} [get|gets] {n:signed} {stat}', words: { stat: STAT } },
     setBase: { t: '{what} [have|has] {stat} {n:bare}', words: { stat: STAT } },
@@ -1335,6 +1342,7 @@ const NodeCatalog = (function () {
     'diesAtLethal', // indestructible maps it
     'attackIsDirect', // attacksDirectly maps it
     'materialFits', // owner 2026-12-14: can this object fill this material slot (Kaleido-Heart, King of the Swamp)
+    'spellsUsable', // owner 2026-12-16: can this object's activates / triggers be used (Gravekeeper's Trap)
   ];
   const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)
