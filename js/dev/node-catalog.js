@@ -452,6 +452,8 @@ const NodeCatalog = (function () {
     // ---- Sets & targets
     N('self', 'set', 'obj', 'self', [], 'The card or summon this spell is on.'),
     N('it', 'set', 'obj', 'it', [], 'The current object of all / any / filter.'),
+    // owner 2026-12-15 (Tearlaments Sulliek): the empty set; addMap(x, spellsOf, noObjects, ..) takes every spell of x away
+    N('noObjects', 'set', 'set', 'nothing', [], 'The empty set: no objects at all (a spellsOf map to it = no spells).'),
     N(
       'isFrame',
       'value',

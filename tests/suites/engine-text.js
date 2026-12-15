@@ -15,6 +15,13 @@ Tests.add('engine-text', () => {
 
   eq('text: every catalog node has a text (template or text.js)', EngineText.missing(), []);
 
+  // noObjects (owner 2026-12-15, Tearlaments Sulliek)
+  eq(
+    'text: a spellsOf map to nothing = loses all its spells',
+    ex(['addMap', tgt(1), 'spellsOf', ['noObjects'], 'leaves']),
+    'Target foe summon loses all its spells until it leaves the board'
+  );
+
   // players: "you" as the subject of an action = an order
   eq('text: you draw = order', ex(['draw', me, v(1)]), 'Draw 1 card');
   eq('text: foe draws, plural noun', ex(['draw', foe, v(5)]), 'Your foe draws 5 cards');

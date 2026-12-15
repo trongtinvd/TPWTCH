@@ -104,7 +104,7 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 | `legalTarget(source, x)`, `resolveTarget(x, from)`                | taunt, King Eye clouds passing effects                                                        |
 | `affects(source, x)`                                                                   | what an effect may touch (every action skips the rest; a target it may not touch stays legal) |
 | `zoneUsable(zone)`, `rowFor(summon)`, `adjacent`                                       | unusable column, back-row units, Widow adjacency                                              |
-| `spellsOf(x)`, `spellWorks(spell, zone)`                          | lose / gain / copy spells, where a spell works                                                    |
+| `spellsOf(x)`, `spellWorks(spell, zone)`                          | lose / gain / copy spells, where a spell works (`addMap(x, spellsOf, noObjects, ..)` = no spells; `noObjects` is the empty set) |
 | `dealtDamage(source, to, n)`                                      | after each damage, 0 included (Avatar of Rabies)                                              |
 | `gainedLife(player, n)`                                         | right after a player gains life, at once (Ajani Resolute's passive)                           |
 | `summonAs(player, cardId)`                                      | what a unit summon of that player makes; another id = a Lesser Summon of it (Draconic Visitor) |

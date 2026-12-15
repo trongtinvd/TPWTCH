@@ -95,6 +95,8 @@ const Targets = (function () {
     }
     return out;
   });
+  // noObjects: the empty set (owner 2026-12-15, Tearlaments Sulliek: a spellsOf map to it takes every spell away)
+  R('noObjects', () => []);
   // except(a, b): the objects of a that are not in b (The Vine)
   R('except', (ctx, a) => {
     const b = set(ctx, a[1]);

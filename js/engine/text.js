@@ -349,6 +349,7 @@ const EngineText = (function () {
     },
     covered: (n, ctx) => one('the summon covered by ' + fmt(R(n[1], ctx), 'each'), null, 'summon'),
     printedSpells: (n, ctx) => one('the spells of ' + cardName(ctx, n[1]), null, 'spell'),
+    noObjects: () => one('nothing', null, 'object'),
     callArg: (n, ctx) =>
       ctx.acts === 'dealtDamage' && n[1] < 3
         ? one(n[1] === 1 ? 'the source' : 'the damaged object', null, 'object')
@@ -373,6 +374,9 @@ const EngineText = (function () {
           ],
         };
       }
+      // noObjects: it just loses them (owner 2026-12-15, Tearlaments Sulliek)
+      if (Array.isArray(to) && to[0] === 'noObjects')
+        return { sents: [up(fmt(R(n[1], ctx), 'each')) + ' loses all its spells' + until] };
       return {
         sents: [up(fmt(R(n[1], ctx), 'each')) + ' loses all its spells and has ' + fmt(R(n[3], ctx), 'bare') + until],
       };

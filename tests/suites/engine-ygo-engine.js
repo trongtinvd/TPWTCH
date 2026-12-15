@@ -580,4 +580,14 @@ Tests.add('engine-ygo-engine', () => {
       may ? ['may', 'may'] : ['once', 'once']
     );
   }
+
+  // ======== noObjects (owner 2026-12-15, Tearlaments Sulliek): the empty set; a spellsOf map to it takes every spell away ========
+  st = game();
+  const wm = put(st, 'watchMust', 0, 'z0f0');
+  eq('noObjects: the empty set', run(st, ['noObjects']), []);
+  run(st, ['addMap', v([wm]), 'spellsOf', ['noObjects'], 'leaves']);
+  const gy3 = add(st, 'pup', 0, 'gy');
+  run(st, ['move', v([gy3]), 'deckBottom']);
+  Turn.flow(st);
+  eq('noObjects: the watcher lost its trigger: nothing went on the stack', [st.stack.length, st.choice], [0, null]);
 });
