@@ -61,7 +61,51 @@
       }
     }
   ],
-  "trigger": [],
+  "trigger": [
+    {
+      "name": "Gravekeeper’s Omen",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": true,
+      "when": ["onTurnStart", ["player", "foe"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["declareName", ["player", "me"]]],
+      "in": ["board"],
+      "desc": {"text": "At the start of your foe’s turn: declare a card name.", "of": "cf4c909e"}
+    },
+    {
+      "name": "Gravekeeper’s Curse",
+      "kind": "trigger",
+      "hp": 3,
+      "oncePerTurn": false,
+      "when": ["onDraw", ["player", "foe"], ["sameText", ["turnStep"], ["string", "draw"]]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        ["reveal", ["eventObj", "subject"]],
+        [
+          "all",
+          [
+            "filter",
+            ["eventObj", "subject"],
+            ["and", ["isIn", ["it"], "hand"], ["sameText", ["name", ["it"]], ["lastDeclared", ["self"]]]]
+          ],
+          ["move", ["it"], "gy"]
+        ]
+      ],
+      "in": ["board"],
+      "oneOrMore": true,
+      "desc": {
+        "text": "When your foe draws one or more cards in their draw step: they reveal those cards, then discard each one with the name you declared this turn.",
+        "of": "7783cccb"
+      }
+    }
+  ],
   "passive": [
     {
       "name": "Gravekeeper’s Seal",

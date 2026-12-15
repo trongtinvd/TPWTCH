@@ -238,6 +238,42 @@ Tests.add('engine-ygo-phase4-cards', () => {
   eq('Trap: cast in response (Fast)', go(st, 0, 'cast', { card: t2 }), null);
   eq('Trap: in response it costs 1 AP', apOf(st, 0), ap0 - 1);
 
+  // the Omen and the Curse: a name declared at the start of the foe's turn; their draw-step draws with that name are discarded
+  {
+    const st = game();
+    const tp = put(st, 'trap', 0, 'z0b0');
+    let declared = null;
+    const named = name => ch => {
+      if (!ch.options.some(o => String(o).startsWith('name:'))) return null;
+      declared = ch.player;
+      return ['name:' + name];
+    };
+    const foeHand = n(st, 1, 'hand'),
+      foeGy = n(st, 1, 'gy');
+    go(st, 0, 'endTurn');
+    settle(st, named('Filler'));
+    eq(
+      'Trap Omen: I declared a name at the start of the foe’s turn',
+      [declared, run(st, ['lastDeclared', v([tp])])],
+      [0, 'Filler']
+    );
+    eq(
+      'Trap Curse: the foe’s draw-step card (named Filler) was discarded',
+      [n(st, 1, 'hand') - foeHand, n(st, 1, 'gy') - foeGy, st.turn.player],
+      [0, 1, 1]
+    );
+    eq(
+      'Trap Curse: the drawn card was revealed',
+      st.events.some(e => e.type === 'reveal' || e.type === 'revealed'),
+      true
+    );
+    // a Draw action is not the normal draw
+    const before2 = n(st, 1, 'hand');
+    go(st, 1, 'draw');
+    settle(st);
+    eq('Trap Curse: a Draw action in the main step discards nothing', n(st, 1, 'hand') - before2, st.cfg.drawAction);
+  }
+
   // ======== Exchange of the Spirit ========
   st = game(30);
   const x1 = add(st, 'ex', 0, 'hand');
