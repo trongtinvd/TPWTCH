@@ -62,15 +62,7 @@
               [
                 "and",
                 ["equal", ["controller", ["it"]], ["player", "foe"]],
-                [
-                  "or",
-                  ["spellContains", ["it"], ["string", "SummonUnit"]],
-                  ["spellContains", ["it"], ["string", "SummonEnchantment"]],
-                  ["spellContains", ["it"], ["string", "SummonLesserUnit"]],
-                  ["spellContains", ["it"], ["string", "SummonLesserEnchantment"]],
-                  ["spellContains", ["it"], ["string", "move"], ["string", "board"]],
-                  ["castsSummon", ["it"]]
-                ]
+                ["check", "68_spell_summons_something", ["arg", "x", ["it"]]]
               ]
             ],
             ["value", 1],
@@ -108,7 +100,8 @@
       "in": ["board"],
       "desc": {
         "text": "Target a spell that would summon one or more unit: deal 5 damage to that spell and the summon casted that spell, then send a \"Tearlaments\" from your hand or field to GY.",
-        "of": "6d321e71"
+        "of": "d38e8ab1",
+        "caps": {"68_spell_summons_something": "07f19326"}
       }
     }
   ],
@@ -125,7 +118,7 @@
         "gy",
         [
           "and",
-          ["sameText", ["movedBy", ["self"]], ["string", "effect"]],
+          ["check", "67_sent_to_the_gy_by_a_spell"],
           ["sameText", ["arrivedFrom", ["self"]], ["string", "stack"]]
         ]
       ],
@@ -135,7 +128,11 @@
       "params": [],
       "effect": [["Then", ["isIn", ["self"], "gy"], ["move", ["self"], "board"]]],
       "in": ["gy"],
-      "desc": {"text": "If this casted summon dies: revive it.", "of": "e036184a"}
+      "desc": {
+        "text": "If this casted summon dies: revive it.",
+        "of": "abd70961",
+        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
+      }
     }
   ],
   "passive": [

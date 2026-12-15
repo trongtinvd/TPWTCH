@@ -1,0 +1,36 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "68_spell_summons_something",
+  "name": "Spell Summons Something",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "art": "assets/3dModels/cards/68_spell_summons_something.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [{"name": "x", "value": ["self"]}],
+    "effect": [
+      [
+        "or",
+        ["spellContains", ["param", "x"], ["string", "SummonUnit"]],
+        ["spellContains", ["param", "x"], ["string", "SummonEnchantment"]],
+        ["spellContains", ["param", "x"], ["string", "SummonLesserUnit"]],
+        ["spellContains", ["param", "x"], ["string", "SummonLesserEnchantment"]],
+        ["spellContains", ["param", "x"], ["string", "move"], ["string", "board"]],
+        ["castsSummon", ["param", "x"]]
+      ]
+    ],
+    "desc": {
+      "text": "Its spell would summon something: it uses a summon node, moves a card onto the board, or casts a card that summons.",
+      "of": "cb87bbf8"
+    }
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

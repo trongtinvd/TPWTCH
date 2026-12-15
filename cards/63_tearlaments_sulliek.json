@@ -79,7 +79,7 @@
       "kind": "trigger",
       "hp": 3,
       "oncePerTurn": false,
-      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
+      "when": ["onMove", ["self"], "any", "gy", ["check", "67_sent_to_the_gy_by_a_spell"]],
       "may": true,
       "cond": null,
       "cost": [],
@@ -101,7 +101,8 @@
       "in": ["gy"],
       "desc": {
         "text": "If this card is sent to the GY by a spell: you may add a Tearlaments unit card from your deck to your hand.",
-        "of": "0b47a42e"
+        "of": "7931dc13",
+        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
       }
     }
   ],

@@ -98,7 +98,7 @@
       "kind": "trigger",
       "hp": 3,
       "oncePerTurn": true,
-      "when": ["onMove", ["self"], "board", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
+      "when": ["onMove", ["self"], "board", "gy", ["check", "67_sent_to_the_gy_by_a_spell"]],
       "may": true,
       "cond": null,
       "cost": [],
@@ -120,7 +120,8 @@
       "in": ["gy"],
       "desc": {
         "text": "If this card die from a spell: revive this card, then send a \"Tearlaments\" from your deck to GY.",
-        "of": "44d3b446"
+        "of": "8375d1af",
+        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
       }
     }
   ],

@@ -53,7 +53,7 @@
       "kind": "trigger",
       "hp": 1,
       "oncePerTurn": false,
-      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
+      "when": ["onMove", ["self"], "any", "gy", ["check", "67_sent_to_the_gy_by_a_spell"]],
       "may": true,
       "cond": null,
       "cost": [["Combine", ["reveal", ["param", "r"]], ["value", 1]]],
@@ -90,7 +90,8 @@
       "in": ["gy"],
       "desc": {
         "text": "If this card is sent to gy by a spell: you can revive this card (but exile it when it leave the board), then send another \"Tearlaments\" from your hand or board to GY.",
-        "of": "eb45a2fb"
+        "of": "8894b468",
+        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
       }
     }
   ],

@@ -1,0 +1,26 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "67_sent_to_the_gy_by_a_spell",
+  "name": "Sent to the GY by a Spell",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "art": "assets/3dModels/cards/67_sent_to_the_gy_by_a_spell.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [{"name": "x", "value": ["self"]}],
+    "effect": [["sameText", ["movedBy", ["param", "x"]], ["string", "effect"]]],
+    "desc": {
+      "text": "The card was last moved by a spell (an effect): not paid as a cost, not by a game rule.",
+      "of": "911e1232"
+    }
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

@@ -24,6 +24,23 @@ Tests.add('engine-ygo-phase3', () => {
     EngineCards.all().concat([filler, tear, tear4, pup, brute, ench, meadow, marsh, ttrap])
   );
   eq('ygo phase 3: every card loads', pool.errors, []);
+  // the checks (owner 2026-12-15): "sent to the GY by a spell" and "its spell summons something" are check cards, read by reference
+  const uses = id =>
+    EngineCards.all()
+      .filter(c => JSON.stringify(c).includes('["check","' + id + '"'))
+      .map(c => c.id.split('_')[0])
+      .join(' ');
+  eq(
+    'checks: the cards reading them, and no copy of their nodes left in any card',
+    [
+      uses('67_sent_to_the_gy_by_a_spell'),
+      uses('68_spell_summons_something'),
+      EngineCards.all()
+        .filter(c => !c.capsule && /"movedBy",\["self"\]\],\["string","effect"\]|"castsSummon"/.test(JSON.stringify(c)))
+        .map(c => c.id),
+    ],
+    ['50 51 52 53 54 55 56 60 62 63 64', '56', []]
+  );
   const ID = {
     burial: '57_foolish_burial',
     terra: '58_terraforming',

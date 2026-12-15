@@ -61,7 +61,7 @@
       "kind": "trigger",
       "hp": 1,
       "oncePerTurn": true,
-      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
+      "when": ["onMove", ["self"], "any", "gy", ["check", "67_sent_to_the_gy_by_a_spell"]],
       "may": true,
       "cond": null,
       "cost": [],
@@ -70,8 +70,8 @@
       "in": ["gy"],
       "desc": {
         "text": "If this card is sent to GY by a spell: Reveal a extra deck unit, shuffle its materials from your hand/field/gy to your deck, if you do, cast that spell.",
-        "of": "048117a1",
-        "caps": {"49_tearlaments_fusion": "ecdf021a"}
+        "of": "3dc54182",
+        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874", "49_tearlaments_fusion": "ecdf021a"}
       }
     }
   ],

@@ -49,7 +49,7 @@
       "kind": "trigger",
       "hp": 2,
       "oncePerTurn": true,
-      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
+      "when": ["onMove", ["self"], "any", "gy", ["check", "67_sent_to_the_gy_by_a_spell"]],
       "may": true,
       "cond": null,
       "cost": [],
@@ -74,7 +74,8 @@
       "in": ["gy"],
       "desc": {
         "text": "If this card is sent to the GY by a spell: you may target a Tearlaments Trap card in your GY; add it to your hand.",
-        "of": "11f2e298"
+        "of": "c109a5a5",
+        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
       }
     }
   ],

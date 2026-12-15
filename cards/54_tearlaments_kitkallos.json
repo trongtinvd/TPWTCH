@@ -136,14 +136,18 @@
       "kind": "trigger",
       "hp": 2,
       "oncePerTurn": true,
-      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
+      "when": ["onMove", ["self"], "any", "gy", ["check", "67_sent_to_the_gy_by_a_spell"]],
       "may": true,
       "cond": null,
       "cost": [],
       "params": [],
       "effect": [["mill", ["player", "me"], ["value", 5]]],
       "in": ["gy"],
-      "desc": {"text": "If this card is sent to GY by a spell: mill 3 card", "of": "5cdc3c9e"}
+      "desc": {
+        "text": "If this card is sent to GY by a spell: mill 3 card",
+        "of": "a50ccd87",
+        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
+      }
     }
   ],
   "passive": []
