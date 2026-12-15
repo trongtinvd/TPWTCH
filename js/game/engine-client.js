@@ -53,7 +53,7 @@ const EngineClient = (function () {
     if (t)
       return {
         text: (v.objs[t.self] || {}).name || 'Trigger',
-        sub: '',
+        sub: t.by && t.by.length ? 'Set off by ' + t.by.map(b => b.name).join(', ') : '', // owner 2026-12-15
         boxes: t.boxes || [],
         obj: v.objs[t.self] || null,
       };
@@ -103,8 +103,16 @@ const EngineClient = (function () {
     };
   }
   // the picks after a click on option x: again = undone, one pick = replaced, full = unchanged
+  // the order question: a once per turn sibling of a picked trigger (same `once` number) is greyed out, it cannot be picked: only
+  // one of them can go on the stack (owner 2026-12-15)
+  function blocked(c, picks, x) {
+    const a = (c && c.about) || {},
+      t = a.kind === 'order' && /^t\d+$/.test(x) ? (a.triggers || [])[+x.slice(1)] : null;
+    if (!t || t.once == null || picks.includes(x)) return false;
+    return picks.some(y => y !== x && /^t\d+$/.test(y) && ((a.triggers || [])[+y.slice(1)] || {}).once === t.once);
+  }
   function toggle(c, picks, x) {
-    if (!c.options.includes(x)) return picks;
+    if (!c.options.includes(x) || blocked(c, picks, x)) return picks;
     if (picks.includes(x)) return picks.filter(y => y !== x);
     if (c.n === 1) return [x];
     return picks.length < c.n ? picks.concat([x]) : picks;
@@ -228,6 +236,7 @@ const EngineClient = (function () {
     option,
     ask,
     toggle,
+    blocked,
     optionAt,
     buttons,
     auto,

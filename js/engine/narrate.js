@@ -277,5 +277,5 @@ const EngineNarrate = (function () {
       .slice(from || 0)
       .map(e => line(st, e, seat == null ? null : seat))
       .filter(Boolean);
-  return { line, events };
+  return { line, events, words };
 })();

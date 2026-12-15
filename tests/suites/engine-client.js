@@ -238,6 +238,29 @@ Tests.add('engine-client', () => {
     [['a', 'b'], ['b'], ['a', 'b'], []]
   );
   eq('client: one pick is replaced', C.toggle({ options: ['a', 'b'], n: 1, min: 1 }, ['a'], 'b'), ['b']);
+  // the order question: once per turn siblings (same once number) grey each other out (owner 2026-12-15)
+  const sib = {
+    options: ['t0', 't1', 't2'],
+    n: 3,
+    min: 0,
+    about: { kind: 'order', triggers: [{ once: 0 }, { once: 0 }, {}] },
+  };
+  eq(
+    'client: order: a sibling of a picked trigger is greyed out and cannot be picked; the others can; undo works',
+    [
+      C.blocked(sib, ['t0'], 't1'),
+      C.blocked(sib, ['t0'], 't2'),
+      C.toggle(sib, ['t0'], 't1'),
+      C.toggle(sib, ['t0'], 't2'),
+      C.toggle(sib, ['t0'], 't0'),
+    ],
+    [true, false, ['t0'], ['t0', 't2'], []]
+  );
+  const ov = {
+    objs: { s: { name: 'Perlereino' } },
+    choice: { about: { kind: 'order', triggers: [{ self: 's', by: [{ id: 'x', name: 'Merrli' }] }] } },
+  };
+  eq('client: order: a trigger row says what set it off', C.option(ov, 't0').sub, 'Set off by Merrli');
 
   // ---- every question of real games can be answered: each option has a place; the view carries the turn order
   // (seed 3: a game with both an order and a may question since Slow cards cost an action point, owner 2026-12-12)

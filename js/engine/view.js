@@ -246,7 +246,14 @@ const EngineView = (function () {
       boxes: shown ? boxesOf(st, o.spell) : [],
       stackHp: run(st, ['stackHp', ['$v', o.id]]),
       targets: targetsOf(st, seat, all, o),
+      by: trigBy(st, seat, all, o),
     });
+  }
+  // a trigger on the stack: what set it off (its event's object), [] for anything else
+  function trigBy(st, seat, all, o) {
+    const ev = o.type === 'trigger' && o.stackObj && o.stackObj.event;
+    if (!ev || typeof ev.what !== 'string' || !st.objs[ev.what]) return [];
+    return scrub(st, seat, all, byView(st, seat, { ids: [ev.what], ev }));
   }
   // an ability from under a cloud seems to come from what made the cloud: the visible main summons of that player whose passive
   // maps visibleTo (King Eye), else "a cloud"
@@ -265,9 +272,17 @@ const EngineView = (function () {
   // can summons stand on the zone (Infinity Wall: no)
   const usable = (st, key) => Engine.truthy(Engine.call({ state: st }, 'zoneUsable', [key]));
   // what a question is about, with the text of the triggers it names
-  function aboutOf(st, c) {
+  // what set a trigger off (owner 2026-12-15), named as this seat saw the move (a fusion material from a GY into a deck keeps its
+  // name; a card drawn from a deck stays hidden): [{id, name}], ids made safe by scrub
+  function byView(st, seat, by) {
+    if (!by || !by.ids) return null;
+    const w = EngineNarrate.words(st, seat === 0 || seat === 1 ? seat : null);
+    return by.ids.map(id => ({ id, name: by.ev && by.ev.type === 'move' ? w.moved(by.ev) : w.name(id) }));
+  }
+  function aboutOf(st, c, seat) {
     const a = clone(c.about || null),
       put = t => {
+        if (t.by) t.by = byView(st, seat, t.by);
         try {
           t.text = spellText(st, t.spell);
         } catch (e) {
@@ -381,7 +396,7 @@ const EngineView = (function () {
         n: c.n,
         cancel: Stack.canCancel(st),
         options: c.options.map(peek),
-        about: scrub(st, seat, all, aboutOf(st, c)),
+        about: scrub(st, seat, all, aboutOf(st, c, seat)),
         shown: (c.shown || []).map(peek),
       };
     else if (c) view.choice = { player: c.player, waiting: true };

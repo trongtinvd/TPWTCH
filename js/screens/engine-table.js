@@ -415,6 +415,7 @@ const EngineTable = (function () {
               'Targets: ' + o.targets.map(g => g.map(x => L.optionLabel(v, x)).join(', ')).join(' / ')
             )
           );
+        if (o.by && o.by.length) d.appendChild(el('div', 'et-dim', 'Set off by: ' + o.by.map(b => b.name).join(', ')));
         stack.appendChild(d);
       });
     right.appendChild(stack);

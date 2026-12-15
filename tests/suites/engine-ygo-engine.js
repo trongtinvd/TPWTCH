@@ -107,7 +107,27 @@ Tests.add('engine-ygo-engine', () => {
   shy.passive = [
     spell('passive', { name: 'Shy', in: ['gy'], effect: [['passiveMap', ['self'], 'materialFits', num(0)]] }),
   ];
+  // watchers (owner 2026-12-15, Perlereino): a once per turn trigger set off by each of your GY cards going into your deck; it
+  // gains life equal to the printed power of the card that set it off. One optional, one mandatory
+  const watcher = (id, may) => {
+    const c = card(id, 'summonUnit', { name: id, summonPower: 1, summonHp: 9 });
+    c.trigger = [
+      spell('trigger', {
+        name: id,
+        when: ['onMove', ['cards', me, 'gy'], 'gy', 'deck'],
+        oncePerTurn: true,
+        may,
+        in: ['board'],
+        effect: [['gainLife', me, ['printedPower', ['eventObj', 'subject']]]],
+      }),
+    ];
+    return c;
+  };
+  const watchMay = watcher('watchMay', true),
+    watchMust = watcher('watchMust', false);
   const pool = EngineLoader.load([
+    watchMay,
+    watchMust,
     filler,
     pup,
     brute,
@@ -518,4 +538,46 @@ Tests.add('engine-ygo-engine', () => {
     [st.objs[p2].place.at, st.objs[p3].place.at],
     ['board', 'gy']
   );
+
+  // ======== once per turn siblings in the order question (owner 2026-12-15): one card's once per turn trigger set off by three
+  // cards at once: the question marks them as siblings and says what set each off; the first one listed goes on, the others drop
+  for (const [w, may] of [
+    ['watchMay', true],
+    ['watchMust', false],
+  ]) {
+    st = game();
+    put(st, w, 0, 'z0f0');
+    const g3 = [add(st, 'pup', 0, 'gy'), add(st, 'echo', 0, 'gy'), add(st, 'brute', 0, 'gy')]; // powers 1, 1, 6
+    run(st, ['move', v(g3), 'deckBottom']);
+    Turn.flow(st);
+    const ab = (st.choice && st.choice.about) || {};
+    eq(
+      w +
+        ': one order question, the three triggers are siblings (same once number), each says which card set it off; mandatory siblings count once',
+      [ab.kind, (ab.triggers || []).map(t => t.once), (ab.triggers || []).map(t => t.by && t.by.ids[0]), st.choice.min],
+      ['order', [0, 0, 0], g3, may ? 0 : 1]
+    );
+    const seen = EngineView.see(st, 0);
+    eq(
+      w + ': the seat view names what set each off (seen moving from the GY, though it is in the deck now)',
+      seen.choice.about.triggers.map(t => t.by.map(b => b.name)),
+      [['Pup'], ['Echo'], ['Brute']]
+    );
+    const life0 = life(st, 0),
+      pick = 't' + g3.indexOf(g3[2]);
+    eq(w + ': listing the brute one first', go(st, 0, 'answer', { ids: [pick] }), null);
+    eq(w + ': only one trigger went on the stack', st.stack.length, 1);
+    eq(
+      w + ': the stack view says what set it off',
+      EngineView.see(st, 0).objs[st.stack[0]].by.map(b => b.name),
+      ['Brute']
+    );
+    settle(st);
+    eq(w + ': the picked one resolved (6 life from the brute)', life(st, 0) - life0, 6);
+    eq(
+      w + ': the two others were dropped (left out = declined; mandatory ones by the once per turn rule)',
+      st.events.filter(e => e.type === 'triggerFailed').map(e => e.why),
+      may ? ['may', 'may'] : ['once', 'once']
+    );
+  }
 });

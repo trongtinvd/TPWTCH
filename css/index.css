@@ -1730,6 +1730,17 @@ canvas {
   opacity: 0.6;
   text-decoration: line-through;
 }
+/* a once per turn sibling of a picked trigger (owner 2026-12-15): it cannot go on the stack too */
+#pick .tlist .off {
+  opacity: 0.4;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+#pick .pby,
+#stack .sby {
+  font-size: 11px;
+  opacity: 0.8;
+}
 .tghost {
   position: fixed;
   pointer-events: none;

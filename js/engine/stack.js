@@ -324,9 +324,16 @@ const Stack = (function () {
     const sp = Triggers.spellOf(st, t),
       src = st.objs[t.self],
       about = { self: t.self, index: t.index, spell: t.spell },
+      by = byOf(st, t.event),
       ask = choose;
     choose = (w, opts, n, ab, min) =>
-      ask(w, opts, n, Object.assign({ trigger: Object.assign({ spell: t.spell }, about) }, ab), min); // every question says which trigger asks
+      ask(
+        w,
+        opts,
+        n,
+        Object.assign({ trigger: Object.assign({ spell: t.spell }, about, by ? { by } : null) }, ab),
+        min
+      ); // every question says which trigger asks
     if (sp.oncePerTurn && usedThisTurn(st, t.self, t.spell))
       return log(st, Object.assign({ type: 'triggerFailed', why: 'once' }, about));
     if (sp.may && !said) {
@@ -351,6 +358,12 @@ const Stack = (function () {
   }
   // once per turn (activates and triggers, owner 2026-12-14): read from history, so the limit stays with the card wherever it goes
   // this turn: did this spell of this source go on the stack this turn (resolved, countered or not)?
+  // what set a trigger off, for the client (owner 2026-12-15): its event's object (a card, summon, stack object), with the event's
+  // places so each seat names it as it saw the move (EngineView); none for player events
+  function byOf(st, ev) {
+    if (!ev || typeof ev.what !== 'string' || !st.objs[ev.what]) return null;
+    return { ids: [ev.what], ev: { type: ev.type, what: ev.what, from: ev.from || null, to: ev.to || null } };
+  }
   function usedThisTurn(st, src, ref) {
     for (let i = st.events.length - 1; i >= 0; i--) {
       const e = st.events[i];
@@ -383,6 +396,11 @@ const Stack = (function () {
         // optional (may) trigger left out = "no", one listed = "yes" (no second question); a mandatory one left out goes last
         const may = g.map(t => !!Triggers.spellOf(st, t).may),
           opts = g.map((_, i) => 't' + i),
+          // once: the triggers sharing a number are once per turn siblings (only one of them can go on the stack: the client greys
+          // out the others once one is picked); by: what set each one off (its event's object, shown by the client)
+          key = t => (Triggers.spellOf(st, t).oncePerTurn ? t.self + '#' + t.spell : null),
+          keys = g.map(key),
+          once = keys.map(k => (k && keys.filter(x => x === k).length > 1 ? keys.indexOf(k) : null)),
           ans =
             choose(
               p,
@@ -390,9 +408,16 @@ const Stack = (function () {
               g.length,
               {
                 kind: 'order',
-                triggers: g.map((t, i) => ({ self: t.self, index: t.index, spell: t.spell, may: may[i] })),
+                triggers: g.map((t, i) =>
+                  Object.assign(
+                    { self: t.self, index: t.index, spell: t.spell, may: may[i] },
+                    once[i] != null ? { once: once[i] } : null,
+                    byOf(st, t.event) ? { by: byOf(st, t.event) } : null
+                  )
+                ),
               },
-              may.filter(m => !m).length
+              // the mandatory ones must be listed, once per turn siblings counted once (only one of them can go on)
+              new Set(g.map((t, i) => (may[i] ? null : once[i] != null ? 'o' + once[i] : 't' + i)).filter(Boolean)).size
             ) || [],
           picked = [...new Set(ans)].filter(x => opts.includes(x));
         for (const x of opts)
@@ -403,6 +428,16 @@ const Stack = (function () {
         order = picked.concat(opts.filter(x => !picked.includes(x) && !may[+x.slice(1)])).map(x => g[+x.slice(1)]);
         said = true;
       }
+      // once per turn siblings (one spell of one card set off by several events at once, owner 2026-12-15: Perlereino and three
+      // fusion materials): the first in the order goes on the stack, the others are dropped (before, the last one put on won)
+      const used = new Set();
+      order = order.filter(t => {
+        if (!Triggers.spellOf(st, t).oncePerTurn) return true;
+        const k = t.self + '#' + t.spell;
+        if (!used.has(k)) return used.add(k);
+        log(st, { type: 'triggerFailed', why: 'once', self: t.self, index: t.index, spell: t.spell });
+        return false;
+      });
       for (const t of order.slice().reverse()) putTrigger(st, t, choose, said); // the last to resolve goes on first
     }
     st.turn.passes = 0;

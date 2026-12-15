@@ -944,6 +944,7 @@ const EngineBoard = (function () {
           el('span', '', nameOf(o.controller))
         );
         d.append(el('b', '', o.name), sm);
+        if ((o.by || []).length) d.append(el('div', 'sby', 'Set off by ' + o.by.map(b => b.name).join(', '))); // owner 2026-12-15
         d.onclick = () => (v.choice && pickOption(C.optionAt(v, id, null))) || pin({ obj: id });
         d.onpointerenter = e => e.pointerType === 'mouse' && ((S.linkId = id), setHover({ obj: id }));
         d.onpointerleave = () => ((S.linkId = null), setHover(null));
@@ -961,8 +962,11 @@ const EngineBoard = (function () {
       keep = ($.pick.querySelector('.tlist') || {}).scrollTop || 0;
     $.pick.replaceChildren(el('div', 'mt', q.title));
     // the asking trigger's text scrolls on its own, so a long text (the node view) never pushes the answers out (owner 2026-12-14)
-    if ((c.about || {}).trigger)
+    if ((c.about || {}).trigger) {
       $.pick.appendChild(el('div', 'ptext')).appendChild(SpellBoxes.draw(c.about.trigger.boxes));
+      const by = c.about.trigger.by || [];
+      if (by.length) $.pick.appendChild(el('div', 'pby', 'Set off by ' + by.map(b => b.name).join(', ')));
+    }
     (c.shown || []).forEach(id => {
       const o = v.objs[id];
       if (!o) return;
@@ -1007,7 +1011,7 @@ const EngineBoard = (function () {
       if (i >= 0) {
         b.classList.add('sel');
         if (c.n > 1) b.prepend(el('span', 'ord', i + 1));
-      }
+      } else if (C.blocked(c, picks, x)) b.classList.add('off'); // a once per turn sibling of a pick (owner 2026-12-15)
       if (bin && optional(x)) dragToBin(b, x, bin);
       rows.push([b, label.toLowerCase()]);
       box.appendChild(b);
@@ -1147,6 +1151,7 @@ const EngineBoard = (function () {
       if (b) stat((o.type === 'card' && !o.printed ? 'Spell HP ' : 'HP ') + b.hp[0], pal(HP_PAL, b.hp));
       if (o.type === 'card' && o.printed) stat('Spell HP ' + o.spellHp);
       if (o.stackHp != null) stat('Stack HP ' + o.stackHp);
+      if ((o.by || []).length) stat('Set off by ' + o.by.map(x => x.name).join(', ')); // owner 2026-12-15
       const list = C.boxes(v, o),
         changed = o.type === 'summon' && !!o.boxes; // infected: the spells it has now
       if (list.length) kids[0].insertBefore(SpellBoxes.button(redrawText), kids[0].lastChild);
