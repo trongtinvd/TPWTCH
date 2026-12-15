@@ -432,9 +432,33 @@ Tests.add('engine-pool2', () => {
   eq(
     'Underworld: at resolution the caster picks material 1',
     [u.g.choice.player, u.g.choice.about, u.g.choice.options],
-    [0, { kind: 'material', card: u.hy, i: 1, of: 2 }, [a1, s1, a2, s2]]
+    [0, { kind: 'material', card: u.hy, i: 1, of: 2, picked: [], included: [] }, [a1, s1, a2, s2]]
   );
+  // back (owner 2026-12-15, the fusion panel): with the question of only one answer asked too (askForced), the second material
+  // is asked; Back takes material 1 back and asks it again
+  u.g.cfg.askForced = true;
   go(u.g, 0, 'answer', { ids: [s1] });
+  eq(
+    'back: material 2 is asked (one option), it knows the first pick, Back is offered',
+    [u.g.choice.about.i, u.g.choice.options, u.g.choice.about.picked, EngineView.see(u.g, 0).choice.back],
+    [2, [s2], [s1], true]
+  );
+  eq('back: taken back', go(u.g, 0, 'back'), null);
+  eq(
+    'back: material 1 again, nothing picked, no Back left; the log says so',
+    [
+      u.g.choice.about.i,
+      u.g.choice.options,
+      EngineView.see(u.g, 0).choice.back,
+      EngineNarrate.line(u.g, u.g.events.filter(e => e.type === 'back').pop(), 1),
+    ],
+    [1, [a1, s1, a2, s2], false, 'Your foe takes the last answer back']
+  );
+  eq('back: none left to take back', go(u.g, 0, 'back'), 'back');
+  eq('back: only the chooser', go(u.g, 1, 'back'), 'choice');
+  go(u.g, 0, 'answer', { ids: [s1] });
+  go(u.g, 0, 'answer', { ids: [s2] });
+  delete u.g.cfg.askForced;
   eq(
     'Underworld: the only fitting second material is taken: both exiled, Hydra is cast',
     [at(u.g, s1), at(u.g, s2), at(u.g, a1), at(u.g, u.hy)],

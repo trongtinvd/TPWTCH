@@ -504,6 +504,7 @@ const Stack = (function () {
       const { told, ...need } = r.need;
       st.choice = Object.assign(need, { step: s, answers });
       if (fixed || told || need.player !== s.p) st.choice.fixed = true; // no cancel from here on
+      if (told) st.choice.told = true; // this question shows something its chooser could not know before the step (no back)
       // what the question is about (owner 2026-12-12: logs said only "a choice"): its kind and the object asking
       const ab = need.about || {},
         about = ab.trigger
@@ -601,6 +602,31 @@ const Stack = (function () {
   });
   // the caster takes a cast / activation back while it still asks them (the state is already as before it: nothing was paid)
   const canCancel = st => !!st.choice && undoable(st.choice.step) && !st.choice.fixed;
+  // back (owner 2026-12-15, the fusion panel): take the last answer of this step back and be asked that question again. Only while
+  // this question shows nothing its chooser could not know before the step (no new card seen, no random result) and the question
+  // before it was the same player's (checked on a copy). The step runs again with one answer fewer: exact, as every rerun
+  const canBack = st => !!st.choice && st.choice.answers.length > 0 && !st.choice.told;
+  function backTo(st) {
+    const c = st.choice;
+    return { s: c.step, answers: c.answers.slice(0, -1), fixed: c.fixed };
+  }
+  Turn.command('back', {
+    why(st, p) {
+      if (!st.choice || st.choice.player !== p) return 'choice';
+      if (!canBack(st)) return 'back';
+      const b = backTo(st),
+        c = copy(st);
+      c.choice = null;
+      const r = run(c, b.s, b.answers, b.fixed);
+      return r ? r : c.choice && c.choice.player === p ? null : 'back';
+    },
+    run(st, p) {
+      const b = backTo(st);
+      st.choice = null;
+      log(st, { type: 'back', player: p });
+      run(st, b.s, b.answers, b.fixed);
+    },
+  });
   Turn.command('cancel', {
     why: (st, p) => (!st.choice || st.choice.player !== p ? 'choice' : canCancel(st) ? null : 'cancel'),
     run(st, p) {
@@ -609,5 +635,5 @@ const Stack = (function () {
       log(st, { type: 'cancel', player: p, kind: s.kind, card: s.cmd.card || s.cmd.obj });
     },
   });
-  return { canCancel, resolve, check, spellOf, activates, baseHp, triggers, copy };
+  return { canCancel, canBack, resolve, check, spellOf, activates, baseHp, triggers, copy };
 })();

@@ -827,6 +827,82 @@ const EngineBoard = (function () {
               nameOf(link.waiting) +
               ' has priority';
   }
+  // ---- the fusion panel (owner 2026-12-15): first the extra deck unit (its card and summon rule), then one row per material: the
+  // ones picked, the one to pick now (its candidates, where they are; one that must be used is locked), the ones to come. A click
+  // picks, Next / Fuse sends; Back takes the last answer back; Cancel fusion answers "none" (the engine's cancel)
+  function drawFusion(q) {
+    const c = v.choice,
+      f = q.fusion,
+      only = c.options.length === 1;
+    if (only && !picks.length) picks = c.options.slice(); // the one answer, already in place: the player still confirms it
+    const card = (id, cls, sub, fn) => {
+      const o = v.objs[id] || {},
+        def = C.face(o),
+        b = el(fn ? 'button' : 'div', 'fuCard' + (cls ? ' ' + cls : ''));
+      if (def) {
+        b.style.setProperty('--tc', cardColor(def));
+        b.appendChild(artImg(def));
+      }
+      const t = el('span', 'fuName', C.option(v, id).text || o.name || '?'),
+        where = !o.place ? '' : o.place.at === 'hand' ? 'from your hand' : o.place.at === 'board' ? 'on the board' : '';
+      if (sub || where) t.appendChild(el('small', '', [sub, where].filter(Boolean).join(' · ')));
+      b.appendChild(t);
+      if (fn) b.onclick = fn;
+      b.onpointerenter = e => e.pointerType === 'mouse' && setHover({ obj: id });
+      b.onpointerleave = () => setHover(null);
+      return b;
+    };
+    const rule = id => {
+      const o = v.objs[id],
+        x = o && v.cards && v.cards[o.cardId];
+      const boxes = ((x && x.boxes) || []).filter(b => b.kind === 'condition' || b.kind === 'materials');
+      return boxes.length ? SpellBoxes.draw(boxes) : el('div', 'fuHint', 'No summon rule shown');
+    };
+    const choose = x => () => ((picks = picks[0] === x && !only ? [] : [x]), render());
+    $.pick.replaceChildren(el('div', 'mt', q.title));
+    if (f.step === 'unit') {
+      const grid = el('div', 'fuGrid');
+      for (const x of c.options) {
+        const tile = el('div', 'fuTile' + (picks.includes(x) ? ' sel' : ''));
+        tile.append(card(x, '', '', choose(x)), rule(x));
+        grid.appendChild(tile);
+      }
+      $.pick.appendChild(grid);
+    } else {
+      const body = el('div', 'fuBody'),
+        left = el('div', 'fuUnit'),
+        slots = el('div', 'fuSlots');
+      left.append(card(f.unit, 'big', ''), rule(f.unit));
+      for (let i = 1; i <= f.of; i++) {
+        const row = el('div', 'fuSlot' + (i < f.slot ? ' done' : i === f.slot ? ' now' : ' later'));
+        row.appendChild(el('div', 'fuHead', 'Material ' + i + ': ' + f.slots[i - 1].replace(/^[^:]{1,20}: /, '')));
+        if (i < f.slot) {
+          const id = f.picked[i - 1];
+          row.appendChild(card(id, 'mini', f.included.includes(id) ? '🔒 must be used' : '✓ picked'));
+        } else if (i === f.slot) {
+          const list = el('div', 'fuList');
+          for (const x of c.options) {
+            const lock = f.included.includes(x),
+              b = card(x, picks.includes(x) ? 'sel' : '', lock ? '🔒 must be used' : '', choose(x));
+            list.appendChild(b);
+          }
+          row.appendChild(list);
+        } else row.appendChild(el('div', 'fuHint', 'Picked after material ' + (i - 1)));
+        slots.appendChild(row);
+      }
+      body.append(left, slots);
+      $.pick.appendChild(body);
+    }
+    const last = f.step === 'material' && f.slot === f.of,
+      go = button(f.step === 'unit' ? 'Next: materials' : last ? 'Fuse' : 'Next material', 'c-go', () => answer(picks));
+    go.disabled = picks.length !== 1;
+    const r = el('div', 'pbtns');
+    if (c.back) r.appendChild(button('Back', 'c-pass', () => send({ t: 'back' })));
+    if (f.step === 'material' && c.min === 0) r.appendChild(button('Cancel fusion', 'c-pass', () => answer([])));
+    else if (c.cancel) r.appendChild(button('Cancel', 'c-pass', () => send({ t: 'cancel' })));
+    r.appendChild(go);
+    $.pick.appendChild(r);
+  }
   // the buttons of a question: Confirm (with the picks made) and Cancel
   function askButtons(q) {
     const out = [];
@@ -998,7 +1074,9 @@ const EngineBoard = (function () {
   // 2026-12-12: under the search box, not in the corner; a question answered on the table opens the panel for them too)
   function drawPick(q) {
     $.pick.hidden = !q || !q.panel;
+    $.pick.classList.toggle('fusion', !!(q && q.fusion));
     if ($.pick.hidden) return;
+    if (q.fusion) return drawFusion(q);
     const c = v.choice,
       box = el('div', 'tlist'),
       rows = [],

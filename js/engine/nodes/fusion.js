@@ -88,7 +88,16 @@
             fits(ctx, r, i, bound, x) &&
             fillable(ctx, r, from, i + 1, Object.assign({}, bound, { [m.name]: [x] }), inc)
         ),
-        about = { kind: 'material', card: r.id, i: i + 1, of: slots.length },
+        // picked: the materials picked so far; included: the ones that must be among them (Tearlaments Fusion's own card), for the
+        // client's fusion panel (owner 2026-12-15)
+        about = {
+          kind: 'material',
+          card: r.id,
+          i: i + 1,
+          of: slots.length,
+          picked: out.slice(),
+          included: inc.slice(),
+        },
         [x] = Targets.choose(ctx, p, options, 1, about, 0); // none = the fusion is cancelled
       if (x == null) return [];
       out.push(x);

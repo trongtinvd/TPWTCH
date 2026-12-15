@@ -228,12 +228,15 @@ const Fuzz = (function () {
     attack: 3,
     answer: 1,
     cancel: 0.5,
+    back: 0.3,
   };
   // a random legal command: candidates tried in a weighted random order until one is legal (null = nobody can act)
   function next(st, r) {
     let left = [];
     for (const p of [0, 1]) for (const cmd of candidates(st, p, r)) left.push({ p, cmd });
     if (st.choice) left.push({ p: st.choice.player, cmd: { t: 'cancel' } }); // only here: the bot (candidates) never takes a cast back
+    if (st.choice && st.choice.answers && st.choice.answers.length)
+      left.push({ p: st.choice.player, cmd: { t: 'back' } }); // nor an answer (owner 2026-12-15)
     while (left.length) {
       const total = left.reduce((s, m) => s + W[m.cmd.t], 0);
       let x = r() * total,

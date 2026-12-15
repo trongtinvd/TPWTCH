@@ -401,6 +401,7 @@ const EngineView = (function () {
         min: c.min,
         n: c.n,
         cancel: Stack.canCancel(st),
+        back: Stack.canBack(st), // the last answer of this step can be taken back (owner 2026-12-15)
         options: c.options.map(peek),
         about: scrub(st, seat, all, aboutOf(st, c, seat)),
         shown: (c.shown || []).map(peek),

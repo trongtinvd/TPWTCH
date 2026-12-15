@@ -69,9 +69,52 @@ const EngineClient = (function () {
   // the question of this seat as {title, list, quick, confirm, cancel, panel}: list = the options picked in the panel; quick = one
   // click answers it; confirm = it needs the Confirm button (several picks, or "none" is an answer); panel = the question panel is
   // open: a list, or a Confirm, which always sits in the panel under its search box (owner 2026-12-12). null = nothing asked
+  // the fusion panel (owner 2026-12-15): a question that picks an extra deck unit of this seat (step 'unit'), or a fusion material
+  // (step 'material'): {step, unit (the unit's id), slot (1..of), of, picked, included, slots (each material's words)}; else null
+  function fusion(v) {
+    const c = v.choice,
+      a = (c && c.about) || {};
+    if (!c || c.waiting || !c.options.length) return null;
+    if (a.kind === 'material') {
+      const u = v.objs[a.card],
+        boxes = (u && v.cards && v.cards[u.cardId] && v.cards[u.cardId].boxes) || [],
+        mats = boxes.find(b => b.kind === 'materials'),
+        lines = mats ? mats.lines.filter(l => l.k === 'mat').map(l => l.t) : [];
+      return {
+        step: 'material',
+        unit: a.card,
+        slot: a.i,
+        of: a.of,
+        picked: a.picked || [],
+        included: a.included || [],
+        slots: Array.from({ length: a.of }, (_, i) => lines[i] || 'Material ' + (i + 1)),
+      };
+    }
+    const extra = ((v.piles && v.piles.extra) || [])[v.seat] || [];
+    if (a.kind === 'pick' && c.n === 1 && c.options.every(x => extra.includes(x))) return { step: 'unit' };
+    return null;
+  }
   function ask(v, asker) {
     const c = v.choice;
     if (!c || c.waiting) return null;
+    const fu = fusion(v);
+    if (fu) {
+      // picked with a click, sent with the panel's own button (Next / Fuse): the player sees the step before it goes
+      const u = fu.step === 'material' ? v.objs[fu.unit] : null,
+        title =
+          fu.step === 'unit'
+            ? 'Fusion summon: choose the extra deck unit.'
+            : 'Fusion summon' + (u && u.name ? ': ' + u.name : '') + ' · material ' + fu.slot + ' of ' + fu.of + '.';
+      return {
+        title,
+        list: c.options.slice(),
+        quick: false,
+        confirm: true,
+        cancel: !!c.cancel,
+        panel: true,
+        fusion: fu,
+      };
+    }
     const quick = c.n === 1 && c.min === 1,
       hows = new Set(c.options.map(x => how(v, x))),
       what = hows.has('list')
@@ -252,6 +295,7 @@ const EngineClient = (function () {
     ask,
     toggle,
     blocked,
+    fusion,
     AUTO_KINDS,
     autoKind,
     autoAnswer,

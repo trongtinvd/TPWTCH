@@ -341,7 +341,7 @@ const Turn = (function () {
     const f = c.fields || {};
     return Object.keys(f).every(k => TYPES[f[k]](cmd[k])) && Object.keys(cmd).every(k => k === 't' || k in f);
   }
-  const ANY_TIME = ['answer', 'cancel', 'setStop', 'surrender', 'leave', 'devAdd']; // legal kinds while a choice is pending
+  const ANY_TIME = ['answer', 'cancel', 'back', 'setStop', 'surrender', 'leave', 'devAdd']; // legal kinds while a choice is pending
   function why(st, p, cmd) {
     if (!cmd || typeof cmd !== 'object' || !Object.prototype.hasOwnProperty.call(CMD, cmd.t)) return 'command';
     if (p !== 0 && p !== 1) return 'player';

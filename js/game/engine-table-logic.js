@@ -73,6 +73,7 @@ const EngineTableLogic = (function () {
     cost: 'the cost cannot be paid',
     cond: 'its condition is not met',
     once: 'already used this turn',
+    back: 'that answer can no longer be taken back',
   };
   const reason = code => REASONS[code] || code;
   // can the picks be sent as the answer? how many the choice wants, as words
@@ -99,6 +100,8 @@ const EngineTableLogic = (function () {
         return 'Attack with ' + (cmd.objName || nameOf(v, cmd.obj));
       case 'cancel':
         return 'Cancel';
+      case 'back':
+        return 'Back';
       case 'surrender':
         return 'Surrender';
       case 'devAdd':

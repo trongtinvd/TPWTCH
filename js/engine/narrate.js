@@ -238,6 +238,8 @@ const EngineNarrate = (function () {
         // worded when it was answered, as each seat saw it then (owner 2026-12-15: "h5d7286b2", "t1, t0" meant nothing)
         if (ev.say) return ev.say[seat === 0 || seat === 1 ? seat : 2];
         return W.Player(ev.player) + ' answer' + (seat === ev.player ? '' : 's') + ': ' + W.list(ev.ids);
+      case 'back':
+        return W.Player(ev.player) + ' take' + (seat === ev.player ? '' : 's') + ' the last answer back';
       case 'cancel':
         return W.Player(ev.player) + ' cancel' + (seat === ev.player ? '' : 's') + ' ' + n(ev.card);
       case 'pass':
@@ -297,7 +299,8 @@ const EngineNarrate = (function () {
             : null,
       who = W.Player(p),
       es = seat === p ? '' : 's';
-    const PILE = { hand: 'hand', deck: 'deck', extra: 'extra deck' };
+    const PILE = { hand: 'hand', deck: 'deck', extra: 'extra deck' },
+      SEEN_PILE = { gy: 'GY', exile: 'exile' };
     const pick = id => {
       if (st.zones[id]) return W.zone(id);
       if (id === 'yes' || id === 'no') return id;
@@ -311,11 +314,10 @@ const EngineNarrate = (function () {
       const o = st.objs[id];
       if (!o) return W.name(id);
       const name = W.name(id);
-      if (name !== 'a hidden card')
-        return (
-          name +
-          (o.place && PILE[o.place.at] && o.owner === seat ? ' (' + W.poss(o.owner) + ' ' + PILE[o.place.at] + ')' : '')
-        );
+      if (name !== 'a hidden card') {
+        const pile = o.place && ((o.owner === seat && PILE[o.place.at]) || SEEN_PILE[o.place.at]);
+        return name + (pile ? ' (' + W.poss(o.owner) + ' ' + pile + ')' : '');
+      }
       return o.place && PILE[o.place.at] ? 'a card from ' + W.poss(o.owner) + ' ' + PILE[o.place.at] : name;
     };
     const what = asker != null && st.objs[asker] ? W.name(asker) : null,

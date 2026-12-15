@@ -261,6 +261,52 @@ Tests.add('engine-client', () => {
     choice: { about: { kind: 'order', triggers: [{ self: 's', by: [{ id: 'x', name: 'Merrli' }] }] } },
   };
   eq('client: order: a trigger row says what set it off', C.option(ov, 't0').sub, 'Set off by Merrli');
+  // the fusion panel (owner 2026-12-15): the extra deck unit pick and each material, with what was picked and what must be used
+  const fv = {
+    seat: 0,
+    objs: { u: { name: 'Kit', cardId: 'kit' }, m1: { name: 'Merrli' }, e2: { name: 'Other' } },
+    cards: {
+      kit: {
+        boxes: [
+          {
+            kind: 'materials',
+            lines: [
+              { k: 'mat', t: 'a: a Tearlaments' },
+              { k: 'mat', t: 'b: an Aqua' },
+            ],
+          },
+        ],
+      },
+    },
+    piles: { extra: [['u', 'e2'], []] },
+    choice: {
+      options: ['m1'],
+      n: 1,
+      min: 0,
+      about: { kind: 'material', card: 'u', i: 2, of: 2, picked: ['x'], included: ['m1'] },
+    },
+  };
+  eq(
+    'client: fusion: a material question = the panel, with its rows',
+    [C.fusion(fv), C.ask(fv).title, C.ask(fv).quick],
+    [
+      {
+        step: 'material',
+        unit: 'u',
+        slot: 2,
+        of: 2,
+        picked: ['x'],
+        included: ['m1'],
+        slots: ['a: a Tearlaments', 'b: an Aqua'],
+      },
+      'Fusion summon: Kit · material 2 of 2.',
+      false,
+    ]
+  );
+  fv.choice = { options: ['u', 'e2'], n: 1, min: 1, about: { kind: 'pick' } };
+  eq('client: fusion: a pick among your extra deck units = the unit step', C.fusion(fv), { step: 'unit' });
+  fv.choice.options = ['u', 'm1'];
+  eq('client: fusion: a pick that is not all extra deck units = no panel', C.fusion(fv), null);
   // questions with only one answer (owner 2026-12-15): answered by themselves only where the setting for their kind says so
   const one = (kind, opts, n) => ({ options: opts, n: n || 1, min: 1, about: kind ? { kind } : null });
   eq(
