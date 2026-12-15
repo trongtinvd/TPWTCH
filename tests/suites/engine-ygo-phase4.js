@@ -37,7 +37,31 @@ Tests.add('engine-ygo-phase4', () => {
       effect: [['gainLife', me, ['count', ['eventObj', 'subject']]]],
     }),
   ];
-  const pool = EngineLoader.load([filler, pup, lurker, stalker, counter]);
+  // a capsule naming "Old Lamp", a card passing it the text, a card checking a name, a card only named so
+  const lampCap = card('lampCap', 'spell', { name: 'Lamp Cap', capsule: true });
+  lampCap.defaultSpell.params = [{ name: 'n', value: ['string', ''] }];
+  lampCap.defaultSpell.effect = [
+    ['gainLife', me, ['count', ['filter', ['cards', me, 'gy'], ['sameText', ['name', ['it']], ['param', 'n']]]]],
+  ];
+  const lampUser = card('lampUser', 'spell', { name: 'Lamp User' });
+  lampUser.defaultSpell.effect = [['capsule', 'lampCap', ['arg', 'n', ['string', 'Old Lamp']]]];
+  const lampCheck = card('lampCheck', 'summonUnit', { name: 'Lamp Check', summonPower: 1, summonHp: 1 });
+  lampCheck.activate = [
+    spell('activate', {
+      name: 'Rub',
+      effect: [['if', ['sameText', ['name', ['self']], ['string', 'Old Lamp']], ['draw', me, num(1)], num(0)]],
+    }),
+  ];
+  const lamp = card('lamp', 'spell', { name: 'Old Lamp' });
+  lamp.defaultSpell.effect = [['draw', me, num(1)]];
+  // pricey: Fast, free when cast at Slow timing, else 1 action point (Gravekeeper's Trap)
+  const pricey = card('pricey', 'spell', { name: 'Pricey' });
+  Object.assign(pricey.defaultSpell, {
+    speed: 'Quick',
+    cost: [['if', ['slowTiming', me], ['note', 'free at Slow timing'], ['spendAP', me, num(1)]]],
+    effect: [['gainLife', me, num(1)]],
+  });
+  const pool = EngineLoader.load([filler, pup, lurker, stalker, counter, lampCap, lampUser, lampCheck, lamp, pricey]);
   eq('ygo phase 4 engine: fixture cards load', pool.errors, []);
   eq(
     'validator: a default spell cast as a trigger and "one or more" are valid',
@@ -74,6 +98,7 @@ Tests.add('engine-ygo-phase4', () => {
     st.pending = [];
     return s;
   };
+  const apOf = (st, p) => st.ap[p].filter(x => !x.spent).length;
   const life = (st, p) => run(st, ['life', ['player', p ? 'foe' : 'me']], 0);
 
   // ======== a default spell cast as a trigger ========
@@ -143,6 +168,31 @@ Tests.add('engine-ygo-phase4', () => {
     Turn.flow(st);
     passAll(st);
     eq('one or more (board trigger): eventObj counts the four cards', life(st, 0) - lifeBefore, 4);
+  }
+  // ======== turnStep, slowTiming, mentions ========
+  {
+    const st = game();
+    eq('turnStep: the main step after the game begins', run(st, ['turnStep']), 'main');
+    eq('slowTiming: the turn player in the main step, empty stack', run(st, ['slowTiming', me], 0), 1);
+    eq('slowTiming: not the foe (not their turn)', run(st, ['slowTiming', foe], 0), 0);
+    const p1 = add(st, 'pricey', 0, 'hand'),
+      p2 = add(st, 'pricey', 0, 'hand'),
+      apBefore = apOf(st, 0);
+    eq('slowTiming: cast at Slow timing, the cost is free', go(st, 0, 'cast', { card: p1 }), null);
+    eq('slowTiming: no action point spent', apOf(st, 0), apBefore);
+    eq('slowTiming: with a spell on the stack it is 0', run(st, ['slowTiming', me], 0), 0);
+    eq('slowTiming: in response it costs 1 action point', (go(st, 1, 'pass'), go(st, 0, 'cast', { card: p2 })), null);
+    eq('slowTiming: one action point spent', apOf(st, 0), apBefore - 1);
+  }
+  {
+    const st = game(),
+      ids = ['lampUser', 'lampCheck', 'lamp', 'filler'].map(id => add(st, id, 0, 'hand'));
+    eq(
+      'mentions: a capsule passed the text, a name check, not the card named so, not an unrelated card',
+      ids.map(id => run(st, ['mentions', ['$v', [id]], 'Old Lamp'])),
+      [1, 1, 0, 0]
+    );
+    eq('mentions: exact text only', run(st, ['mentions', ['$v', [ids[1]]], 'old lamp']), 0);
   }
   // ======== text ========
   {

@@ -845,6 +845,30 @@ const NodeCatalog = (function () {
     N('declaredName', 'value', 'str', 'declared name', [], 'The card name declared last in this spell.'),
     N('combats', 'value', 'num', 'combats', [S('who', 'player')], 'How many combats the player entered this turn.'),
     N(
+      'turnStep',
+      'value',
+      'str',
+      'turn step',
+      [],
+      'The step the turn is in now: "start", "draw", "main", "combat", "combatEnded" or "end". Compare with sameText (Gravekeeper’s Trap: a draw in the draw step = the normal draw).'
+    ),
+    N(
+      'slowTiming',
+      'value',
+      'num',
+      'could cast a Slow spell',
+      [S('who', 'player')],
+      '1 if the player could cast a Slow spell now: their own main step, no stop window, they hold priority and the stack is empty (the spell being cast is not counted). For a cost that differs with the timing (Gravekeeper’s Trap: Fast for 1 AP).'
+    ),
+    N(
+      'mentions',
+      'value',
+      'num',
+      'mentions',
+      [S('what', 'set'), L('name', 'str')],
+      '1 if one of the objects’ cards has the text in its spells (a value written in a node, capsules and checks included; its own name and descriptions do not count). "A card that mentions Exchange of the Spirit" (Keldo).'
+    ),
+    N(
       'sayYes',
       'value',
       'num',
@@ -1227,6 +1251,9 @@ const NodeCatalog = (function () {
     stackPos: '{what:poss} stack position',
     counters: 'the number of {kind} counters on {what}',
     combats: 'the number of combats {who} entered this turn',
+    turnStep: 'the step of the turn',
+    slowTiming: '{who} could cast a Slow spell now',
+    mentions: '{what} [mention|mentions] "{name}"',
     count: 'the number of {set:pl}',
     name: '{what:poss} name',
     divide: { t: '{a:op} ÷ {b:op}', op: true },

@@ -235,6 +235,18 @@ const Turn = (function () {
     return 1;
   });
   // combats(player): how many combats the player entered this turn (0 when it is not their turn)
+  // turnStep(): the step the turn is in now (owner 2026-12-16, Gravekeeper's Trap: the normal draw = a draw in the draw step)
+  Dict.register('turnStep', ctx => (ctx.state && ctx.state.turn && ctx.state.turn.step) || '');
+  // slowTiming(player): could the player cast a Slow spell now (owner 2026-12-16, Gravekeeper's Trap: Fast for 1 AP, else 0 AP)?
+  // Their main step, no window, their priority, an empty stack; the spell being cast (self, already on the stack) is not counted
+  Dict.register('slowTiming', (ctx, a) => {
+    const st = ctx.state,
+      t = st && st.turn,
+      v = ctx.ev(a[0]),
+      p = Array.isArray(v) ? v[0] : v;
+    if (!t || p !== t.player || t.step !== 'main' || t.window || t.priority !== p) return 0;
+    return st.stack.every(id => id === ctx.self) ? 1 : 0;
+  });
   Dict.register('combats', (ctx, a) => {
     const t = ctx.state && ctx.state.turn,
       v = ctx.ev(a[0]),

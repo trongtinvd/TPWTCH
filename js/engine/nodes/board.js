@@ -413,6 +413,33 @@
     const o = Board.obj(ctx.state, set(ctx, a[0])[0]);
     return (o && o.printed && o.printed.name) || '';
   });
+  // mentions(what, name): 1 if one of the objects' cards has that text written in its spells (owner 2026-12-16, Keldo: "a card that
+  // mentions Exchange of the Spirit" looks inside the spell nodes, not at types). The pool cards have their capsules and checks
+  // inlined, so the texts they pass count too; the card's own name and the written descriptions do not
+  const SKIP_KEYS = ['name', 'desc', 'matDesc', 'kind', 'speed', 'in'];
+  function hasText(x, t) {
+    if (x === t) return true;
+    if (Array.isArray(x)) return x.some(y => hasText(y, t));
+    if (x && typeof x === 'object') return Object.keys(x).some(k => !SKIP_KEYS.includes(k) && hasText(x[k], t));
+    return false;
+  }
+  const mentionCache = new WeakMap(); // pool card -> {text: 0 / 1}
+  R('mentions', (ctx, a) => {
+    const t = String(ctx.ev(a[1]));
+    for (const id of set(ctx, a[0])) {
+      const o = Board.obj(ctx.state, id),
+        c = o && ctx.state.pool[o.cardId || (o.source && o.source.cardId)];
+      if (!c) continue;
+      if (!mentionCache.has(c)) mentionCache.set(c, {});
+      const m = mentionCache.get(c);
+      if (!(t in m))
+        m[t] = [c.defaultSpell, c.summonRule]
+          .concat(c.activate || [], c.trigger || [], c.passive || [])
+          .some(sp => sp && hasText(sp, t));
+      if (m[t]) return 1;
+    }
+    return 0;
+  });
   // hasType(what, type): 1 if every object has the type (none = 0). Any case; with the type tree (the loader's typeKeys, from the
   // type vocabularies) a type also counts as its other names and every group above it: a Dog has type "Mammal" (owner 2026-12-12)
   R('hasType', (ctx, a) => {
