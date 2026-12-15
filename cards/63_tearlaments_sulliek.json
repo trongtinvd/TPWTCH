@@ -1,0 +1,109 @@
+{
+  "v": 2,
+  "frame": "summonEnchantment",
+  "id": "63_tearlaments_sulliek",
+  "name": "Tearlaments Sulliek",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Tearlaments"],
+  "art": "assets/3dModels/cards/63_tearlaments_sulliek.glb",
+  "spellHp": 2,
+  "summonHp": 3,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Quick",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonEnchantment", null, "main"]],
+    "desc": {"text": "1 AP; summon this card.", "of": "4bc69784"}
+  },
+  "activate": [
+    {
+      "name": "Sulliek Hushes",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 1,
+      "oncePerTurn": false,
+      "cond": [
+        "greaterThan",
+        [
+          "count",
+          [
+            "filter",
+            ["summons", "me", "board", "main"],
+            ["and", ["isUnit", ["it"]], ["hasType", ["it"], "Tearlaments"]]
+          ]
+        ],
+        ["value", 0]
+      ],
+      "cost": [],
+      "params": [
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]],
+            ["value", 1],
+            "required",
+            "Choose a foe main unit to lose all its spells"
+          ]
+        }
+      ],
+      "effect": [
+        [
+          "Then",
+          ["addMap", ["param", "t"], "spellsOf", ["noObjects"], "leaves"],
+          [
+            "any",
+            "me",
+            ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+            ["value", 1],
+            ["move", ["it"], "gy"],
+            "Send one of your main units to the GY"
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "If you control a Tearlaments unit: target a foe main unit; it loses all its spells until it leaves the board, then send one of your main units to the GY.",
+        "of": "c7d7b34e"
+      }
+    }
+  ],
+  "trigger": [
+    {
+      "name": "Sulliek Calls",
+      "kind": "trigger",
+      "hp": 3,
+      "oncePerTurn": false,
+      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "any",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "deck"],
+            ["and", ["hasType", ["it"], "Tearlaments"], ["isFrame", ["it"], "summonUnit"]]
+          ],
+          ["value", 1],
+          ["move", ["it"], "hand"],
+          "Add a Tearlaments unit card from your deck to your hand"
+        ]
+      ],
+      "in": ["gy"],
+      "desc": {
+        "text": "If this card is sent to the GY by a spell: you may add a Tearlaments unit card from your deck to your hand.",
+        "of": "0b47a42e"
+      }
+    }
+  ],
+  "passive": []
+}

@@ -297,5 +297,32 @@ Tests.add('engine-ygo-phase3', () => {
   settle(st);
   eq('Heartbeat: once per turn', at(st, gTrap), 'gy');
 
+  // ======== Tearlaments Sulliek ========
+  st = game();
+  const sl = add(st, 'sulliek', 0, 'hand');
+  eq('Sulliek: cast (Quick, 1 AP)', go(st, 0, 'cast', { card: sl }), null);
+  settle(st);
+  eq('Sulliek: on the board, 1 AP spent', [at(st, sl), st.ap[0].filter(x => x.spent).length], ['board', 1]);
+  const fk = put(st, 'kit', 1, 'z1f0');
+  eq('Sulliek: refused without a Tearlaments unit', go(st, 0, 'activate', { obj: sl, i: 0 }) != null, true);
+  const slT = put(st, 'tear', 0, 'z0f0');
+  eq('Sulliek: activates', go(st, 0, 'activate', { obj: sl, i: 0 }), null);
+  settle(st, ch => (ch.options.includes(fk) ? [fk] : ch.options.includes(slT) ? [slT] : null));
+  eq(
+    'Sulliek: the foe Kitkallos lost all its spells; your Tearlaments unit sent to the GY by a spell',
+    [Stats.spellsOf(st, st.objs[fk], 'activate').length, at(st, slT), movedBy(st, slT)],
+    [0, 'gy', 'effect']
+  );
+  toTurn(st, 1);
+  add(st, 'tear', 1, 'hand');
+  eq('Sulliek: the foe cannot activate Kitkallos any more', go(st, 1, 'activate', { obj: fk, i: 0 }) != null, true);
+  // sent to the GY by a spell: a Tearlaments unit card from the deck to the hand
+  st = game();
+  const sl2 = add(st, 'sulliek', 0, 'hand'),
+    slFetch = add(st, 'tear4', 0, 'deck');
+  run(st, ['move', v([sl2]), 'gy']);
+  settle(st, ch => (ch.options.includes(slFetch) ? [slFetch] : null));
+  eq('Sulliek: sent to the GY by a spell: a Tearlaments unit card added', at(st, slFetch), 'hand');
+
   eq('ygo phase 3: no question went unanswered', st.choice || null, null);
 });
