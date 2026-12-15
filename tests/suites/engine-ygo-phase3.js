@@ -266,5 +266,36 @@ Tests.add('engine-ygo-phase3', () => {
   settle(st);
   eq('Scream: sent to the GY as a cost: nothing', at(st, trap2), 'deck');
 
+  // ======== Tearlaments Heartbeat ========
+  st = game();
+  const fe = put(st, 'ench', 1, 'z1b0'),
+    ownSc = put(st, 'scream', 0, 'z0b0'),
+    hb = add(st, 'heart', 0, 'hand'),
+    toss = add(st, 'pup', 0, 'hand');
+  let hbOpts = null;
+  eq('Heartbeat: cast', go(st, 0, 'cast', { card: hb }), null);
+  settle(st, ch =>
+    ch.options.includes(fe) ? ((hbOpts = ch.options), [fe]) : ch.options.includes(toss) ? [toss] : null
+  );
+  eq(
+    'Heartbeat: both sides’ enchantment main summons can be targeted; the foe’s went into its deck; a card discarded',
+    [has(hbOpts, ownSc), at(st, fe), st.deck[1].includes(fe), at(st, toss), at(st, hb)],
+    [true, 'deck', true, 'gy', 'gy']
+  );
+  eq('Heartbeat: its types', st.objs[hb].printed.types, ['Tearlaments']);
+  // sent to the GY by a spell: a Tearlaments Trap card in your GY back to the hand (once per turn)
+  st = game();
+  const hb2 = add(st, 'heart', 0, 'hand'),
+    gTrap = add(st, 'scream', 0, 'gy');
+  run(st, ['move', v([hb2]), 'gy']);
+  settle(st, ch => (ch.options.includes(gTrap) ? [gTrap] : null));
+  eq('Heartbeat: sent to the GY by a spell: Scream back to the hand', at(st, gTrap), 'hand');
+  run(st, ['move', v([gTrap]), 'gy']);
+  settle(st);
+  run(st, ['move', v([hb2]), 'hand']);
+  run(st, ['move', v([hb2]), 'gy']);
+  settle(st);
+  eq('Heartbeat: once per turn', at(st, gTrap), 'gy');
+
   eq('ygo phase 3: no question went unanswered', st.choice || null, null);
 });

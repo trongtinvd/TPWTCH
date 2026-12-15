@@ -1,0 +1,82 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "62_tearlaments_heartbeat",
+  "name": "Tearlaments Heartbeat",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Tearlaments"],
+  "art": "assets/3dModels/cards/62_tearlaments_heartbeat.glb",
+  "spellHp": 1,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Quick",
+    "cond": null,
+    "cost": [],
+    "params": [
+      {
+        "name": "t",
+        "value": [
+          "target",
+          "me",
+          ["filter", ["summons", "any", "board", "main"], ["isEnchantment", ["it"]]],
+          ["value", 1],
+          "required",
+          "Choose an enchantment main summon to shuffle into its owner’s deck"
+        ]
+      }
+    ],
+    "effect": [
+      [
+        "Then",
+        ["move", ["param", "t"], "deckTop"],
+        [
+          "Combine",
+          ["if", ["isIn", ["param", "t"], "deck"], ["shuffle", ["owner", ["param", "t"]]], null],
+          ["discard", ["player", "me"], ["value", 1]]
+        ]
+      ]
+    ],
+    "desc": {
+      "text": "Target an enchantment main summon; shuffle it into its owner’s deck, then discard a card.",
+      "of": "f3769a38"
+    }
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Heartbeat Returns",
+      "kind": "trigger",
+      "hp": 2,
+      "oncePerTurn": true,
+      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "r",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["cards", ["player", "me"], "gy"],
+              ["and", ["hasType", ["it"], "Tearlaments"], ["hasType", ["it"], "Trap"]]
+            ],
+            ["value", 1],
+            "required",
+            "Choose a Tearlaments Trap card in your GY to add to your hand"
+          ]
+        }
+      ],
+      "effect": [["move", ["param", "r"], "hand"]],
+      "in": ["gy"],
+      "desc": {
+        "text": "If this card is sent to the GY by a spell: you may target a Tearlaments Trap card in your GY; add it to your hand.",
+        "of": "11f2e298"
+      }
+    }
+  ],
+  "passive": []
+}
