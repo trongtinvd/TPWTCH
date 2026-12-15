@@ -135,8 +135,10 @@ const Stats = (function () {
     set(ctx, a[0]).flatMap(x => refsOf(printedOf(ctx.state, cardIdOf(Board.obj(ctx.state, x)))))
   );
   // a reference -> its spell / its card; null for anything else
+  // "cardId:default" = the card's default spell (a default spell cast as a trigger, owner 2026-12-16: its pending entry names it so)
   function spellAt(st, ref) {
     const [cardId, kind, i] = String(ref).split(':');
+    if (kind === 'default') return (st.pool[cardId] && st.pool[cardId].defaultSpell) || null;
     return (LISTS.includes(kind) && st.pool[cardId] && (st.pool[cardId][kind] || [])[i]) || null;
   }
   const spellCard = (st, ref) => st.pool[String(ref).split(':')[0]] || null;
@@ -162,7 +164,7 @@ const Stats = (function () {
         out = { activate: [], trigger: [], passive: [] };
       for (const ref of new Set(refs)) {
         const sp = spellAt(st, ref);
-        if (sp) out[String(ref).split(':')[1]].push({ ref, sp });
+        if (sp && out[String(ref).split(':')[1]]) out[String(ref).split(':')[1]].push({ ref, sp });
       }
       c.by[key] = out;
     }

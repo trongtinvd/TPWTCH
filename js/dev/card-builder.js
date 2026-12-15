@@ -529,6 +529,31 @@ const CardBuilder = (function () {
     else if (!k.noStack) head.appendChild(el('span', 'cb-dim', 'HP ' + card.spellHp + ' (spell HP)'));
     if (k.once) head.appendChild(checkbox('once per turn', s.oncePerTurn, v => (s.oncePerTurn = v)));
     if (k.may) head.appendChild(checkbox('may (optional)', s.may, v => (s.may = v), 'Off = must'));
+    // a default spell cast as a trigger (owner 2026-12-16): a "when" slot; the card is cast only when that event happens
+    if (s.kind === 'default')
+      head.appendChild(
+        checkbox(
+          'cast as a trigger',
+          C.castsAsTrigger(s),
+          v => {
+            if (v) s.when = null;
+            else {
+              delete s.when;
+              delete s.oneOrMore;
+            }
+          },
+          'On = the card is cast only when its event happens (optional), never the usual way'
+        )
+      );
+    if (k.when || C.castsAsTrigger(s))
+      head.appendChild(
+        checkbox(
+          'one or more',
+          !!s.oneOrMore,
+          v => (v ? (s.oneOrMore = true) : delete s.oneOrMore),
+          'On = once for all its events until the triggers go on the stack (a mill of 5 sets it off once)'
+        )
+      );
     b.appendChild(head);
     if (k.where) {
       // where the spell works: in these places (a summoned card is the card itself, owner 2026-12-13: no "on" any more)
@@ -539,7 +564,7 @@ const CardBuilder = (function () {
       b.appendChild(w);
     }
     const code = el('div', 'cb-code');
-    if (k.when) part(code, 'when', () => rowsFor(code, s.when, ['when'], 'event', 0));
+    if (k.when || C.castsAsTrigger(s)) part(code, 'when', () => rowsFor(code, s.when, ['when'], 'event', 0));
     if (!k.noStack) {
       // a trigger's condition is its event's "if" (owner 2026-12-14)
       if (!k.when) part(code, 'if', () => rowsFor(code, s.cond, ['cond'], 'num', 0, { opt: true }));
@@ -853,7 +878,7 @@ const CardBuilder = (function () {
       sp.materials.forEach((m, i) => visit(m.where, ['materials', i, 'where'], 'num'));
       return out;
     }
-    if (k.when) visit(sp.when, ['when'], 'event');
+    if (k.when || C.castsAsTrigger(sp)) visit(sp.when, ['when'], 'event');
     if (!k.noStack) {
       visit(sp.cond, ['cond'], 'num', true);
       sp.cost.forEach((n, i) => visit(n, ['cost', i], 'action'));
@@ -873,7 +898,7 @@ const CardBuilder = (function () {
     if (!s) return null;
     const k = kindOf(s);
     if (k.rule) return s.condition == null ? { path: ['condition'], type: 'num', append: false } : null;
-    if (k.when && s.when == null) return { path: ['when'], type: 'event', append: false };
+    if ((k.when || C.castsAsTrigger(s)) && s.when == null) return { path: ['when'], type: 'event', append: false };
     return { path: ['effect'], type: k.stmt, append: true };
   }
   // ---- 4. nodes

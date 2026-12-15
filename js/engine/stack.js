@@ -105,6 +105,7 @@ const Stack = (function () {
     if (Board.isCard(self)) ctx.card = { cardId: self.cardId, owner: self.owner };
     if (o.stackObj && o.stackObj.cast) ctx.cast = o.stackObj.cast; // its summons remember it (materialsOf)
     if (o.stackObj && o.stackObj.event) ctx.event = o.stackObj.event; // a trigger reads the event it matched
+    if (o.stackObj && o.stackObj.events) ctx.events = o.stackObj.events; // a "one or more" trigger: all of them
     return ctx;
   }
   const targetsOf = (sp, decl, modes) =>
@@ -194,6 +195,7 @@ const Stack = (function () {
       c = o && Board.isCard(o) && cardOf(st, o),
       sp = c && c.defaultSpell;
     if (!sp || o.place.at !== 'hand' || o.owner !== p) return 'card';
+    if (sp.when) return 'trigger'; // cast only through its event (owner 2026-12-16, Kelbek / Agido): Stack.putTrigger
     const t = timing(st, p, sp);
     if (t) return t;
     const ctx = { state: st, controller: p, self: o.id, card: { cardId: o.cardId, owner: o.owner }, choose };
@@ -239,6 +241,7 @@ const Stack = (function () {
     if (m.duds.length) so.duds = m.duds.map(d => d.at);
     if (fails) so.fizzles = true;
     if (ctx.event) so.event = ctx.event;
+    if (ctx.events) so.events = ctx.events;
     return so;
   }
   // can the costs that need no answer be paid (owner 2026-12-12: a cost that cannot be paid is refused by the server before any
@@ -276,7 +279,8 @@ const Stack = (function () {
     if (type === 'cast') so.cast = castSeq(st, o.id);
     log(st, { type, what: o.id, player: p });
     check(st);
-    if (type !== 'trigger') Turn.added(st, p); // a trigger: the player who would get priority keeps it (Turn.flow)
+    // a trigger (or a card cast as one): the player who would get priority keeps it (Turn.flow)
+    if (type !== 'trigger' && !ctx.event) Turn.added(st, p);
     return null;
   }
   // castFree(cards, ignore): each card is cast by its owner from where it is (no timing, no action point), its condition and / or
@@ -342,7 +346,19 @@ const Stack = (function () {
     }
     const s = snap(st),
       ctx = { state: st, controller: t.controller, self: t.self, event: t.event, choose };
+    if (t.events) ctx.events = t.events;
     if (Board.isCard(src)) ctx.card = { cardId: src.cardId, owner: src.owner };
+    if (t.kind === 'cast') {
+      // a default spell cast as a trigger (owner 2026-12-16): the card itself goes on the stack from where it is (its "in"), as a
+      // cast: condition, targets and costs now, like any cast but with no timing
+      const w = Triggers.where(src.place);
+      let r = !w || !(sp.in && sp.in.length ? sp.in : ['hand']).includes(w) ? 'place' : null;
+      if (!r && (!Board.move(ctx, src.id, 'stack', 'rule', 'cast') || src.place.at !== 'stack')) r = 'card';
+      if (!r) r = onto(st, t.controller, src, sp, ctx, 'cast');
+      if (!r) return;
+      restore(st, s);
+      return log(st, Object.assign({ type: 'triggerFailed', why: r }, about));
+    }
     const id = Board.addAbility(
         Engine.ctx({ state: st, controller: t.controller }),
         t.self,

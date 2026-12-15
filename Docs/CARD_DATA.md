@@ -43,6 +43,8 @@ Every spell has a structure; the builder shows only the fields of its kind.
   hp,               // stack HP (activate, trigger); the card's spellHp for the default spell
   oncePerTurn,      // activate, trigger: read from history, see RULES "Triggers"
   when, may,        // trigger only: the event node; may = optional (default true; false = mandatory): the player who puts it on the stack answers yes / no
+                    // a default spell may have a when too: cast as a trigger, only when that event happens (always optional; RULES "Triggers")
+  oneOrMore,        // optional, trigger (or a default spell cast as one): once for all its events until they go on the stack; eventObj = all
   cond,             // Condition: a number expression, no action nodes (not on triggers: a trigger's condition is its event's `if`)
   cost: [..],       // Cost; paid when put on the stack, kept if countered
   params: [{name, value}],   // real parameters, e.g. target = target(me, summons(foe, board, all), value(1), required)

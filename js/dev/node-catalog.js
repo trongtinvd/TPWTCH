@@ -1459,6 +1459,9 @@ const NodeCatalog = (function () {
     if (k.where) Object.assign(s, whereFor(frame || 'spell'));
     return s;
   }
+  // a default spell cast as a trigger (owner 2026-12-16, Kelbek / Agido): it has a "when" (null = an empty slot). The card is cast
+  // only when that event happens (optional, the card itself goes on the stack), never the usual way
+  const castsAsTrigger = s => !!s && s.kind === 'default' && s.when !== undefined;
   const lockedEffect = f => (LOCKED[f] ? [[LOCKED[f], null, 'main']] : null);
   const defaultEffect = f => lockedEffect(f) || [];
   const emptyCard = () => ({
@@ -1516,7 +1519,9 @@ const NodeCatalog = (function () {
         ? named(s.materials, 'where')
         : s.kind === 'rule'
           ? s.condition
-          : [s.when || null, !!s.may, s.cond || null, s.cost || [], named(s.params, 'value'), s.effect || []];
+          : [s.when || null, !!s.may, s.cond || null, s.cost || [], named(s.params, 'value'), s.effect || []].concat(
+              s.oneOrMore ? ['oneOrMore'] : []
+            );
     return noAsk(x === undefined ? null : x);
   }
   const hash = text => {
@@ -1643,10 +1648,17 @@ const NodeCatalog = (function () {
       out.push({ path: path.concat('oncePerTurn'), level: 'error', msg: 'once per turn must be true / false' });
     if (k.may && typeof s.may !== 'boolean')
       out.push({ path: path.concat('may'), level: 'error', msg: 'may must be true / false' });
-    if (k.when) {
+    if (k.when || castsAsTrigger(s)) {
       check(s.when, 'event', path.concat('when'), out);
       if (s.when != null) checkPure(s.when, path.concat('when'), out, 'a trigger event');
     }
+    // "one or more" (owner 2026-12-16): a trigger, or a default spell cast as one
+    if (s.oneOrMore !== undefined && (typeof s.oneOrMore !== 'boolean' || !(k.when || castsAsTrigger(s))))
+      out.push({
+        path: path.concat('oneOrMore'),
+        level: 'error',
+        msg: 'one or more is true / false, on a trigger or a default spell cast as one',
+      });
     if (k.when && s.cond != null)
       out.push({
         path: path.concat('cond'),
@@ -1910,6 +1922,7 @@ const NodeCatalog = (function () {
     LISTS,
     newSpell,
     defaultEffect,
+    castsAsTrigger,
     emptyCard,
     setFrame,
     paramNames,

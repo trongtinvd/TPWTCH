@@ -642,7 +642,8 @@ const EngineText = (function () {
   // the parts of a spell's text: {lead + clause (triggers), cond, cost: [..], eff: [sentences]}. The effect is read first: a target is
   // written in full there, "that summon" in the other parts (owner 2026-12-11: targets stay in the effect)
   function parts(s, card, ctx) {
-    if (s.kind === 'trigger') ctx.eventObj = eventObj(s.when, ctx);
+    const ev = s.kind === 'trigger' || castsAsTrigger(s); // a default spell cast as a trigger (owner 2026-12-16) reads like one
+    if (ev) ctx.eventObj = eventObj(s.when, ctx);
     const first = s.kind === 'default' && plainSummon((s.effect || [])[0], card),
       eff = first
         ? ['Summon the described ' + (card.frame === 'summonEnchantment' ? 'enchantment' : 'unit')].concat(
@@ -650,15 +651,17 @@ const EngineText = (function () {
           )
         : stmts(s.effect, ctx),
       cost = stmts(s.cost, ctx);
-    const e = s.kind !== 'trigger' ? null : s.when ? event(s.when, ctx) : { lead: 'When', clause: EMPTY };
+    const e = !ev ? null : s.when ? event(s.when, ctx) : { lead: 'When', clause: EMPTY };
     return { event: e, cond: s.cond ? cond(s.cond, ctx) : null, cost, eff };
   }
+  const castsAsTrigger = s => s.kind === 'default' && s.when !== undefined;
   const youMay = main => (SUBJECT.test(main) ? 'you may: ' : 'you may ');
   const sentences = eff => eff.map((x, i) => (i ? x : low(x))).join('. ') || 'do nothing';
   function heads(s, card) {
     const out = [];
     if (s.hp != null && s.kind !== 'default') out.push('HP ' + s.hp);
     if (s.oncePerTurn) out.push('once per turn');
+    if (s.oneOrMore) out.push('once for one or more at a time');
     if (s.in && KIND[s.kind]) {
       const def = NodeCatalog.whereFor(card ? card.frame : 'spell');
       if (JSON.stringify(s.in) !== JSON.stringify(def.in)) out.push(s.in.map(p => WHERE[p] || p).join(' or '));
@@ -681,8 +684,7 @@ const EngineText = (function () {
           p.event.clause +
           ', ' +
           (p.cond ? 'if ' + p.cond + ', ' : '') +
-          (s.may ? youMay(main) : '') +
-          main;
+          (castsAsTrigger(s) ? 'you may cast this card. ' + up(main) : (s.may ? youMay(main) : '') + main);
       else {
         b = (p.cond ? 'If ' + p.cond + ': ' : '') + main;
         if (s.speed && s.speed !== 'Slow') b = s.speed + '. ' + up(b);
@@ -734,6 +736,7 @@ const EngineText = (function () {
     if (p.cost.length) lines.push({ k: 'cost', t: 'Cost: ' + p.cost.map(low).join(', ') });
     const eff = s.kind === 'passive' ? p.eff.map(up).join('. ') || EMPTY : sentences(p.eff),
       main = (s.may ? youMay(eff) : '') + eff;
+    if (castsAsTrigger(s)) lines[0].t += ', you may cast this card';
     lines.push({ k: 'effect', t: (lines.length ? 'Effect: ' + main : up(main)) + '.' });
     return [
       box(s.kind, KIND[s.kind] || 'Spell', 'desc', lines, {

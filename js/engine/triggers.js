@@ -30,6 +30,26 @@ const Triggers = (function () {
   }
   const works = (sp, dflt, w) => !!w && (sp.in && sp.in.length ? sp.in : [dflt]).includes(w);
   const matched = new WeakMap(); // event -> Set of "object#index" already pending
+  // a card whose default spell has a "when" (cast as a trigger): {ref, sp}, else null
+  function castSpell(st, o) {
+    if (!Board.isCard(o)) return null;
+    const c = st.pool[o.cardId],
+      sp = c && c.defaultSpell;
+    return sp && sp.when ? { ref: o.cardId + ':default', sp } : null;
+  }
+  // a pending trigger. "One or more" (oneOrMore, owner 2026-12-16): a spell already pending for that source joins the new event to
+  // it (t.events) instead of a second trigger, until the pending triggers go on the stack (one trigger for a mill of 5)
+  function add(st, sp, t) {
+    if (sp.oneOrMore) {
+      const had = st.pending.find(x => x.self === t.self && x.spell === t.spell);
+      if (had) {
+        if (!had.events) had.events = [had.event];
+        if (!had.events.includes(t.event)) had.events.push(t.event);
+        return;
+      }
+    }
+    st.pending.push(t);
+  }
   // match every trigger spell against one event, with each object at the place placeOf(o) gives (the look)
   function match(st, ev, placeOf) {
     if (!st.pending) st.pending = [];
@@ -45,8 +65,19 @@ const Triggers = (function () {
         if (!Board.isSummon(o)) ctx.card = { cardId: o.cardId, owner: o.owner };
         if (!Engine.truthy(Engine.run(sp.when, ctx))) return;
         done.add(key);
-        st.pending.push({ kind: 'trigger', self: o.id, index, spell: ref, controller: c, event: ev });
+        add(st, sp, { kind: 'trigger', self: o.id, index, spell: ref, controller: c, event: ev });
       });
+      // a default spell cast as a trigger (owner 2026-12-16, Kelbek / Agido): its "when" works where its "in" says (default: the
+      // hand); kept = the card itself is cast (Stack.putTrigger), never a trigger object
+      const cast = castSpell(st, o);
+      if (cast && !done.has(o.id + '#default') && works(cast.sp, 'hand', w)) {
+        const c = Board.ctl(st, o.id),
+          ctx = { state: st, controller: c, self: o.id, event: ev, card: { cardId: o.cardId, owner: o.owner } };
+        if (Engine.truthy(Engine.run(cast.sp.when, ctx))) {
+          done.add(o.id + '#default');
+          add(st, cast.sp, { kind: 'cast', self: o.id, index: -1, spell: cast.ref, controller: c, event: ev });
+        }
+      }
     }
     // a player's triggers (granted by spellsOf maps, owner 2026-12-12): they work wherever its cards are; self = the player
     (st.players || []).forEach((pl, p) => {
@@ -56,7 +87,7 @@ const Triggers = (function () {
         if (!sp.when || done.has(key)) return;
         if (!Engine.truthy(Engine.run(sp.when, { state: st, controller: p, self: p, event: ev }))) return;
         done.add(key);
-        st.pending.push({ kind: 'trigger', self: p, index, spell: ref, controller: p, event: ev });
+        add(st, sp, { kind: 'trigger', self: p, index, spell: ref, controller: p, event: ev });
       });
     });
   }
@@ -80,7 +111,9 @@ const Triggers = (function () {
     const o = Board.obj(st, ev.what);
     if (!o || !(st.pending || []).some(t => t.event === ev && t.self === ev.what)) return;
     const has = spellsOf(st, o).map(e => e.ref);
-    st.pending = st.pending.filter(t => t.event !== ev || t.self !== ev.what || has.includes(t.spell));
+    st.pending = st.pending.filter(
+      t => t.kind === 'cast' || t.event !== ev || t.self !== ev.what || has.includes(t.spell)
+    );
   }
   // the pending triggers, oldest first; taking them clears the queue (stage 10 orders them and puts them on the stack)
   function take(st) {
@@ -89,7 +122,11 @@ const Triggers = (function () {
     return out;
   }
   // the spell of a pending trigger
-  const spellOf = (st, t) => Stats.spellAt(st, t.spell);
+  // (a default spell cast as a trigger is always optional: "you may cast it")
+  const spellOf = (st, t) => {
+    const sp = Stats.spellAt(st, t.spell);
+    return t.kind === 'cast' && sp ? Object.assign({}, sp, { may: true }) : sp;
+  };
 
   // ---- event nodes: truthy when ctx.event matches
   const evt = ctx => ctx.event || {};
@@ -148,10 +185,12 @@ const Triggers = (function () {
     return o && set(ctx, a[0]).includes(Board.ctl(ctx, o.id)) ? 1 : 0;
   });
   // ---- reading the event
+  // a "one or more" trigger (ctx.events): the objects of all its events
   R('eventObj', (ctx, a) => {
-    const e = evt(ctx),
-      x = ctx.ev(a[0]) === 'source' ? e.source : e.what;
-    return x == null ? [] : [x];
+    const k = ctx.ev(a[0]) === 'source' ? 'source' : 'what',
+      out = [];
+    for (const e of ctx.events || [evt(ctx)]) if (e[k] != null && !out.includes(e[k])) out.push(e[k]);
+    return out;
   });
   R('eventAmount', ctx => {
     const e = evt(ctx);

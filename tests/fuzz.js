@@ -130,8 +130,14 @@ const Fuzz = (function () {
       const s = NodeCatalog.newSpell('trigger', frame);
       s.when = gen(r, 'event', 1, sctx);
       s.may = r.chance(0.3);
+      if (r.chance(0.3)) s.oneOrMore = true; // "one or more" (owner 2026-12-16)
       s.effect = stmts(r, 'action', Object.assign({}, sctx, { trigger: true }), 1, 2);
       if (s.when) c.trigger.push(s);
+    }
+    // a unit cast as a trigger (owner 2026-12-16, Kelbek / Agido): only when its event happens
+    if (frame === 'summonUnit' && !token && r.chance(0.15)) {
+      const when = gen(r, 'event', 1, sctx);
+      if (when) Object.assign(c.defaultSpell, { when }, r.chance(0.5) ? { oneOrMore: true } : null);
     }
     if (r.chance(0.3)) {
       const s = NodeCatalog.newSpell('activate', frame);
