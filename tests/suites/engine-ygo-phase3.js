@@ -384,5 +384,36 @@ Tests.add('engine-ygo-phase3', () => {
   settle(st, ch => (ch.options.includes(ex) ? [ex] : null));
   eq('Cryme: sent to the GY by a spell: the exiled Tear back to the hand', at(st, ex), 'hand');
 
+  // ======== Instant Fusion (+ Instant Fusion Limit) ========
+  st = game();
+  run(st, ['gainAP', me, num(1)]);
+  const inf = add(st, 'instant', 0, 'hand'),
+    ik = add(st, 'kit', 0, 'extra');
+  eq('Instant Fusion: cast (2 AP)', go(st, 0, 'cast', { card: inf }), null);
+  settle(st, ch => (ch.options.includes(ik) ? [ik] : null));
+  const canAttack = id =>
+    Engine.truthy(Dict.need(Stats.live(st), 'canAttack')(Engine.ctx({ state: st }), [['$v', id]]));
+  eq(
+    'Instant Fusion: Kitkallos moved onto the board from the extra deck, 2 AP spent; it cannot attack',
+    [at(st, ik), from(st, ik), st.ap[0].filter(x => x.spent).length, canAttack(ik)],
+    ['board', 'extra', 2, false]
+  );
+  go(st, 0, 'endTurn');
+  settle(st);
+  eq(
+    'Instant Fusion: at the end of your turn it went to the GY, by a spell',
+    [at(st, ik), movedBy(st, ik)],
+    ['gy', 'effect']
+  );
+  eq(
+    'Instant Fusion: refused with one action point',
+    (() => {
+      const s2 = game(),
+        c = add(s2, 'instant', 0, 'hand');
+      add(s2, 'kit', 0, 'extra');
+      return go(s2, 0, 'cast', { card: c }) != null;
+    })(),
+    true
+  );
   eq('ygo phase 3: no question went unanswered', st.choice || null, null);
 });

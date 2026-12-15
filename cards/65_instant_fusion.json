@@ -1,0 +1,39 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "65_instant_fusion",
+  "name": "Instant Fusion",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Fusion"],
+  "art": "assets/3dModels/cards/65_instant_fusion.glb",
+  "spellHp": 2,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 2]]],
+    "params": [],
+    "effect": [
+      [
+        "any",
+        "me",
+        ["filter", ["cards", ["player", "me"], "extra"], ["isFrame", ["it"], "extraDeckUnit"]],
+        ["value", 1],
+        [
+          "Then",
+          ["move", ["it"], "board"],
+          ["addMap", ["it"], "spellsOf", ["union", ["prev"], ["printedSpells", "66_instant_fusion_limit"]], "leaves"]
+        ],
+        "Summon an extra deck unit card from your extra deck"
+      ]
+    ],
+    "desc": {
+      "text": "2 AP; summon an extra deck unit card from your extra deck onto the board. It can’t attack, and at the end of your turn it is sent to the GY.",
+      "of": "ab8251b3"
+    }
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

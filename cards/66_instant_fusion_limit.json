@@ -1,0 +1,49 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "66_instant_fusion_limit",
+  "name": "Instant Fusion Limit",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Fusion"],
+  "art": "assets/3dModels/cards/66_instant_fusion_limit.glb",
+  "spellHp": 0,
+  "summonHp": 1,
+  "summonPower": 0,
+  "token": false,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Fades",
+      "kind": "trigger",
+      "hp": 2,
+      "oncePerTurn": false,
+      "when": ["onTurnEnd", ["player", "me"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["move", ["self"], "gy"]],
+      "in": ["board"],
+      "desc": {"text": "At the end of your turn: send this summon to the GY.", "of": "69f007f6"}
+    }
+  ],
+  "passive": [
+    {
+      "name": "Can’t Attack",
+      "kind": "passive",
+      "effect": [["cantAttack", ["self"]]],
+      "in": ["board"],
+      "desc": {"text": "This summon can’t attack.", "of": "31f53b00"}
+    }
+  ]
+}
