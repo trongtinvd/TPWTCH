@@ -137,5 +137,87 @@ Tests.add('engine-ygo-phase3', () => {
     [true, 'hand']
   );
 
+  // ======== Primeval Planet Perlereino ========
+  // cast: 1 AP; entering from the stack adds a Tearlaments unit card from the deck
+  st = game();
+  const pl = add(st, 'perle', 0, 'hand'),
+    plFetch = add(st, 'tear', 0, 'deck');
+  eq('Perlereino: cast', go(st, 0, 'cast', { card: pl }), null);
+  settle(st, ch => (ch.options.includes(plFetch) ? [plFetch] : null));
+  eq(
+    'Perlereino: on the board from the stack, 1 AP spent; a Tearlaments unit card added from the deck',
+    [at(st, pl), from(st, pl), st.ap[0].filter(x => x.spent).length, at(st, plFetch)],
+    ['board', 'stack', 1, 'hand']
+  );
+  // moved onto the board directly: no search
+  st = game();
+  const pl2 = add(st, 'perle', 0, 'hand'),
+    plKeep = add(st, 'tear', 0, 'deck');
+  run(st, ['move', v([pl2]), 'board']);
+  settle(st);
+  eq('Perlereino: moved onto the board from the hand: no search', [at(st, pl2), at(st, plKeep)], ['board', 'deck']);
+  // passive: your extra deck units and Tearlaments main summons get +1 power; not other units, not the foe's
+  st = game();
+  put(st, 'perle', 0, 'z0b0');
+  const bt = put(st, 'tear', 0, 'z0f0'),
+    bk = put(st, 'kit', 0, 'z0f1'),
+    bp = put(st, 'pup', 0, 'z0f2'),
+    ft = put(st, 'tear', 1, 'z1f0');
+  eq(
+    'Perlereino: +1 power to your Tearlaments and extra deck units only',
+    [power(st, bt), power(st, bk), power(st, bp), power(st, ft)],
+    [3, st.objs[bk].printed.power + 1, 1, 2]
+  );
+  // Rains: two of your Tearlaments GY cards go into the deck at once: one trigger (once per turn), the damage = the printed power
+  // of the card picked in the order question
+  st = game();
+  put(st, 'perle', 0, 'z0b0');
+  const foeBig = put(st, 'brute', 1, 'z1f0'),
+    g2 = add(st, 'tear', 0, 'gy'),
+    g4 = add(st, 'tear4', 0, 'gy');
+  run(st, ['move', v([g2, g4]), 'deckBottom']);
+  Turn.flow(st);
+  const ab = (st.choice && st.choice.about) || {};
+  eq(
+    'Perlereino: one order question for both, siblings, each set off by its card',
+    [ab.kind, (ab.triggers || []).map(t => t.once), (ab.triggers || []).map(t => t.by && t.by.ids[0])],
+    ['order', [0, 0], [g2, g4]]
+  );
+  const hp0 = hpOf(st, foeBig);
+  settle(st, ch => ((ch.about || {}).kind === 'order' ? ['t1'] : ch.options.includes(foeBig) ? [foeBig] : null));
+  eq(
+    'Perlereino: the Tear Four one went on: 4 damage to the foe brute; the other dropped',
+    [
+      hp0 - hpOf(st, foeBig),
+      failedOnce(st) + st.events.filter(e => e.type === 'triggerFailed' && e.why === 'may').length,
+    ],
+    [4, 1]
+  );
+  const g5 = add(st, 'tear', 0, 'gy');
+  run(st, ['move', v([g5]), 'deckBottom']);
+  settle(st, ch => (ch.options.includes(foeBig) ? [foeBig] : null));
+  eq('Perlereino: once per turn: a third one later this turn does nothing', hpOf(st, foeBig), hp0 - 4);
+  // board -> extra deck: Kitkallos on the board sent back to the extra deck sets it off too; a foe card does not
+  st = game();
+  put(st, 'perle', 0, 'z0b0');
+  const fb2 = put(st, 'brute', 1, 'z1f0'),
+    kb = put(st, 'kit', 0, 'z0f0'),
+    foeT = add(st, 'tear', 1, 'gy');
+  run(st, ['move', v([foeT]), 'deckBottom'], 1);
+  Turn.flow(st);
+  eq(
+    'Perlereino: a foe Tearlaments card going into its deck sets nothing off',
+    [st.choice, st.stack.length],
+    [null, 0]
+  );
+  const hp1 = hpOf(st, fb2);
+  run(st, ['move', v([kb]), 'deckTop']);
+  settle(st, ch => (ch.options.includes(fb2) ? [fb2] : null));
+  eq(
+    'Perlereino: Kitkallos went from the board to the extra deck: damage = its printed power',
+    [at(st, kb), hp1 - hpOf(st, fb2)],
+    ['extra', pool.cards[ID.kit].summonPower]
+  );
+
   eq('ygo phase 3: no question went unanswered', st.choice || null, null);
 });

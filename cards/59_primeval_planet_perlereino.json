@@ -1,0 +1,134 @@
+{
+  "v": 2,
+  "frame": "summonEnchantment",
+  "id": "59_primeval_planet_perlereino",
+  "name": "Primeval Planet Perlereino",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Tearlaments", "Field"],
+  "art": "assets/3dModels/cards/59_primeval_planet_perlereino.glb",
+  "spellHp": 3,
+  "summonHp": 2,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonEnchantment", null, "main"]],
+    "desc": {"text": "1 AP; summon this card.", "of": "4bc69784"}
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Perlereino Calls",
+      "kind": "trigger",
+      "hp": 2,
+      "oncePerTurn": false,
+      "when": ["onEnter", ["self"], ["sameText", ["arrivedFrom", ["self"]], ["string", "stack"]]],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "any",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "deck"],
+            ["and", ["hasType", ["it"], "Tearlaments"], ["isFrame", ["it"], "summonUnit"]]
+          ],
+          ["value", 1],
+          ["move", ["it"], "hand"],
+          "Add a Tearlaments unit card from your deck to your hand"
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "When this card is cast onto the board: you may add a Tearlaments unit card from your deck to your hand.",
+        "of": "5e0cc73d"
+      }
+    },
+    {
+      "name": "Perlereino Rains",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": true,
+      "when": [
+        "anyEvent",
+        [
+          "onMove",
+          [
+            "union",
+            [
+              "filter",
+              ["summons", "any", "board", "all"],
+              ["and", ["hasType", ["it"], "Tearlaments"], ["equal", ["owner", ["it"]], ["player", "me"]]]
+            ],
+            ["filter", ["cards", ["player", "me"], "gy"], ["hasType", ["it"], "Tearlaments"]]
+          ],
+          "any",
+          "deck"
+        ],
+        [
+          "onMove",
+          [
+            "union",
+            [
+              "filter",
+              ["summons", "any", "board", "all"],
+              ["and", ["hasType", ["it"], "Tearlaments"], ["equal", ["owner", ["it"]], ["player", "me"]]]
+            ],
+            ["filter", ["cards", ["player", "me"], "gy"], ["hasType", ["it"], "Tearlaments"]]
+          ],
+          "any",
+          "extra"
+        ]
+      ],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            ["summons", "any", "board", "main"],
+            ["value", 1],
+            "required",
+            "Choose a main summon to deal damage to"
+          ]
+        }
+      ],
+      "effect": [["dealDamage", ["param", "t"], ["printedPower", ["eventObj", "subject"]], "normal"]],
+      "in": ["board"],
+      "desc": {
+        "text": "When one of your Tearlaments cards goes from the board or your GY into your deck or extra deck: you may target a main summon; deal damage to it equal to that card’s printed power.",
+        "of": "2d0da1f1"
+      }
+    }
+  ],
+  "passive": [
+    {
+      "name": "Perlereino Shines",
+      "kind": "passive",
+      "effect": [
+        [
+          "buff",
+          [
+            "filter",
+            ["summons", "me", "board", "main"],
+            ["or", ["isFrame", ["it"], "extraDeckUnit"], ["hasType", ["it"], "Tearlaments"]]
+          ],
+          "power",
+          ["value", 1]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {"text": "Your main summons that are extra deck units or Tearlaments get +1 power.", "of": "03a3aa02"}
+    }
+  ]
+}
