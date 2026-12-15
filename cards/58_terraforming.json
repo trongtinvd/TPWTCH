@@ -1,0 +1,31 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "58_terraforming",
+  "name": "Terraforming",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "art": "assets/3dModels/cards/58_terraforming.glb",
+  "spellHp": 1,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [
+      [
+        "any",
+        "me",
+        ["filter", ["cards", ["player", "me"], "deck"], ["hasType", ["it"], "Field"]],
+        ["value", 1],
+        ["move", ["it"], "hand"],
+        "Add a Field card from your deck to your hand"
+      ]
+    ],
+    "desc": {"text": "Add a Field card from your deck to your hand.", "of": "c961ca5f"}
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

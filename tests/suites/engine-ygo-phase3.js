@@ -123,5 +123,19 @@ Tests.add('engine-ygo-phase3', () => {
   );
   eq('Foolish Burial: costs no action point', st.ap[0].filter(x => x.spent).length, 0);
 
+  // ======== Terraforming: a Field card from the deck to the hand ========
+  st = game();
+  const tf = add(st, 'terra', 0, 'hand'),
+    field = add(st, 'marsh', 0, 'deck');
+  add(st, 'meadow', 0, 'deck');
+  offered = null;
+  eq('Terraforming: cast', go(st, 0, 'cast', { card: tf }), null);
+  settle(st, ch => (ch.options.includes(field) ? ((offered = ch.options), [field]) : null));
+  eq(
+    'Terraforming: only Field cards offered; the picked one went to the hand',
+    [offered && offered.every(id => st.objs[id].printed.types.includes('Field')), at(st, field)],
+    [true, 'hand']
+  );
+
   eq('ygo phase 3: no question went unanswered', st.choice || null, null);
 });
