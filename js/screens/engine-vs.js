@@ -33,10 +33,14 @@ const EngineVs = (function () {
     if (text) x.appendChild(document.createTextNode(text));
     x.classList.toggle('ic', !text);
   }
+  // the client frames are made once and kept, hidden, between games and replays (owner 2026-12-15: each new frame loaded every
+  // script, card file and model again, ~10 s of empty scene on GitHub Pages); ready stays true for a kept frame
   let root = null,
     bar = null,
-    frames = [null, null], // per seat: the frame of its client (null: a bot)
-    ready = [false, false],
+    live = false, // a game or replay is shown (root and bar are kept, hidden, when it closes)
+    pool = [null, null], // the kept frames, seat 0 and 1
+    frames = [null, null], // per seat: the frame of its client in this game (null: a bot, or not used)
+    ready = [false, false], // per kept frame: loaded, waiting for 'start'
     wants = [false, false],
     mgr = null,
     opts = {},
@@ -47,7 +51,7 @@ const EngineVs = (function () {
     rp = null, // watch: {rep, k (commands played), playing, speed, seat, timer, anim}
     saved = false,
     closing = false;
-  const open_ = () => !!root;
+  const open_ = () => live;
   // the frames' own box (the Card Builder's panel takes part of the window), else the window
   const phone = () => {
     const w = (root && root.clientWidth) || innerWidth,
@@ -61,9 +65,20 @@ const EngineVs = (function () {
     if (text != null) d.textContent = text;
     return d;
   };
-  const post = (s, o) => frames[s] && frames[s].contentWindow.postMessage(JSON.stringify(o), location.origin);
+  const post2 = (f, o) => f && f.contentWindow && f.contentWindow.postMessage(JSON.stringify(o), location.origin);
+  const post = (s, o) => post2(frames[s], o);
   const humans = () => [0, 1].filter(s => frames[s]);
   // ---------------------------------------------------------------- the manager
+  // a client starts a game: first the game's cards (the host's own source cards: the Card Builder's or a replay's included, so a
+  // kept frame never shows an old card), with the art to load first (the cards in the game), then 'start'
+  function startFrame(s, m) {
+    const host = mgr.host,
+      st = host.state,
+      ids = [...new Set(Object.values(st.objs).map(o => o.cardId))].filter(Boolean),
+      byId = Object.fromEntries(host.rep.cards.map(c => [c.id, c]));
+    post(s, { tpw: 'ui', t: 'cards', list: host.rep.cards });
+    post(s, { tpw: 'ui', t: 'start', mode: m, art: ids.map(id => (byId[id] || {}).art).filter(Boolean) });
+  }
   function newGame() {
     clearTimeout(botTimer);
     saved = false;
@@ -71,7 +86,7 @@ const EngineVs = (function () {
     for (const s of humans()) mgr.attach(s, text => post(s, { tpw: 'manager', msg: text }));
     mgr.onChange(changed);
     wants = [false, false];
-    for (const s of humans()) if (ready[s]) post(s, { tpw: 'ui', t: 'start', mode });
+    for (const s of humans()) if (ready[s]) startFrame(s, mode);
     changed();
   }
   function changed() {
@@ -94,9 +109,12 @@ const EngineVs = (function () {
   }
   // ---------------------------------------------------------------- messages from the clients
   function onMessage(e) {
-    if (!open_() || e.origin !== location.origin || typeof e.data !== 'string') return;
-    const s = frames.findIndex(f => f && f.contentWindow === e.source);
-    if (s < 0) return;
+    if (e.origin !== location.origin || typeof e.data !== 'string') return;
+    const k = pool.findIndex(f => f && f.contentWindow === e.source);
+    if (k < 0) return;
+    if (/"t":"ready"/.test(e.data)) ready[k] = true; // a kept frame is ready for every later game, shown or not
+    const s = frames.indexOf(pool[k]);
+    if (!open_() || s < 0) return;
     let d;
     try {
       d = JSON.parse(e.data);
@@ -107,7 +125,7 @@ const EngineVs = (function () {
     if (d.tpw !== 'ui') return;
     if (d.t === 'ready') {
       ready[s] = true;
-      post(s, { tpw: 'ui', t: 'start', mode });
+      if (mgr) startFrame(s, mode);
       layout();
     } else if (d.t === 'status' && mode === 'watch') {
       rp.anim = d.anim || 0; // the next step waits until the cards have landed
@@ -179,7 +197,7 @@ const EngineVs = (function () {
     }
     rp.k = k;
     mgr.attach(rp.seat, text => post(0, { tpw: 'manager', msg: text }));
-    if (ready[0]) post(0, { tpw: 'ui', t: 'start', mode: 'watch' });
+    if (ready[0]) startFrame(0, 'watch');
     drawBar();
   }
   function watchStep() {
@@ -212,7 +230,7 @@ const EngineVs = (function () {
     mgr.detach(rp.seat);
     rp.seat = 1 - rp.seat;
     mgr.attach(rp.seat, text => post(0, { tpw: 'manager', msg: text }));
-    if (ready[0]) post(0, { tpw: 'ui', t: 'start', mode: 'watch' });
+    if (ready[0]) startFrame(0, 'watch');
     drawBar();
   }
   // play on from the shown command: as player 1 vs the bot, or both seats
@@ -343,6 +361,7 @@ const EngineVs = (function () {
     #engineVs { position: fixed; inset: 0; z-index: 39; display: flex; background: var(--scene-bg); }
     #engineVs iframe { flex: 1 1 0; min-width: 0; height: 100%; border: 0; display: block; }
     #engineVs.both iframe + iframe { border-left: 2px solid var(--gold, #c9a24a); }
+    #engineVs[hidden], #engineVs iframe.unused { display: none; }
     #engineVs iframe.off { position: absolute; left: 0; top: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; }
     #engineVsBar { position: fixed; z-index: 40; top: calc(4px + env(safe-area-inset-top, 0px)); left: 2vw; right: 2vw;
       display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none; }
@@ -379,10 +398,12 @@ const EngineVs = (function () {
       st.textContent = CSS;
       document.head.appendChild(st);
     }
+    if (root) return;
     root = mkDiv();
     root.id = 'engineVs';
     bar = mkDiv();
     bar.id = 'engineVsBar';
+    addEventListener('message', onMessage); // once: the kept frames speak through it
     const b = (text, fn, title) => {
       const x = document.createElement('button');
       x.textContent = text;
@@ -415,19 +436,23 @@ const EngineVs = (function () {
     }
     front = 0;
     big = false;
-    ready = [false, false];
     if (MenuUI.root) MenuUI.hide();
     build();
+    live = true;
+    root.hidden = false;
     frames = [0, 1].map(s => {
-      if ((mode === 'bot' || mode === 'watch') && s === 1) return null;
-      const f = document.createElement('iframe');
-      f.src = 'client.html?seat=' + s;
-      f.title = 'Player ' + (s + 1);
-      f.allow = 'fullscreen';
-      root.appendChild(f);
-      return f;
+      const used = !((mode === 'bot' || mode === 'watch') && s === 1);
+      if (used && !pool[s]) {
+        const f = document.createElement('iframe');
+        f.src = 'client.html?seat=' + s;
+        f.title = 'Player ' + (s + 1);
+        f.allow = 'fullscreen';
+        root.appendChild(f);
+        pool[s] = f;
+      }
+      if (pool[s]) pool[s].classList.toggle('unused', !used);
+      return used ? pool[s] : null;
     });
-    addEventListener('message', onMessage);
     addEventListener('resize', layout);
     if (mode === 'watch') {
       rp = { rep: o.rep, k: 0, playing: false, speed: 1, seat: 0, timer: null, anim: 0, note: '' };
@@ -443,11 +468,13 @@ const EngineVs = (function () {
     if (rp) clearTimeout(rp.timer);
     save();
     rp = null;
-    removeEventListener('message', onMessage);
     removeEventListener('resize', layout);
-    root.remove();
-    bar.remove();
-    root = bar = mgr = null;
+    // the frames stay (loaded) for the next game: their boards close, the page part hides
+    for (const s of [0, 1]) if (pool[s] && ready[s]) post2(pool[s], { tpw: 'ui', t: 'stop' });
+    live = false;
+    root.hidden = true;
+    bar.hidden = true;
+    mgr = null;
     frames = [null, null];
     closing = false;
     if (opts.onClose) opts.onClose();

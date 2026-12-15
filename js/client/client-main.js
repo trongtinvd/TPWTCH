@@ -5,7 +5,10 @@
 //                  {tpw: 'ui', t: 'exit', to}       'menu' | 'watch' | 'rematch' (the page closes or restarts the game)
 //                  {tpw: 'ui', t: 'status', wants, anim}  waits for its player? how long its animations run (ms)
 //   page -> frame  {tpw: 'manager', msg}           a message from the manager
-//                  {tpw: 'ui', t: 'start', mode}    a game is ready: say hello and play (also after a rematch)
+//                  {tpw: 'ui', t: 'cards', list}    the game's cards (sent before each start: the frame is kept between games)
+//                  {tpw: 'ui', t: 'start', mode, art}  a game is ready: say hello and play (also after a rematch); art: the
+//                                                   files of the game's cards, loaded first, without waiting (placeholders)
+//                  {tpw: 'ui', t: 'stop'}           the game closed: close the board (the frame stays for the next game)
 //                  {tpw: 'ui', t: 'show', on}       shown or hidden (hidden: automatic steps still run, no animations)
 //                  {tpw: 'ui', t: 'back'}           the browser Back button: leave or surrender (asks first)
 (function () {
@@ -36,14 +39,39 @@
     }
     if (d.tpw === 'manager') return void (link && link.receive(d.msg));
     if (d.tpw !== 'ui') return;
-    if (d.t === 'start') start(d.mode);
-    else if (d.t === 'show') {
+    if (d.t === 'cards') EngineCards.set(d.list || []);
+    else if (d.t === 'start') {
+      artFirst(d.art || []);
+      start(d.mode);
+    } else if (d.t === 'stop') {
+      if (link) EngineBoard.close();
+      link = null;
+    } else if (d.t === 'show') {
       shown = !!d.on;
       EngineBoard.show(shown);
     } else if (d.t === 'back' && EngineBoard.isOpen()) EngineBoard.back();
   });
   CameraCfg.load(); // config/camera.json (the defaults until it arrives)
-  EngineCards.load()
-    .then(() => CardArt.preload(EngineCards.all().map(c => c.art)))
-    .then(() => up({ tpw: 'ui', t: 'ready' }));
+  // the art: the game's files first, then every other card's, a few at a time; nothing waits for them (a card shows the
+  // placeholder until its file is there, then it is drawn again: CardArt.onLoad). Owner 2026-12-15: the frame used to read every
+  // card file and wait up to 8 s for every model before the game showed
+  let queue = [],
+    busy = 0;
+  const ART_AT_ONCE = 6;
+  function pump() {
+    while (busy < ART_AT_ONCE && queue.length) {
+      const path = queue.shift();
+      if (CardArt.state(path) !== 'new') continue;
+      busy++;
+      CardArt.load(path).then(() => (busy--, pump()));
+    }
+  }
+  function artFirst(paths) {
+    const rest = EngineCards.all().map(c => c.art);
+    queue = [...new Set(paths.concat(rest).filter(Boolean))];
+    pump();
+  }
+  // the page sends the cards with each game; a frame opened alone (no page around it) reads the files itself
+  if (parent === window) EngineCards.load().then(() => up({ tpw: 'ui', t: 'ready' }));
+  else up({ tpw: 'ui', t: 'ready' });
 })();

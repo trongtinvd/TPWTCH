@@ -9,7 +9,8 @@ window.cardGame = {
 // the cards are files (cards/*.json): the menu opens once they and the type vocabularies (config/types/, the type tree hasType
 // reads) are read
 Promise.all([EngineCards.load(), TypeVocab.load()])
-  .then(() => CardArt.preload(EngineCards.all().map(c => c.art))) // the art files (card-view.js): at most 8 s, then the placeholders
+  // the art files (card-view.js): loading, not waited for (owner 2026-12-15): a card shows its placeholder until its file is there
+  .then(() => void CardArt.preload(EngineCards.all().map(c => c.art)))
   .then(() => {
     MenuUI.show();
     const bad = EngineCards.errors.concat(EngineDecks.pool().errors);
