@@ -1,0 +1,94 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "70_kelbek_the_ancient_vanguard",
+  "name": "Kelbek the Ancient Vanguard",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Gravekeeper", "Fairy"],
+  "art": "assets/3dModels/cards/70_kelbek_the_ancient_vanguard.glb",
+  "spellHp": 0,
+  "summonHp": 3,
+  "summonPower": 3,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [
+      {
+        "name": "t",
+        "value": [
+          "target",
+          "me",
+          ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]],
+          ["value", 1],
+          "required",
+          "Choose a foe unit to return to its owner’s hand"
+        ]
+      }
+    ],
+    "effect": [
+      ["SummonUnit", null, "main"],
+      ["if", ["isIn", ["self"], "board"], ["move", ["param", "t"], "hand"], null]
+    ],
+    "when": [
+      "anyEvent",
+      ["onMove", ["cards", ["player", "foe"], "hand"], "hand", "gy"],
+      ["onMove", ["cards", ["player", "foe"], "deck"], "deck", "gy"]
+    ],
+    "oneOrMore": true,
+    "desc": {
+      "text": "When one or more cards are sent from your foe’s deck or hand to the GY, you may cast this card: target a unit your foe controls; summon this card, then return that target to its owner’s hand.",
+      "of": "52cec8a0"
+    }
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Vanguard Falls",
+      "kind": "trigger",
+      "hp": 0,
+      "oncePerTurn": false,
+      "when": ["onMove", ["self"], "deck", "gy"],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        ["Combine", ["mill", ["player", "me"], ["value", 5]], ["mill", ["player", "foe"], ["value", 5]]],
+        [
+          "if",
+          [
+            "greaterThan",
+            [
+              "count",
+              [
+                "filter",
+                ["cards", ["player", "me"], "gy"],
+                ["sameText", ["name", ["it"]], ["string", "Exchange of the Spirit"]]
+              ]
+            ],
+            ["value", 0]
+          ],
+          [
+            "any",
+            "me",
+            ["filter", ["cards", ["player", "me"], "gy"], ["hasType", ["it"], "Trap"]],
+            ["value", 1],
+            ["move", ["it"], "hand"],
+            "Return a Trap card from your GY to your hand"
+          ],
+          null
+        ]
+      ],
+      "in": ["gy"],
+      "desc": {
+        "text": "If this card is sent from your deck to the GY: each player sends the top 5 cards of their deck to the GY, then if a card named \"Exchange of the Spirit\" is in your GY, return a Trap card from your GY to your hand.",
+        "of": "dd7908d6"
+      }
+    }
+  ],
+  "passive": []
+}

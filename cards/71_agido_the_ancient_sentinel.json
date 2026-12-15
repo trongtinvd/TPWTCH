@@ -1,0 +1,105 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "71_agido_the_ancient_sentinel",
+  "name": "Agido the Ancient Sentinel",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Gravekeeper", "Fairy"],
+  "art": "assets/3dModels/cards/71_agido_the_ancient_sentinel.glb",
+  "spellHp": 1,
+  "summonHp": 2,
+  "summonPower": 3,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [
+      ["SummonUnit", null, "main"],
+      [
+        "if",
+        ["isIn", ["self"], "board"],
+        [
+          "any",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "gy"],
+            [
+              "and",
+              ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]],
+              ["hasType", ["it"], "Fairy"]
+            ]
+          ],
+          ["value", 1],
+          ["move", ["it"], "board"],
+          "Choose a Fairy unit card in your GY to summon"
+        ],
+        null
+      ]
+    ],
+    "when": [
+      "anyEvent",
+      ["onMove", ["cards", ["player", "foe"], "hand"], "hand", "gy"],
+      ["onMove", ["cards", ["player", "foe"], "deck"], "deck", "gy"]
+    ],
+    "oneOrMore": true,
+    "desc": {
+      "text": "When one or more cards are sent from your foe’s deck or hand to the GY, you may cast this card: summon this card, then summon a Fairy unit card from your GY.",
+      "of": "1c579f89"
+    }
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Sentinel Falls",
+      "kind": "trigger",
+      "hp": 0,
+      "oncePerTurn": false,
+      "when": ["onMove", ["self"], "deck", "gy"],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        ["Combine", ["mill", ["player", "me"], ["value", 5]], ["mill", ["player", "foe"], ["value", 5]]],
+        [
+          "if",
+          [
+            "greaterThan",
+            [
+              "count",
+              [
+                "filter",
+                ["cards", ["player", "me"], "gy"],
+                ["sameText", ["name", ["it"]], ["string", "Exchange of the Spirit"]]
+              ]
+            ],
+            ["value", 0]
+          ],
+          [
+            "mill",
+            [
+              "pick",
+              "me",
+              ["players", "any"],
+              ["value", 1],
+              "Choose a player to send 5 more cards from their deck to the GY"
+            ],
+            ["value", 5]
+          ],
+          null
+        ]
+      ],
+      "in": ["gy"],
+      "desc": {
+        "text": "If this card is sent from your deck to the GY: each player sends the top 5 cards of their deck to the GY, then if a card named \"Exchange of the Spirit\" is in your GY, choose a player: they send 5 more cards from their deck to the GY.",
+        "of": "fdced0a4"
+      }
+    }
+  ],
+  "passive": []
+}

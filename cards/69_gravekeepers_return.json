@@ -1,0 +1,86 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "69_gravekeepers_return",
+  "name": "Gravekeeper's Return",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Gravekeeper"],
+  "art": "assets/3dModels/cards/69_gravekeepers_return.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [
+      {
+        "name": "t",
+        "value": [
+          "target",
+          "me",
+          ["except", ["cards", ["players", "any"], "gy"], ["self"]],
+          [
+            "add",
+            ["value", 3],
+            [
+              "multiply",
+              ["value", 2],
+              [
+                "greaterThan",
+                [
+                  "count",
+                  [
+                    "filter",
+                    ["cards", ["player", "me"], "gy"],
+                    ["sameText", ["name", ["it"]], ["string", "Exchange of the Spirit"]]
+                  ]
+                ],
+                ["value", 0]
+              ]
+            ]
+          ],
+          "optional",
+          "Choose up to 3 cards in any GY (up to 5 if Exchange of the Spirit is in your GY) to shuffle into the deck"
+        ]
+      }
+    ],
+    "effect": [
+      [
+        "Then",
+        ["move", ["param", "t"], "deckTop"],
+        [
+          "Combine",
+          [
+            "if",
+            [
+              "greaterThan",
+              ["count", ["filter", ["param", "t"], ["equal", ["owner", ["it"]], ["player", "me"]]]],
+              ["value", 0]
+            ],
+            ["shuffle", ["player", "me"]],
+            null
+          ],
+          [
+            "if",
+            [
+              "greaterThan",
+              ["count", ["filter", ["param", "t"], ["equal", ["owner", ["it"]], ["player", "foe"]]]],
+              ["value", 0]
+            ],
+            ["shuffle", ["player", "foe"]],
+            null
+          ]
+        ]
+      ]
+    ],
+    "desc": {
+      "text": "Target up to 3 cards in any GY, or up to 5 if a card named \"Exchange of the Spirit\" is in your GY; shuffle them into the deck.",
+      "of": "479a9680"
+    }
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

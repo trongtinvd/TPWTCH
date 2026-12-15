@@ -1,0 +1,38 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "75_exchange_of_the_spirit",
+  "name": "Exchange of the Spirit",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Gravekeeper", "Trap"],
+  "art": "assets/3dModels/cards/75_exchange_of_the_spirit.glb",
+  "spellHp": 3,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Quick",
+    "cond": [
+      "and",
+      ["greaterThan", ["count", ["cards", ["player", "me"], "gy"]], ["value", 10]],
+      ["greaterThan", ["count", ["cards", ["player", "foe"], "gy"]], ["value", 10]]
+    ],
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [
+      {"name": "decks", "value": ["cards", ["players", "any"], "deck"]},
+      {"name": "gys", "value": ["cards", ["players", "any"], "gy"]}
+    ],
+    "effect": [
+      ["move", ["param", "decks"], "gy"],
+      ["move", ["param", "gys"], "deckTop"],
+      ["shuffle", ["player", "me"]],
+      ["shuffle", ["player", "foe"]]
+    ],
+    "desc": {
+      "text": "If both players have more than 10 cards in their GY: spend 1 AP; each player swaps their deck and their GY, then each player shuffles their deck.",
+      "of": "5618ac5f"
+    }
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

@@ -1,0 +1,75 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "72_mudora_the_sword_oracle",
+  "name": "Mudora the Sword Oracle",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Gravekeeper", "Fairy"],
+  "art": "assets/3dModels/cards/72_mudora_the_sword_oracle.glb",
+  "spellHp": 3,
+  "summonHp": 3,
+  "summonPower": 3,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [
+      [
+        "any",
+        "me",
+        ["filter", ["cards", ["player", "me"], "hand"], ["hasType", ["it"], "Fairy"]],
+        ["value", 1],
+        ["move", ["it"], "gy"],
+        "Discard another Fairy card"
+      ]
+    ],
+    "params": [],
+    "effect": [
+      ["SummonUnit", null, "main"],
+      [
+        "if",
+        ["isIn", ["self"], "board"],
+        [
+          "any",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "deck"],
+            ["sameText", ["name", ["it"]], ["string", "Gravekeeper's Trap"]]
+          ],
+          ["value", 1],
+          ["move", ["it"], "hand"],
+          "Add Gravekeeper’s Trap from your deck to your hand"
+        ],
+        null
+      ]
+    ],
+    "desc": {
+      "text": "Discard another Fairy card: summon this card, then add a card named \"Gravekeeper’s Trap\" from your deck to your hand.",
+      "of": "c42fe023"
+    }
+  },
+  "activate": [
+    {
+      "name": "Oracle’s Return",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 0,
+      "oncePerTurn": false,
+      "cond": null,
+      "cost": [["move", ["self"], "exile"]],
+      "params": [],
+      "effect": [["capsule", "69_gravekeepers_return"]],
+      "in": ["gy"],
+      "desc": {
+        "text": "Exile this card from your GY: target up to 3 cards in any GY, or up to 5 if a card named \"Exchange of the Spirit\" is in your GY; shuffle them into the deck.",
+        "of": "d7b7548e",
+        "caps": {"69_gravekeepers_return": "a34ef8c2"}
+      }
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}
