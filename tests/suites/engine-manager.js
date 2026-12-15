@@ -166,7 +166,7 @@ Tests.add('engine-manager', () => {
   }
   // ---- an answer is its own line, in words, as said when answered; the small lines are marked (owner 2026-12-15)
   {
-    const g = make(4, [0, 1]),
+    const g = make(5, [0, 1]), // seed 5: the new node changed the fuzz cards (seed 4 drew no card in 300 steps)
       heard = [[], []];
     [0, 1].forEach(s => g.attach(s, t => heard[s].push(...(JSON.parse(t).log || []))));
     for (let i = 0; i < 300 && g.botDue(); i++) g.botStep();

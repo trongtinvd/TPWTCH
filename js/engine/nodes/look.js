@@ -60,9 +60,24 @@
     );
     if (!x) return 0;
     if (ctx.job) ctx.job.name = x.slice(5);
-    Triggers.emit(st, { type: 'declared', player: p, name: x.slice(5) });
+    // source: whose spell declared it (lastDeclared reads it, owner 2026-12-16)
+    Triggers.emit(st, { type: 'declared', player: p, name: x.slice(5), source: ctx.self == null ? null : ctx.self });
     st.ver++;
     return 1;
   });
   R('declaredName', ctx => (ctx.job && ctx.job.name) || '');
+  // lastDeclared(what) (owner 2026-12-16, Gravekeeper's Trap): the card name the spells of these objects declared last this turn,
+  // read from the history; none this turn = ""
+  R('lastDeclared', (ctx, a) => {
+    const st = ctx.state,
+      v = ctx.ev(a[0]),
+      ids = Array.isArray(v) ? v : [v];
+    if (!st) return '';
+    for (let i = st.events.length - 1; i >= 0; i--) {
+      const e = st.events[i];
+      if (e.type === 'step' && e.step === 'start') return '';
+      if (e.type === 'declared' && ids.includes(e.source)) return e.name;
+    }
+    return '';
+  });
 })();

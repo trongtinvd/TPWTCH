@@ -229,6 +229,21 @@ Tests.add('engine-ygo-phase4', () => {
     );
     eq('mentions: exact text only', run(st, ['mentions', ['$v', [ids[1]]], 'old lamp']), 0);
   }
+  // ======== lastDeclared ========
+  {
+    const st = game(),
+      a = add(st, 'pup', 0, 'hand'),
+      b = add(st, 'pup', 0, 'hand'),
+      pick = name => (w, o) => [o.find(x => x === 'name:' + name)];
+    eq('lastDeclared: nothing declared = ""', run(st, ['lastDeclared', ['$v', [a]]]), '');
+    Engine.run(['declareName', me], { state: st, controller: 0, self: a, choose: pick('Pup') });
+    Engine.run(['declareName', me], { state: st, controller: 0, self: a, choose: pick('Lurker') });
+    eq('lastDeclared: the latest name this source declared', run(st, ['lastDeclared', ['$v', [a]]]), 'Lurker');
+    eq('lastDeclared: another source declared nothing', run(st, ['lastDeclared', ['$v', [b]]]), '');
+    go(st, 0, 'endTurn');
+    passAll(st);
+    eq('lastDeclared: a new turn forgets it', run(st, ['lastDeclared', ['$v', [a]]]), '');
+  }
   // ======== spellsUsable ========
   {
     const st = game(),

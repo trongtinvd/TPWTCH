@@ -843,6 +843,14 @@ const NodeCatalog = (function () {
     N('count', 'value', 'num', 'count', [S('set', 'set')], 'How many objects are in the set.'),
     N('name', 'value', 'str', 'name of', [S('what', 'obj')], 'The object’s name (after rename wrappers).'),
     N('declaredName', 'value', 'str', 'declared name', [], 'The card name declared last in this spell.'),
+    N(
+      'lastDeclared',
+      'value',
+      'str',
+      'name it declared this turn',
+      [S('what', 'set')],
+      'The card name the spells of the object declared last this turn, read from the history; none this turn = "". Gravekeeper’s Trap: one trigger declares, another reads it.'
+    ),
     N('combats', 'value', 'num', 'combats', [S('who', 'player')], 'How many combats the player entered this turn.'),
     N(
       'turnStep',
@@ -1150,6 +1158,7 @@ const NodeCatalog = (function () {
       '{who} [look|looks] at the top {n} card{n:s} of {whose:poss} deck and [put|puts] them back on top in any order',
     declareName: '{who} [declare|declares] a card name',
     declaredName: 'the declared name',
+    lastDeclared: 'the card name {what} declared this turn',
     isFrame: {
       t: '{what} [are|is] {frame} card',
       words: {
