@@ -125,7 +125,18 @@ Tests.add('engine-ygo-engine', () => {
   };
   const watchMay = watcher('watchMay', true),
     watchMust = watcher('watchMust', false);
+  // homing: a trigger set off by its own card going from the board into the deck (look-back)
+  const homing = card('homing', 'summonUnit', { name: 'Homing', summonPower: 1, summonHp: 1 });
+  homing.trigger = [
+    spell('trigger', {
+      name: 'Homing',
+      when: ['onMove', ['self'], 'board', 'deck'],
+      in: ['board'],
+      effect: [['gainLife', me, num(1)]],
+    }),
+  ];
   const pool = EngineLoader.load([
+    homing,
     watchMay,
     watchMust,
     filler,
@@ -590,4 +601,18 @@ Tests.add('engine-ygo-engine', () => {
   run(st, ['move', v([gy3]), 'deckBottom']);
   Turn.flow(st);
   eq('noObjects: the watcher lost its trigger: nothing went on the stack', [st.stack.length, st.choice], [0, null]);
+
+  // ======== the chooser sees the card of the trigger asking, even in a hidden place (owner 2026-12-15: Perlereino shuffled into
+  // its deck set off its own trigger, and the question had no card to show) ========
+  st = game();
+  const hm = put(st, 'homing', 0, 'z0f0');
+  run(st, ['move', v([hm]), 'deckTop']);
+  Turn.flow(st);
+  const hv = EngineView.see(st, 0);
+  eq(
+    'view: a may question of a card now in the deck: the chooser sees that card',
+    [hv.choice.about.kind, (hv.objs[hv.choice.about.trigger.self] || {}).name],
+    ['may', 'Homing']
+  );
+  eq('view: the foe does not', EngineView.see(st, 1).choice.waiting, true);
 });

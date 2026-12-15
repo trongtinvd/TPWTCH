@@ -389,6 +389,12 @@ const EngineView = (function () {
         objs[r] = Object.assign(objView(st, seat, true, o), { id: r });
       return r;
     };
+    // the card of a trigger the question is about: the chooser sees it, even if it went somewhere hidden with the event that set it
+    // off (Perlereino shuffled into its deck sets off its own trigger, owner 2026-12-15); it goes on the public stack anyway
+    if (c && (all || c.player === seat) && c.about) {
+      if (c.about.trigger) peek(c.about.trigger.self);
+      (c.about.triggers || []).forEach(t => peek(t.self));
+    }
     if (c && (all || c.player === seat))
       view.choice = {
         player: c.player,
