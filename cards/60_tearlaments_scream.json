@@ -1,0 +1,104 @@
+{
+  "v": 2,
+  "frame": "summonEnchantment",
+  "id": "60_tearlaments_scream",
+  "name": "Tearlaments Scream",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Tearlaments", "Trap"],
+  "art": "assets/3dModels/cards/60_tearlaments_scream.glb",
+  "spellHp": 0,
+  "summonHp": 3,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonEnchantment", null, "main"]],
+    "desc": {"text": "Summon this card.", "of": "61b69aec"}
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Scream Wails",
+      "kind": "trigger",
+      "hp": 2,
+      "oncePerTurn": true,
+      "when": [
+        "onEnter",
+        [
+          "filter",
+          ["union", ["summons", "any", "board", "main"], ["summons", "any", "board", "lesser"]],
+          ["isUnit", ["it"]]
+        ],
+        [
+          "greaterThan",
+          [
+            "count",
+            [
+              "filter",
+              ["summons", "me", "board", "main"],
+              ["and", ["isUnit", ["it"]], ["hasType", ["it"], "Tearlaments"]]
+            ]
+          ],
+          ["value", 0]
+        ]
+      ],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "Then",
+          ["mill", ["player", "me"], ["value", 3]],
+          [
+            "addMap",
+            ["player", "foe"],
+            "spellsOf",
+            ["union", ["prev"], ["printedSpells", "61_screams_chill"]],
+            "endOfTurn"
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "When a unit enters the board on either side, if you control a Tearlaments unit: you may send the top 3 cards of your deck to the GY, then until end of turn your foe’s units get -1 power.",
+        "of": "f14d91ac"
+      }
+    },
+    {
+      "name": "Scream Echoes",
+      "kind": "trigger",
+      "hp": 3,
+      "oncePerTurn": false,
+      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "any",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "deck"],
+            ["and", ["hasType", ["it"], "Tearlaments"], ["hasType", ["it"], "Trap"]]
+          ],
+          ["value", 1],
+          ["move", ["it"], "hand"],
+          "Add a Tearlaments Trap card from your deck to your hand"
+        ]
+      ],
+      "in": ["gy"],
+      "desc": {
+        "text": "If this card is sent to the GY by a spell: you may add a Tearlaments Trap card from your deck to your hand.",
+        "of": "fec111bd"
+      }
+    }
+  ],
+  "passive": []
+}

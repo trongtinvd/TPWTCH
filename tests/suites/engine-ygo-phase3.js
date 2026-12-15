@@ -219,5 +219,52 @@ Tests.add('engine-ygo-phase3', () => {
     ['extra', pool.cards[ID.kit].summonPower]
   );
 
+  // ======== Tearlaments Scream (+ Scream's Chill) ========
+  st = game();
+  const sc = add(st, 'scream', 0, 'hand');
+  eq('Scream: cast (a Slow summon spell, 0 AP)', go(st, 0, 'cast', { card: sc }), null);
+  settle(st);
+  eq('Scream: on the board, no AP spent', [at(st, sc), st.ap[0].filter(x => x.spent).length], ['board', 0]);
+  // no Tearlaments unit: a unit entering sets nothing off
+  put(st, 'pup', 1, 'z1f1');
+  st.pending = [];
+  Board.summon(Engine.ctx({ state: st, controller: 1 }), 'pup', 1, 1, 'z1f2', 'main');
+  Turn.flow(st);
+  eq('Scream: without a Tearlaments unit nothing happens', [st.choice, st.stack.length], [null, 0]);
+  // with one: a foe unit enters: mill 3, then the foe's units get -1 power until end of turn
+  const myT = put(st, 'tear', 0, 'z0f0'),
+    fbr = put(st, 'brute', 1, 'z1f3');
+  const deck0 = st.deck[0].length;
+  Board.summon(Engine.ctx({ state: st, controller: 1 }), 'pup', 1, 1, 'z1f4', 'main');
+  settle(st);
+  eq(
+    'Scream: a foe unit entered: 3 milled; foe units -1 power, yours not',
+    [deck0 - st.deck[0].length, power(st, fbr), power(st, myT)],
+    [3, 5, 2]
+  );
+  const deck1 = st.deck[0].length;
+  Board.summon(Engine.ctx({ state: st, controller: 0 }), 'pup', 0, 0, 'z0f1', 'main');
+  settle(st);
+  eq('Scream: once per turn: another unit entering mills nothing', st.deck[0].length, deck1);
+  toTurn(st, 1);
+  eq('Scream: the chill ended with the turn', power(st, fbr), 6);
+  // sent to the GY by a spell: a Tearlaments Trap card from the deck to the hand; as a cost: nothing
+  st = game();
+  const sc2 = add(st, 'scream', 0, 'hand'),
+    trap = add(st, 'ttrap', 0, 'deck');
+  run(st, ['move', v([sc2]), 'gy']);
+  settle(st, ch => (ch.options.includes(trap) ? [trap] : null));
+  eq(
+    'Scream: sent to the GY by a spell: a Tearlaments Trap card added from the deck',
+    [at(st, sc2), at(st, trap)],
+    ['gy', 'hand']
+  );
+  st = game();
+  const sc3 = add(st, 'scream', 0, 'hand'),
+    trap2 = add(st, 'ttrap', 0, 'deck');
+  run(st, ['move', v([sc3]), 'gy'], 0, { paying: true });
+  settle(st);
+  eq('Scream: sent to the GY as a cost: nothing', at(st, trap2), 'deck');
+
   eq('ygo phase 3: no question went unanswered', st.choice || null, null);
 });

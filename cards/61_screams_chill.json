@@ -1,0 +1,31 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "61_screams_chill",
+  "name": "Scream’s Chill",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Tearlaments"],
+  "art": "assets/3dModels/cards/61_screams_chill.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["note", "Holds the passive a player gets from Tearlaments Scream; never cast"]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": [
+    {
+      "name": "Scream’s Chill",
+      "kind": "passive",
+      "effect": [["buff", ["filter", ["summons", "me", "board", "all"], ["isUnit", ["it"]]], "power", ["value", -1]]],
+      "in": ["hand"],
+      "desc": {"text": "Your units get -1 power.", "of": "98025295"}
+    }
+  ]
+}
