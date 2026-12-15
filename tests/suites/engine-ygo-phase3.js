@@ -324,5 +324,65 @@ Tests.add('engine-ygo-phase3', () => {
   settle(st, ch => (ch.options.includes(slFetch) ? [slFetch] : null));
   eq('Sulliek: sent to the GY by a spell: a Tearlaments unit card added', at(st, slFetch), 'hand');
 
+  // ======== Tearlaments Cryme ========
+  // a foe spell on the stack: into its owner's deck; a unit card from your hand to the GY
+  st = game();
+  put(st, 'tear', 0, 'z0f0');
+  toTurn(st, 1);
+  const fs = add(st, 'filler', 1, 'hand'),
+    cr = add(st, 'cryme', 0, 'hand'),
+    crToss = add(st, 'pup', 0, 'hand');
+  eq('Cryme: the foe casts a spell', go(st, 1, 'cast', { card: fs }), null);
+  eq('Cryme: cast in answer', go(st, 0, 'cast', { card: cr }), null);
+  let crOpts = null;
+  answer(st, ch => (ch.options.includes(fs) ? ((crOpts = ch.options), [fs]) : null));
+  eq('Cryme: it cannot target itself', has(crOpts, cr), false);
+  settle(st, ch => (ch.options.includes(crToss) ? [crToss] : null));
+  eq(
+    'Cryme: the foe spell went into its owner’s deck; the pup sent from the hand; Cryme in the GY',
+    [at(st, fs), st.deck[1].includes(fs), at(st, crToss), at(st, cr)],
+    ['deck', true, 'gy', 'gy']
+  );
+  // an activate on the stack: it vanishes by the game rule (the card only moves it)
+  st = game();
+  put(st, 'tear', 0, 'z0f0');
+  const kf = put(st, 'kit', 1, 'z1f0');
+  put(st, 'pup', 1, 'z1f1');
+  toTurn(st, 1);
+  add(st, 'tear', 1, 'hand');
+  const cr2 = add(st, 'cryme', 0, 'hand');
+  add(st, 'pup', 0, 'hand');
+  eq('Cryme: the foe activates Kitkallos', go(st, 1, 'activate', { obj: kf, i: 0 }), null);
+  answer(st);
+  const ability = st.stack[0],
+    deckBefore = [st.deck[0].length, st.deck[1].length];
+  eq('Cryme: cast against the activate', go(st, 0, 'cast', { card: cr2 }), null);
+  answer(st, ch => (ch.options.includes(ability) ? [ability] : null));
+  settle(st);
+  eq(
+    'Cryme: the activate is gone from the stack and went into no deck; Kitkallos stays',
+    [st.stack.includes(ability), [st.deck[0].length, st.deck[1].length], at(st, kf)],
+    [false, deckBefore, 'board']
+  );
+  eq(
+    'Cryme: the card moves it into a deck, the game rule makes it vanish instead (an activate exists only on the stack)',
+    st.events.some(e => e.type === 'move' && e.what === ability && e.to && e.to.at === 'none'),
+    true
+  );
+  // no Tearlaments unit: refused
+  st = game();
+  toTurn(st, 1);
+  const fs3 = add(st, 'filler', 1, 'hand'),
+    cr3 = add(st, 'cryme', 0, 'hand');
+  go(st, 1, 'cast', { card: fs3 });
+  eq('Cryme: refused without a Tearlaments unit', go(st, 0, 'cast', { card: cr3 }) != null, true);
+  // sent to the GY by a spell: one of your exiled Tearlaments unit cards back to the hand
+  st = game();
+  const cr4 = add(st, 'cryme', 0, 'hand'),
+    ex = add(st, 'tear', 0, 'exile');
+  run(st, ['move', v([cr4]), 'gy']);
+  settle(st, ch => (ch.options.includes(ex) ? [ex] : null));
+  eq('Cryme: sent to the GY by a spell: the exiled Tear back to the hand', at(st, ex), 'hand');
+
   eq('ygo phase 3: no question went unanswered', st.choice || null, null);
 });

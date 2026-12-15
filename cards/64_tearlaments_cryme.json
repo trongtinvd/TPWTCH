@@ -1,0 +1,104 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "64_tearlaments_cryme",
+  "name": "Tearlaments Cryme",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Tearlaments", "Trap"],
+  "art": "assets/3dModels/cards/64_tearlaments_cryme.glb",
+  "spellHp": 0,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Quick",
+    "cond": [
+      "greaterThan",
+      [
+        "count",
+        [
+          "filter",
+          ["summons", "me", "board", "main"],
+          ["and", ["isUnit", ["it"]], ["hasType", ["it"], "Tearlaments"]]
+        ]
+      ],
+      ["value", 0]
+    ],
+    "cost": [],
+    "params": [
+      {
+        "name": "t",
+        "value": [
+          "target",
+          "me",
+          [
+            "except",
+            ["union", ["stackObjects", "spell"], ["stackObjects", "ability"], ["stackObjects", "trigger"]],
+            ["self"]
+          ],
+          ["value", 1],
+          "required",
+          "Choose a spell, activate or trigger on the stack to shuffle into its owner’s deck"
+        ]
+      }
+    ],
+    "effect": [
+      [
+        "Then",
+        ["move", ["param", "t"], "deckTop"],
+        [
+          "Combine",
+          ["if", ["isIn", ["param", "t"], "deck"], ["shuffle", ["owner", ["param", "t"]]], null],
+          [
+            "any",
+            "me",
+            ["filter", ["cards", ["player", "me"], "hand"], ["isFrame", ["it"], "summonUnit"]],
+            ["value", 1],
+            ["move", ["it"], "gy"],
+            "Send a unit card from your hand to the GY"
+          ]
+        ]
+      ]
+    ],
+    "desc": {
+      "text": "If you control a Tearlaments unit: target a spell, activate or trigger on the stack (not an attack); shuffle it into its owner’s deck, then send a unit card from your hand to the GY.",
+      "of": "407f6210"
+    }
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Cryme Recalls",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": false,
+      "when": ["onMove", ["self"], "any", "gy", ["sameText", ["movedBy", ["self"]], ["string", "effect"]]],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "r",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["cards", ["player", "me"], "exile"],
+              ["and", ["hasType", ["it"], "Tearlaments"], ["isFrame", ["it"], "summonUnit"]]
+            ],
+            ["value", 1],
+            "required",
+            "Choose one of your exiled Tearlaments unit cards to add to your hand"
+          ]
+        }
+      ],
+      "effect": [["move", ["param", "r"], "hand"]],
+      "in": ["gy"],
+      "desc": {
+        "text": "If this card is sent to the GY by a spell: you may target one of your exiled Tearlaments unit cards; add it to your hand.",
+        "of": "0de65538"
+      }
+    }
+  ],
+  "passive": []
+}
