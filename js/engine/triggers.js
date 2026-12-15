@@ -26,10 +26,7 @@ const Triggers = (function () {
   function spellsOf(st, o) {
     if (!Board.isSummon(o) && !Board.isCard(o)) return [];
     const dflt = Board.isSummon(o) ? 'board' : 'hand'; // one object: its "in" says where a spell works (owner 2026-12-13)
-    const list = Stats.spellsOf(st, o, 'trigger');
-    if (!list.length) return [];
-    const ok = Stats.usable(st, o); // spellsUsable (Gravekeeper's Trap)
-    return list.map(({ ref, sp }) => ({ ref, sp, ok, dflt }));
+    return Stats.spellsOf(st, o, 'trigger').map(({ ref, sp }) => ({ ref, sp, ok: true, dflt }));
   }
   const works = (sp, dflt, w) => !!w && (sp.in && sp.in.length ? sp.in : [dflt]).includes(w);
   const matched = new WeakMap(); // event -> Set of "object#index" already pending
@@ -67,16 +64,17 @@ const Triggers = (function () {
           ctx = { state: st, controller: c, self: o.id, event: ev };
         if (!Board.isSummon(o)) ctx.card = { cardId: o.cardId, owner: o.owner };
         if (!Engine.truthy(Engine.run(sp.when, ctx))) return;
+        if (!Stats.usable(st, o)) return; // spellsUsable (Gravekeeper's Trap): read only once the event matched (it is costly)
         done.add(key);
         add(st, sp, { kind: 'trigger', self: o.id, index, spell: ref, controller: c, event: ev });
       });
       // a default spell cast as a trigger (owner 2026-12-16, Kelbek / Agido): its "when" works where its "in" says (default: the
       // hand); kept = the card itself is cast (Stack.putTrigger), never a trigger object
       const cast = castSpell(st, o);
-      if (cast && Stats.usable(st, o) && !done.has(o.id + '#default') && works(cast.sp, 'hand', w)) {
+      if (cast && !done.has(o.id + '#default') && works(cast.sp, 'hand', w)) {
         const c = Board.ctl(st, o.id),
           ctx = { state: st, controller: c, self: o.id, event: ev, card: { cardId: o.cardId, owner: o.owner } };
-        if (Engine.truthy(Engine.run(cast.sp.when, ctx))) {
+        if (Engine.truthy(Engine.run(cast.sp.when, ctx)) && Stats.usable(st, o)) {
           done.add(o.id + '#default');
           add(st, cast.sp, { kind: 'cast', self: o.id, index: -1, spell: cast.ref, controller: c, event: ev });
         }
