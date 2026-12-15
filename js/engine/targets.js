@@ -11,11 +11,17 @@ const Targets = (function () {
   const who = (ctx, w) => (w === 'me' ? ctx.controller : w === 'foe' ? 1 - ctx.controller : null);
   // pick n of the options; asked only on a real choice (ctx.choose: the UI, the bot or a test). min: the fewest that may be picked
   // (n by default). The answer command checks an answer against options / min / n; here anything else is dropped
+  // cfg.askForced (owner 2026-12-15): also asked when there is no real choice (no more options than picks): the player sees and
+  // picks it; the client may answer those by itself (a setting per kind). Every new game sets it (EngineMatch, the fuzz host);
+  // without it (replays recorded before, a bare test state) such a question is settled by itself, as before
+  const asksForced = ctx => !!(ctx.state && ctx.state.cfg && ctx.state.cfg.askForced === true);
   function choose(ctx, chooser, options, n, about, min) {
     options = [...new Set(options)];
-    if (n <= 0) return [];
-    if (options.length <= n || !ctx.choose) return options.slice(0, n);
-    return [...new Set(ctx.choose(chooser, options, n, about, min) || [])].filter(x => options.includes(x)).slice(0, n);
+    if (n <= 0 || !options.length) return [];
+    if (!ctx.choose || (options.length <= n && !asksForced(ctx))) return options.slice(0, n);
+    const k = Math.min(n, options.length),
+      lo = Math.min(min == null ? n : min, k);
+    return [...new Set(ctx.choose(chooser, options, k, about, lo) || [])].filter(x => options.includes(x)).slice(0, k);
   }
   const check = (ctx, name, x) =>
     Engine.truthy(

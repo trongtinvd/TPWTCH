@@ -88,7 +88,7 @@ const EngineClient = (function () {
       t = (
         a.prompt
           ? a.prompt
-          : a.kind && a.kind !== 'pick' && a.kind !== 'target'
+          : a.kind && a.kind !== 'pick' && a.kind !== 'target' && a.kind !== 'zone'
             ? L.choiceTitle(v, c, L.wants(c)).replace(/:$/, '')
             : 'Choose ' + (quick ? 'a' + (what === 'option' ? 'n ' : ' ') + what : L.wants(c) + ' ' + what + 's')
       ).replace(/([^.?!])$/, '$1.');
@@ -110,6 +110,21 @@ const EngineClient = (function () {
       t = a.kind === 'order' && /^t\d+$/.test(x) ? (a.triggers || [])[+x.slice(1)] : null;
     if (!t || t.once == null || picks.includes(x)) return false;
     return picks.some(y => y !== x && /^t\d+$/.test(y) && ((a.triggers || [])[+y.slice(1)] || {}).once === t.once);
+  }
+  // questions with only one answer (owner 2026-12-15): the engine asks them; the client may answer them by itself, a setting per
+  // kind (Settings 'engineAutoOne': {target, pick, material, zone, mode, other}; off = the player answers). Never an order (the
+  // order is the answer) or a yes / no
+  const AUTO_KINDS = ['target', 'pick', 'material', 'zone', 'mode', 'other'];
+  const autoKind = c => {
+    const k = (c && c.about && c.about.kind) || 'other';
+    if (['order', 'reorder', 'may', 'sayYes'].includes(k)) return null;
+    return AUTO_KINDS.includes(k) ? k : 'other';
+  };
+  // the answer to give by itself, or null
+  function autoAnswer(c, prefs) {
+    const k = autoKind(c);
+    if (!k || !prefs || !prefs[k] || !c.options.length || c.options.length > c.n) return null;
+    return c.options.slice(0, c.n);
   }
   function toggle(c, picks, x) {
     if (!c.options.includes(x) || blocked(c, picks, x)) return picks;
@@ -237,6 +252,9 @@ const EngineClient = (function () {
     ask,
     toggle,
     blocked,
+    AUTO_KINDS,
+    autoKind,
+    autoAnswer,
     optionAt,
     buttons,
     auto,

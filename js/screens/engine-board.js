@@ -697,7 +697,7 @@ const EngineBoard = (function () {
       p +
       '"><span></span><div class="av"></div><div class="bar"><i></i></div><b></b><div class="aps"></div></div>';
     w.innerHTML =
-      '<div id="hud"><b></b></div><div id="status" role="status"></div><div id="menu" class="panel" hidden></div><div id="pick" class="panel" hidden></div>' +
+      '<div id="hud"><b></b></div><div id="status" role="status"></div><div id="menu" class="panel" hidden></div><div id="pick" class="panel" hidden></div><div id="setPanel" class="panel" hidden></div>' +
       '<div id="deckPanel" class="panel" hidden></div><div id="inspect" class="panel" hidden></div><div id="hp">' +
       hpr('Player', 'me') +
       hpr('Opponent', 'foe') +
@@ -711,6 +711,7 @@ const EngineBoard = (function () {
       'status',
       'menu',
       'pick',
+      'setPanel',
       'deckPanel',
       'inspect',
       'hp',
@@ -853,6 +854,44 @@ const EngineBoard = (function () {
     $.fn.replaceChildren(...kids);
   }
   const allEvents = () => Settings.get('engineLogEvents') === true;
+  // questions with only one answer, per kind: true = answered by itself (the in-game Settings panel, owner 2026-12-15)
+  const autoOne = () => Object.assign({}, Settings.get('engineAutoOne') || {});
+  const AUTO_TEXT = {
+    target: 'Targets',
+    pick: 'Picks (cards to choose, discard ..)',
+    material: 'Fusion materials',
+    zone: 'Zones (where a summon goes)',
+    mode: 'Modes',
+    other: 'Other questions',
+  };
+  // the in-game Settings panel: which questions with only one answer are answered by themselves
+  function openSettings() {
+    const p = $.setPanel;
+    if (!p.hidden) return void (p.hidden = true);
+    const prefs = autoOne(),
+      box = el('div', 'setList');
+    for (const k of C.AUTO_KINDS) {
+      const row = el('label', 'setRow'),
+        cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!prefs[k];
+      cb.onchange = () => {
+        const now = autoOne();
+        now[k] = cb.checked;
+        Settings.set('engineAutoOne', now);
+        next();
+      };
+      row.append(cb, el('span', '', AUTO_TEXT[k]));
+      box.appendChild(row);
+    }
+    p.replaceChildren(
+      el('b', '', 'Settings'),
+      el('div', 'setHint', 'Answer by itself when a question has only one possible answer:'),
+      box,
+      button('Close', 'c-pass', () => (p.hidden = true))
+    );
+    p.hidden = false;
+  }
   // the seat's whole log (the manager's history: every command and the events it made) as a text file
   function exportLog() {
     if (!link) return;
@@ -1362,6 +1401,7 @@ const EngineBoard = (function () {
         'pOnly',
         () => (Settings.set('stopsPortrait', Settings.get('stopsPortrait') !== true), drawSide(), measure())
       ),
+      button('Settings', '', openSettings),
       button('Exit', 'c-exit', exit),
       $.stops
     );
@@ -1552,6 +1592,9 @@ const EngineBoard = (function () {
         if (c.n === 1 && c.options.includes(w.zone))
           return (status(false, ms), later(() => v.choice && answer([w.zone]), 150));
       }
+      // only one answer and the setting for its kind says answer it by itself (owner 2026-12-15; off by default: the player picks)
+      const auto = C.autoAnswer(c, autoOne());
+      if (auto) return (status(false, ms), later(() => v.choice === c && answer(auto), shown ? 250 + (ms || 0) : 60));
       return status(true, ms);
     }
     const cmd = () => C.auto(v, acts, { actions: actionsMode(), autoTurn: autoTurn(), muted });

@@ -261,6 +261,22 @@ Tests.add('engine-client', () => {
     choice: { about: { kind: 'order', triggers: [{ self: 's', by: [{ id: 'x', name: 'Merrli' }] }] } },
   };
   eq('client: order: a trigger row says what set it off', C.option(ov, 't0').sub, 'Set off by Merrli');
+  // questions with only one answer (owner 2026-12-15): answered by themselves only where the setting for their kind says so
+  const one = (kind, opts, n) => ({ options: opts, n: n || 1, min: 1, about: kind ? { kind } : null });
+  eq(
+    'client: auto answer: by kind, off by default, never with a real choice, an order or a yes / no',
+    [
+      C.autoAnswer(one('target', ['a']), {}),
+      C.autoAnswer(one('target', ['a']), { target: true }),
+      C.autoAnswer(one('target', ['a', 'b']), { target: true }),
+      C.autoAnswer(one('pick', ['a', 'b'], 2), { pick: true }),
+      C.autoAnswer(one('zone', ['z0f1']), { target: true }),
+      C.autoAnswer(one('order', ['t0']), { other: true }),
+      C.autoAnswer(one('may', ['yes']), { other: true }),
+      C.autoAnswer(one(null, ['x']), { other: true }),
+    ],
+    [null, ['a'], null, ['a', 'b'], null, null, null, ['x']]
+  );
 
   // ---- every question of real games can be answered: each option has a place; the view carries the turn order
   // (seed 3: a game with both an order and a may question since Slow cards cost an action point, owner 2026-12-12)

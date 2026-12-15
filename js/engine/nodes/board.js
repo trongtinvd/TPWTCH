@@ -12,8 +12,8 @@
   const playersOf = (ctx, x) => [...new Set(set(ctx, x))].filter(p => p === 0 || p === 1);
   const touched = (ctx, x) => Targets.touch(ctx, playersOf(ctx, x)); // the players an action may touch (affects)
   // pick n of the options; the chooser is asked only when there is a real choice (ctx.choose: the UI, the bot or a test)
-  const choose = (ctx, chooser, options, n) =>
-    options.length <= n || !ctx.choose ? options.slice(0, n) : ctx.choose(chooser, options, n);
+  // a zone to pick: asked even with one zone (cfg.askForced, owner 2026-12-15); kind 'zone' (the client's setting per kind)
+  const choose = (ctx, chooser, options, n) => Targets.choose(ctx, chooser, options, n, { kind: 'zone' });
   const card = ctx => ctx.state.pool[ctx.card && ctx.card.cardId];
   // one summon into a zone of the set; the new id, or 0. Empty set = a zone of the controller in the summon's row (rowFor).
   // A zone set given by the card may name any zone, the foe's side and either row included (owner 2026-12-06, The Vine);

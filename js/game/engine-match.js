@@ -13,6 +13,7 @@ const EngineMatch = (function () {
     const c = o.cfg || {},
       cfg = { seed };
     for (const k of ['life', 'hand', 'drawPhase', 'drawAction']) if (c[k] != null) cfg[k] = c[k];
+    cfg.askForced = true; // questions with no real choice are asked too (owner 2026-12-15; a replay keeps its own cfg)
     if (c.strikeBack) cfg.strikeBack = true;
     if (c.dev) cfg.dev = true; // the Card Builder's game: devAdd works (js/engine/turn.js)
     if (c.stops) cfg.stops = JSON.parse(JSON.stringify(c.stops)); // [seat 0, seat 1]: {opp: {kind: true}, own: {..}}

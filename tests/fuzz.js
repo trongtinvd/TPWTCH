@@ -356,7 +356,12 @@ const Fuzz = (function () {
     const deckIds = Object.keys(pl.cards).filter(id => !pl.cards[id].token && !pl.cards[id].capsule);
     if (!deckIds.length) return fail('no deck cards');
     const none = { opp: {}, own: {} },
-      cfg = { seed, stops: r.chance(0.5) ? [none, none] : undefined, strikeBack: r.chance(0.3) };
+      cfg = {
+        seed,
+        stops: r.chance(0.5) ? [none, none] : undefined,
+        strikeBack: r.chance(0.3),
+        askForced: r.chance(0.7),
+      }; // both ways (owner 2026-12-15)
     const decks = [0, 1].map(p =>
       Array.from({ length: o.deck }, (_, i) => deckIds[(i * 7 + p * 3 + seed) % deckIds.length])
     );

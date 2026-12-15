@@ -1749,3 +1749,36 @@ canvas {
   opacity: 0.85;
   max-width: 260px;
 }
+
+/* the in-game Settings panel (owner 2026-12-15): questions with only one answer, answered by themselves per kind */
+#setPanel {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(360px, 86vw);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 6;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+#setPanel[hidden] {
+  display: none;
+}
+#setPanel .setHint {
+  font-size: 12px;
+  opacity: 0.85;
+}
+#setPanel .setList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#setPanel .setRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}

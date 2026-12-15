@@ -57,8 +57,26 @@ Tests.add('engine-targets', () => {
   );
   eq('pick: asks the named player (foe = 1)', asked, [1, ['c2', 'c3'], 1]);
   asked = null;
+  // owner 2026-12-15: asked even with no real choice in a game with cfg.askForced (every new game; the client may answer those by
+  // itself, a setting per kind)
+  st.cfg.askForced = true;
   eq(
-    'pick: no real choice = no question',
+    'pick: no real choice is still asked (2 of 2)',
+    run(st, ['pick', 'me', foes, ['value', 2]], 0, { choose: (w, o, n, ab, min) => ((asked = [o, n, min]), o) }),
+    ['c2', 'c3']
+  );
+  eq('pick: ... the whole set, as many as there are', asked, [['c2', 'c3'], 2, 2]);
+  asked = null;
+  eq(
+    'pick: more asked than there are: n and the fewest become what there is',
+    run(st, ['pick', 'me', foes, ['value', 5]], 0, { choose: (w, o, n, ab, min) => ((asked = [n, min]), o) }),
+    ['c2', 'c3']
+  );
+  eq('pick: ... 2 of 2', asked, [2, 2]);
+  asked = null;
+  delete st.cfg.askForced;
+  eq(
+    'pick: a game without askForced (replays recorded before) settles it by itself',
     run(st, ['pick', 'me', foes, ['value', 2]], 0, { choose: () => (asked = 1) }),
     ['c2', 'c3']
   );

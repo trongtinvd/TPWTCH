@@ -57,7 +57,11 @@ Tests.add('engine-match', () => {
     shuffle: false,
     cfg: { life: 15, hand: 2 },
   });
-  eq('match: settings reach the game', [g.state.cfg.life, g.state.cfg.hand, g.state.cfg.seed], [15, 2, 3]);
+  eq(
+    'match: settings reach the game; a new game asks questions with only one answer (owner 2026-12-15)',
+    [g.state.cfg.life, g.state.cfg.hand, g.state.cfg.seed, g.state.cfg.askForced],
+    [15, 2, 3, true]
+  );
   const foe = 1 - g.state.turn.player; // the turn player has drawn in its draw phase too
   eq('match: opening hand of the player not on turn', g.state.hand[foe].length, 2);
   eq(
@@ -69,15 +73,15 @@ Tests.add('engine-match', () => {
   eq('match: life', g.view(0).players[0].life, 15);
   eq('match: strike back off by default', !!g.state.cfg.strikeBack, false);
   // ---- bots play a whole game; the replay plays again to the same end
-  const bb = M.create({ mode: 'botbot', seed: 7, decks: [full, full], shuffle: true });
-  const run = M.runBots(bb, Fuzz.rng(7), 4000);
+  const bb = M.create({ mode: 'botbot', seed: 1, decks: [full, full], shuffle: true });
+  const run = M.runBots(bb, Fuzz.rng(1), 4000);
   check('match: bot vs bot ends or hits the cap, never stuck', !run.stuck);
   eq('match: commands recorded', bb.rep.cmds.length, run.steps);
   const rep = bb.replay();
   eq('match: bot game replays to the same end', Replay.check(JSON.parse(JSON.stringify(rep))), null);
   eq(
     'match: same seed, same bot game',
-    M.runBots(M.create({ mode: 'botbot', seed: 7, decks: [full, full], shuffle: true }), Fuzz.rng(7), 4000).steps,
+    M.runBots(M.create({ mode: 'botbot', seed: 1, decks: [full, full], shuffle: true }), Fuzz.rng(1), 4000).steps,
     run.steps
   );
   // ---- replay viewer: a host at any step of a replay

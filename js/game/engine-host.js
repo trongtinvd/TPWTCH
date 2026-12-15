@@ -113,7 +113,7 @@ const EngineHost = (function () {
       loaded: pl.cards,
       limits: pl.limits,
       decks,
-      cfg: Object.assign({ seed }, o.cfg),
+      cfg: Object.assign({ seed, askForced: true }, o.cfg), // asks questions with no real choice too (owner 2026-12-15)
       meta: { kind: 'random', seed },
     });
   }
