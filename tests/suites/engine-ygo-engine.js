@@ -610,6 +610,23 @@ Tests.add('engine-ygo-engine', () => {
     const life0 = life(st, 0),
       pick = 't' + g3.indexOf(g3[2]);
     eq(w + ': listing the brute one first', go(st, 0, 'answer', { ids: [pick] }), null);
+    eq(
+      w + ': the log says which trigger was put first, by name, and which were left out (owner 2026-12-15)',
+      st.events.filter(e => e.type === 'answer').pop().say[0],
+      'You order the triggers: ' +
+        w +
+        ': ' +
+        w +
+        ' (set off by Brute) (left out: ' +
+        w +
+        ': ' +
+        w +
+        ' (set off by Pup), ' +
+        w +
+        ': ' +
+        w +
+        ' (set off by Echo))'
+    );
     eq(w + ': only one trigger went on the stack', st.stack.length, 1);
     eq(
       w + ': the stack view says what set it off',

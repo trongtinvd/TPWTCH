@@ -584,7 +584,9 @@ const Stack = (function () {
     run(st, p, cmd) {
       const c = st.choice;
       st.choice = null;
-      log(st, { type: 'answer', player: p, ids: cmd.ids });
+      // worded now, in the state it was asked in (the picks may move or hide with the answer): one text per seat, and one for all
+      const say = [0, 1, null].map(seat => EngineNarrate.answerWords(st, c, cmd.ids, p, seat));
+      log(st, { type: 'answer', player: p, ids: cmd.ids, say });
       const r = run(st, c.step, c.answers.concat([cmd.ids]), c.fixed);
       if (r)
         log(st, {

@@ -96,7 +96,15 @@ const Damage = (function () {
       const s = { kind: 'damage', amount: d, orig: d, flags, source: ctx.self || null, player: ctx.controller }; // player: who dealt it (damageOn)
       if (flags.includes('temporary')) s.until = 'endOfTurn';
       add(st, h, s);
-      const ev = event(st, { type: 'damage', what: x, n: d, source: ctx.self || null, player: ctx.controller, flags });
+      const ev = event(st, {
+        type: 'damage',
+        what: x,
+        n: d,
+        source: ctx.self || null,
+        player: ctx.controller,
+        flags,
+        left: leftOf(ctx, x), // its HP after (the log: "20 → 15 HP", owner 2026-12-15)
+      });
       dealt(ctx, x, d);
       Triggers.lost(st, ev);
       k++;
@@ -129,6 +137,22 @@ const Damage = (function () {
     }
     return k ? 1 : 0;
   });
+  // the HP of a player / summon / stack object now (for the log); null when it has none
+  function leftOf(ctx, x) {
+    try {
+      const o = typeof x === 'number' ? null : Board.obj(ctx.state, x),
+        node =
+          typeof x === 'number'
+            ? ['life', ['$v', x]]
+            : o && o.place.at === 'stack'
+              ? ['stackHp', ['$v', [x]]]
+              : ['hp', ['$v', [x]]];
+      const v = Engine.run(node, Object.assign({}, ctx, { ev: undefined, dict: undefined }));
+      return typeof v === 'number' && isFinite(v) ? v : null;
+    } catch (e) {
+      return null;
+    }
+  }
   // gain / pay life: a status on each player named (pay can go below 0: P6, paid life is lost life)
   const lifeAction = kind => (ctx, a) => {
     const st = ctx.state,
@@ -137,7 +161,7 @@ const Damage = (function () {
     const ps = playersOf(ctx, a[0]);
     for (const p of ps) {
       add(st, st.players[p], { kind, amount: n, source: ctx.self || null });
-      event(st, { type: kind, what: p, n, source: ctx.self || null });
+      event(st, { type: kind, what: p, n, source: ctx.self || null, left: leftOf(ctx, p) });
       if (kind === 'life')
         Dict.need(ctx.dict, 'gainedLife')(ctx, [
           ['$v', [p]],

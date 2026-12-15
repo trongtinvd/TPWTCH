@@ -70,15 +70,21 @@ const EngineManager = (function () {
         }
         // ev: what the command made happen, as lines in this seat's words, only what it may see (js/engine/narrate.js, owner
         // 2026-12-12); the first command's entry also holds the game's start
+        // say: an answer in words, as the command's own line (owner 2026-12-15); minor: the indexes of the small lines in ev
+        const lines = EngineNarrate.tagged(st, from, s),
+          said = cmd.t === 'answer' ? lines.find(x => x.answer) : null,
+          kept = lines.filter(x => x !== said);
         const entry = {
           n,
           p,
           cmd: c,
-          ev: EngineNarrate.events(st, from, s),
+          ev: kept.map(x => x.t),
+          minor: kept.map((x, i) => (x.minor ? i : -1)).filter(i => i >= 0),
           turn: sent.turn,
           step: sent.step,
           tp: sent.tp,
         };
+        if (said) entry.say = said.t;
         if (start)
           entry.start = st.events
             .slice(0, start)

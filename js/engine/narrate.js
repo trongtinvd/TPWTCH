@@ -66,10 +66,17 @@ const EngineNarrate = (function () {
         return false;
       }
     };
-    const seen = p => !!p && (SEEN.includes(p.at) || (p.at === 'board' && inSight(p.zone)));
+    // own: the owner of the card; this seat's own hand counts as seen by this seat (owner 2026-12-15: a material from your hand
+    // going into your deck read "a hidden card" in your own log)
+    const seen = (p, own) =>
+      !!p &&
+      (SEEN.includes(p.at) ||
+        (p.at === 'board' && inSight(p.zone)) ||
+        (p.at === 'hand' && seat != null && own === seat));
     const moved = ev => {
       const o = st.objs[ev.what];
-      if (o && (Board.isCard(o) || Board.isSummon(o)) && (seen(ev.from) || seen(ev.to))) return Board.label(o) || o.id;
+      if (o && (Board.isCard(o) || Board.isSummon(o)) && (seen(ev.from, o.owner) || seen(ev.to, o.owner)))
+        return Board.label(o) || o.id;
       return name(ev.what);
     };
     return { player, Player, poss, name, zone, list, moved };
@@ -189,7 +196,8 @@ const EngineNarrate = (function () {
           ev.n +
           ' damage' +
           (ev.source != null ? ' from ' + n(ev.source) : '') +
-          (ev.flags && ev.flags.length ? ' (' + ev.flags.join(', ') + ')' : '')
+          (ev.flags && ev.flags.length ? ' (' + ev.flags.join(', ') + ')' : '') +
+          hpLeft(ev, -1)
         );
       }
       case 'healed':
@@ -201,8 +209,11 @@ const EngineNarrate = (function () {
           (ev.what === seat ? '' : 's') +
           ' ' +
           ev.n +
-          ' life'
+          ' life' +
+          hpLeft(ev, -1)
         );
+      case 'life':
+        return W.Player(ev.what) + ' gain' + (ev.what === seat ? '' : 's') + ' ' + ev.n + ' life' + hpLeft(ev, 1);
       case 'counter':
         return (
           n(ev.what) +
@@ -224,6 +235,8 @@ const EngineNarrate = (function () {
           ev.n
         );
       case 'answer':
+        // worded when it was answered, as each seat saw it then (owner 2026-12-15: "h5d7286b2", "t1, t0" meant nothing)
+        if (ev.say) return ev.say[seat === 0 || seat === 1 ? seat : 2];
         return W.Player(ev.player) + ' answer' + (seat === ev.player ? '' : 's') + ': ' + W.list(ev.ids);
       case 'cancel':
         return W.Player(ev.player) + ' cancel' + (seat === ev.player ? '' : 's') + ' ' + n(ev.card);
@@ -265,6 +278,87 @@ const EngineNarrate = (function () {
       }
     }
   }
+  // ": 20 → 15 HP" after a damage / life line (owner 2026-12-15); sign: -1 lost, 1 gained
+  const hpLeft = (ev, sign) =>
+    typeof ev.left === 'number' ? ': ' + (ev.left - sign * ev.n) + ' → ' + ev.left + ' HP' : '';
+  // an answer in words, for one seat (null = all), from the state it was asked in (owner 2026-12-15): what it answers (the
+  // question's kind and the object asking) and the picks as that seat saw them then: a card by name where it could see it, else
+  // where it was ("a card in your foe's hand"); zones, yes / no, modes by their labels, the order question by the triggers' names
+  function answerWords(st, c, ids, p, seat) {
+    const W = words(st, seat),
+      ab = c.about || {},
+      s = c.step || {},
+      asker = ab.trigger
+        ? ab.trigger.self
+        : s.kind === 'resolve'
+          ? st.stack[0]
+          : s.cmd
+            ? s.cmd.card || s.cmd.obj
+            : null,
+      who = W.Player(p),
+      es = seat === p ? '' : 's';
+    const PILE = { hand: 'hand', deck: 'deck', extra: 'extra deck' };
+    const pick = id => {
+      if (st.zones[id]) return W.zone(id);
+      if (id === 'yes' || id === 'no') return id;
+      if (/^mode\d+$/.test(id) && ab.labels) return '"' + (ab.labels[+id.slice(4)] || id) + '"';
+      if (/^t\d+$/.test(id) && ab.triggers) {
+        const t = ab.triggers[+id.slice(1)];
+        const sp = t && Stats.spellAt(st, t.spell);
+        const by = t && t.by && (t.by.ev && t.by.ev.type === 'move' ? W.moved(t.by.ev) : W.name(t.by.ids[0]));
+        return t ? W.name(t.self) + ': ' + ((sp && sp.name) || 'trigger') + (by ? ' (set off by ' + by + ')' : '') : id;
+      }
+      const o = st.objs[id];
+      if (!o) return W.name(id);
+      const name = W.name(id);
+      if (name !== 'a hidden card')
+        return (
+          name +
+          (o.place && PILE[o.place.at] && o.owner === seat ? ' (' + W.poss(o.owner) + ' ' + PILE[o.place.at] + ')' : '')
+        );
+      return o.place && PILE[o.place.at] ? 'a card from ' + W.poss(o.owner) + ' ' + PILE[o.place.at] : name;
+    };
+    const what = asker != null && st.objs[asker] ? W.name(asker) : null,
+      list = ids.length ? ids.map(pick).join(', ') : 'nothing',
+      forWhat = what ? ' for ' + what : '';
+    switch (ab.kind) {
+      case 'order': {
+        const left = c.options.filter(x => !ids.includes(x));
+        return (
+          who +
+          ' order' +
+          es +
+          ' the triggers: ' +
+          list +
+          (left.length ? ' (left out: ' + left.map(pick).join(', ') + ')' : '')
+        );
+      }
+      case 'may':
+        return who + ' say' + es + ' ' + list + ' to ' + (what || 'a trigger');
+      case 'mode':
+        return who + ' choose' + es + ' ' + list + forWhat;
+      case 'material':
+        return (
+          who +
+          ' pick' +
+          es +
+          ' material ' +
+          ab.i +
+          ' of ' +
+          ab.of +
+          (st.objs[ab.card] ? ' for ' + W.name(ab.card) : forWhat) +
+          ': ' +
+          list
+        );
+      case 'target':
+        return who + ' target' + es + ' ' + list + forWhat;
+      case 'reorder':
+        return who + ' put' + es + ' them back in this order: ' + list;
+      default:
+        if (ids.length && ids.every(id => st.zones[id])) return who + ' choose' + es + ' ' + list + forWhat;
+        return who + ' pick' + es + ' ' + list + forWhat;
+    }
+  }
   function spellName(st, self, kind, i) {
     const o = st.objs[self],
       c = o && st.pool[o.cardId || (o.source && o.source.cardId)],
@@ -277,5 +371,18 @@ const EngineNarrate = (function () {
       .slice(from || 0)
       .map(e => line(st, e, seat == null ? null : seat))
       .filter(Boolean);
-  return { line, events, words };
+  // the small lines (owner 2026-12-15: the in-game log shows them only with "All events"): plain moves between piles (draws,
+  // mills, materials; an arrival on or departure from the board is not small), shuffles, questions asked, passes, stops, action
+  // points, steps
+  const MINOR = ['move', 'shuffle', 'choice', 'pass', 'window', 'apGained', 'apSpent', 'step', 'turnStart', 'reorder'];
+  const minor = e =>
+    MINOR.includes(e.type) &&
+    !(e.type === 'move' && ((e.to && e.to.at === 'board') || (e.from && e.from.at === 'board')));
+  // the same lines with that tag: [{t, minor}]
+  const tagged = (st, from, seat) =>
+    st.events
+      .slice(from || 0)
+      .map(e => ({ t: line(st, e, seat == null ? null : seat), minor: minor(e), answer: e.type === 'answer' }))
+      .filter(x => x.t);
+  return { line, events, tagged, words, answerWords };
 })();

@@ -130,4 +130,61 @@ Tests.add('engine-narrate', () => {
     N.line(st, { type: 'castFailed', player: 1, kind: 'activate', card: arch, why: 'cost' }, 0),
     "your foe's activate of Archer failed and was undone: its cost cannot be paid"
   );
+
+  // ======== owner 2026-12-15: answers worded when answered (what they answer, the picks as each seat saw them then); damage and
+  // life with the HP left; a card from your own hand is named in your own log ========
+  [st, ids] = game(['5_throwing_bandages']);
+  const a1 = Board.summon(Engine.ctx({ state: st, controller: 1 }), '4_archer', 1, 1, 'z1f2', 'main');
+  Board.summon(Engine.ctx({ state: st, controller: 1 }), '4_archer', 1, 1, 'z1f3', 'main');
+  Turn.flow(st);
+  go(st, 0, 'cast', { card: ids[0][0] });
+  from = st.events.length;
+  go(st, 0, 'answer', { ids: [a1] });
+  eq(
+    'narrate: a target answer says what it targets and for what; the foe does not learn the card in the hand',
+    [N.events(st, from, 0)[0], N.events(st, from, 1)[0]],
+    ['You target Archer for Throwing Bandages', 'Your foe targets Archer for a hidden card']
+  );
+  // picks from a hand: yours by name (and where), the foe's as "a card from your foe's hand"
+  const toss = Object.assign(NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'spell'), {
+    id: 'toss',
+    name: 'Toss',
+    spellHp: 0,
+  });
+  toss.defaultSpell.effect = [['discard', ['player', 'me'], ['value', 1]]];
+  const pool2 = EngineLoader.load(EngineCards.all().concat([toss]));
+  st = Board.newState(pool2.cards, { stops: [none, none] });
+  for (const p of [0, 1]) for (let i = 0; i < 8; i++) Board.addCard(st, '2_heal', p, 'deck');
+  Turn.begin(st);
+  for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
+  const tc = Board.addCard(st, 'toss', 0, 'hand'),
+    h1 = Board.addCard(st, '4_archer', 0, 'hand');
+  Board.addCard(st, '2_heal', 0, 'hand');
+  go(st, 0, 'cast', { card: tc });
+  go(st, 1, 'pass');
+  go(st, 0, 'pass');
+  from = st.events.length;
+  go(st, 0, 'answer', { ids: [h1] });
+  eq(
+    'narrate: a pick from your hand: named, with where it was; the foe: a card from your hand',
+    [N.events(st, from, 0)[0], N.events(st, from, 1)[0]],
+    ['You pick Archer (your hand) for Toss', "Your foe picks a card from your foe's hand for Toss"]
+  );
+  const own = Board.addCard(st, '4_archer', 0, 'hand');
+  from = st.events.length;
+  Engine.run(['move', ['$v', [own]], 'deckBottom'], { state: st, controller: 0 });
+  eq(
+    'narrate: your own hand card going into your deck is named for you, hidden for the foe',
+    [N.events(st, from, 0)[0], N.events(st, from, 1)[0]],
+    ['Archer: your hand → your deck (effect)', "a hidden card: your foe's hand → your foe's deck (effect)"]
+  );
+  from = st.events.length;
+  Engine.run(['dealDamage', ['player', 'foe'], ['value', 3], 'normal'], { state: st, controller: 0 });
+  Engine.run(['payLife', ['player', 'me'], ['value', 2]], { state: st, controller: 0 });
+  Engine.run(['gainLife', ['player', 'me'], ['value', 1]], { state: st, controller: 0 });
+  eq('narrate: damage, paid and gained life with the HP before and after', N.events(st, from, 0), [
+    'Your foe takes 3 damage: 20 → 17 HP',
+    'You pay 2 life: 20 → 18 HP',
+    'You gain 1 life: 18 → 19 HP',
+  ]);
 });

@@ -164,6 +164,27 @@ Tests.add('engine-manager', () => {
         JSON.stringify(last(1 - t).ev)
       );
   }
+  // ---- an answer is its own line, in words, as said when answered; the small lines are marked (owner 2026-12-15)
+  {
+    const g = make(4, [0, 1]),
+      heard = [[], []];
+    [0, 1].forEach(s => g.attach(s, t => heard[s].push(...(JSON.parse(t).log || []))));
+    for (let i = 0; i < 300 && g.botDue(); i++) g.botStep();
+    const ans = heard[0].filter(e => e.cmd.t === 'answer');
+    check(
+      'manager log: an answer has its words (say), not repeated in its lines, no raw ids',
+      ans.length > 0 &&
+        ans.every(e => typeof e.say === 'string' && !e.ev.includes(e.say) && !/: [a-z]\d+$/.test(e.say)),
+      JSON.stringify(ans.slice(0, 2))
+    );
+    const draws = heard[0].filter(e => e.ev.some(l => /deck → your hand/.test(l)));
+    check(
+      'manager log: the moves of a draw are small lines (All events)',
+      draws.length > 0 &&
+        draws.every(e => e.ev.every((l, i) => !/deck → your hand/.test(l) || (e.minor || []).includes(i))),
+      JSON.stringify(draws.slice(0, 1))
+    );
+  }
   // ---- a replay shown (watch): clients may not act, the page plays the commands
   {
     const src = make(4, [0, 1]);

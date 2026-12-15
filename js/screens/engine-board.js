@@ -880,7 +880,7 @@ const EngineBoard = (function () {
           out.push('══════ Game start ══════');
           lines(e.start);
         }
-        out.push('#' + e.n + (e.step ? ' [' + e.step + ']' : '') + ' ' + nameOf(e.p) + ': ' + L.label(v, e.cmd));
+        out.push('#' + e.n + (e.step ? ' [' + e.step + ']' : '') + ' ' + cmdText(e, v));
         lines(e.ev);
       }
       const a = document.createElement('a');
@@ -913,9 +913,13 @@ const EngineBoard = (function () {
     $.stack.replaceChildren(head);
     if (showLog) {
       const full = allEvents();
+      // the same lines as the exported log (owner 2026-12-15): the command, then what it did; the small lines (moves, passes,
+      // questions, stops) only with All events
       lines.slice(-(full ? 400 : 200)).forEach(l => {
         if (l.t) $.stack.appendChild(el('div', 'll ' + l.c, l.t));
-        if (full) (l.ev || []).forEach(t => $.stack.appendChild(el('div', 'll ev', t)));
+        (l.ev || []).forEach((t, i) => {
+          if (full || !(l.minor || []).includes(i)) $.stack.appendChild(el('div', 'll ev', t));
+        });
       });
       $.stack.scrollTop = end ? $.stack.scrollHeight : keep;
       return;
@@ -1450,18 +1454,25 @@ const EngineBoard = (function () {
     flights.forEach(id => fly(v.objs[id], spots.get(id)));
     return Math.max(flights.length ? FLY_MS : d.hits.length ? 700 : 0, deaths ? DEATH_MS + 150 : 0);
   }
-  function logHits(a, b) {
-    C.diff(a, b).hits.forEach(h =>
-      lines.push({
-        c: 'hit',
-        t:
-          (h.player != null ? nameOf(h.player) : (b.objs[h.id] || {}).name) +
-          (h.n < 0 ? ' loses ' + -h.n : ' gains ' + h.n) +
-          ' HP',
-      })
-    );
+  // a new turn (the HP changes are the engine's damage / life lines now, with their cause, owner 2026-12-15)
+  function logTurn(a, b) {
     if (b.turn.n !== a.turn.n) lines.push({ c: 'hit', t: '— Turn ' + b.turn.n + ': ' + nameOf(b.turn.player) + ' —' });
   }
+  // one entry of the manager's log as a line: the command (an answer in the engine's words, as said when answered), the lines it
+  // made, which of them are small (shown with All events). A pass or a stop has no command line
+  function logLine(e, view) {
+    const start = e.start || [],
+      ev = start.concat(e.ev || []),
+      minor = start.map((_, i) => i).concat((e.minor || []).map(i => i + start.length));
+    const quiet = e.cmd.t === 'pass' || e.cmd.t === 'setStop';
+    return {
+      c: quiet ? 'q' : e.p === view.seat ? 'p' : 'o',
+      t: quiet ? '' : cmdText(e, view),
+      ev,
+      minor,
+    };
+  }
+  const cmdText = (e, view) => (e.say ? e.say : nameOf(e.p) + ': ' + L.label(view, e.cmd));
   // a note stays in the status line for a moment
   const fade = () => {
     const t = note;
@@ -1504,16 +1515,8 @@ const EngineBoard = (function () {
         if (cmd.t === 'setStop' && mode === 'bot') Settings.set('engineStops', nv.players[nv.seat].stops); // the default for the next game
       }
     } else if (!msg.error && !msg.full) asker = null; // the other player acted: our cast no longer asks
-    for (const e of msg.log || [])
-      if (e.cmd.t !== 'pass' && e.cmd.t !== 'setStop')
-        lines.push({
-          c: e.p === nv.seat ? 'p' : 'o',
-          t: nameOf(e.p) + ': ' + L.label(nv, e.cmd),
-          ev: (e.start || []).concat(e.ev || []),
-        });
-      else if ((e.start || []).concat(e.ev || []).length)
-        lines.push({ c: 'q', t: '', ev: (e.start || []).concat(e.ev || []) }); // a pass: only its events (with All events on)
-    if (before && !msg.full) logHits(before, nv);
+    for (const e of msg.log || []) lines.push(logLine(e, nv));
+    if (before && !msg.full) logTurn(before, nv);
     const ms = render();
     if (note) fade();
     next(ms);
@@ -1846,16 +1849,7 @@ const EngineBoard = (function () {
     v = link.view;
     S.yawGoal = yaw = v.seat ? Math.PI : 0;
     link.onMessage(update);
-    for (const e of (opts.first && opts.first.log) || [])
-      // the hello: the game so far
-      if (e.cmd.t !== 'pass' && e.cmd.t !== 'setStop')
-        lines.push({
-          c: e.p === v.seat ? 'p' : 'o',
-          t: nameOf(e.p) + ': ' + L.label(v, e.cmd),
-          ev: (e.start || []).concat(e.ev || []),
-        });
-      else if ((e.start || []).concat(e.ev || []).length)
-        lines.push({ c: 'q', t: '', ev: (e.start || []).concat(e.ev || []) });
+    for (const e of (opts.first && opts.first.log) || []) lines.push(logLine(e, v)); // the hello: the game so far
     render();
     next(600);
   }
