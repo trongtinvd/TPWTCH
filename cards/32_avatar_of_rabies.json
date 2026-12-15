@@ -84,7 +84,8 @@
       "in": ["board"],
       "desc": {
         "text": "A summon this deals damage to (even 0) loses all its spells and has the spells of Avatar of Rabies until it leaves the board.",
-        "of": "e9b4d005"
+        "of": "e9b4d005",
+        "caps": {"32_avatar_of_rabies": "439f342f"}
       }
     }
   ]

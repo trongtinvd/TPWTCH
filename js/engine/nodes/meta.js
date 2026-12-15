@@ -17,5 +17,6 @@
     throw new Error(id + ' must be inlined by the loader (js/engine/loader.js)');
   };
   R('capsule', inlined('capsule'));
+  R('check', inlined('check'));
   R('arg', inlined('arg'));
 })();

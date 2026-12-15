@@ -100,3 +100,108 @@ Tests.add('engine-capsule', () => {
     EngineLoader.load(chain, { limits: { ms: -1 } }).errors.some(e => /past the limit/.test(e))
   );
 });
+
+// check(id, args): a capsule for values (owner 2026-12-15): one statement that only reads the game, put in place of the node
+// (passed trees replace its parameters, else their own default), usable in conditions, trigger events and filters
+Tests.add('engine-check', () => {
+  const { eq, check } = Tests.ctx;
+  const v = n => ['value', n];
+  const card = (id, effect, params, more) => {
+    const c = NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'spell');
+    Object.assign(c, { id, name: id }, more);
+    c.defaultSpell.effect = effect;
+    c.defaultSpell.params = params || [];
+    return c;
+  };
+  const runId = (pool, id) => Engine.runSpell(pool.cards[id].defaultSpell).results;
+  const big = card('big', [['greaterThan', ['param', 'x'], v(5)]], [{ name: 'x', value: v(9) }], { capsule: true });
+  let pool = EngineLoader.load([
+    big,
+    card('passed', [['check', 'big', ['arg', 'x', v(3)]]]),
+    card('own', [['check', 'big']]),
+    card('inCond', [v(1)], [], {}),
+  ]);
+  eq('check: loads', pool.errors, []);
+  eq(
+    'check: a passed value replaces the parameter; else its own default',
+    [runId(pool, 'passed'), runId(pool, 'own')],
+    [[0], [1]]
+  );
+  eq(
+    'check: put in place, no spell parameter made',
+    [pool.cards.passed.defaultSpell.effect[0], pool.cards.passed.defaultSpell.params],
+    [['greaterThan', v(3), v(5)], []]
+  );
+  const cond = card('cond', [v(1)]);
+  cond.defaultSpell.cond = ['check', 'big', ['arg', 'x', v(7)]];
+  eq('check: the validator takes it in a condition (it only reads)', NodeCatalog.notReady(cond), []);
+  pool = EngineLoader.load([big, cond]);
+  eq('check: in a condition, inlined', pool.cards.cond.defaultSpell.cond, ['greaterThan', v(7), v(5)]);
+  // refused: a check that acts, asks, has two statements, an unknown parameter, a cycle, or a passed it read inside its filter
+  const refused = (cards, re) => EngineLoader.load(cards).errors.some(e => re.test(e));
+  check(
+    'check: one that changes the game is refused',
+    refused([card('acts', [['draw', ['player', 'me'], v(1)]]), card('u1', [['check', 'acts']])], /only read the game/)
+  );
+  check(
+    'check: one that asks a question is refused',
+    refused(
+      [
+        card(
+          'asks',
+          [['count', ['param', 't']]],
+          [{ name: 't', value: ['target', 'me', ['summons', 'any', 'board', 'all'], v(1), 'required'] }]
+        ),
+        card('u2', [['check', 'asks']]),
+      ],
+      /only read the game/
+    )
+  );
+  check(
+    'check: two statements are refused',
+    refused([card('two', [v(1), v(2)]), card('u3', [['check', 'two']])], /one statement/)
+  );
+  check(
+    'check: an unknown parameter is refused',
+    refused([big, card('u4', [['check', 'big', ['arg', 'y', v(1)]]])], /no parameter y/)
+  );
+  check(
+    'check: a cycle is refused',
+    refused([card('loopA', [['check', 'loopB']]), card('loopB', [['check', 'loopA']])], /cycle/)
+  );
+  const inner = card(
+    'inner',
+    [['count', ['filter', ['summons', 'any', 'board', 'all'], ['count', ['intersect', ['it'], ['param', 'x']]]]]],
+    [{ name: 'x', value: ['self'] }]
+  );
+  check(
+    'check: a passed tree reading it inside the check’s own filter is refused',
+    refused(
+      [
+        inner,
+        card('u5', [
+          ['count', ['filter', ['summons', 'any', 'board', 'all'], ['check', 'inner', ['arg', 'x', ['it']]]]],
+        ]),
+      ],
+      /inside a filter/
+    )
+  );
+  eq(
+    'check: ... its own default (self) is fine there',
+    EngineLoader.load([inner, card('u6', [['check', 'inner']])]).errors,
+    []
+  );
+  // text: worded in place
+  eq(
+    'check: text worded in place (with the pool), by name without',
+    [
+      EngineText.card(card('t1', [['check', 'big', ['arg', 'x', v(3)]]]), { pool: [big] })
+        .text.split('\n')
+        .pop(),
+      EngineText.card(card('t2', [['check', 'big']]))
+        .text.split('\n')
+        .pop(),
+    ],
+    ['3 is greater than 5.', 'The check "big".']
+  );
+});

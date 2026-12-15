@@ -66,7 +66,8 @@
       "in": ["board"],
       "desc": {
         "text": "When a unit enters the board on either side, if you control a Tearlaments unit: you may send the top 3 cards of your deck to the GY, then until end of turn your foe’s units get -1 power.",
-        "of": "f14d91ac"
+        "of": "f14d91ac",
+        "caps": {"61_screams_chill": "2d692110"}
       }
     },
     {

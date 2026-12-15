@@ -135,7 +135,31 @@ Tests.add('engine-ygo-engine', () => {
       effect: [['gainLife', me, num(1)]],
     }),
   ];
+  // a check (owner 2026-12-15): power 4+; used in a filter (x = it) and in a trigger event's condition (x = what entered)
+  const isBig = card('isBig', 'spell', { name: 'Is Big', capsule: true });
+  isBig.defaultSpell.params = [{ name: 'x', value: ['self'] }];
+  isBig.defaultSpell.effect = [['greaterThan', ['power', ['param', 'x']], num(3)]];
+  const bigCount = card('bigCount', 'spell', { name: 'Big Count' });
+  bigCount.defaultSpell.effect = [
+    [
+      'gainLife',
+      me,
+      ['count', ['filter', ['summons', 'any', 'board', 'all'], ['check', 'isBig', ['arg', 'x', ['it']]]]],
+    ],
+  ];
+  const bigWatch = card('bigWatch', 'summonUnit', { name: 'Big Watch', summonPower: 0, summonHp: 5 });
+  bigWatch.trigger = [
+    spell('trigger', {
+      name: 'Big Watch',
+      in: ['board'],
+      when: ['onEnter', ['summons', 'any', 'board', 'all'], ['check', 'isBig', ['arg', 'x', ['eventObj', 'subject']]]],
+      effect: [['gainLife', me, num(10)]],
+    }),
+  ];
   const pool = EngineLoader.load([
+    isBig,
+    bigCount,
+    bigWatch,
     homing,
     watchMay,
     watchMust,
@@ -615,4 +639,21 @@ Tests.add('engine-ygo-engine', () => {
     ['may', 'Homing']
   );
   eq('view: the foe does not', EngineView.see(st, 1).choice.waiting, true);
+
+  // ======== check (owner 2026-12-15): a value capsule in a filter (x = it, read for each object) and in a trigger event ========
+  st = game();
+  put(st, 'bigWatch', 0, 'z0f0');
+  put(st, 'brute', 0, 'z0f1');
+  put(st, 'pup', 1, 'z1f0');
+  put(st, 'brute', 1, 'z1f1');
+  let lc = life(st, 0);
+  run(st, pool.cards.bigCount.defaultSpell.effect[0]);
+  eq('check: in a filter, x = it: the two brutes counted', life(st, 0) - lc, 2);
+  lc = life(st, 0);
+  Board.summon(Engine.ctx({ state: st, controller: 0 }), 'pup', 0, 0, 'z0f2', 'main');
+  settle(st);
+  eq('check: in a trigger event, a small one entering sets nothing off', life(st, 0) - lc, 0);
+  Board.summon(Engine.ctx({ state: st, controller: 0 }), 'brute', 0, 0, 'z0f3', 'main');
+  settle(st);
+  eq('check: ... a big one does', life(st, 0) - lc, 10);
 });

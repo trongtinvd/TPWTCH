@@ -28,6 +28,45 @@ Tests.add('card-desc', () => {
   eq('desc: ... and right again when it is changed back', now(), []);
   Object.assign(s, { hp: 5, speed: 'Fast', name: 'Other', oncePerTurn: true });
   eq('desc: HP, speed, name, once per turn are shown beside it, not part of it', now(), []);
+  // live capsule references (owner 2026-12-15): a description reading a capsule / check / printedSpells card notes that card's
+  // spells (caps); when that card changes, the description is outdated too, and says which capsule
+  const capC = card('spell', {
+      id: 'capC',
+      name: 'Cap C',
+      capsule: true,
+      defaultSpell: sp('default', [['draw', me, v(1)]]),
+    }),
+    chkC = card('spell', { id: 'chkC', name: 'Chk C', capsule: true, defaultSpell: sp('default', [['life', me]]) }),
+    lib = { capC, chkC },
+    find = id => lib[id];
+  const user = sp('activate', [['capsule', 'capC']], { cond: ['check', 'chkC'] });
+  C.setDesc(user, 'desc', 'Do the capsule.', find);
+  const uc = card('spell', { id: 'uc', defaultSpell: sp('default', [['draw', me, v(1)]]), activate: [user] });
+  eq(
+    'desc: the capsule cards it reads are noted; valid; kept in the file; not outdated',
+    [
+      Object.keys(user.desc.caps),
+      C.notReady(uc),
+      JSON.parse(C.cardJson(uc)).activate[0].desc.caps,
+      C.outdated(uc, find),
+    ],
+    [['chkC', 'capC'], [], user.desc.caps, []]
+  );
+  capC.defaultSpell.effect[0][2] = v(2);
+  eq(
+    'desc: the capsule changed: outdated, and why',
+    C.outdatedWhy(uc, find).map(x => [x.path.join('.'), x.nodes, x.caps]),
+    [['activate.0.desc', false, ['capC']]]
+  );
+  C.setDesc(user, 'desc', user.desc.text, find);
+  eq('desc: written again ("still right"): up to date', C.outdated(uc, find), []);
+  chkC.defaultSpell.effect[0] = ['life', ['player', 'foe']];
+  eq(
+    'desc: a check changed too',
+    C.outdatedWhy(uc, find).map(x => x.caps),
+    [['chkC']]
+  );
+  eq('desc: without a way to find cards, only its own nodes count', C.outdated(uc, null), []);
   s.params.push({ name: 'p', value: null });
   eq('desc: a parameter is part of it', now(), ['activate.0.desc']);
   C.setDesc(s, 'desc', s.desc.text);

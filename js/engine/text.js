@@ -578,6 +578,19 @@ const EngineText = (function () {
       });
       return { sents: stmts(c.defaultSpell.effect, inner) };
     },
+    // a check: its value, worded in place (the passed values as its parameters); with no pool, its name
+    check: (n, ctx) => {
+      const c = ctx.pool && ctx.pool[n[1]],
+        d = ctx.depth || 0;
+      if (!c || !c.defaultSpell || !(c.defaultSpell.effect || []).length || d >= MAX_CAPSULE)
+        return num('the check "' + cardName(ctx, n[1]) + '"');
+      const args = {};
+      for (const a of n.slice(2)) if (Array.isArray(a) && a[0] === 'arg') args[a[1]] = R(a[2], ctx);
+      return R(
+        c.defaultSpell.effect[0],
+        Object.assign({}, ctx, { args, params: c.defaultSpell.params, depth: d + 1, materials: null, matIt: null })
+      );
+    },
     map: (n, ctx) => {
       const lab = id => (NodeCatalog.byId[id] ? id : cardName(ctx, id));
       const D = R(n[3], ctx),

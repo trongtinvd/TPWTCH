@@ -6,6 +6,9 @@
 // spell's condition and cost are not part of it (only its effect runs).
 const EngineLoader = (function () {
   const COMBINE_MAX = NodeCatalog.COMBINE_MAX;
+  // does a tree use one of these nodes
+  const reads = (t, ids) => Array.isArray(t) && (ids.includes(t[0]) || t.some((x, i) => i > 0 && reads(x, ids)));
+  const asks = t => reads(t, ['target', 'pick', 'choose', 'mode', 'sayYes', 'fix']);
   function loadError(msg) {
     const e = new Error(msg);
     e.loadError = true;
@@ -84,6 +87,7 @@ const EngineLoader = (function () {
     // inline the capsules of one tree; path = the capsule ids above (cycle check); st = the outer spell ({n, extra params})
     function inl(tree, path, st) {
       if (!Array.isArray(tree)) return tree;
+      if (tree[0] === 'check') return inlCheck(tree, path, st);
       if (tree[0] !== 'capsule') return tree.map((x, i) => (i === 0 ? x : inl(x, path, st)));
       const id = tree[1];
       if (path.includes(id)) loadError('capsule cycle ' + path.concat(id).join(' -> '));
@@ -106,6 +110,48 @@ const EngineLoader = (function () {
       const body = (spell.effect || []).map(x => inl(rename(clone(x), declared, prefix), inner, st));
       if (body.length > COMBINE_MAX) loadError('capsule ' + id + ' has more than ' + COMBINE_MAX + ' statements');
       return limitCheck(body.length === 1 ? body[0] : ['Combine'].concat(body));
+    }
+    // check(id, args): a value capsule (owner 2026-12-15): the one statement of that card's default spell, a value that never changes
+    // the game, put in place of the node. A parameter is replaced by the tree passed for it (read in the outer spell, where the
+    // check stands: check("..", x = it) inside a filter reads each object), else by its own default value. No spell parameters are
+    // made, so a check works anywhere a value does: conditions, trigger events, filters. Cycles are refused like capsules
+    function inlCheck(tree, path, st) {
+      const id = tree[1];
+      if (path.includes(id)) loadError('capsule cycle ' + path.concat(id).join(' -> '));
+      const target = valid[id];
+      if (!target) loadError('check of unknown card ' + id);
+      const spell = target.defaultSpell,
+        params = spell.params || [],
+        declared = params.map(p => p.name),
+        body = spell.effect || [];
+      if (body.length !== 1) loadError('check ' + id + ' must be one statement (a value)');
+      const passed = {};
+      for (const a of tree.slice(2)) {
+        if (!declared.includes(a[1])) loadError('check ' + id + ' has no parameter ' + a[1]);
+        passed[a[1]] = inl(a[2], path, st);
+      }
+      const impure = []
+        .concat(NodeCatalog.checkPure(body[0], [], [], 'a check'))
+        .concat(...params.map(p => NodeCatalog.checkPure(p.value, [], [], 'a check')));
+      if (impure.length || [body[0]].concat(params.map(p => p.value)).some(t => asks(t)))
+        loadError('check ' + id + ' must only read the game (no actions, no questions)');
+      // a passed tree reading it / outer must not land inside a filter / all / any of the check (it would read the wrong object)
+      const sub = (t, seen, inside) => {
+        if (!Array.isArray(t)) return t;
+        if (t[0] === 'param' && declared.includes(t[1])) {
+          if (seen.includes(t[1])) loadError('check ' + id + ': parameter ' + t[1] + ' reads itself');
+          if (t[1] in passed) {
+            if (inside && reads(passed[t[1]], ['it', 'outer']))
+              loadError('check ' + id + ': parameter ' + t[1] + ' is read inside a filter, pass it without it / outer');
+            return clone(passed[t[1]]);
+          }
+          const p = params.find(x => x.name === t[1]);
+          return p.value == null ? t : sub(clone(p.value), seen.concat(t[1]), inside);
+        }
+        const binds = ['filter', 'all', 'any'].includes(t[0]);
+        return t.map((x, i) => (i === 0 ? x : sub(x, seen, inside || (binds && i > 1))));
+      };
+      return limitCheck(inl(sub(clone(body[0]), [], false), path.concat(id), st));
     }
     function inlineSpell(s, id) {
       // one ordered parameter list: a parameter comes after every parameter its value reads (own ones first, in order, each

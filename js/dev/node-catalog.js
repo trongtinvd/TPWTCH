@@ -919,7 +919,23 @@ const NodeCatalog = (function () {
       [L('spellId', 'str'), R('args', 'arg')],
       'Runs the default spell of the card with this id, with these parameters (Noita void egg). Inlined at load; cycles are refused.'
     ),
-    N('arg', 'meta', 'arg', 'parameter =', [L('name', 'str'), S('value', 'any')], 'A parameter passed to a capsule.'),
+    // owner 2026-12-15: a capsule for checks (its own node: a capsule runs a spell, a check reads a value)
+    N(
+      'check',
+      'meta',
+      'any',
+      'check',
+      [L('spellId', 'str'), R('args', 'arg')],
+      'Reads the value of the check card with this id (its default spell: one statement that only reads the game), with these parameters. Works in conditions and trigger events. Inlined at load; cycles are refused.'
+    ),
+    N(
+      'arg',
+      'meta',
+      'arg',
+      'parameter =',
+      [L('name', 'str'), S('value', 'any')],
+      'A parameter passed to a capsule or a check.'
+    ),
     N(
       'param',
       'meta',
@@ -1492,35 +1508,71 @@ const NodeCatalog = (function () {
     const i = d.args.findIndex(a => a.ask) + 1;
     return (i > 0 && t.length > i ? t.slice(0, i) : t).map((x, j) => (j ? noAsk(x) : x));
   }
-  function descOf(s, k) {
-    let x;
+  // the nodes a description is written for
+  function descPart(s, k) {
     const named = (l, f) => (l || []).map(x => [x.name, x[f]]);
-    x =
+    const x =
       k === 'matDesc'
         ? named(s.materials, 'where')
         : s.kind === 'rule'
           ? s.condition
           : [s.when || null, !!s.may, s.cond || null, s.cost || [], named(s.params, 'value'), s.effect || []];
-    x = noAsk(x);
-    let h = 0x811c9dc5;
-    for (const c of JSON.stringify(x === undefined ? null : x)) h = Math.imul(h ^ c.codePointAt(0), 0x01000193);
-    return (h >>> 0).toString(16).padStart(8, '0');
+    return noAsk(x === undefined ? null : x);
   }
-  function setDesc(s, k, text) {
+  const hash = text => {
+    let h = 0x811c9dc5;
+    for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 0x01000193);
+    return (h >>> 0).toString(16).padStart(8, '0');
+  };
+  const descOf = (s, k) => hash(JSON.stringify(descPart(s, k)));
+  // live capsule references (owner 2026-12-15): a card keeps capsule / check / printedSpells nodes as references to other cards, so
+  // a change there changes every card using it, and leaves their written descriptions outdated. caps: {card id: hash of that card's
+  // spells, the cards it reads in turn included}, kept beside "of". find(id) = the source card (default: EngineCards.get)
+  const REF_NODES = ['capsule', 'check', 'printedSpells'];
+  function capRefs(x) {
+    const out = [];
+    const visit = n => {
+      if (!Array.isArray(n)) return;
+      if (REF_NODES.includes(n[0]) && typeof n[1] === 'string' && n[1] && !out.includes(n[1])) out.push(n[1]);
+      n.forEach(visit);
+    };
+    visit(x);
+    return out;
+  }
+  const defaultFind = () => (typeof EngineCards !== 'undefined' && EngineCards.get ? EngineCards.get : null);
+  function capHash(id, find, seen) {
+    const c = find && find(id);
+    if (!c) return 'missing';
+    if (seen.includes(id)) return 'cycle';
+    const parts = spellsOf(c).flatMap(([, sp]) => (sp ? descKeys(sp).map(k => descPart(sp, k)) : []));
+    return hash(JSON.stringify([parts, capRefs(parts).map(r => [r, capHash(r, find, seen.concat(id))])]));
+  }
+  function setDesc(s, k, text, find) {
     const t = String(text || '')
       .replace(/\r\n?/g, '\n')
       .trim()
       .replace(/[ \t]+\n/g, '\n');
-    if (t) s[k] = { text: t, of: descOf(s, k) };
-    else delete s[k];
+    if (!t) return void delete s[k];
+    s[k] = { text: t, of: descOf(s, k) };
+    const f = find === undefined ? defaultFind() : find,
+      ids = capRefs(descPart(s, k));
+    if (f && ids.length) s[k].caps = Object.fromEntries(ids.map(id => [id, capHash(id, f, [])]));
   }
-  // the descriptions whose nodes changed since they were written, as paths. Source cards only (the loader rewrites capsules)
-  const outdated = c =>
-    spellsOf(c).flatMap(([p, s]) =>
+  // the capsule cards changed since a description was written (none known when it was written without them)
+  const changedCaps = (d, find) =>
+    d && d.caps && find ? Object.keys(d.caps).filter(id => d.caps[id] !== capHash(id, find, [])) : [];
+  // the descriptions whose nodes, or the capsule cards they read, changed since they were written, as paths. Source cards only
+  const outdated = (c, find) => outdatedWhy(c, find).map(x => x.path);
+  // ... with why: {path, nodes: its own nodes changed, caps: [capsule card ids that changed]}
+  function outdatedWhy(c, find) {
+    const f = find === undefined ? defaultFind() : find;
+    return spellsOf(c).flatMap(([p, s]) =>
       descKeys(s)
-        .filter(k => s && s[k] && s[k].of !== descOf(s, k))
-        .map(k => p.concat(k))
+        .filter(k => s && s[k])
+        .map(k => ({ path: p.concat(k), nodes: s[k].of !== descOf(s, k), caps: changedCaps(s[k], f) }))
+        .filter(x => x.nodes || x.caps.length)
     );
+  }
   const ID_RE = /^[A-Za-z_]\w*$/,
     CARD_ID = /^(?=.*[A-Za-z])\w+$/; // a card id: its number and name, 17_l4_the_librarian (owner 2026-12-11)
   // the parameter names a spell can read with param(name): its own; in a summon rule, the material slots
@@ -1534,8 +1586,18 @@ const NodeCatalog = (function () {
     const k = SPELL_KINDS[s && s.kind];
     if (!k) return (out.push({ path, level: 'error', msg: 'unknown spell kind ' + (s && s.kind) }), out);
     for (const d of descKeys(s))
-      if (d in s && !(s[d] && typeof s[d].text === 'string' && s[d].text && typeof s[d].of === 'string'))
-        out.push({ path: path.concat(d), level: 'error', msg: 'a description is {text, of}' });
+      if (
+        d in s &&
+        !(
+          s[d] &&
+          typeof s[d].text === 'string' &&
+          s[d].text &&
+          typeof s[d].of === 'string' &&
+          (s[d].caps == null ||
+            (typeof s[d].caps === 'object' && Object.values(s[d].caps).every(v => typeof v === 'string')))
+        )
+      )
+        out.push({ path: path.concat(d), level: 'error', msg: 'a description is {text, of, caps?}' });
     const frame = (c && c.frame) || 'spell';
     const names = paramNames(c, s),
       refs = (node, p) =>
@@ -1861,6 +1923,8 @@ const NodeCatalog = (function () {
     descKeys,
     setDesc,
     outdated,
+    outdatedWhy,
+    capRefs,
     treeLines,
     toText,
   };

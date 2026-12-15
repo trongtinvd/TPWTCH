@@ -56,7 +56,8 @@
       "in": ["gy"],
       "desc": {
         "text": "You can play this card from gy by paying 1 ap and exile it from gy as additional cost",
-        "of": "c3300ff0"
+        "of": "c3300ff0",
+        "caps": {"42_lightning_bolt": "a38028dc"}
       }
     }
   ],

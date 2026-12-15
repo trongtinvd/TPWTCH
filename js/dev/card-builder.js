@@ -1014,8 +1014,22 @@ const CardBuilder = (function () {
       .slice(0, 12)
       .forEach(e => ul.appendChild(el('li', e.level, key(e.path) + ': ' + e.msg)));
     b.appendChild(ul);
-    C.outdated(card).forEach(p =>
-      b.appendChild(el('div', 'cb-old', 'Description outdated: ' + key(p) + ' (its nodes changed)'))
+    // its own nodes changed, or a capsule card it reads (live reference, owner 2026-12-15): write the text again to clear it
+    C.outdatedWhy(card).forEach(x =>
+      b.appendChild(
+        el(
+          'div',
+          'cb-old',
+          'Description outdated: ' +
+            key(x.path) +
+            ' (' +
+            [x.nodes ? 'its nodes changed' : '']
+              .concat(x.caps.map(id => 'capsule ' + ((EngineCards.get(id) || {}).name || id) + ' changed'))
+              .filter(Boolean)
+              .join('; ') +
+            ')'
+        )
+      )
     );
   }
   // ---- the card files (cards/<id>.json): load one to change it or as a copy, save the draft over its file or as a new one

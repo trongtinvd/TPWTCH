@@ -51,6 +51,7 @@ const Fuzz = (function () {
     if (!ctx.tokens.unit) cands = cands.filter(d => d.id !== 'SummonLesserUnit');
     if (!ctx.tokens.ench) cands = cands.filter(d => d.id !== 'SummonLesserEnchantment');
     if (!ctx.spellIds.length) cands = cands.filter(d => d.id !== 'capsule');
+    if (!(ctx.checkIds || []).length) cands = cands.filter(d => d.id !== 'check');
     if (depth >= MAX_DEPTH) {
       const leaves = cands.filter(isLeaf);
       cands = leaves.length ? leaves : cands.filter(shallow);
@@ -69,7 +70,7 @@ const Fuzz = (function () {
   function lit(r, d, a, ctx) {
     if (a.t === 'num') return r.int(-1, 4);
     if (a.n === 'cardId') return r.pick(d.id === 'SummonLesserUnit' ? ctx.tokens.unit : ctx.tokens.ench);
-    if (a.n === 'spellId') return r.pick(ctx.spellIds);
+    if (a.n === 'spellId') return r.pick(d.id === 'check' ? ctx.checkIds : ctx.spellIds);
     if (a.n === 'name' || a.n === 'to') return null; // a map pair, set by build
     if (a.n === 'kind') return 'charge';
     if (a.n === 'type') return 'Beast';
@@ -152,7 +153,7 @@ const Fuzz = (function () {
   // a pool: 2 token cards, then deck cards (spells, units, enchantments); a card the validator or loader refuses is made again
   // (the refusal count is kept: a generator that mostly makes broken cards is itself a finding)
   function pool(r, n) {
-    const ctx = { tokens: { unit: [], ench: [] }, spellIds: [] },
+    const ctx = { tokens: { unit: [], ench: [] }, spellIds: [], checkIds: [] },
       cards = [],
       stats = { refused: 0 };
     const add = (id, frame, token) => {
@@ -165,6 +166,18 @@ const Fuzz = (function () {
     };
     if (add('tokU', 'summonUnit', true)) ctx.tokens.unit.push('tokU');
     if (add('tokE', 'summonEnchantment', true)) ctx.tokens.ench.push('tokE');
+    // a check card (owner 2026-12-15): one value statement, never in a deck; the cards after it may read it
+    for (let i = 0; i < 20; i++) {
+      const c = NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'spell'),
+        v = gen(r, 'num', 1, ctx);
+      Object.assign(c, { id: 'chk', name: 'chk', capsule: true, spellHp: 0 });
+      c.defaultSpell.effect = [v];
+      if (v && playable(c)) {
+        cards.push(c);
+        ctx.checkIds.push('chk');
+        break;
+      }
+    }
     for (let i = 0; i < n; i++) {
       const frame = r.pick(['spell', 'spell', 'summonUnit', 'summonUnit', 'summonEnchantment']),
         c = add('f' + i, frame);
@@ -340,7 +353,7 @@ const Fuzz = (function () {
       return Object.assign(res, { ok: false, problem: why + (detail ? ': ' + detail : '') });
     };
     if (pl.errors.length) return fail('pool did not load', pl.errors.slice(0, 3).join('; '));
-    const deckIds = Object.keys(pl.cards).filter(id => !pl.cards[id].token);
+    const deckIds = Object.keys(pl.cards).filter(id => !pl.cards[id].token && !pl.cards[id].capsule);
     if (!deckIds.length) return fail('no deck cards');
     const none = { opp: {}, own: {} },
       cfg = { seed, stops: r.chance(0.5) ? [none, none] : undefined, strikeBack: r.chance(0.3) };

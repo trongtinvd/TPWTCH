@@ -57,7 +57,11 @@
       "params": [],
       "effect": [["capsule", "47_amass", ["arg", "name", ["string", "Cadet"]], ["arg", "n", ["value", 2]]]],
       "in": ["board"],
-      "desc": {"text": "whenever you play a summon spell: 'amass' cadet 2", "of": "f9a8739f"}
+      "desc": {
+        "text": "whenever you play a summon spell: 'amass' cadet 2",
+        "of": "f9a8739f",
+        "caps": {"47_amass": "4e61f57b"}
+      }
     },
     {
       "name": "Enter and Strike",

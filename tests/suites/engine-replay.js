@@ -3,7 +3,7 @@
 // node tests/run.js --fuzz=1 --seed=N --export=DIR ; play one again: node tests/run.js --replay=FILE
 Tests.add('engine-replay', () => {
   const { check, eq } = Tests.ctx;
-  const g = Fuzz.game(3, { steps: 60 });
+  const g = Fuzz.game(4, { steps: 60 }); // seed 4 since the check node joined the fuzz (seed 3 ends after 6 commands)
   check('replay: a fuzz game runs', g.ok, g.problem);
   const rep = JSON.parse(JSON.stringify(g.replay)); // through a file: plain JSON
   eq('replay: format and version', [rep.format, rep.version], [Replay.FORMAT, Replay.VERSION]);
@@ -13,7 +13,7 @@ Tests.add('engine-replay', () => {
     rep.decks.map(d => d.length),
     [15, 15]
   );
-  eq('replay: seed and kind in meta', [rep.meta.kind, rep.meta.seed], ['fuzz', 3]);
+  eq('replay: seed and kind in meta', [rep.meta.kind, rep.meta.seed], ['fuzz', 4]);
   eq('replay: sealed end', [rep.end.steps, rep.end.problem], [g.steps, null]);
   eq('replay: plays again from its own cards (loader, no fuzz code)', Replay.check(rep), null);
   const r = Replay.play(rep, { upTo: 10 });
