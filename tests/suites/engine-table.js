@@ -68,6 +68,16 @@ Tests.add('engine-table', () => {
     ['01', '01', '11', '00']
   );
   eq('table: how many', [L.wants({ min: 1, n: 1 }), L.wants({ min: 0, n: 2 })], ['1', '0 to 2']);
+  eq(
+    'confirm count (owner 2026-12-17): picked / at most, the least only when above 0 and below the most',
+    [
+      L.counter({ min: 1, n: 1 }, 0),
+      L.counter({ min: 0, n: 3 }, 3),
+      L.counter({ min: 1, n: 3 }, 2),
+      L.counter({ min: 3, n: 3 }, 2),
+    ],
+    ['0/1', '3/3', '2/3, at least 1', '2/3']
+  );
   eq('table: reasons', [L.reason('ap'), L.reason('zzz')], ['not enough action points', 'zzz']);
   // grouping: object commands sit on their object
   const g = L.group([

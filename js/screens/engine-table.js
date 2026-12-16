@@ -333,11 +333,7 @@ const EngineTable = (function () {
       show();
     }
     box.appendChild(opts);
-    const go = btn(
-      'Send (' + pick.length + '/' + L.wants(c) + ')',
-      () => send({ t: 'answer', ids: pick.slice() }),
-      'et-go'
-    );
+    const go = btn('Send (' + L.counter(c, pick.length) + ')', () => send({ t: 'answer', ids: pick.slice() }), 'et-go');
     go.disabled = !L.ready(c, pick.length);
     box.appendChild(go);
     if (c.cancel) box.appendChild(btn('Cancel', () => send({ t: 'cancel' })));

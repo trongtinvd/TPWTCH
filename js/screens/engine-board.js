@@ -1045,7 +1045,7 @@ const EngineBoard = (function () {
       // the order: the rows bottom up (the bottom one resolves first); the binned ones are left out (declined)
       out.push(button('Confirm', 'c-go', () => answer(C.orderAnswer(orderRows || C.orderStart(v.choice), binned))));
     } else if (q.confirm) {
-      const b = button('Confirm (' + picks.length + '/' + L.wants(v.choice) + ')', 'c-go', () => answer(picks));
+      const b = button('Confirm (' + L.counter(v.choice, picks.length) + ')', 'c-go', () => answer(picks));
       b.disabled = !L.ready(v.choice, picks.length);
       out.push(b);
     }

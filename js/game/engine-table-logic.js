@@ -79,6 +79,9 @@ const EngineTableLogic = (function () {
   // can the picks be sent as the answer? how many the choice wants, as words
   const ready = (c, k) => k >= c.min && k <= c.n;
   const wants = c => (c.min === c.n ? '' + c.n : c.min + ' to ' + c.n);
+  // the count on a Confirm button (owner 2026-12-17: "Confirm (3/0 to 3)" read badly): picked / at most, and the least when above 0
+  // and not the same as the most: "1/1", "3/3" (up to 3), "2/3, at least 1"
+  const counter = (c, k) => k + '/' + c.n + (c.min > 0 && c.min < c.n ? ', at least ' + c.min : '');
   // a command as a button label
   function label(v, cmd) {
     switch (cmd.t) {
@@ -168,5 +171,19 @@ const EngineTableLogic = (function () {
       (t.window ? ' · window' : '')
     );
   }
-  return { FINGERS, zoneName, optionLabel, choiceTitle, label, short, group, rows, turnLine, reason, ready, wants };
+  return {
+    FINGERS,
+    zoneName,
+    optionLabel,
+    choiceTitle,
+    label,
+    short,
+    group,
+    rows,
+    turnLine,
+    reason,
+    ready,
+    wants,
+    counter,
+  };
 })();
