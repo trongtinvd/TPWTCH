@@ -163,14 +163,18 @@ const Targets = (function () {
     const p = who(ctx, ctx.ev(w)),
       k = Math.floor(Engine.num(ctx.ev(n))),
       opts = set(ctx, from);
-    if (k > 0 && !opts.length)
+    if (k > 0 && !opts.length) {
+      // a written text is card text, public: both seats get it, in quotes (written from its owner's side, owner 2026-12-17);
+      // generated wording is worded from each seat's side
+      const wr = written(text),
+        about = ctx.stmt && contains(ctx.stmt, node) ? ctx.stmt : node;
       nothing(ctx, 'pick', node, {
         player: p,
-        prompt: written(text) || worded(ctx, p, ctx.stmt && contains(ctx.stmt, node) ? ctx.stmt : node) || null,
-        prompt1: written(text)
-          ? null
-          : worded(ctx, 1 - p, ctx.stmt && contains(ctx.stmt, node) ? ctx.stmt : node) || null,
+        quoted: !!wr,
+        prompt: wr || worded(ctx, p, about) || null,
+        prompt1: wr || worded(ctx, 1 - p, about) || null,
       });
+    }
     return choose(ctx, p, opts, k, askAbout(ctx, 'pick', node, text, p));
   };
   R('pick', (ctx, a) => pick(ctx, a[0], a[1], a[2], ctx.node, a[3]));

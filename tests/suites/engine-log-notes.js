@@ -25,6 +25,9 @@ Tests.add('engine-log-notes', () => {
       'Add a Trap card from your deck to your hand',
     ],
   ]);
+  const plain = spell('plain', 'Plain', [
+    ['any', 'me', ['filter', ['cards', me, 'deck'], ['hasType', ['it'], 'Trap']], num(1), ['move', ['it'], 'hand']],
+  ]);
   const aimer = spell('aimer', 'Aimer', [
     ['dealDamage', ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'], num(5), 'normal'],
   ]);
@@ -42,7 +45,7 @@ Tests.add('engine-log-notes', () => {
   const act = spell('act', 'Act', [['Then', ['move', ['cards', me, 'exile'], 'gy'], ['draw', me, num(1)]]]);
   const pup = card('pup', 'summonUnit', { name: 'Pup', summonPower: 1, summonHp: 1 });
   const pool = EngineLoader.load(
-    EngineCards.all().concat([filler, seeker, aimer, miller, shuffler, gate, bar, act, dump, looper, pup])
+    EngineCards.all().concat([filler, seeker, plain, aimer, miller, shuffler, gate, bar, act, dump, looper, pup])
   );
   eq('log notes: the fixture loads', pool.errors, []);
   const none = { opp: {}, own: {} };
@@ -126,11 +129,26 @@ Tests.add('engine-log-notes', () => {
   settle(st);
   check(
     'found nothing: the controller is told what was looked for',
-    lines(st, from, 0).includes('Seeker finds nothing (Add a Trap card from your deck to your hand)'),
+    lines(st, from, 0).includes('Seeker finds nothing ("Add a Trap card from your deck to your hand")'),
     JSON.stringify(lines(st, from, 0))
   );
-  check('found nothing: the foe sees it too', has(lines(st, from, 1), /^Seeker finds nothing/));
+  check(
+    'found nothing: a written text: the foe gets the same card text, in quotes (owner 2026-12-17)',
+    lines(st, from, 1).includes('Seeker finds nothing ("Add a Trap card from your deck to your hand")'),
+    JSON.stringify(lines(st, from, 1))
+  );
   eq('found nothing: once per node', st.events.slice(from).filter(e => e.type === 'foundNothing').length, 1);
+  // no written text: generated wording, from each seat's side, no quotes
+  st = game();
+  from = st.events.length;
+  go(st, 0, 'cast', { card: add(st, 'plain', 0, 'hand') });
+  settle(st);
+  check(
+    'found nothing: generated wording from each side',
+    has(lines(st, from, 0), /^Plain finds nothing \([^"].* your deck/) &&
+      has(lines(st, from, 1), /^Plain finds nothing \([^"].* your foe's deck/),
+    JSON.stringify([lines(st, from, 0), lines(st, from, 1)])
+  );
   // a pick that found something: no note
   st = game();
   Board.addCard(st, '64_tearlaments_cryme', 0, 'deck');

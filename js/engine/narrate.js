@@ -324,7 +324,8 @@ const EngineNarrate = (function () {
                     : ' is in ' + place(W, ev.selfAt, ev.selfOwner) + ' now')
               : '')
           );
-        return who + ' finds nothing' + (said ? ' (' + String(said).replace(/\s+/g, ' ').trim() + ')' : ' to pick');
+        const txt = said && String(said).replace(/\s+/g, ' ').trim();
+        return who + ' finds nothing' + (!txt ? ' to pick' : ev.quoted ? ' ("' + txt + '")' : ' (' + txt + ')');
       }
       case 'coinToss':
         return W.Player(ev.winner) + ' win' + (seat === ev.winner ? '' : 's') + ' the coin toss';
