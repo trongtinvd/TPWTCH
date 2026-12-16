@@ -60,11 +60,26 @@ const EngineClient = (function () {
     if (x === 'yes' || x === 'no') return { text: x === 'yes' ? 'Yes' : 'No', sub: '', obj: null };
     // a mode by the words the engine sent (owner 2026-12-12: "Mode 1" told nothing, and was the 0+ mode)
     if (mode) return { text: (a.labels && a.labels[x]) || 'Mode ' + mode[1], sub: '', obj: null };
-    const at =
-      o && o.place && a.kind !== 'reorder'
-        ? { gy: ' (graveyard)', exile: ' (exile)', deck: ' (deck)', extra: ' (extra deck)' }[o.place.at] || ''
-        : '';
+    // a card off the board says whose pile it is in, in the log's words (owner 2026-12-16: Keldo's targets mixed both GYs and two
+    // King of the Swamp rows looked the same)
+    const pile =
+        o &&
+        o.place &&
+        a.kind !== 'reorder' &&
+        { gy: 'GY', exile: 'exile', deck: 'deck', extra: 'extra deck', hand: 'hand' }[o.place.at],
+      at = pile ? ' (' + (o.owner === v.seat ? 'your ' : "your foe's ") + pile + ')' : '';
     return { text: L.optionLabel(v, x) + at, sub: '', obj: o || null };
+  }
+  // a list of options with the seat's own cards first, then the foe's, each in the engine's order (owner 2026-12-16)
+  function mineFirst(v, list) {
+    const rank = x => {
+      const o = v.objs[x];
+      return o && o.owner != null ? (o.owner === v.seat ? 0 : 1) : 0;
+    };
+    return list
+      .map((x, i) => [x, i])
+      .sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])
+      .map(p => p[0]);
   }
   // the question of this seat as {title, list, quick, confirm, cancel, panel}: list = the options picked in the panel; quick = one
   // click answers it; confirm = it needs the Confirm button (several picks, or "none" is an answer); panel = the question panel is
@@ -314,6 +329,7 @@ const EngineClient = (function () {
     how,
     source,
     option,
+    mineFirst,
     ask,
     toggle,
     blocked,

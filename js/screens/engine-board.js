@@ -36,6 +36,7 @@ const EngineBoard = (function () {
     #pick .note { margin: 0; line-height: 1.4; }
     #pick .tnm small { display: block; font-weight: 400; opacity: 0.8; line-height: 1.35; }
     #pick .trow .ord { min-width: 18px; font-weight: 700; color: var(--gold); }
+    #pick .trow.mine { background: rgba(141, 184, 245, 0.32); } #pick .trow.foe { background: rgba(240, 160, 156, 0.32); }
     #pick .sboxes { margin: 0 0 4px; font-size: 12px; font-weight: 400; }
     #stack .ll { font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
     #stack .ll.ev { padding-left: 12px; font-size: 10px; opacity: .75; } #stack .xbtn.on { color: var(--gold, #e8c66a); }
@@ -1140,12 +1141,14 @@ const EngineBoard = (function () {
         bin.appendChild(b);
       });
     }
-    q.list.forEach(x => {
+    (order ? q.list : C.mineFirst(v, q.list)).forEach(x => {
       if (binned.includes(x)) return;
       const i = picks.indexOf(x),
         op = C.option(v, x),
         label = op.text,
         b = row(op.obj, label, () => pickOption(x));
+      // the row's background in the log's colour of its owner (owner 2026-12-16)
+      if (!order && op.obj && op.obj.owner != null) b.classList.add(op.obj.owner === v.seat ? 'mine' : 'foe');
       if (op.sub) b.querySelector('.tnm').appendChild(el('small', '', op.sub));
       if (op.boxes) b.querySelector('.tnm').appendChild(SpellBoxes.draw(op.boxes));
       if (i >= 0) {
