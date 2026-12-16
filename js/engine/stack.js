@@ -516,9 +516,10 @@ const Stack = (function () {
     const id = st.stack[0],
       o = st.objs[id];
     // countered when it would resolve: its stack HP is read now (maps included), so one brought back above -1 resolves
-    if (!noHp(o) && hpNow(st, id) <= -1) {
+    const hpThen = noHp(o) ? null : hpNow(st, id); // read before it leaves the stack (off the stack it reads 0)
+    if (hpThen != null && hpThen <= -1) {
       leave(st, o, 'counter');
-      log(st, { type: 'countered', what: id, hp: hpNow(st, id) });
+      log(st, { type: 'countered', what: id, hp: hpThen });
       check(st);
       return null;
     }

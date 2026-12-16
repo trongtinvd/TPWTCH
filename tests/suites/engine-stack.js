@@ -203,6 +203,17 @@ Tests.add('engine-stack', () => {
     '...a countered event and no resolve event for it',
     types(st, from).includes('countered') && !st.events.slice(from).some(e => e.type === 'resolve' && e.what === slow)
   );
+  // the log gives the stack HP it had when it would resolve, read before it leaves the stack (owner 2026-12-17: it said "stack HP 0")
+  eq(
+    '...the countered event carries its stack HP then (-3)',
+    (st.events.slice(from).find(e => e.type === 'countered') || {}).hp,
+    -3
+  );
+  check(
+    '...and the log line says so',
+    EngineNarrate.events(st, from, 0).some(l => / is countered \(stack HP -3 when it would resolve\)$/.test(l)),
+    JSON.stringify(EngineNarrate.events(st, from, 0))
+  );
   [st, [[zap], [tap]]] = game(['zap'], ['tap']);
   cast(st, 0, zap);
   cast(st, 1, tap);
