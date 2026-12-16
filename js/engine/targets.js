@@ -322,5 +322,5 @@ const Targets = (function () {
   });
   // can p see x (a zone or a summon on the board; anything else: yes)
   const seen = (st, x, p) => noClouds(Engine.ctx({ state: st })) || sees(Engine.ctx({ state: st }), x, p);
-  return { noClouds, sees: seen, declare, nodesOf, touch, choose, modes };
+  return { noClouds, sees: seen, declare, nodesOf, touch, choose, modes, worded };
 })();

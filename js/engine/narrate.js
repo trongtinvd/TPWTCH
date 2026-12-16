@@ -307,6 +307,23 @@ const EngineNarrate = (function () {
             ')'
           );
         const said = seat == null || seat === ev.player ? ev.prompt : ev.prompt1;
+        if (ev.kind === 'check')
+          return (
+            who +
+            ' does nothing (not met: ' +
+            String(said || 'its condition')
+              .replace(/\s+/g, ' ')
+              .trim() +
+            ')' +
+            (ev.self != null && ev.selfAt
+              ? '; this card' + // the spell's own card: named at the start of the line (in a deck its name is hidden)
+                (ev.selfAt.at === 'stack'
+                  ? ' is on the stack now'
+                  : ev.selfAt.at === 'board'
+                    ? ' is on the board now (' + place(W, ev.selfAt, ev.selfOwner) + ')'
+                    : ' is in ' + place(W, ev.selfAt, ev.selfOwner) + ' now')
+              : '')
+          );
         return who + ' finds nothing' + (said ? ' (' + String(said).replace(/\s+/g, ' ').trim() + ')' : ' to pick');
       }
       case 'coinToss':

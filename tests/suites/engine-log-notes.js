@@ -30,8 +30,20 @@ Tests.add('engine-log-notes', () => {
   ]);
   const miller = spell('miller', 'Miller', [['mill', me, num(3)]]);
   const shuffler = spell('shuffler', 'Shuffler', [['shuffle', foe]]);
+  // a Then that stops at a pure check (Merrli's fusion: "this card is in a GY" after Merrli was used as a material elsewhere)
+  const gate = spell('gate', 'Gate', [['Then', ['isIn', ['self'], 'gy'], ['draw', me, num(1)]]]);
+  const bar = spell('bar', 'Bar', [
+    ['Then', ['greaterThan', ['count', ['cards', me, 'gy']], num(99)], ['draw', me, num(1)]],
+  ]);
+  const looper = spell('looper', 'Looper', [
+    ['loop', ['Then', ['greaterThan', ['count', ['cards', me, 'gy']], num(99)], ['draw', me, num(1)]]],
+  ]);
+  const dump = spell('dump', 'Dump', [['move', ['cards', me, 'hand'], 'gy']]);
+  const act = spell('act', 'Act', [['Then', ['move', ['cards', me, 'exile'], 'gy'], ['draw', me, num(1)]]]);
   const pup = card('pup', 'summonUnit', { name: 'Pup', summonPower: 1, summonHp: 1 });
-  const pool = EngineLoader.load(EngineCards.all().concat([filler, seeker, aimer, miller, shuffler, pup]));
+  const pool = EngineLoader.load(
+    EngineCards.all().concat([filler, seeker, aimer, miller, shuffler, gate, bar, act, dump, looper, pup])
+  );
   eq('log notes: the fixture loads', pool.errors, []);
   const none = { opp: {}, own: {} };
   const game = (n = 10) => {
@@ -180,6 +192,74 @@ Tests.add('engine-log-notes', () => {
       go(st, st.choice.player, 'answer', { ids: st.choice.options.slice(0, Math.max(st.choice.min || 0, 1)) });
     } else go(st, st.turn.priority, 'pass');
   eq('may + a target: the "may" question is still asked', asked, true);
+
+  // ---- a Then stopped by a pure check says so (owner 2026-12-17), with where "this card" is when the check reads it
+  st = game();
+  from = st.events.length;
+  go(st, 0, 'cast', { card: add(st, 'bar', 0, 'hand') });
+  settle(st);
+  check(
+    'check: a failed pure check is logged, worded from the controller’s side',
+    lines(st, from, 0).includes('Bar does nothing (not met: the number of cards in your GY is greater than 99)'),
+    JSON.stringify(lines(st, from, 0))
+  );
+  check(
+    'check: the foe gets it from their side',
+    lines(st, from, 1).includes("Bar does nothing (not met: the number of cards in your foe's GY is greater than 99)"),
+    JSON.stringify(lines(st, from, 1))
+  );
+  st = game();
+  from = st.events.length;
+  go(st, 0, 'cast', { card: add(st, 'gate', 0, 'hand') });
+  settle(st);
+  check(
+    'check: one reading this card says where it is',
+    has(lines(st, from, 0), /^Gate does nothing \(not met: this card is in a GY\); this card is on the stack now$/),
+    JSON.stringify(lines(st, from, 0))
+  );
+  st = game();
+  from = st.events.length;
+  go(st, 0, 'cast', { card: add(st, 'act', 0, 'hand') });
+  settle(st);
+  eq(
+    'check: a failed action step stays silent ("if you do")',
+    st.events.slice(from).filter(e => e.type === 'foundNothing').length,
+    0
+  );
+
+  st = game();
+  from = st.events.length;
+  go(st, 0, 'cast', { card: add(st, 'looper', 0, 'hand') });
+  settle(st);
+  eq(
+    'check: inside a loop a failed check is how the loop ends (L4): no note',
+    st.events.slice(from).filter(e => e.type === 'foundNothing').length,
+    0
+  );
+  // the playtest case: Merrli's fusion trigger waits on the stack, Merrli leaves the GY (used as a material elsewhere), the trigger
+  // resolves: the log says why nothing happened and where Merrli is
+  st = game();
+  for (const id of st.hand[0].slice()) Board.move({ state: st, controller: 0 }, id, 'gy');
+  const merrli = add(st, '52_tearlaments_merrli', 0, 'hand');
+  add(st, '79_predaplant_dragostapelia', 0, 'extra');
+  go(st, 0, 'cast', { card: add(st, 'dump', 0, 'hand') });
+  go(st, 1, 'pass');
+  go(st, 0, 'pass'); // Dump resolves: Merrli hand -> GY by a spell, its fusion trigger goes on the stack
+  for (let i = 0; i < 5 && st.choice; i++)
+    go(st, st.choice.player, 'answer', {
+      ids: st.choice.options.includes('yes') ? ['yes'] : st.choice.options.slice(0, 1),
+    });
+  eq('merrli: its fusion trigger is on the stack', st.stack.length, 1);
+  Board.move({ state: st, controller: 0 }, merrli, 'deck'); // used as a material by another fusion
+  from = st.events.length;
+  settle(st);
+  check(
+    'merrli: the log says the fusion did nothing and where Merrli went',
+    lines(st, from, 0).includes(
+      'Tearlaments Merrli: Tearlaments Fusion does nothing (not met: this card is in a GY); this card is in your deck now'
+    ),
+    JSON.stringify(lines(st, from, 0))
+  );
 
   // ---- whose deck is shuffled (every shuffle read "your foe's deck")
   st = game();

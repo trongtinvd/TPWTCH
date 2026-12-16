@@ -13,18 +13,62 @@
         if (forced(x)) ctx.ev(x);
         continue;
       }
-      if (!t(ctx.ev(x))) failed = true;
+      if (!t(ctx.ev(x))) {
+        failed = true;
+        unmet(ctx, x);
+      }
     }
     return failed || !a.length ? 0 : 1;
   });
+  // a Then step that is a pure check (reads the game only: no action, no question) and came out false while a stack object
+  // resolves leaves a log note (owner 2026-12-17: Merrli's fusion stopped at "this card is in a GY" without a word). A failed
+  // action step stays silent (often meant: "if you do"). Each node once per resolution (ctx.nothing, Stack.runCtx)
+  const QUESTIONS = ['target', 'pick', 'any', 'choose', 'mode', 'sayYes', 'fix', 'capsule'];
+  const pureMemo = new WeakMap();
+  function pure(x) {
+    if (!Array.isArray(x)) return true;
+    if (pureMemo.has(x)) return pureMemo.get(x);
+    let ok = typeof NodeCatalog !== 'undefined' && NodeCatalog.checkPure(x, [], [], 'a check').length === 0;
+    const walk = n => {
+      if (!ok || !Array.isArray(n)) return;
+      if (typeof n[0] === 'string' && QUESTIONS.includes(n[0])) ok = false;
+      n.forEach(walk);
+    };
+    walk(x);
+    pureMemo.set(x, ok);
+    return ok;
+  }
+  const mentionsSelf = x => Array.isArray(x) && ((x[0] === 'self' && x.length === 1) || x.some(mentionsSelf));
+  function unmet(ctx, x) {
+    if (!ctx.nothing || !ctx.state || ctx.nothing.has(x) || !Array.isArray(x) || !pure(x)) return;
+    ctx.nothing.add(x);
+    const st = ctx.state,
+      me = ctx.controller,
+      self = mentionsSelf(x) && ctx.self != null ? st.objs[ctx.self] : null;
+    Board.note(st, {
+      type: 'foundNothing',
+      kind: 'check',
+      what: ctx.resolving || null,
+      player: me,
+      prompt: Targets.worded(ctx, me, x),
+      prompt1: me === 0 || me === 1 ? Targets.worded(ctx, 1 - me, x) : null,
+      // where "this card" is now, when the check reads it (the place is kept: the log is read later)
+      self: self ? self.id : null,
+      selfAt: self && self.place ? Object.assign({}, self.place) : null,
+      selfOwner: self ? self.owner : null,
+    });
+  }
   // Combine: runs every step; a bitmask of the steps that succeeded, the first step = the highest bit (max 31 steps)
   R('Combine', (ctx, a) => a.reduce((mask, x) => (mask << 1) | (t(ctx.ev(x)) ? 1 : 0), 0));
   R('if', (ctx, a) => (t(ctx.ev(a[0])) ? ctx.ev(a[1]) : a[2] == null ? 0 : ctx.ev(a[2])));
   // repeat: runs "do" n times (values read again each time); returns how many runs were truthy
+  // inside repeat / loop a failed check is how the run ends (L4: a miss stops the loop): no "does nothing" note there
+  const quiet = ctx => (ctx.nothing ? Engine.withFields(ctx, { nothing: null }) : ctx);
   R('repeat', (ctx, a) => {
     const times = Math.floor(n(ctx.ev(a[0])));
+    const q = quiet(ctx);
     let ok = 0;
-    for (let i = 0; i < times; i++) if (t(ctx.ev(a[1]))) ok++;
+    for (let i = 0; i < times; i++) if (t(q.ev(a[1]))) ok++;
     return ok;
   });
   // loop: runs "do" again and again until it is falsy; returns how many runs were truthy. At most LOOP_MAX runs in one spell,
@@ -33,7 +77,8 @@
   R('loop', (ctx, a) => {
     const job = ctx.job || {};
     let ok = 0;
-    while ((job.loops = (job.loops || 0) + 1) <= LOOP_MAX && t(ctx.ev(a[0]))) ok++;
+    const q = quiet(ctx);
+    while ((job.loops = (job.loops || 0) + 1) <= LOOP_MAX && t(q.ev(a[0]))) ok++;
     return ok;
   });
   R('force', (ctx, a) => ctx.ev(a[0]));
