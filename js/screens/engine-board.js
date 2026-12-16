@@ -437,6 +437,25 @@ const EngineBoard = (function () {
       }
     S.dirty = true;
   }
+  // an art file arrived (owner 2026-12-16): the card faces were drawn again on their own canvases (card-view.js), so the board only
+  // needs a frame; a model still showing the placeholder for that file is built again
+  if (typeof CardArt !== 'undefined')
+    CardArt.onLoad(path => {
+      if (!scene3) return; // the board was never opened
+      let again = false;
+      for (const [id, g] of S.models) {
+        const o = v && v.objs[id],
+          def = C.face(o);
+        if (!def || (def.art || CardArt.pathOf(def.id)) !== path) continue;
+        if (!g.children.some(x => x.userData.placeholder)) continue;
+        scene3.remove(g);
+        g.userData.dispose();
+        S.models.delete(id);
+        again = true;
+      }
+      if (again) syncModels();
+      S.dirty = true;
+    });
   let hot = null; // the mesh under the mouse
   function paintZones() {
     for (const m of Object.values(S.zones).concat(

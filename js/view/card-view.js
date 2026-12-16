@@ -84,6 +84,11 @@ const CardArt = (function () {
     model,
     image: path => (state(path) === 'ok' ? files.get(path).img : null),
     onLoad: f => listeners.push(f),
+    // a file that failed is fetched again the next time it is asked for (owner 2026-12-16: one failed request, e.g. GitHub
+    // Pages dropping one of many, must not leave the placeholder for the rest of the session: the player windows are kept)
+    retry: path => {
+      if (state(path) === 'bad') files.delete(path);
+    },
     forget: path => {
       files.delete(path); // the file was written again: fetch it anew
       again[path] = (again[path] || 0) + 1;
@@ -145,9 +150,21 @@ function artCanvas(def) {
 }
 const artURL = def =>
   artURLs[def.id] || (artCache[def.id] ? (artURLs[def.id] = artCanvas(def).toDataURL()) : artCanvas(def).toDataURL());
-// a file arrived: forget the pictures drawn without it
-CardArt.onLoad(() => {
-  for (const k in artCache) if (!CardArt.state(CardArt.pathOf(k)).match(/ok|bad|none/)) delete artCache[k];
+// a file arrived: the pictures and card faces drawn without it (the placeholder) are drawn again. A card face is redrawn on its
+// own canvas, so every mesh wearing it shows the art at the next frame (owner 2026-12-16: Avacyn's face in hand kept the
+// placeholder: its texture was made while the file was loading and never drawn again)
+const artPathOf = def => def.art || CardArt.pathOf(def.id);
+CardArt.onLoad(path => {
+  for (const k in matCache) {
+    const m = matCache[k][2],
+      f = m && m.userData.face;
+    if (!f || artPathOf(f.def) !== path) continue;
+    delete artCache[f.def.id];
+    delete artURLs[f.def.id];
+    drawCardFace(f.canvas.getContext('2d'), f.def, f.canvas.width, f.canvas.height);
+    m.map.needsUpdate = true;
+  }
+  for (const k in artCache) if (CardArt.pathOf(k) === path) (delete artCache[k], delete artURLs[k]);
 });
 // a card got another art file (Card Builder): its pictures and card faces are drawn again
 function forgetArt(id) {
@@ -379,7 +396,9 @@ function cardMat(def, faceDown, rot, hp, atk) {
   tex.center.set(0.5, 0.5);
   tex.rotation = rot;
   tex.anisotropy = 4;
-  return (matCache[key] = [sideMat, sideMat, new THREE.MeshBasicMaterial({ map: tex }), backMat, sideMat, sideMat]); // bottom face: the card back
+  const face = new THREE.MeshBasicMaterial({ map: tex });
+  if (!faceDown) face.userData.face = { def, canvas: c }; // drawn again when its art file arrives (CardArt.onLoad above)
+  return (matCache[key] = [sideMat, sideMat, face, backMat, sideMat, sideMat]); // bottom face: the card back
 }
 // ---- Pulsing border glow on cards the viewer can play or use right now ----
 const glowTex = (() => {

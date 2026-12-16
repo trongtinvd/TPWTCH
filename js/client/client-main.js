@@ -69,6 +69,7 @@
   function artFirst(paths) {
     const rest = EngineCards.all().map(c => c.art);
     queue = [...new Set(paths.concat(rest).filter(Boolean))];
+    queue.forEach(CardArt.retry); // a file that failed in an earlier game is tried again
     pump();
   }
   // the page sends the cards with each game; a frame opened alone (no page around it) reads the files itself
