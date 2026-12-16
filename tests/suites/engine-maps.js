@@ -95,8 +95,8 @@ Tests.add('engine-maps', () => {
 
   // ---- the seat view
   st = fresh();
-  const a = summon(st, 'wolf', 0);
-  ench(st, 'drum', 0);
+  const a = summon(st, 'wolf', 0),
+    dr = ench(st, 'drum', 0);
   run(st, ['addMap', v(['z0b4']), 'maxHp', ['value', 3], 'never']);
   run(st, ['addMap', v([1]), 'enterCombat', ['value', 0], 'endOfTurn']);
   Board.addCard(st, 'ghost', 1, 'hand');
@@ -130,4 +130,19 @@ Tests.add('engine-maps', () => {
   check('view: maps are plain JSON', JSON.stringify(s0) === JSON.stringify(JSON.parse(JSON.stringify(s0))));
   const ghostId = st.hand[1][0];
   check('view: the hidden source’s id is nowhere in the foe’s view', !JSON.stringify(s0).includes('"' + ghostId + '"'));
+  // ---- the client: the Maps section's words (EngineClient.mapLines / statSteps); map statuses are not repeated under Statuses
+  const C = EngineClient;
+  eq('client: a map status has no Statuses line', C.status(s0, { kind: 'map', name: 'power' }), null);
+  eq('client: an object’s maps as lines, newest first', C.mapLines(s0, s0.objs[a].maps), [
+    { head: 'Power: drum · Beat', text: 'Main summons you control get +1 power', note: 'passive' },
+    { head: 'Power: a hidden source', text: null, note: 'passive' },
+  ]);
+  eq('client: a status says how long it lasts and what the function becomes', C.mapLines(s0, s0.players[1].maps), [
+    { head: 'enterCombat: an effect', text: 'becomes: 0', note: 'until end of turn' },
+  ]);
+  eq('client: power / max HP step by step, oldest first', C.statSteps(s0, s0.objs[a]), [
+    'Power 3 → 8 (a hidden source) → 9 (drum)',
+  ]);
+  eq('client: no steps without maps on that stat', C.statSteps(s0, s0.objs[dr]), []);
+  eq('client: a zone has no steps (its HP bar shows the total)', C.statSteps(s0, s0.zones.z0b4), []);
 });

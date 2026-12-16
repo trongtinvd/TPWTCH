@@ -330,6 +330,30 @@ canvas {
   margin-top: 8px;
   line-height: 1.5;
 }
+/* the Maps section (owner 2026-12-16): newest first, power / max HP step by step above */
+.pbody .maps .msteps {
+  font-weight: 600;
+  color: var(--gold, #e8c66a);
+}
+.pbody .maps .mrow {
+  margin-top: 3px;
+}
+.pbody .maps .mtext {
+  padding-left: 10px;
+  opacity: 0.9;
+  overflow-wrap: anywhere;
+}
+.pbody .maps .mnote {
+  padding-left: 10px;
+  font-size: 11px;
+  opacity: 0.6;
+}
+/* a summon's zone under its own panel */
+.pbody .zsep {
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  margin: 10px 0 6px;
+}
 #status {
   position: fixed;
   left: 50%;

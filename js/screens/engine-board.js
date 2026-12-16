@@ -1227,10 +1227,61 @@ const EngineBoard = (function () {
     drawInspect();
     if (!$.pick.hidden) drawPick(C.ask(v, askerName()));
   }
+  // ---- the inspector's Maps section (owner 2026-12-16, always shown): what maps the function of x, newest first, and power / max HP
+  // step by step (EngineClient.mapLines / statSteps)
+  function mapsBlock(x) {
+    const lines = C.mapLines(v, x && x.maps),
+      steps = C.statSteps(v, x || {});
+    if (!lines.length) return '';
+    const d = el('div', 'dmg maps');
+    d.append(el('b', '', 'Maps'), ...steps.map(t => el('div', 'msteps', t)));
+    for (const m of lines) {
+      const row = el('div', 'mrow');
+      row.append(el('div', '', '• ' + m.head), m.text ? el('div', 'mtext', m.text) : '', el('div', 'mnote', m.note));
+      d.appendChild(row);
+    }
+    return d;
+  }
+  // what a click or hover on a zone shows: the summon standing there (its zone comes under it), else the zone alone
+  function zoneSel(key) {
+    const m = v.zones[key] && v.zones[key].main;
+    return m && v.objs[m] && !v.objs[m].hidden ? { obj: m } : { zone: key };
+  }
+  // a zone of the board (owner 2026-12-16): alone for an empty zone, under the summon's own panel when one stands there
+  function zoneBlock(key) {
+    const z = v.zones[key];
+    if (!z) return [];
+    const name = L.zoneName(v, key),
+      title = name[0].toUpperCase() + name.slice(1),
+      out = [el('h3', 'zhead', title), el('div', 'meta', 'Zone')];
+    if (z.cloud) return out.concat(el('div', 'where', 'Hidden from you (under a cloud)'));
+    const stats = el('div', 'stats'),
+      label = id => (v.objs[id] && !v.objs[id].hidden && v.objs[id].name) || 'a hidden summon';
+    if (z.hp) stats.appendChild(el('span', 'stat', 'HP ' + z.hp.now + ' / ' + z.hp.max));
+    if (z.usable === false) stats.appendChild(el('span', 'stat', 'Unusable'));
+    out.push(
+      stats,
+      el(
+        'div',
+        'where',
+        (z.main ? 'Main summon: ' + label(z.main) : 'Empty') +
+          (z.supports.length ? ' · beneath: ' + z.supports.map(label).join(', ') : '')
+      )
+    );
+    const t = (z.statuses || []).map(x => C.status(v, x)).filter(Boolean);
+    if (t.length) {
+      const d = el('div', 'dmg');
+      d.append(el('b', '', 'Statuses'), ...t.reverse().map(x => el('div', '', '• ' + x)));
+      out.push(d);
+    }
+    const m = mapsBlock(z);
+    if (m) out.push(m);
+    return out;
+  }
   function drawInspect() {
     const s = hover || sel,
       o = s && s.obj ? v.objs[s.obj] : null;
-    $.inspect.hidden = !s || (s.player == null && (!o || o.hidden));
+    $.inspect.hidden = !s || (s.player == null && s.zone == null && (!o || o.hidden));
     if ($.inspect.hidden) return;
     const art = el('div', 'art'),
       body = el('div', 'pbody'),
@@ -1246,7 +1297,12 @@ const EngineBoard = (function () {
         if (t.length) st.append(el('b', '', 'Statuses'), ...t.reverse().map(x => el('div', '', '• ' + x)));
       },
       kids = [head('Inspect', () => ((sel = hover = null), drawInspect()))];
-    if (!o) {
+    if (!o && s.zone != null) {
+      const z = v.zones[s.zone];
+      $.inspect.style.setProperty('--tc', z && z.owner ? 'var(--p2-color)' : 'var(--p1-color)');
+      art.textContent = L.zoneName(v, s.zone);
+      body.append(...zoneBlock(s.zone));
+    } else if (!o) {
       const p = s.player,
         x = v.players[p];
       art.textContent = nameOf(p);
@@ -1260,7 +1316,7 @@ const EngineBoard = (function () {
         'Exile ' + x.counts.exile,
       ].forEach(t => stat(t));
       statuses(x.statuses);
-      body.append(el('h3', '', nameOf(p)), el('div', 'meta', 'Player'), stats, st);
+      body.append(el('h3', '', nameOf(p)), el('div', 'meta', 'Player'), stats, st, mapsBlock(x));
     } else {
       const def = C.face(o) || C.face(v.objs[o.source]),
         b = C.badges(o),
@@ -1308,8 +1364,11 @@ const EngineBoard = (function () {
             nameOf(o.owner) +
             (o.controller != null && o.controller !== o.owner ? ', controlled by ' + nameOf(o.controller) : '')
         ),
-        st
+        st,
+        mapsBlock(o)
       );
+      // a summon on the board: its zone under it (scroll down)
+      if (o.place && o.place.at === 'board' && o.place.zone) body.append(el('hr', 'zsep'), ...zoneBlock(o.place.zone));
     }
     kids.push(art, body);
     // a card in a pile has no place on the table to click: its abilities are here
@@ -1812,9 +1871,9 @@ const EngineBoard = (function () {
         : u.pile
           ? nameOf(u.pile.p) + ' ' + u.pile.k
           : 'Hover a zone';
-    R.domElement.style.cursor = (o && !o.hidden) || u.pile || u.base ? 'pointer' : '';
+    R.domElement.style.cursor = (o && !o.hidden) || z || u.pile || u.base ? 'pointer' : '';
     paintZones();
-    setHover(o && !o.hidden ? { obj: u.id } : null);
+    setHover(o && !o.hidden ? { obj: u.id } : z ? zoneSel(z.key) : null);
   }
   function drop(id, x, y) {
     const r = $.stack.getBoundingClientRect(),
@@ -1861,6 +1920,7 @@ const EngineBoard = (function () {
     lastTap = twice ? 0 : now;
     const pass = acts.find(c => c.t === 'pass') || (!v.players[v.seat].ap && acts.find(c => c.t === 'endTurn'));
     if ((e.button === 2 || twice) && pass) return void sendChecked(pass);
+    if (zone && v.zones[zone] && e.button === 0) return void pin(zoneSel(zone)); // owner 2026-12-16
     escape();
   }
   function escape() {

@@ -240,12 +240,6 @@ const EngineClient = (function () {
       });
   }
   // a status as words; null = nothing a player needs to read
-  const FN = {
-    controller: 'its controller is changed',
-    spellsOf: 'its spells are changed',
-    power: 'its power is changed',
-    maxHp: 'its HP is changed',
-  };
   function status(v, s) {
     const until = s.until === 'endOfTurn' ? ' (until end of turn)' : '',
       src = s.source && v.objs[s.source] && v.objs[s.source].name ? ' from ' + v.objs[s.source].name : '';
@@ -260,11 +254,39 @@ const EngineClient = (function () {
         return s.amount + ' ' + s.name + ' counter' + (s.amount === 1 ? '' : 's');
       case 'revealed':
         return 'Revealed';
-      case 'map':
-        return 'Effect: ' + (FN[s.name] || s.name + ' is changed') + until;
+      case 'map': // the Maps section shows it (owner 2026-12-16)
       default:
         return null;
     }
+  }
+  // ---- the inspector's Maps section (owner 2026-12-16, for debugging): a view's maps (newest first) as lines {head, text, note}
+  const MAP_FN = { power: 'Power', maxHp: 'Max HP' };
+  const UNTIL = { endOfTurn: 'until end of turn', leaves: 'until it leaves', never: 'for good' };
+  const mapSource = (v, r) =>
+    r.hidden
+      ? 'a hidden source'
+      : r.source === 0 || r.source === 1
+        ? r.source === v.seat
+          ? 'you'
+          : 'your foe'
+        : r.sourceName || 'an effect';
+  function mapLines(v, maps) {
+    return (maps || []).map(r => ({
+      head: (MAP_FN[r.map] || r.map) + ': ' + mapSource(v, r) + (r.spell ? ' · ' + r.spell : ''),
+      text: r.hidden || !r.text ? null : r.kind === 'status' ? 'becomes: ' + r.text : r.text,
+      note: r.kind === 'status' ? UNTIL[r.until] || 'status' : 'passive',
+    }));
+  }
+  // power / max HP step by step, oldest first: "Power 3 → 4 (War Drum) → 8 (a hidden source)"; only stats some map changes
+  function statSteps(v, x) {
+    const base = (x && x.base) || {};
+    return ['power', 'maxHp']
+      .map(k => {
+        const steps = (x.maps || []).filter(r => r.map === k && r.after != null).reverse();
+        if (!steps.length || base[k] == null) return null;
+        return [MAP_FN[k] + ' ' + base[k]].concat(steps.map(r => r.after + ' (' + mapSource(v, r) + ')')).join(' → ');
+      })
+      .filter(Boolean);
   }
   // what the inspector shows of an object: its type line, and a box per spell (EngineText.boxes): its own when its spells changed or
   // it is an ability on the stack, else its card's
@@ -305,6 +327,8 @@ const EngineClient = (function () {
     endWarning,
     menu,
     status,
+    mapLines,
+    statSteps,
     typeLine,
     boxes,
     diff,
