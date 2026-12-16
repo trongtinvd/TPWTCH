@@ -201,8 +201,28 @@ Tests.add('engine-ygo-phase5-cards', () => {
     go(s, 0, 'cast', { card: add(s, 'filler', 0, 'hand') });
     const lifeFoe = life(s, 1);
     go(s, 1, 'activate', { obj: b, i: 0 });
+    const buzz = s.stack[0];
+    eq(
+      'Dragostapelia: Buzz from a summon with a counter waits on the stack at -2 (countered only when it would resolve)',
+      [s.objs[buzz].place.at, run(s, ['stackHp', v(buzz)])],
+      ['stack', -2]
+    );
     settle(s);
-    eq('Dragostapelia: Buzz from a summon with a counter is countered at once (stack HP 0 - 2)', life(s, 1), lifeFoe);
+    eq('Dragostapelia: ...then countered (stack HP 0 - 2)', life(s, 1), lifeFoe);
+  }
+  {
+    // the regression the owner hit (2026-12-16): stack HP is read when it would resolve, so Dragostapelia leaving first saves it
+    const s = game(),
+      d = put(s, 'drago', 0, 'z0f0'),
+      b = put(s, 'buzzer', 1, 'z1f0');
+    go(s, 0, 'activate', { obj: d, i: 0 });
+    settle(s, pick(b));
+    go(s, 0, 'cast', { card: add(s, 'filler', 0, 'hand') });
+    const lifeFoe = life(s, 1);
+    go(s, 1, 'activate', { obj: b, i: 0 });
+    run(s, ['move', v([d]), 'gy'], 1);
+    settle(s);
+    eq('Dragostapelia: gone before Buzz resolves: Buzz is back at 0 and resolves', life(s, 1), lifeFoe + 1);
   }
   {
     const s = game();

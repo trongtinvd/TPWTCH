@@ -179,7 +179,7 @@ const EngineNarrate = (function () {
       case 'resolve':
         return n(ev.what) + (ev.fizzled ? ' fizzles' : ' resolves');
       case 'countered':
-        return n(ev.what) + ' is countered';
+        return n(ev.what) + ' is countered' + (ev.hp != null ? ' (stack HP ' + ev.hp + ' when it would resolve)' : '');
       case 'stackHit':
         return n(ev.what) + ' takes ' + ev.n + ' stack damage' + (ev.source ? ' from ' + n(ev.source) : '');
       case 'attack':

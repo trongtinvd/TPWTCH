@@ -1135,7 +1135,7 @@ const EngineBoard = (function () {
               : (o.type === 'card' ? 'Spell' : o.type === 'trigger' ? 'Trigger' : 'Ability') +
                   ' · HP ' +
                   o.stackHp +
-                  (o.stackHp <= -1 ? ' ✖ countered' : '')
+                  (o.stackHp <= -1 ? ' ✖ countered when it would resolve' : '')
           ),
           el('span', '', nameOf(o.controller))
         );

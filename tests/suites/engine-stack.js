@@ -156,9 +156,9 @@ Tests.add('engine-stack', () => {
   [st, [[pay], [bolt]]] = game(['pay'], ['bolt']);
   eq('cost: paid when cast', [cast(st, 0, pay), life(st, 0)], [null, 17]);
   eq(
-    'cost: the bolt counters it (stack HP 1 - 3 = -2)',
-    [cast(st, 1, bolt), pass2(st)[1], at(st, pay), st.stack],
-    [null, null, 'gy', []]
+    'cost: the bolt hits it (stack HP 1 - 3 = -2); countered when it would resolve',
+    [cast(st, 1, bolt), pass2(st)[1], pass2(st)[1], at(st, pay), st.stack],
+    [null, null, null, 'gy', []]
   );
   eq('cost: kept when countered; the effect never ran', [life(st, 0), st.hand[0].length], [17, 0]);
   check(
@@ -186,19 +186,53 @@ Tests.add('engine-stack', () => {
   pass2(st);
   go(st, 0, 'pass');
   cast(st, 1, bolt);
+  // REGRESSION GUARD (owner 2026-12-16, came back with engine v2 stage 10b; the old engine had it right): a stack object at HP -1 or
+  // less stays on the stack and is countered only when it would resolve, never as soon as it is hit
   eq(
-    'hitStack: 3 more on HP 0 = -3, countered once the bolt is done',
+    'hitStack: 3 more on HP 0 = -3: it stays on the stack after the bolt resolves (not countered yet)',
+    [pass2(st), at(st, slow), st.stack, hp(st, slow), st.events.some(e => e.type === 'countered')],
+    [[null, null], 'stack', [slow], -3, false]
+  );
+  from = st.events.length;
+  eq(
+    '...countered only when it would resolve: GY, its effect never ran (no card drawn)',
     [pass2(st), at(st, slow), st.stack, st.hand[0].length],
     [[null, null], 'gy', [], 0]
+  );
+  check(
+    '...a countered event and no resolve event for it',
+    types(st, from).includes('countered') && !st.events.slice(from).some(e => e.type === 'resolve' && e.what === slow)
   );
   [st, [[zap], [tap]]] = game(['zap'], ['tap']);
   cast(st, 0, zap);
   cast(st, 1, tap);
   eq(
-    'hitStack: a stack HP 0 spell hit by 1 is countered',
-    [pass2(st), at(st, zap), life(st, 1)],
-    [[null, null], 'gy', 20]
+    'hitStack: a stack HP 0 spell hit by 1 waits at -1',
+    [pass2(st), at(st, zap), hp(st, zap)],
+    [[null, null], 'stack', -1]
   );
+  eq('...then is countered when it would resolve', [pass2(st), at(st, zap), life(st, 1)], [[null, null], 'gy', 20]);
+  // stack HP is read when it would resolve: brought back above -1 by then, it resolves
+  [st, [[slow], [tap, bolt]]] = game(['slow'], ['tap', 'bolt']);
+  cast(st, 0, slow);
+  cast(st, 1, bolt);
+  pass2(st);
+  eq('hitStack: -2, still on the stack', [hp(st, slow), st.stack], [-2, [slow]]);
+  Board.addStatus(st, slow, { kind: 'stackDamage', amount: -2, source: null }); // healed back to 0 (a map would do the same)
+  eq(
+    '...back at 0 when it would resolve: it resolves',
+    [pass2(st), at(st, slow), st.hand[0].length],
+    [[null, null], 'gy', 1]
+  );
+  // put on the stack already at -1 (a map lowers it): not countered at once, the foe gets priority with it on the stack
+  [st, [[zap]]] = game(['zap']);
+  Board.addStatus(st, zap, { kind: 'stackDamage', amount: 1, source: null, keep: true });
+  eq(
+    'cast at -1: it goes on the stack and stays',
+    [cast(st, 0, zap), at(st, zap), st.turn.priority],
+    [null, 'stack', 1]
+  );
+  eq('...countered when it would resolve', [pass2(st), at(st, zap), life(st, 1)], [[null, null], 'gy', 20]);
   [st, [[bolt]]] = game(['bolt']);
   eq(
     'hitStack: alone on the stack it hits nothing',
@@ -302,6 +336,7 @@ Tests.add('engine-stack', () => {
   cast(st, 1, bolt);
   const a2 = st.stack[1];
   pass2(st);
+  pass2(st); // the ability at -3 would resolve: countered
   eq(
     'activate: a countered ability vanishes (no GY)',
     [st.objs[a2].place.at, st.stack, life(st, 0)],

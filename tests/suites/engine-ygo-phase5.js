@@ -148,6 +148,9 @@ Tests.add('engine-ygo-phase5', () => {
     run(st, ['addCounter', ['$v', [b]], ['string', 'prey'], num(1)], 0);
     eq('stackHp map: a prey counter on its source: -1', run(st, ['stackHp', ['$v', [ab]]]), -1);
     Stack.check(st);
-    eq('stackHp map: the state check counters it', st.stack.includes(ab), false);
+    eq('stackHp map: the state check leaves it on the stack (owner 2026-12-16)', st.stack.includes(ab), true);
+    go(st, 0, 'pass');
+    go(st, 1, 'pass');
+    eq('stackHp map: countered when it would resolve', st.stack.includes(ab), false);
   }
 });

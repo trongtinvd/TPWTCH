@@ -19,7 +19,7 @@ How the game plays, as the engine (`js/engine/`) runs it now. **[not built]** ma
 - **Lesser Summon** (the old tokens): not a card; it has "summoned" too; it exists only on the board, and leaving the board (to any place) makes it vanish.
 - **No summon numbering**: a summon shows its printed name.
 - **Several summons per zone:** the top one is the zone's **main summon** and acts normally; the ones beneath are **supports** ("beneath" and "support" are the same thing). A support is suspended: no stats, no HP, no spells, except spells whose `in` lists `support`. When the main summon leaves the zone, all its supports die: summons go to the GY, Lesser Summons vanish. A card can change that (Shieldguard: the summon it covered rises instead).
-- **Card data:** effects are math-like expression trees (stored in prefix order). The Card Builder is a dev-only tool; players do not build cards. Our rules stay: costs ("Condition: Cost; Effect"), modes / costs / targets settled when put on the stack (the Yu-Gi-Oh way), stack HP 0 resolves / -1 countered, players alive at 0.
+- **Card data:** effects are math-like expression trees (stored in prefix order). The Card Builder is a dev-only tool; players do not build cards. Our rules stay: costs ("Condition: Cost; Effect"), modes / costs / targets settled when put on the stack (the Yu-Gi-Oh way), stack HP 0 resolves / -1 countered when it would resolve, players alive at 0.
 
 ## Board model
 
@@ -95,7 +95,7 @@ Speed (Slow / Quick for a card, Slow / Fast for an ability), cost and condition 
 
 ## Stack and priority
 
-Add object -> priority -> both pass -> top resolves -> pending triggers -> priority. Objects: cards being cast, activated abilities, triggers, **Attacks**. **Stack HP** = resistance to countering: **HP -1 or less: countered; HP 0 resolves.** A card's stack HP is its spell HP (a card with no spell HP given gets a random 0 to 3 as a placeholder); an ability or trigger has its spell's `hp`. Attacks have no HP.
+Add object -> priority -> both pass -> top resolves -> pending triggers -> priority. Objects: cards being cast, activated abilities, triggers, **Attacks**. **Stack HP** = resistance to countering: **HP -1 or less: countered; HP 0 resolves.** A stack object is countered **only when it would resolve** (it is the top object and both players passed): its stack HP is read at that moment, maps included. Until then it stays on the stack at its negative HP, can still be targeted and hit, and is brought back if its HP rises to 0 or more (e.g. the passive lowering it ends). Hitting it never removes it at once (owner 2026-12-16; engine v2 stage 10b had brought back the instant counter, tests `engine-stack` guard it). A card's stack HP is its spell HP (a card with no spell HP given gets a random 0 to 3 as a placeholder); an ability or trigger has its spell's `hp`. Attacks have no HP.
 
 - **Priority:** a player must hold priority to cast or activate. After a spell or ability goes on the stack its controller's **opponent** gets priority first. The top object resolves after **two passes in a row**; then priority goes to the turn player (or back to the player whose stop it is).
 - **Speed:** Slow (cards and abilities): the turn player's main phase, empty stack, no stop open. Quick cards and Fast abilities: whenever you hold priority.

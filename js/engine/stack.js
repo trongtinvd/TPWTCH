@@ -1,5 +1,5 @@
 // stack.js - engine, stage 10b (Stack): cast (a card's default spell from hand) and activate (an activate spell of a summon
-// or card), stack objects, stack HP (hitStack: -1 or less countered, 0 resolves), resolve, and choices mid-spell (Docs/RULES.md
+// or card), stack objects, stack HP (hitStack: -1 or less countered when it would resolve, 0 resolves), resolve, and choices mid-spell (Docs/RULES.md
 // "Stack", owner rulings 2026-12-05). Casting costs no action point. Cast: the card goes on the stack, the condition is checked once
 // (the spell is already there), targets are declared, costs are paid; any of them failing undoes the whole cast. Choices (owner
 // option A): a step that needs an answer it does not have restores the state from before the step and records st.choice; the answer
@@ -181,14 +181,9 @@ const Stack = (function () {
     const ctx = Engine.ctx({ state: st, controller: o.controller });
     return Board.isCard(o) ? Board.move(ctx, o.id, 'gy', 'rule', as) : Board.vanish(ctx, o.id);
   }
-  // the state-based check: stack objects at HP -1 or less are countered (top first); then deaths and life
+  // the state-based check: deaths and life. Stack HP is NOT checked here (owner 2026-12-16, a regression of engine v2 stage 10b): a
+  // stack object at HP -1 or less stays on the stack and is countered only when it would resolve (resolveTop)
   function check(st) {
-    for (const id of st.stack.slice()) {
-      const o = st.objs[id];
-      if (noHp(o) || hpNow(st, id) > -1) continue;
-      leave(st, o, 'counter');
-      log(st, { type: 'countered', what: id });
-    }
     Damage.check(st);
   }
 
@@ -490,6 +485,13 @@ const Stack = (function () {
   function resolveTop(st, choose) {
     const id = st.stack[0],
       o = st.objs[id];
+    // countered when it would resolve: its stack HP is read now (maps included), so one brought back above -1 resolves
+    if (!noHp(o) && hpNow(st, id) <= -1) {
+      leave(st, o, 'counter');
+      log(st, { type: 'countered', what: id, hp: hpNow(st, id) });
+      check(st);
+      return null;
+    }
     const fizzled = !!(o.stackObj && o.stackObj.fizzles);
     if (o.type === 'attack')
       Combat.resolve(st, o); // combat.js

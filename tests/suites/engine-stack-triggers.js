@@ -299,6 +299,7 @@ Tests.add('engine-stack-triggers', () => {
   go(st, 0, 'pass');
   eq('counter: the foe answers with a Quick spell', go(st, 1, 'cast', { card: ids[1][0] }), null);
   pass2(st);
+  pass2(st); // the trigger at -1 would resolve: countered
   eq(
     'counter: the trigger at -1 is countered and vanishes',
     [st.stack, st.objs[tr].place.at, life(st, 0)],
