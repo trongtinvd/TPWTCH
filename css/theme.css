@@ -53,13 +53,15 @@
   --sp-condition: #d9b44a;
   --sp-materials: #ea7bb0;
 
-  /* ---- card colours by type ---- */
-  --type-creature: #3f7fd8;
-  --type-enchantment: #3fa66a;
-  --type-spell: #d4524f;
-  --type-slow: #8e5bd0; /* Slow spells */
-  --type-ability: #b8892b;
-  --type-extra: #a63fd0; /* extra deck creatures */
+  /* ---- card colours by type (owner 2026-12-16): distinct from each other and from the player colours (--p1-color blue, --p2-color
+     red), extra deck units white. Closest pair (CIE Lab distance): Quick / Fast vs Slow spells 35; every card colour is 42+ from
+     both player colours ---- */
+  --type-creature: #f0821e; /* units: orange */
+  --type-enchantment: #3cb34a; /* enchantments: green */
+  --type-spell: #e04fc8; /* Quick / Fast spells: magenta */
+  --type-slow: #9a5cf0; /* Slow spells: violet */
+  --type-ability: #45d4e8; /* abilities and triggers: cyan */
+  --type-extra: #ececec; /* extra deck units: white */
 
   /* ---- 3D scene ---- */
   --scene-bg: #182154;

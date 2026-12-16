@@ -27,14 +27,15 @@ const BOARD_RISE = cssNum('--board-rise', 0.45),
     plain: cssHex('--zone-hover-plain', 0x333333),
     action: cssHex('--zone-action', 0x9a7a1c),
   };
-// card type colours (deck editor, board): units blue, enchantments green, spells red, abilities gold, Slow spells and extra deck units purple
+// card type colours (deck editor, board; css/theme.css, owner 2026-12-16): units orange, enchantments green, Quick / Fast spells magenta,
+// Slow spells violet, abilities cyan, extra deck units white (none close to the player colours blue / red)
 const TYPES = {
-  creature: { label: 'Creature', color: cssStr('--type-creature', '#3f7fd8') },
-  enchantment: { label: 'Enchantment', color: cssStr('--type-enchantment', '#3fa66a') },
-  spell: { label: 'Spell', color: cssStr('--type-spell', '#d4524f') },
-  ability: { label: 'Ability', color: cssStr('--type-ability', '#b8892b') },
+  creature: { label: 'Creature', color: cssStr('--type-creature', '#f0821e') },
+  enchantment: { label: 'Enchantment', color: cssStr('--type-enchantment', '#3cb34a') },
+  spell: { label: 'Spell', color: cssStr('--type-spell', '#e04fc8') },
+  ability: { label: 'Ability', color: cssStr('--type-ability', '#45d4e8') },
 };
-const SLOW_COLOR = cssStr('--type-slow', '#8e5bd0'),
-  EXTRA_COLOR = cssStr('--type-extra', '#a63fd0');
+const SLOW_COLOR = cssStr('--type-slow', '#9a5cf0'),
+  EXTRA_COLOR = cssStr('--type-extra', '#ececec');
 const cardColor = def =>
   def.extra ? EXTRA_COLOR : def.type === 'spell' && def.timing === 'Slow' ? SLOW_COLOR : TYPES[def.type].color;

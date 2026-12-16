@@ -270,6 +270,7 @@ const EngineView = (function () {
           cardId: o.source.cardId,
           name: nameOf(st, o),
           kind: o.printed.kind,
+          frame: o.printed.frame || null, // an extra deck unit on the board keeps its white colour (owner 2026-12-16)
         };
       Object.assign(v, {
         types: o.printed.types.slice(),
