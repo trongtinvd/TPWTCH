@@ -361,3 +361,70 @@ Tests.add('engine-client', () => {
   check('client: a full-pool game: every option has a place and a name', !bad && asked > 5, bad + ' / ' + asked);
   check('client: ... and its trigger questions say which trigger', orders > 0 && mays > 0, orders + ' / ' + mays);
 });
+
+// the order question as the stack reads (owner 2026-12-16): top row goes on the stack first (resolves last), the bottom row resolves
+// first; ▲ / ▼ and dragging move rows; of once per turn siblings only the bottom one counts; "Targeted by" from the stack's targets
+Tests.add('engine-client-order', () => {
+  const { eq } = Tests.ctx;
+  const C = EngineClient;
+  const c = {
+    options: ['t0', 't1', 't2', 't3'],
+    about: { kind: 'order', triggers: [{ may: false }, { may: true, once: 1 }, { may: true, once: 1 }, { may: true }] },
+  };
+  let list = C.orderStart(c);
+  eq('order: the engine order reversed (t0 resolves first = the bottom row)', list, ['t3', 't2', 't1', 't0']);
+  eq('order: the answer reads the rows bottom up', C.orderAnswer(list, []), ['t0', 't1', 't2', 't3']);
+  eq('order: a binned row is left out', C.orderAnswer(list, ['t3']), ['t0', 't1', 't2']);
+  list = C.orderMove(list, 't0', -1);
+  eq('order: ▲ moves a row up', list, ['t3', 't2', 't0', 't1']);
+  eq('order: ▲ on the top row does nothing', C.orderMove(list, 't3', -1), list);
+  eq('order: ▼ on the bottom row does nothing', C.orderMove(list, 't1', 1), list);
+  eq('order: a drag puts a row at a place', C.orderMove(list, 't3', 3 - 0, true), ['t2', 't0', 't1', 't3']);
+  eq('order: siblings: only the bottom one counts, the ones above are greyed', [...C.orderGreyed(c, list, [])], ['t2']);
+  eq('order: a binned sibling does not count', [...C.orderGreyed(c, list, ['t1'])], []);
+  eq(
+    'order: no siblings, nothing greyed',
+    [...C.orderGreyed({ options: ['t0'], about: { kind: 'order', triggers: [{}] } }, ['t0'], [])],
+    []
+  );
+  // targeted by: every stack object (not an attack) that declared the object as a target
+  const v = {
+    seat: 0,
+    stack: ['k', 'm', 'a'],
+    objs: {
+      m: { id: 'm', type: 'ability', name: 'Mudora the Sword Oracle', controller: 0, targets: [['g1', 'g2', 'g3']] },
+      k: { id: 'k', type: 'ability', name: 'Keldo the Sacred Protector', controller: 1, targets: [['g2'], ['g4']] },
+      a: { id: 'a', type: 'attack', name: 'Pup', controller: 1, targets: [['g1']] },
+    },
+  };
+  const t = C.targetedBy(v);
+  eq(
+    'targeted by: each target lists the stack objects aiming at it, oldest first, with whose they are',
+    [t.get('g1'), t.get('g2'), t.get('g4')],
+    [
+      [{ id: 'm', name: 'Mudora the Sword Oracle', mine: true }],
+      [
+        { id: 'm', name: 'Mudora the Sword Oracle', mine: true },
+        { id: 'k', name: 'Keldo the Sacred Protector', mine: false },
+      ],
+      [{ id: 'k', name: 'Keldo the Sacred Protector', mine: false }],
+    ]
+  );
+  eq('targeted by: an attack is not targeting', t.has('a'), false);
+});
+Tests.add('engine-client-extra-colour', () => {
+  const { eq } = Tests.ctx;
+  // an extra deck unit is white wherever it is, on the board too (owner 2026-12-16: extra deck units shared the Slow spells' colour)
+  const pool = EngineLoader.load(EngineCards.all());
+  const none = { opp: {}, own: {} };
+  const st = Board.newState(pool.cards, { stops: [none, none] });
+  Turn.begin(st);
+  const s = Board.summon(Engine.ctx({ state: st, controller: 0 }), '79_predaplant_dragostapelia', 0, 0, 'z0f1', 'main'),
+    x = Board.addCard(st, '56_tearlaments_rulkallos', 0, 'extra'),
+    v = EngineView.see(st, 0);
+  eq(
+    'colour: an extra deck unit summoned on the board and one in the extra deck are both extra deck faces',
+    [EngineClient.face(v.objs[s]).extra, EngineClient.face(v.objs[x]).extra, EngineClient.face(v.objs[s]).type],
+    [true, true, 'creature']
+  );
+});

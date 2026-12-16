@@ -30,6 +30,20 @@
   overflow: hidden;
   line-height: 0;
 }
+/* whose turn it is (owner 2026-12-16): the turn player's avatar glows gold */
+#hp .hpr.turn .av {
+  box-shadow:
+    0 0 0 2px var(--gold),
+    0 0 10px 3px rgba(201, 165, 74, 0.7);
+  animation: turnGlow 1.6s ease-in-out infinite;
+}
+@keyframes turnGlow {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--gold),
+      0 0 20px 8px rgba(201, 165, 74, 0.95);
+  }
+}
 #hp .hpr .av:empty {
   display: none; /* no avatar data: name and bar only */
 }

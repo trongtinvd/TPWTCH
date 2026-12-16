@@ -169,6 +169,49 @@ const EngineClient = (function () {
     if (!t || t.once == null || picks.includes(x)) return false;
     return picks.some(y => y !== x && /^t\d+$/.test(y) && ((a.triggers || [])[+y.slice(1)] || {}).once === t.once);
   }
+  // ---- the order question as the stack reads (owner 2026-12-16): the rows top to bottom are the triggers as they go on the stack
+  // (top = first on = resolves last, like the stack panel, oldest on top); the bottom row resolves first. The engine's answer lists
+  // the first to resolve first, so it is the rows read bottom up. orderStart: the engine's order as rows (no change if untouched)
+  const orderStart = c => (c.options || []).slice().reverse();
+  // a row moved by one (d = -1 up, 1 down), or to the row index d when at (a drag); the list unchanged when it cannot move
+  function orderMove(list, x, d, at) {
+    const i = list.indexOf(x),
+      j = at ? Math.max(0, Math.min(list.length - 1, d)) : i + d;
+    if (i < 0 || j < 0 || j >= list.length || j === i) return list;
+    const out = list.slice();
+    out.splice(i, 1);
+    out.splice(j, 0, x);
+    return out;
+  }
+  const orderAnswer = (list, binned) => list.filter(x => !binned.includes(x)).reverse();
+  // the once per turn siblings that will not go on the stack: of each group only the bottom row (not binned) counts
+  function orderGreyed(c, list, binned) {
+    const tr = ((c && c.about) || {}).triggers || [],
+      seen = new Set(),
+      out = new Set();
+    for (let i = list.length - 1; i >= 0; i--) {
+      const x = list[i],
+        t = /^t\d+$/.test(x) ? tr[+x.slice(1)] : null;
+      if (!t || t.once == null || binned.includes(x)) continue;
+      if (seen.has(t.once)) out.add(x);
+      else seen.add(t.once);
+    }
+    return out;
+  }
+  // "Targeted by" (owner 2026-12-16: Mudora's targets in the GY could not be told apart when Keldo picked its own): id -> the stack
+  // objects (not attacks) that declared it as a target, oldest first, mine = the seat on screen controls it
+  function targetedBy(v) {
+    const out = new Map();
+    for (const id of (v.stack || []).slice().reverse()) {
+      const o = v.objs[id];
+      if (!o || o.type === 'attack') continue;
+      for (const x of new Set((o.targets || []).flat())) {
+        if (!out.has(x)) out.set(x, []);
+        out.get(x).push({ id, name: o.name, mine: o.controller === v.seat });
+      }
+    }
+    return out;
+  }
   // questions with only one answer (owner 2026-12-15): the engine asks them; the client may answer them by itself, a setting per
   // kind (Settings 'engineAutoOne': {target, pick, material, zone, mode, other}; off = the player answers). Never an order (the
   // order is the answer) or a yes / no
@@ -360,5 +403,10 @@ const EngineClient = (function () {
     typeLine,
     boxes,
     diff,
+    orderStart,
+    orderMove,
+    orderAnswer,
+    orderGreyed,
+    targetedBy,
   };
 })();

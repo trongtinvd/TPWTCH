@@ -37,6 +37,26 @@ const EngineBoard = (function () {
     #pick .tnm small { display: block; font-weight: 400; opacity: 0.8; line-height: 1.35; }
     #pick .trow .ord { min-width: 18px; font-weight: 700; color: var(--gold); }
     #pick .trow.mine { background: rgba(141, 184, 245, 0.32); } #pick .trow.foe { background: rgba(240, 160, 156, 0.32); }
+    .tby { font-size: 11px; font-weight: 600; line-height: 1.3; margin-top: 2px; }
+    .tby .mine { color: #8db8f5; } .tby .foe { color: #f0a09c; }
+    .tby.small { font-size: 10px; }
+    #tbyTags { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+    .tby.board { position: fixed; left: 0; top: 0; white-space: nowrap; padding: 2px 6px; border-radius: 6px;
+      background: rgba(5, 8, 22, 0.82); box-shadow: 0 0 0 1px rgba(201, 165, 74, 0.5); }
+    .tby.board[hidden] { display: none; }
+    #inspect .tgts .tgrow { font-size: 12px; }
+    #pick .ohint { font-size: 11px; opacity: 0.75; line-height: 1.35; }
+    #pick .tlist.olist { max-height: none; flex: 1 1 auto; }
+    #pick .orow { cursor: grab; touch-action: none; user-select: none; }
+    #pick .orow.dragging { opacity: 0.35; }
+    #pick .orow.off { opacity: 0.5; }
+    #pick .orow .onote { color: #f0c26a; }
+    #pick .orow.dropAbove { box-shadow: 0 -3px 0 var(--gold); } #pick .orow.dropBelow { box-shadow: 0 3px 0 var(--gold); }
+    #pick .octl { display: flex; flex-direction: column; gap: 2px; margin-left: auto; flex: none; }
+    #pick .octl .xbtn { width: 26px; height: 22px; font-size: 11px; }
+    #pick .ostk { opacity: 0.45; cursor: default; }
+    #pick .otag { margin-left: auto; font-size: 10px; opacity: 0.8; white-space: nowrap; }
+    @media (pointer: fine) { #pick.order { max-height: min(78vh, 900px); width: min(420px, 60vw); } }
     #pick .sboxes { margin: 0 0 4px; font-size: 12px; font-weight: 400; }
     #stack .ll { font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
     #stack .ll.ev { padding-left: 12px; font-size: 10px; opacity: .75; } #stack .xbtn.on { color: var(--gold, #e8c66a); }
@@ -63,11 +83,14 @@ const EngineBoard = (function () {
     endBox = null, // closes the result dialog (a rematch started from the other client) // the result dialog was shown
     picks = [],
     binned = [], // the order question: the optional triggers dragged onto the bin (owner 2026-12-14)
+    orderKey = null, // which order question orderRows belongs to
+    orderRows = null, // the order question's rows, top to bottom as they go on the stack (owner 2026-12-16; EngineClient.orderStart)
     query = '',
     asker = null, // the id of the card whose cast / activation is asking (null: the top of the stack)
     wish = null, // {card, zone}: a unit dropped on a zone goes there when it resolves, if it can
     sel = null, // what the inspector shows: {obj} | {player}, pinned by a click
     hover = null, // ... while the mouse is over something
+    allSpells = null, // the id of a card on the stack whose inspector shows all its spells, not only the one cast (owner 2026-12-16)
     openPile = null, // {p, k}
     showLog = false,
     lines = [],
@@ -621,6 +644,7 @@ const EngineBoard = (function () {
       d.classList.toggle('sel', picks.includes(x));
       if (p) d.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)';
     }
+    drawTags();
     // arrows: from what asks to the picks (and the mouse while picks are missing); else what the top of the stack aims at
     const A = [],
       from = c && C.source(v, asker),
@@ -652,6 +676,37 @@ const EngineBoard = (function () {
         'M' + a.x + ' ' + a.y + ' Q' + (a.x + b.x) / 2 + ' ' + ((a.y + b.y) / 2 - bend) + ' ' + b.x + ' ' + b.y
       );
     });
+  }
+  // "Targeted by" under the summons and hand cards that a stack object targets (owner 2026-12-16); piles list it in their panel
+  const tags = new Map();
+  function drawTags() {
+    const want = new Map();
+    if (v) tbyOf(null); // refreshes the cache for this view
+    if (v)
+      for (const id of tbyCache.map.keys()) {
+        const o = v.objs[id];
+        if (!o || !o.place || !['board', 'hand'].includes(o.place.at) || !S.cards.get(id)) continue;
+        want.set(id, tbyOf(id));
+      }
+    for (const [id, d] of tags)
+      if (!want.has(id)) {
+        d.remove();
+        tags.delete(id);
+      }
+    for (const [id, list] of want) {
+      let d = tags.get(id);
+      const key = list.map(t => t.id).join(',');
+      if (!d || d.dataset.k !== key) {
+        if (d) d.remove();
+        d = tbyBlock(id, 'board');
+        d.dataset.k = key;
+        $.tags.appendChild(d);
+        tags.set(id, d);
+      }
+      const p = at(id);
+      d.hidden = !p;
+      if (p) d.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y + 26) + 'px) translateX(-50%)';
+    }
   }
   // a card flies from where it was to the stack panel (decoration: nothing waits for it but the bot and the automatic pass)
   function fly(o, from) {
@@ -780,7 +835,7 @@ const EngineBoard = (function () {
       hpr('Opponent', 'foe') +
       '</div><div id="stack"></div><button id="viewBtn" class="abtn">Side view</button><div id="help"></div><div id="fn"></div><div id="dbg"></div>' +
       '<div id="turnStrip" aria-label="Turn order"><div class="tshead"><span class="tsorn"></span>Turns<span class="tsorn"></span></div><div class="tslist"></div></div>' +
-      '<svg id="tgtArrows"><defs><marker id="ebHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff3b3b"/></marker></defs></svg><div id="tgtMarks"></div>';
+      '<svg id="tgtArrows"><defs><marker id="ebHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff3b3b"/></marker></defs></svg><div id="tgtMarks"></div><div id="tbyTags"></div>';
     sh.appendChild(w);
     document.body.appendChild(root);
     for (const id of [
@@ -802,6 +857,7 @@ const EngineBoard = (function () {
       $[id] = w.querySelector('#' + id);
     $.arrows = w.querySelector('#tgtArrows');
     $.marks = w.querySelector('#tgtMarks');
+    $.tags = w.querySelector('#tbyTags');
     $.hpr = P.map(p => w.querySelector('.hpr[data-p="' + p + '"]'));
     $.viewBtn.onclick = () => setTop(!top_.on);
     $.hpr.forEach((r, p) => {
@@ -868,6 +924,8 @@ const EngineBoard = (function () {
           Math.max(0, x.ap)
         );
       r.classList.toggle('tgt', !!v.choice && !v.choice.waiting && C.optionAt(v, p, null) === p);
+      // whose turn it is (owner 2026-12-16): the turn player's avatar glows gold
+      r.classList.toggle('turn', !v.result && v.turn.player === p);
     });
   }
   function askerName() {
@@ -984,9 +1042,8 @@ const EngineBoard = (function () {
   function askButtons(q) {
     const out = [];
     if (q.confirm && (v.choice.about || {}).kind === 'order') {
-      // the order: the picked ones first, then the rest in their order; the binned ones are left out (declined)
-      const rest = v.choice.options.filter(x => !picks.includes(x) && !binned.includes(x));
-      out.push(button('Confirm', 'c-go', () => answer(picks.concat(rest))));
+      // the order: the rows bottom up (the bottom one resolves first); the binned ones are left out (declined)
+      out.push(button('Confirm', 'c-go', () => answer(C.orderAnswer(orderRows || C.orderStart(v.choice), binned))));
     } else if (q.confirm) {
       const b = button('Confirm (' + picks.length + '/' + L.wants(v.choice) + ')', 'c-go', () => answer(picks));
       b.disabled = !L.ready(v.choice, picks.length);
@@ -1152,8 +1209,10 @@ const EngineBoard = (function () {
   function drawPick(q) {
     $.pick.hidden = !q || !q.panel;
     $.pick.classList.toggle('fusion', !!(q && q.fusion));
+    $.pick.classList.toggle('order', !!(q && ((v.choice || {}).about || {}).kind === 'order'));
     if ($.pick.hidden) return;
     if (q.fusion) return drawFusion(q);
+    if ((v.choice.about || {}).kind === 'order') return drawOrder(q);
     const c = v.choice,
       box = el('div', 'tlist'),
       rows = [],
@@ -1184,35 +1243,20 @@ const EngineBoard = (function () {
       b.onclick = fn;
       return b;
     }
-    // the order question (owner 2026-12-14): an optional trigger dragged onto the bin is declined; a click on a binned one takes it
-    // back. Confirm sends the picked ones in order, then the others not in the bin
-    const order = (c.about || {}).kind === 'order',
-      optional = x => order && ((c.about.triggers || [])[+String(x).slice(1)] || {}).may,
-      bin = order && q.list.some(optional) ? el('div', 'tbin') : null;
-    if (bin) {
-      bin.appendChild(el('div', 'tbhd', '🗑 Drag optional triggers here to skip them'));
-      binned.forEach(x => {
-        const op = C.option(v, x),
-          b = row(op.obj, op.text, () => ((binned = binned.filter(y => y !== x)), render()));
-        b.classList.add('binned');
-        bin.appendChild(b);
-      });
-    }
-    (order ? q.list : C.mineFirst(v, q.list)).forEach(x => {
-      if (binned.includes(x)) return;
+    C.mineFirst(v, q.list).forEach(x => {
       const i = picks.indexOf(x),
         op = C.option(v, x),
         label = op.text,
         b = row(op.obj, label, () => pickOption(x));
       // the row's background in the log's colour of its owner (owner 2026-12-16)
-      if (!order && op.obj && op.obj.owner != null) b.classList.add(op.obj.owner === v.seat ? 'mine' : 'foe');
+      if (op.obj && op.obj.owner != null) b.classList.add(op.obj.owner === v.seat ? 'mine' : 'foe');
       if (op.sub) b.querySelector('.tnm').appendChild(el('small', '', op.sub));
       if (op.boxes) b.querySelector('.tnm').appendChild(SpellBoxes.draw(op.boxes));
+      if (op.obj) b.querySelector('.tnm').append(tbyBlock(op.obj.id, 'small'));
       if (i >= 0) {
         b.classList.add('sel');
         if (c.n > 1) b.prepend(el('span', 'ord', i + 1));
-      } else if (C.blocked(c, picks, x)) b.classList.add('off'); // a once per turn sibling of a pick (owner 2026-12-15)
-      if (bin && optional(x)) dragToBin(b, x, bin);
+      }
       rows.push([b, label.toLowerCase()]);
       box.appendChild(b);
     });
@@ -1231,51 +1275,169 @@ const EngineBoard = (function () {
       $.pick.appendChild(r);
     }
     if (q.list.length) $.pick.appendChild(box);
+    box.scrollTop = keep;
+  }
+  // ---- the order question (owner 2026-12-16): the rows read like the stack panel, top to bottom as they go on the stack (the top one
+  // goes on first and resolves last, the bottom one resolves first), under the objects already on the stack (greyed). ▲ / ▼ or a drag
+  // moves a row; an optional trigger dragged onto the bin is skipped (a click on a binned one takes it back). Of once per turn siblings
+  // only the bottom row counts, the ones above are greyed. No spell text on the rows: a click (or the mouse over it) shows the trigger
+  // in the inspector. Confirm sends the rows bottom up (EngineClient.orderAnswer)
+  function drawOrder(q) {
+    const c = v.choice,
+      tr = c.about.triggers || [],
+      optional = x => !!(tr[+String(x).slice(1)] || {}).may;
+    // a new order question (another one can follow at once, with the same option names): its own rows, nothing binned
+    const key = JSON.stringify(tr.map(t => [t.self, t.spell, t.index]));
+    if (key !== orderKey || !orderRows || orderRows.length !== c.options.length) {
+      if (orderKey !== null && key !== orderKey) binned = [];
+      orderKey = key;
+      orderRows = C.orderStart(c);
+    }
+    const shown = orderRows.filter(x => !binned.includes(x)),
+      grey = C.orderGreyed(c, orderRows, binned),
+      keep = ($.pick.querySelector('.tlist') || {}).scrollTop || 0,
+      box = el('div', 'tlist olist'),
+      bin = c.options.some(optional) ? el('div', 'tbin') : null;
+    $.pick.replaceChildren(
+      el('div', 'mt', q.title),
+      el(
+        'div',
+        'ohint',
+        'Read like the stack: the top one goes on first and resolves last; the bottom one resolves first.'
+      )
+    );
+    // the objects already on the stack, oldest on top, greyed: the new triggers go on below them
+    v.stack
+      .slice()
+      .reverse()
+      .forEach(id => {
+        const o = v.objs[id];
+        if (!o) return;
+        const def = C.face(v.objs[o.source] || o),
+          r = el('div', 'abtn trow ostk');
+        if (def) {
+          r.style.setProperty('--tc', cardColor(def));
+          r.appendChild(artImg(def));
+        }
+        r.appendChild(el('span', 'tnm', o.name));
+        r.appendChild(el('span', 'otag', 'on the stack'));
+        box.appendChild(r);
+      });
+    shown.forEach((x, i) => {
+      const op = C.option(v, x),
+        b = el('div', 'abtn trow orow' + (grey.has(x) ? ' off' : '')),
+        def = op.obj && C.face(op.obj),
+        nm = el('span', 'tnm', op.text),
+        ctl = el('span', 'octl'),
+        up = el('button', 'xbtn', '▲'),
+        dn = el('button', 'xbtn', '▼');
+      b.dataset.x = x;
+      if (def) {
+        b.style.setProperty('--tc', cardColor(def));
+        b.appendChild(artImg(def));
+      }
+      const spell = (((tr[+x.slice(1)] || {}).boxes || [])[0] || {}).name;
+      if (spell) nm.textContent = op.text + ': ' + spell;
+      if (op.sub) nm.appendChild(el('small', '', op.sub));
+      if (grey.has(x))
+        nm.appendChild(el('small', 'onote', 'Once per turn: the one lower down goes on the stack instead'));
+      b.appendChild(nm);
+      up.title = up.ariaLabel = 'Move up (goes on the stack earlier, resolves later)';
+      dn.title = dn.ariaLabel = 'Move down (resolves earlier)';
+      up.onclick = e => (e.stopPropagation(), moveRow(x, -1));
+      dn.onclick = e => (e.stopPropagation(), moveRow(x, 1));
+      if (i > 0) ctl.appendChild(up);
+      if (i < shown.length - 1) ctl.appendChild(dn);
+      b.appendChild(ctl);
+      b.onpointerenter = e => e.pointerType === 'mouse' && setHover({ trig: x });
+      b.onpointerleave = () => setHover(null);
+      dragRow(b, x, box, bin && optional(x) ? bin : null);
+      box.appendChild(b);
+    });
+    if (bin) {
+      bin.appendChild(el('div', 'tbhd', '🗑 Drag optional triggers here to skip them'));
+      binned.forEach(x => {
+        const op = C.option(v, x),
+          b = el('button', 'abtn trow binned');
+        const def = op.obj && C.face(op.obj);
+        if (def) {
+          b.style.setProperty('--tc', cardColor(def));
+          b.appendChild(artImg(def));
+        }
+        b.appendChild(el('span', 'tnm', op.text));
+        b.onclick = () => ((binned = binned.filter(y => y !== x)), render());
+        bin.appendChild(b);
+      });
+    }
+    const r = el('div', 'pbtns');
+    r.append(...askButtons(q));
+    $.pick.append(r, box);
     if (bin) $.pick.appendChild(bin);
     box.scrollTop = keep;
   }
-  // an optional trigger's row in the order question: dragged (mouse or touch) and let go over the bin = skipped. A short press is
-  // still a click (it picks the order)
-  function dragToBin(b, x, bin) {
+  // a row of the order moved among the rows shown (binned ones keep their place in orderRows)
+  function moveRow(x, d, at) {
+    const shown = orderRows.filter(y => !binned.includes(y)),
+      moved = C.orderMove(shown, x, d, at);
+    let k = 0;
+    orderRows = orderRows.map(y => (binned.includes(y) ? y : moved[k++]));
+    render();
+  }
+  // a row of the order question: a short press shows the trigger in the inspector; a drag (mouse or touch) moves it among the rows,
+  // or, let go over the bin (optional triggers only), skips it
+  function dragRow(b, x, box, bin) {
     b.onpointerdown = e => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || e.target.closest('button')) return;
       e.stopPropagation(); // not a drag of the whole panel
       const x0 = e.clientX,
-        y0 = e.clientY;
+        y0 = e.clientY,
+        inside = (r, ev) =>
+          ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
       let ghost = null;
+      // where the row would go: the index among the rows shown, by the pointer's height
+      const slot = ev => {
+        const rows = [...box.querySelectorAll('.orow')];
+        let j = rows.findIndex(r => ev.clientY < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2);
+        if (j < 0) j = rows.length;
+        const i = rows.indexOf(b);
+        return j > i ? j - 1 : j;
+      };
+      const mark = ev => {
+        const rows = [...box.querySelectorAll('.orow')],
+          j = slot(ev),
+          i = rows.indexOf(b),
+          overBox = inside(box.getBoundingClientRect(), ev);
+        rows.forEach(r => r.classList.remove('dropAbove', 'dropBelow'));
+        if (overBox && j !== i && rows[j]) rows[j].classList.add(j < i ? 'dropAbove' : 'dropBelow');
+        if (bin) bin.classList.toggle('over', inside(bin.getBoundingClientRect(), ev));
+      };
       const move = ev => {
           if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
           if (!ghost) {
             ghost = b.cloneNode(true);
             ghost.classList.add('tghost');
             document.body.appendChild(ghost);
-            b.onclick = null; // a drag is not a click
-            setTimeout(() => (b.onclick = () => pickOption(x)), 0);
+            b.classList.add('dragging');
           }
           Object.assign(ghost.style, { left: ev.clientX + 'px', top: ev.clientY + 'px' });
-          const r = bin.getBoundingClientRect();
-          bin.classList.toggle(
-            'over',
-            ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom
-          );
+          mark(ev);
         },
         up = ev => {
           removeEventListener('pointermove', move);
           removeEventListener('pointerup', up);
           removeEventListener('pointercancel', up);
-          if (!ghost) return;
-          ghost.remove();
-          const r = bin.getBoundingClientRect();
-          if (
-            ev.type === 'pointerup' &&
-            ev.clientX >= r.left &&
-            ev.clientX <= r.right &&
-            ev.clientY >= r.top &&
-            ev.clientY <= r.bottom
-          ) {
-            binned = binned.concat([x]);
-            picks = picks.filter(y => y !== x);
+          if (!ghost) {
+            if (ev.type === 'pointerup') pin({ trig: x }); // a short press: the trigger in the inspector
+            return;
           }
+          ghost.remove();
+          b.classList.remove('dragging');
+          if (ev.type !== 'pointerup') return render();
+          if (bin && inside(bin.getBoundingClientRect(), ev)) {
+            binned = binned.concat([x]);
+            return render();
+          }
+          if (inside(box.getBoundingClientRect(), ev)) return moveRow(x, slot(ev), true);
           render();
         };
       addEventListener('pointermove', move);
@@ -1359,9 +1521,15 @@ const EngineBoard = (function () {
   }
   function drawInspect() {
     const s = hover || sel,
-      o = s && s.obj ? v.objs[s.obj] : null;
-    $.inspect.hidden = !s || (s.player == null && s.zone == null && (!o || o.hidden));
+      o = s && s.obj ? v.objs[s.obj] : null,
+      // a trigger waiting in the order question (owner 2026-12-16): not on the stack yet, shown with its own spell only
+      tq =
+        s && s.trig && v.choice && (v.choice.about || {}).kind === 'order' && /^t\d+$/.test(s.trig)
+          ? (v.choice.about.triggers || [])[+s.trig.slice(1)]
+          : null;
+    $.inspect.hidden = !s || (s.player == null && s.zone == null && !tq && (!o || o.hidden));
     if ($.inspect.hidden) return;
+    if (tq) return drawTrigger(tq);
     const art = el('div', 'art'),
       body = el('div', 'pbody'),
       stats = el('div', 'stats'),
@@ -1408,7 +1576,16 @@ const EngineBoard = (function () {
       if (o.type === 'card' && o.printed) stat('Spell HP ' + o.spellHp);
       if (o.stackHp != null) stat('Stack HP ' + o.stackHp);
       if ((o.by || []).length) stat('Set off by ' + o.by.map(x => x.name).join(', ')); // owner 2026-12-15
-      const list = C.boxes(v, o),
+      // a card on the stack shows only the spell that is on the stack, its default spell (owner 2026-12-16: Kelbek and Agido cast as a
+      // trigger showed every spell), like a trigger or an activate; "Show all spells" shows the others too
+      const every = C.boxes(v, o),
+        onStack = o.type === 'card' && o.place && o.place.at === 'stack',
+        keepAt = every
+          .map((x, i) => (!onStack || allSpells === o.id || x.kind === 'default' ? i : -1))
+          .filter(i => i >= 0),
+        cast = onStack ? every.filter(x => x.kind === 'default') : every,
+        list = keepAt.map(i => every[i]),
+        track = o.track ? keepAt.map(i => o.track[i]) : o.track,
         changed = o.type === 'summon' && !!o.boxes; // infected: the spells it has now
       if (list.length) kids[0].insertBefore(SpellBoxes.button(redrawText), kids[0].lastChild);
       const at_ = o.place ? o.place.at : '',
@@ -1434,7 +1611,17 @@ const EngineBoard = (function () {
         ),
         stats,
         changed ? el('div', 'meta', 'Its spells were changed. It has now' + (list.length ? ':' : ' no spells.')) : '',
-        SpellBoxes.draw(list, o.track), // the engine's marks: If met, cost payable (its own objects only)
+        SpellBoxes.draw(list, track), // the engine's marks: If met, cost payable (its own objects only)
+        onStack && every.length > cast.length
+          ? button(
+              allSpells === o.id ? 'Show only the spell cast' : 'Show all spells (' + every.length + ')',
+              'c-pass allsp',
+              () => {
+                allSpells = allSpells === o.id ? null : o.id;
+                drawInspect();
+              }
+            )
+          : '',
         el(
           'div',
           'where',
@@ -1443,6 +1630,8 @@ const EngineBoard = (function () {
             nameOf(o.owner) +
             (o.controller != null && o.controller !== o.owner ? ', controlled by ' + nameOf(o.controller) : '')
         ),
+        targetsBlock(o),
+        tbyBlock(o.id),
         st,
         mapsBlock(o)
       );
@@ -1460,6 +1649,61 @@ const EngineBoard = (function () {
       }
     }
     $.inspect.replaceChildren(...kids);
+  }
+  // the inspector of a trigger in the order question: its source's art and name, its spell, what set it off
+  function drawTrigger(t) {
+    const src = v.objs[t.self],
+      def = src && C.face(src),
+      art = el('div', 'art'),
+      body = el('div', 'pbody'),
+      spell = ((t.boxes || [])[0] || {}).name;
+    $.inspect.style.setProperty('--tc', def ? cardColor(def) : TYPES.ability.color);
+    if (def) art.appendChild(artImg(def));
+    const kids = [head('Inspect', () => ((sel = hover = null), drawInspect()))];
+    if ((t.boxes || []).length) kids[0].insertBefore(SpellBoxes.button(redrawText), kids[0].lastChild);
+    body.append(
+      el('h3', '', (src ? src.name : 'Trigger') + (spell ? ': ' + spell : '')),
+      el('div', 'meta', 'Trigger · waiting to go on the stack' + (t.may ? ' · optional' : '')),
+      (t.by || []).length ? el('div', 'stats', 'Set off by ' + t.by.map(b => b.name).join(', ')) : '',
+      SpellBoxes.draw(t.boxes || [])
+    );
+    kids.push(art, body);
+    $.inspect.replaceChildren(...kids);
+  }
+  // ---- "Targeted by" (owner 2026-12-16): under a card in the piles, the pick lists, the inspector and on the table, each stack object
+  // that targets it, in the log colour of its controller (mine blue, the foe's red). Cached per view
+  let tbyCache = { v: null, map: new Map() };
+  const tbyOf = id => {
+    if (tbyCache.v !== v) tbyCache = { v, map: v ? C.targetedBy(v) : new Map() };
+    return tbyCache.map.get(id) || [];
+  };
+  function tbyBlock(id, cls) {
+    const list = tbyOf(id);
+    if (!list.length) return '';
+    const d = el('div', 'tby' + (cls ? ' ' + cls : ''));
+    list.forEach(t => d.appendChild(el('div', t.mine ? 'mine' : 'foe', '◎ Targeted by ' + t.name)));
+    return d;
+  }
+  // a stack object's declared targets, with where each one is (owner 2026-12-16: a click on Mudora shows what it targets)
+  function targetsBlock(o) {
+    const ids = [...new Set((o.targets || []).flat())];
+    if (!ids.length || o.type === 'attack') return '';
+    const d = el('div', 'dmg tgts');
+    d.appendChild(el('b', '', 'Targets'));
+    ids.forEach(id => {
+      const t = v.objs[id],
+        r = el(
+          'div',
+          'tgrow',
+          '• ' + (typeof id === 'number' ? nameOf(id) : C.option(v, id).text || (t && t.name) || 'a hidden card')
+        );
+      if (t && !t.hidden) {
+        r.onpointerenter = e => e.pointerType === 'mouse' && setHover({ obj: id });
+        r.onpointerleave = () => setHover(null);
+      }
+      d.appendChild(r);
+    });
+    return d;
   }
   // ---- piles: newest first; the deck lists only the cards this seat knows
   // a row's tint by its position in the pile, newest strongest
@@ -1494,10 +1738,12 @@ const EngineBoard = (function () {
       r.style.setProperty('--tc', def ? cardColor(def) : '#666');
       r.style.background = posColor(i, ids.length, k === 'gy' || k === 'exile' ? 275 : 42);
       if (def) ra.appendChild(artImg(def));
+      const nmw = el('span', 'nmw');
+      nmw.append(el('span', 'nm', def ? o.name : 'Hidden card'), tbyBlock(id, 'small'));
       r.append(
         el('span', 'pos', pos),
         ra,
-        el('span', 'nm', def ? o.name : 'Hidden card'),
+        nmw,
         el('span', 'ty', def ? (o.type === 'summon' ? 'Summon' : TYPES[def.type].label) : '')
       );
       // an extra deck card whose condition is met is lit, its numbers beside it (the engine judges: o.ready, o.track)
@@ -1508,12 +1754,9 @@ const EngineBoard = (function () {
           pr = j && SpellBoxes.nums(j);
         if (pr) {
           // the numbers on a second line under the name ("You 5/8 · Foe 0/8")
-          const nm = r.querySelector('.nm'),
-            w = el('span', 'nmw');
           pr.className = 'cprog';
           pr.title = pr.textContent;
-          nm.replaceWith(w);
-          w.append(nm, pr);
+          r.querySelector('.nm').after(pr);
         }
       }
       if (def)
@@ -1683,7 +1926,13 @@ const EngineBoard = (function () {
     } else {
       picks = [];
       binned = [];
+      orderRows = null;
       query = '';
+    }
+    // a trigger of the order question in the inspector goes when the question does
+    if (!(v.choice && (v.choice.about || {}).kind === 'order')) {
+      if (sel && sel.trig) sel = null;
+      if (hover && hover.trig) hover = null;
     }
     const q = C.ask(v, askerName());
     // a new question answered on the table: a pinned inspector would cover it (portrait has its own place for it)
@@ -1768,7 +2017,7 @@ const EngineBoard = (function () {
       } else {
         if (!nv.choice || (cmd.t !== 'answer' && cmd.t !== 'cast' && cmd.t !== 'activate' && cmd.t !== 'setStop'))
           asker = null; // asked at resolution: the top of the stack asks
-        if (cmd.t !== 'setStop') ((picks = []), (binned = []));
+        if (cmd.t !== 'setStop') ((picks = []), (binned = []), (orderRows = null));
         if (cmd.t === 'setStop' && mode === 'bot') Settings.set('engineStops', nv.players[nv.seat].stops); // the default for the next game
       }
     } else if (!msg.error && !msg.full) asker = null; // the other player acted: our cast no longer asks
@@ -2098,6 +2347,7 @@ const EngineBoard = (function () {
     v = sel = hover = openPile = asker = wish = drag = hot = null;
     picks = [];
     binned = [];
+    orderRows = null;
     lines = [];
     muted = new Set();
     note = query = '';

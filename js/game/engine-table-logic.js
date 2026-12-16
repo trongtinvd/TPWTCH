@@ -34,7 +34,7 @@ const EngineTableLogic = (function () {
     const a = c.about || {};
     switch (a.kind) {
       case 'order':
-        return 'Order the triggers (first picked resolves first)';
+        return 'Order the triggers'; // the 3D board says how its rows read (owner 2026-12-16)
       case 'may':
         return 'Use this trigger?';
       case 'sayYes':
