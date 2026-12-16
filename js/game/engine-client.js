@@ -322,8 +322,20 @@ const EngineClient = (function () {
     }
     return { stack: b.stack.filter(id => !a.stack.includes(id)), hits };
   }
+  // the cards milled between two views (owner 2026-12-16: a mill needs an animation): the cards new in a GY that came there from
+  // a deck, as [{id, p}] in the order they arrived (the GY pile lists its oldest card first)
+  function mills(a, b) {
+    if (!a || !b || a.seat !== b.seat) return [];
+    const out = [];
+    for (const p of [0, 1]) {
+      const was = new Set(a.piles.gy[p]);
+      for (const id of b.piles.gy[p]) if (!was.has(id) && (b.objs[id] || {}).from === 'deck') out.push({ id, p });
+    }
+    return out;
+  }
   return {
     STOPS,
+    mills,
     face,
     badges,
     how,

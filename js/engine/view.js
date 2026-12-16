@@ -135,6 +135,15 @@ const EngineView = (function () {
   // deaths without damage differently): its latest move was board -> GY; a death by the rule = the latest damage since it entered
   // (combat or spell); moved there by a spell, a cost or with its main = plain. Only the recent history is read (LOOK events)
   const LOOK = 400;
+  // where a card last moved from (the place kind), when that move is recent; null = not known
+  function cameFrom(st, id) {
+    const ev = st.events;
+    for (let i = ev.length - 1, stop = Math.max(0, ev.length - LOOK); i >= stop; i--) {
+      const e = ev[i];
+      if (e.type === 'move' && e.what === id) return (e.from && e.from.at) || null;
+    }
+    return null;
+  }
   function diedHow(st, id) {
     const ev = st.events,
       stop = Math.max(0, ev.length - LOOK);
@@ -245,6 +254,8 @@ const EngineView = (function () {
       if (o.place.at === 'gy') {
         const d = diedHow(st, o.id);
         if (d) v.died = d;
+        const f = cameFrom(st, o.id);
+        if (f) v.from = f; // the client's mill animation (owner 2026-12-16): a card that came from the deck flies from it
       }
       return v;
     }

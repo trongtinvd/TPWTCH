@@ -377,9 +377,13 @@ const EngineBoard = (function () {
           topO = k === 'deck' ? (v.known[p].find(x => x.pos === 1) || {}).id : list[0],
           def = C.face(v.objs[topO]),
           mat = cardMat(def, !def, p ? Math.PI : 0);
-        pl.card.visible = pl.badge.visible = n > 0;
-        pl.zm.userData.plane.visible = !n;
-        if (pl.card.material !== mat) pl.card.material = mat;
+        const held = pl.hold > performance.now(); // a mill animation shows the cards landing one by one (mill below)
+        pl.badge.visible = n > 0;
+        if (!held) {
+          pl.card.visible = n > 0;
+          pl.zm.userData.plane.visible = !n;
+          if (pl.card.material !== mat) pl.card.material = mat;
+        }
         const h = 0.02 + 0.01 * Math.min(n, 40),
           sg = v.seat ? -1 : 1;
         pl.card.scale.y = h / 0.08;
@@ -679,6 +683,59 @@ const EngineBoard = (function () {
       { duration: FLY_MS, fill: 'forwards' }
     );
     a.onfinish = a.oncancel = () => g.remove();
+  }
+  // milled cards fly one by one from their deck to their GY (owner 2026-12-16: "the cards were milled while my eye still focus on
+  // where the popup was"); the GY pile shows each card as it lands. old = the view before, for the GY's top card until then
+  const MILL_MS = 520,
+    MILL_GAP = 240;
+  function mill(list, old) {
+    if (!list.length) return 0;
+    const spot = (p, k) => {
+      const z = S.piles[p + k].zm.position;
+      return project(z.x, 0.1, z.z);
+    };
+    const pos = (q, sc) => 'translate(' + (q.x - 70) + 'px,' + (q.y - 98) + 'px) scale(' + sc + ')';
+    const total = (list.length - 1) * MILL_GAP + MILL_MS;
+    for (const p of new Set(list.map(m => m.p))) {
+      const pl = S.piles[p + 'gy'],
+        before = old.piles.gy[p],
+        top = before.length ? C.face(old.objs[before[before.length - 1]]) : null;
+      pl.hold = performance.now() + total + 50;
+      pl.card.visible = !!top;
+      pl.zm.userData.plane.visible = !top;
+      if (top) pl.card.material = cardMat(top, false, p ? Math.PI : 0);
+    }
+    list.forEach(({ id, p }, i) => {
+      const def = C.face(v.objs[id]);
+      if (!def) return;
+      const a = spot(p, 'deck'),
+        b = spot(p, 'gy'),
+        up = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 70 },
+        g = el('div', 'ghost'),
+        img = new Image();
+      g.style.setProperty('--tc', cardColor(def));
+      img.src = artURL(def);
+      g.append(img, el('b', '', def.name), el('i', '', 'Milled'));
+      $.wrap.appendChild(g);
+      const an = g.animate(
+        [
+          { transform: pos(a, 0.3), opacity: 0 },
+          { transform: pos(a, 0.34), opacity: 1, offset: 0.1 },
+          { transform: pos(up, 0.5), offset: 0.5 },
+          { transform: pos(b, 0.32), opacity: 1 },
+        ],
+        { duration: MILL_MS, delay: i * MILL_GAP, easing: 'ease-in-out', fill: 'backwards' }
+      );
+      an.onfinish = an.oncancel = () => {
+        g.remove();
+        const pl = S.piles[p + 'gy'];
+        pl.card.visible = true;
+        pl.zm.userData.plane.visible = false;
+        pl.card.material = cardMat(def, false, p ? Math.PI : 0);
+        S.dirty = true;
+      };
+    });
+    return total;
   }
   function float(h) {
     const p = at(h.player != null ? h.player : h.id);
@@ -1651,7 +1708,8 @@ const EngineBoard = (function () {
     d.hits.forEach(float);
     const flights = d.stack.filter(id => v.objs[id].type !== 'attack');
     flights.forEach(id => fly(v.objs[id], spots.get(id)));
-    return Math.max(flights.length ? FLY_MS : d.hits.length ? 700 : 0, deaths ? DEATH_MS + 150 : 0);
+    const milled = mill(C.mills(old, v), old);
+    return Math.max(flights.length ? FLY_MS : d.hits.length ? 700 : 0, deaths ? DEATH_MS + 150 : 0, milled);
   }
   // a new turn (the HP changes are the engine's damage / life lines now, with their cause, owner 2026-12-15)
   function logTurn(a, b) {

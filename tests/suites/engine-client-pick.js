@@ -1,5 +1,6 @@
 // engine-client-pick.js - the player's window (owner 2026-12-16): a pick / target list says whose pile a card is in (log words),
-// puts the seat's own cards first.
+// puts the seat's own cards first; the seat view says where a GY card came from, and the client finds the milled cards (the mill
+// animation).
 Tests.add('engine-client-pick', () => {
   const { eq } = Tests.ctx;
   const n = x => ['value', x],
@@ -41,4 +42,26 @@ Tests.add('engine-client-pick', () => {
     'no',
     theirs,
   ]);
+
+  // ---- milled cards ----
+  const a = EngineView.see(st, 0);
+  Engine.run(['Combine', ['mill', me, n(2)], ['mill', ['player', 'foe'], n(1)]], { state: st, controller: 0 });
+  const h = st.hand[0][0];
+  Board.move({ state: st, controller: 0 }, h, 'gy'); // a discard: no mill
+  const b = EngineView.see(st, 0);
+  const got = C.mills(a, b);
+  eq(
+    'mills: the milled cards, in the order they arrived',
+    got.map(m => m.p),
+    [0, 0, 1]
+  );
+  eq(
+    'mills: each came from its deck',
+    got.map(m => b.objs[m.id].from),
+    ['deck', 'deck', 'deck']
+  );
+  eq('mills: a card discarded from the hand is no mill', got.map(m => m.id).includes(h), false);
+  eq('mills: its view says where it came from', b.objs[h].from, 'hand');
+  eq('mills: nothing new = none', C.mills(b, EngineView.see(st, 0)), []);
+  eq('mills: no view before = none', C.mills(null, b), []);
 });
