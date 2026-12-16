@@ -730,6 +730,7 @@ const NodeCatalog = (function () {
           'draws',
           'casts',
           'summons',
+          'mainSummons',
           'deaths',
           'unitDeaths',
           'toGy',
@@ -1198,6 +1199,7 @@ const NodeCatalog = (function () {
           enterCombat: 'entering a combat',
           combatCost: 'the combat cost',
           spellsUsable: 'whether its activate and trigger spells can be used',
+          canArrive: 'whether a main summon can arrive on the board for them',
         },
       },
     },
@@ -1248,6 +1250,7 @@ const NodeCatalog = (function () {
           draws: 'the number of cards drawn',
           casts: 'the number of spells cast',
           summons: 'the number of summons made',
+          mainSummons: 'the number of main summons made',
           deaths: 'the number of deaths',
           unitDeaths: 'the number of unit deaths',
           toGy: 'the number of cards put into a GY',
@@ -1352,6 +1355,7 @@ const NodeCatalog = (function () {
     'attackIsDirect', // attacksDirectly maps it
     'materialFits', // owner 2026-12-14: can this object fill this material slot (Kaleido-Heart, King of the Swamp)
     'spellsUsable', // owner 2026-12-16: can this object's activates / triggers be used (Gravekeeper's Trap)
+    'canArrive', // owner 2026-12-16: can a main summon arrive on the board for this player (El Shaddoll Winda)
   ];
   const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)

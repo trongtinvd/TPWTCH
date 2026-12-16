@@ -183,10 +183,15 @@ const Board = (function () {
     if (role === 'main' ? z.main : !z.main || z.main === o.id) return false;
     return true;
   }
+  // canArrive(player, object) (owner 2026-12-16, El Shaddoll Winda): can a main summon arrive on the board for that player (1 by
+  // default; a passiveMap on the player changes it). Asked by every arrival as a main summon (summons, Lesser Summons, a move to the
+  // board, a summon on top); supports and cards put beneath are not asked. The object is none for a Lesser Summon not made yet
+  const mayArrive = (ctx, player, id) => Engine.truthy(rule(ctx, 'canArrive', [player], id == null ? [] : [id]));
   function place(st, id, zone, role, by, dict) {
     const ctx = st.zones ? baseCtx(st, dict) : st; // (st, ..) from outside, or a node's ctx
     const o = obj(ctx.state, id);
     if (!o || o.place.at === 'none' || !canStand(ctx, o, zone, role)) return 0;
+    if (role === 'main' && !mayArrive(ctx, o.controller, o.id)) return 0;
     return moveTo(ctx, o, { at: 'board', zone, role }, by || 'effect');
   }
   // a move destination by name: gy, exile, hand, extra, stack, deckTop, deckBottom
@@ -359,6 +364,7 @@ const Board = (function () {
     if (!anyRow && role === 'main' && st.zones[zone] && st.zones[zone].row !== rule(ctx, 'rowFor', kind)) return null;
     const under = top && st.zones[zone] ? st.zones[zone].main : null;
     if (under ? !rule(ctx, 'zoneUsable', zone) : !canStand(ctx, o, zone, role)) return null;
+    if (role === 'main' && !mayArrive(ctx, controller, null)) return null;
     st.nextId++;
     st.objs[o.id] = o;
     if (under) moveTo(ctx, st.objs[under], { at: 'board', zone, role: 'support' }, 'effect', 'cover');
@@ -397,6 +403,7 @@ const Board = (function () {
     if (!anyRow && role === 'main' && st.zones[zone] && st.zones[zone].row !== rule(ctx, 'rowFor', kind)) return null;
     const under = top && st.zones[zone] ? st.zones[zone].main : null;
     if (under ? !rule(ctx, 'zoneUsable', zone) : !canStand(ctx, o, zone, role)) return null;
+    if (role === 'main' && !mayArrive(ctx, controller, st.objs[o.id] ? o.id : null)) return null;
     if (!st.objs[o.id]) {
       st.nextCard++;
       st.objs[o.id] = o;
@@ -522,6 +529,7 @@ const Board = (function () {
     if (to === 'extra') return extra ? 'extra' : 0;
     return extra && (to === 'hand' || to === 'deckTop' || to === 'deckBottom') ? 'extra' : to;
   });
+  R('canArrive', () => 1);
   R('zoneUsable', (ctx, a) => !ctx.state.zones[ctx.ev(a[0])].statuses.some(s => s.kind === 'unusable'));
   R('rowFor', (ctx, a) => (ctx.ev(a[0]) === 'enchantment' ? 'back' : 'front'));
   // the zone's main left (Q57): its supports die, top first (summons to the GY, Lesser Summons vanish). Called with one set: the
@@ -618,6 +626,7 @@ const Board = (function () {
     distance,
     summon,
     summonable,
+    mayArrive,
     rise,
     label,
     reveal,

@@ -14,6 +14,12 @@
     // any arrival on the board is a summon (owner 2026-12-13): from a pile, the stack or nowhere (a Lesser Summon)
     summons: (st, e, p) =>
       e.type === 'move' && e.from.at !== 'board' && e.to.at === 'board' && e.player === p ? 1 : 0,
+    // main summons (owner 2026-12-16, El Shaddoll Winda): arrivals as a main summon only (no supports, no cards put beneath;
+    // a support rising to main is not an arrival)
+    mainSummons: (st, e, p) =>
+      e.type === 'move' && e.from.at !== 'board' && e.to.at === 'board' && e.to.role === 'main' && e.player === p
+        ? 1
+        : 0,
     // a death = a move from the board to a GY, nothing else (owner 2026-12-13, like onDies): not a bounce, a move to the deck,
     // an exile, nor a Lesser Summon vanishing
     deaths: (st, e, p) =>

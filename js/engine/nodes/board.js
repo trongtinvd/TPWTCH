@@ -33,6 +33,8 @@
       if (role === 'top') return named || (z.owner === p && z.row === row); // on top of the main there, if any
       return !z.main && (named || (z.owner === p && z.row === row));
     };
+    // a refused arrival asks no zone question (canArrive, owner 2026-12-16)
+    if (role !== 'support' && !Board.mayArrive(ctx, p, lesser ? null : ctx.self)) return 0;
     const options = (named ? zones : Object.keys(st.zones)).filter(fits);
     if (!options.length) return 0;
     const [zone] = choose(ctx, p, options, 1);
@@ -106,6 +108,7 @@
       o = Board.obj(st, id),
       p = ctx.controller;
     if (!Board.summonable(st, o) || o.place.at === 'stack' || (p !== 0 && p !== 1)) return 0;
+    if (!Board.mayArrive(ctx, p, id)) return 0; // canArrive: no zone question first
     const kind = st.pool[o.cardId].frame === 'summonEnchantment' ? 'enchantment' : 'unit',
       row = Board.rule(ctx, 'rowFor', kind),
       options = Object.keys(st.zones).filter(k => {
