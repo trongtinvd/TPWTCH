@@ -807,6 +807,14 @@ const NodeCatalog = (function () {
       'Where the object came from the last time it entered the board, read from the history: "stack" (cast), "hand", "gy", "exile", "deck", "extra", "none" (a Lesser Summon). Never on the board: "". Compare with sameText.'
     ),
     N(
+      'castAsTrigger',
+      'value',
+      'num',
+      'cast as a trigger',
+      [S('what', 'set')],
+      '1 if every object is a card on the stack that was cast as a trigger (a default spell with a "when": Kelbek, Agido), not by a plain cast; none = 0.'
+    ),
+    N(
       'spellContains',
       'value',
       'num',
@@ -1107,6 +1115,7 @@ const NodeCatalog = (function () {
     namedSlot: 'material {slot} of {card} names a card',
     movedBy: 'how {what} last moved',
     arrivedFrom: 'where {what} last entered the board from',
+    castAsTrigger: '{what} [were|was] cast as a trigger',
     spellContains: 'a spell of {what} uses {node}{with:with|}',
     castsSummon: 'a spell of {what} casts a unit or enchantment for free',
     damageOn: {

@@ -154,6 +154,18 @@ Tests.add('engine-ygo-phase4', () => {
     eq('cast as a trigger: it asks (always optional)', st.choice && st.choice.about.kind, 'may');
     answer(st, ['yes']);
     eq('cast as a trigger: the card itself is on the stack', st.objs[lk].place.at, 'stack');
+    eq('castAsTrigger: 1 for it on the stack', run(st, ['castAsTrigger', ['$v', [lk]]]), 1);
+    const pl = add(st, 'pup', 0, 'hand');
+    go(st, st.turn.priority, 'pass');
+    passAll(st);
+    eq('castAsTrigger: 0 once it left the stack', run(st, ['castAsTrigger', ['$v', [lk]]]), 0);
+    go(st, 0, 'cast', { card: pl });
+    eq(
+      'castAsTrigger: 0 for a plain cast',
+      [st.objs[pl].place.at, run(st, ['castAsTrigger', ['$v', [pl]]])],
+      ['stack', 0]
+    );
+    eq('castAsTrigger: 0 for none', run(st, ['castAsTrigger', ['$v', []]]), 0);
     passAll(st);
     eq('cast as a trigger: it resolves as its default spell (summoned)', st.objs[lk].place.at, 'board');
     eq('one or more: eventObj gives all three cards that set it off', life(st, 0) - lifeBefore, 3);

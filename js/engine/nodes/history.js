@@ -96,6 +96,21 @@
     for (let i = evs.length - 1; i >= 0; i--) if (arrival(evs[i], id)) return evs[i].from.at;
     return '';
   });
+  // castAsTrigger(what) (owner 2026-12-16, Herald of Orange Light): 1 if every object is a card on the stack that went there cast
+  // as a trigger (a default spell with a "when": Kelbek, Agido), not by a plain cast; an empty set = 0
+  Dict.register('castAsTrigger', (ctx, a) => {
+    const st = ctx.state,
+      v = ctx.ev(a[0]),
+      xs = Array.isArray(v) ? v : v == null || v === '' ? [] : [v];
+    if (!st || !xs.length) return 0;
+    return xs.every(x => {
+      const o = Board.obj(st, x),
+        e = o && Board.isCard(o) && o.place.at === 'stack' && Board.lastMove(st, x, m => m.to.at === 'stack');
+      return !!(e && e.trigger);
+    })
+      ? 1
+      : 0;
+  });
   // read once per game state version (a condition may ask it for every card)
   const cache = new WeakMap();
   Dict.register('history', (ctx, a) => {

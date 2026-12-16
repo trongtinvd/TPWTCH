@@ -356,7 +356,8 @@ const Stack = (function () {
       // cast: condition, targets and costs now, like any cast but with no timing
       const w = Triggers.where(src.place);
       let r = !w || !(sp.in && sp.in.length ? sp.in : ['hand']).includes(w) ? 'place' : null;
-      if (!r && (!Board.move(ctx, src.id, 'stack', 'rule', 'cast') || src.place.at !== 'stack')) r = 'card';
+      if (!r && (!Board.move(ctx, src.id, 'stack', 'rule', { as: 'cast', trigger: 1 }) || src.place.at !== 'stack'))
+        r = 'card'; // trigger: 1 = cast as a trigger (castAsTrigger)
       if (!r) r = onto(st, t.controller, src, sp, ctx, 'cast');
       if (!r) return;
       restore(st, s);
