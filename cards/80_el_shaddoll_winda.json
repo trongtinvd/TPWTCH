@@ -1,0 +1,135 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "80_el_shaddoll_winda",
+  "name": "El Shaddoll Winda",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Shaddoll", "Spellcaster"],
+  "art": "assets/3dModels/cards/80_el_shaddoll_winda.glb",
+  "spellHp": 1,
+  "summonHp": 2,
+  "summonPower": 4,
+  "summonRule": {
+    "kind": "rule",
+    "condition": null,
+    "materials": [
+      {
+        "name": "a",
+        "where": [
+          "and",
+          ["hasType", ["param", "a"], "Shaddoll"],
+          [
+            "or",
+            ["isUnit", ["param", "a"]],
+            ["isFrame", ["param", "a"], "summonUnit"],
+            ["isFrame", ["param", "a"], "extraDeckUnit"]
+          ]
+        ]
+      },
+      {
+        "name": "b",
+        "where": [
+          "or",
+          ["isUnit", ["param", "b"]],
+          ["isFrame", ["param", "b"], "summonUnit"],
+          ["isFrame", ["param", "b"], "extraDeckUnit"]
+        ]
+      }
+    ],
+    "matDesc": {"text": "A \"Shaddoll\" unit + a unit", "of": "1a0d335b"}
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["value", 0],
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "El Shaddoll Winda cannot cast itself.", "of": "a66a4cd9"}
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Shadow Return",
+      "kind": "trigger",
+      "hp": 0,
+      "oncePerTurn": false,
+      "when": ["onMove", ["self"], "any", "gy", ["check", "67_sent_to_the_gy_by_a_spell"]],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["cards", ["player", "me"], "gy"],
+              [
+                "and",
+                ["hasType", ["it"], "Shaddoll"],
+                [
+                  "not",
+                  ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+                ]
+              ]
+            ],
+            ["value", 1],
+            "required"
+          ]
+        }
+      ],
+      "effect": [["move", ["param", "t"], "hand"]],
+      "in": ["gy"],
+      "desc": {
+        "text": "When this card is sent to the GY by a spell: target a \"Shaddoll\" card in your GY that is not a unit; add it to your hand.",
+        "of": "1fac9123",
+        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
+      }
+    }
+  ],
+  "passive": [
+    {
+      "name": "One Arrival",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["players", "any"],
+          "canArrive",
+          [
+            "and",
+            ["prev"],
+            ["not", ["greaterThan", ["history", ["callArg", 1], "mainSummons", "turn"], ["value", 0]]]
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "Each player who already had a main summon arrive on the board this turn cannot have another one arrive.",
+        "of": "929ab40e"
+      }
+    },
+    {
+      "name": "Shadow Veil",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["self"],
+          "diesAtLethal",
+          [
+            "and",
+            ["prev"],
+            ["lessThan", ["add", ["hp", ["self"]], ["damageOn", ["self"], "spell", "foe"]], ["value", 0]]
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {"text": "Damage from your foe’s spells cannot kill this summon.", "of": "1c8cdccf"}
+    }
+  ]
+}

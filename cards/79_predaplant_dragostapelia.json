@@ -1,0 +1,99 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "79_predaplant_dragostapelia",
+  "name": "Predaplant Dragostapelia",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Predaplant", "Plant"],
+  "art": "assets/3dModels/cards/79_predaplant_dragostapelia.glb",
+  "spellHp": 0,
+  "summonHp": 3,
+  "summonPower": 5,
+  "summonRule": {
+    "kind": "rule",
+    "condition": null,
+    "materials": [
+      {"name": "a", "where": ["isFrame", ["param", "a"], "extraDeckUnit"]},
+      {
+        "name": "b",
+        "where": [
+          "or",
+          ["isUnit", ["param", "b"]],
+          ["isFrame", ["param", "b"], "summonUnit"],
+          ["isFrame", ["param", "b"], "extraDeckUnit"]
+        ]
+      }
+    ],
+    "matDesc": {"text": "An extra deck unit + a unit", "of": "2202a9ca"}
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["value", 0],
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "Predaplant Dragostapelia cannot cast itself.", "of": "a66a4cd9"}
+  },
+  "activate": [
+    {
+      "name": "Predator Seed",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 1,
+      "oncePerTurn": true,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {"name": "t", "value": ["target", "me", ["summons", "foe", "board", "main"], ["value", 1], "required"]}
+      ],
+      "effect": [["addCounter", ["param", "t"], ["string", "predator"], ["value", 1]]],
+      "in": ["board"],
+      "desc": {
+        "text": "Target a main summon your foe controls: put a predator counter on it. Once per turn.",
+        "of": "1f096aab"
+      }
+    }
+  ],
+  "trigger": [],
+  "passive": [
+    {
+      "name": "Predator’s Feast",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          [
+            "filter",
+            ["stackObjects", "any"],
+            [
+              "greaterThan",
+              [
+                "count",
+                [
+                  "filter",
+                  ["sourceCard", ["it"]],
+                  [
+                    "and",
+                    ["isIn", ["it"], "board"],
+                    ["equal", ["controller", ["it"]], ["player", "foe"]],
+                    ["greaterThan", ["counters", ["it"], ["string", "predator"]], ["value", 0]]
+                  ]
+                ]
+              ],
+              ["value", 0]
+            ]
+          ],
+          "stackHp",
+          ["subtract", ["prev"], ["value", 2]]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "Spells on the stack that come from summons your foe controls with a predator counter get -2 HP.",
+        "of": "7deef6b5"
+      }
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "77_herald_of_orange_light",
+  "name": "Herald of Orange Light",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Fairy"],
+  "art": "assets/3dModels/cards/77_herald_of_orange_light.glb",
+  "spellHp": 1,
+  "summonHp": 1,
+  "summonPower": 0,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "Summon this card.", "of": "d5c0e36f"}
+  },
+  "activate": [
+    {
+      "name": "Orange Light",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 2,
+      "oncePerTurn": false,
+      "cond": null,
+      "cost": [["Combine", ["reveal", ["self"]], ["value", 1]], ["move", ["union", ["self"], ["param", "f"]], "gy"]],
+      "params": [
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              [
+                "union",
+                [
+                  "filter",
+                  ["union", ["stackObjects", "ability"], ["stackObjects", "trigger"]],
+                  [
+                    "greaterThan",
+                    [
+                      "count",
+                      [
+                        "filter",
+                        ["sourceCard", ["it"]],
+                        [
+                          "or",
+                          ["isUnit", ["it"]],
+                          ["isFrame", ["it"], "summonUnit"],
+                          ["isFrame", ["it"], "extraDeckUnit"]
+                        ]
+                      ]
+                    ],
+                    ["value", 0]
+                  ]
+                ],
+                [
+                  "filter",
+                  ["stackObjects", "spell"],
+                  [
+                    "and",
+                    [
+                      "or",
+                      ["isUnit", ["it"]],
+                      ["isFrame", ["it"], "summonUnit"],
+                      ["isFrame", ["it"], "extraDeckUnit"]
+                    ],
+                    ["castAsTrigger", ["it"]]
+                  ]
+                ]
+              ],
+              ["equal", ["controller", ["it"]], ["player", "foe"]]
+            ],
+            ["value", 1],
+            "required"
+          ]
+        },
+        {
+          "name": "f",
+          "value": [
+            "target",
+            "me",
+            [
+              "except",
+              [
+                "filter",
+                ["cards", ["player", "me"], "hand"],
+                [
+                  "and",
+                  ["hasType", ["it"], "Fairy"],
+                  ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+                ]
+              ],
+              ["self"]
+            ],
+            ["value", 1],
+            "required",
+            "Pick another Fairy unit card in your hand to send to the GY"
+          ]
+        }
+      ],
+      "effect": [
+        [
+          "Combine",
+          ["hitStack", ["param", "t"], ["value", 1]],
+          [
+            "dealDamage",
+            ["filter", ["sourceCard", ["param", "t"]], ["isIn", ["it"], "board"]],
+            ["fix", ["printedPower", ["param", "f"]]],
+            "normal"
+          ]
+        ]
+      ],
+      "in": ["hand"],
+      "desc": {
+        "text": "Target an activate or trigger spell your foe controls that comes from a unit, or a unit card your foe cast as a trigger; send this card and another Fairy unit card from your hand to the GY: deal 1 damage to that target, and deal damage equal to the sent Fairy’s printed power to the summon it comes from.",
+        "of": "d47998ac"
+      }
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

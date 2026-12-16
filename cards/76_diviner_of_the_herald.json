@@ -1,0 +1,95 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "76_diviner_of_the_herald",
+  "name": "Diviner of the Herald",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Fairy"],
+  "art": "assets/3dModels/cards/76_diviner_of_the_herald.glb",
+  "spellHp": 0,
+  "summonHp": 1,
+  "summonPower": 1,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "Summon this card.", "of": "d5c0e36f"}
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Herald’s Call",
+      "kind": "trigger",
+      "hp": 2,
+      "oncePerTurn": true,
+      "when": ["onEnter", ["self"]],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "any",
+          "me",
+          [
+            "filter",
+            ["union", ["cards", ["player", "me"], "deck"], ["cards", ["player", "me"], "extra"]],
+            [
+              "and",
+              ["hasType", ["it"], "Fairy"],
+              ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ]
+          ],
+          ["value", 1],
+          ["move", ["it"], "gy"],
+          "Send a Fairy unit card from your deck or extra deck to the GY"
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "When this card enters the board: you may send a Fairy unit card from your deck or extra deck to the GY. Once per turn.",
+        "of": "736f2b9e"
+      }
+    },
+    {
+      "name": "Diviner’s Offering",
+      "kind": "trigger",
+      "hp": 0,
+      "oncePerTurn": false,
+      "when": ["onMove", ["self"], "board", "gy", ["sameText", ["movedBy", ["self"]], ["string", "cost"]]],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "any",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "deck"],
+            [
+              "and",
+              ["hasType", ["it"], "Fairy"],
+              ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ]
+          ],
+          ["value", 1],
+          ["move", ["it"], "hand"],
+          "Add a Fairy unit card from your deck to your hand"
+        ]
+      ],
+      "in": ["gy"],
+      "desc": {
+        "text": "When this summon is sent from the board to the GY to pay a cost: you may add a Fairy unit card from your deck to your hand.",
+        "of": "63c1c55c"
+      }
+    }
+  ],
+  "passive": []
+}

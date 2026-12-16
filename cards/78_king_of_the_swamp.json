@@ -1,0 +1,59 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "78_king_of_the_swamp",
+  "name": "King of the Swamp",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Aqua"],
+  "art": "assets/3dModels/cards/78_king_of_the_swamp.glb",
+  "spellHp": 3,
+  "summonHp": 2,
+  "summonPower": 1,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["value", 0],
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "King of the Swamp cannot be cast.", "of": "a66a4cd9"}
+  },
+  "activate": [
+    {
+      "name": "Swamp Call",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 0,
+      "oncePerTurn": false,
+      "cond": null,
+      "cost": [["Combine", ["reveal", ["self"]], ["value", 1]], ["move", ["self"], "gy"]],
+      "params": [],
+      "effect": [
+        [
+          "any",
+          "me",
+          ["filter", ["cards", ["player", "me"], "deck"], ["hasType", ["it"], "Fusion"]],
+          ["value", 1],
+          ["move", ["it"], "hand"],
+          "Add a Fusion card from your deck to your hand"
+        ]
+      ],
+      "in": ["hand"],
+      "desc": {"text": "Discard this card: add a Fusion card from your deck to your hand.", "of": "8cf3748c"}
+    }
+  ],
+  "trigger": [],
+  "passive": [
+    {
+      "name": "Stand-In",
+      "kind": "passive",
+      "effect": [
+        ["passiveMap", ["self"], "materialFits", ["or", ["prev"], ["namedSlot", ["callArg", 2], ["callArg", 3]]]]
+      ],
+      "in": ["hand", "board", "gy", "exile", "deck"],
+      "desc": {"text": "This card can be used as any fusion material that must be a named card.", "of": "cadbe022"}
+    }
+  ]
+}

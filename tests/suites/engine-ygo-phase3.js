@@ -39,7 +39,7 @@ Tests.add('engine-ygo-phase3', () => {
         .filter(c => !c.capsule && /"movedBy",\["self"\]\],\["string","effect"\]|"castsSummon"/.test(JSON.stringify(c)))
         .map(c => c.id),
     ],
-    ['50 51 52 53 54 55 56 60 62 63 64', '56', []]
+    ['50 51 52 53 54 55 56 60 62 63 64 80', '56', []]
   );
   const ID = {
     burial: '57_foolish_burial',
