@@ -105,6 +105,8 @@ const Stack = (function () {
   function runCtx(st, o, choose) {
     const self = Board.isCard(o) ? o : st.objs[o.source],
       ctx = { state: st, controller: o.controller, self: self ? self.id : o.source, choose }; // no object: a player's spell
+    // what it resolves with nothing to work with is logged (Targets: foundNothing, owner 2026-12-16)
+    Object.assign(ctx, { resolving: o.id, nothing: new Set() });
     if (Board.isCard(self)) ctx.card = { cardId: self.cardId, owner: self.owner };
     if (o.stackObj && o.stackObj.cast) ctx.cast = o.stackObj.cast; // its summons remember it (materialsOf)
     if (o.stackObj && o.stackObj.event) ctx.event = o.stackObj.event; // a trigger reads the event it matched
@@ -324,7 +326,6 @@ const Stack = (function () {
   // activate: cond once, targets, costs; a failure drops that trigger only (its own partial costs undone)
   function putTrigger(st, t, choose, said) {
     const sp = Triggers.spellOf(st, t),
-      src = st.objs[t.self],
       about = { self: t.self, index: t.index, spell: t.spell },
       by = byOf(st, t.event),
       ask = choose;
@@ -342,7 +343,13 @@ const Stack = (function () {
       const a = choose(t.controller, ['yes', 'no'], 1, { kind: 'may' });
       if (!a || a[0] !== 'yes') return log(st, Object.assign({ type: 'triggerFailed', why: 'may' }, about));
     }
-    const s = snap(st),
+    const r = place(st, t, sp, choose);
+    if (r) log(st, Object.assign({ type: 'triggerFailed', why: r }, about));
+  }
+  // puts the trigger on the stack: null, or why it could not (the state is then as before)
+  function place(st, t, sp, choose) {
+    const src = st.objs[t.self],
+      s = snap(st),
       ctx = { state: st, controller: t.controller, self: t.self, event: t.event, choose };
     if (t.events) ctx.events = t.events;
     if (Board.isCard(src)) ctx.card = { cardId: src.cardId, owner: src.owner };
@@ -354,9 +361,9 @@ const Stack = (function () {
       if (!r && (!Board.move(ctx, src.id, 'stack', 'rule', { as: 'cast', trigger: 1 }) || src.place.at !== 'stack'))
         r = 'card'; // trigger: 1 = cast as a trigger (castAsTrigger)
       if (!r) r = onto(st, t.controller, src, sp, ctx, 'cast');
-      if (!r) return;
+      if (!r) return null;
       restore(st, s);
-      return log(st, Object.assign({ type: 'triggerFailed', why: r }, about));
+      return r;
     }
     const id = Board.addAbility(
         Engine.ctx({ state: st, controller: t.controller }),
@@ -367,9 +374,26 @@ const Stack = (function () {
         t.spell
       ),
       r = onto(st, t.controller, st.objs[id], sp, ctx, 'trigger');
-    if (!r) return;
+    if (!r) return null;
     restore(st, s);
-    log(st, Object.assign({ type: 'triggerFailed', why: r }, about));
+    return r;
+  }
+  // could this optional trigger go on the stack now (owner 2026-12-16: Kaleido-Heart asked "may" and then found no legal target)?
+  // Tried on the state with every question answered by its first options, then undone: null, or why not. A question that cannot
+  // be answered that way counts as "can"
+  function canPlace(st, t) {
+    const s = snap(st);
+    let r = null;
+    try {
+      r = place(st, t, Triggers.spellOf(st, t), (w, opts, n) => opts.slice(0, Math.max(0, n)));
+    } catch (e) {
+      if (e !== ASKED) {
+        restore(st, s);
+        throw e;
+      }
+    }
+    restore(st, s);
+    return r;
   }
   // once per turn (activates and triggers, owner 2026-12-14): read from history, so the limit stays with the card wherever it goes
   // this turn: did this spell of this source go on the stack this turn (resolved, countered or not)?
@@ -400,8 +424,14 @@ const Stack = (function () {
       const g = list.filter(t => {
         if (t.controller !== p) return false;
         const sp = Triggers.spellOf(st, t);
-        if (!(sp.oncePerTurn && usedThisTurn(st, t.self, t.spell))) return true;
-        log(st, { type: 'triggerFailed', why: 'once', self: t.self, index: t.index, spell: t.spell });
+        if (sp.oncePerTurn && usedThisTurn(st, t.self, t.spell)) {
+          log(st, { type: 'triggerFailed', why: 'once', self: t.self, index: t.index, spell: t.spell });
+          return false;
+        }
+        // an optional trigger that could not go on the stack is dropped before any question (no "may", no order row)
+        const why = sp.may ? canPlace(st, t) : null;
+        if (!why) return true;
+        log(st, { type: 'triggerFailed', why, self: t.self, index: t.index, spell: t.spell });
         return false;
       });
       let order = g,

@@ -321,11 +321,31 @@ const Board = (function () {
     return o.id;
   }
   // the top n deck cards of a player go to a pile, one move each (draw: hand, mill: gy). The number moved
-  function fromTop(ctx, p, n, to, as) {
+  // how (owner 2026-12-16, a log that says how the cards were drawn): 'step' (the draw step), 'action' (the Draw action) or 'effect'
+  // (a spell: source = its object). A draw always leaves a summary event (deckTop), a mill only when the deck ran short (nothing
+  // moved silently); the opening hand (as: deal) none
+  function fromTop(ctx, p, n, to, as, by, how) {
     const st = ctx.state;
     let k = 0;
-    for (let i = 0; i < n && st.deck[p] && st.deck[p].length; i++) k += move(ctx, st.deck[p][0], to, 'effect', as);
+    for (let i = 0; i < n && st.deck[p] && st.deck[p].length; i++)
+      k += move(ctx, st.deck[p][0], to, by || 'effect', as);
+    if (n > 0 && as !== 'deal' && (as === 'draw' || k < n))
+      note(st, {
+        type: 'deckTop',
+        who: p,
+        as,
+        want: n,
+        got: k,
+        how: how || 'effect',
+        source: ctx.self == null ? null : ctx.self,
+      });
     return k;
+  }
+  // an event for the log only (no trigger reads it)
+  function note(st, ev) {
+    ev.seq = ++st.seq;
+    st.events.push(ev);
+    return ev;
   }
   // a new Summon object from a pool card; enters with one move from nowhere. null if the zone cannot take it
   // anyRow: a zone named by the card (summon nodes) may be in either row (owner 2026-12-06, The Vine)
@@ -601,6 +621,7 @@ const Board = (function () {
     decide,
     random,
     shuffle,
+    note,
     age,
     byAge,
     PILES,

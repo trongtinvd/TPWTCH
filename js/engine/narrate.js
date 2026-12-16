@@ -263,8 +263,52 @@ const EngineNarrate = (function () {
           W.poss(ev.whose) +
           ' deck'
         );
-      case 'shuffle':
-        return W.poss(ev.player != null ? ev.player : ev.whose) + ' deck is shuffled';
+      case 'shuffle': // owner 2026-12-16: every shuffle read "your foe's deck" (the event names the player as who)
+        return W.poss(ev.who != null ? ev.who : ev.player != null ? ev.player : ev.whose) + ' deck is shuffled';
+      case 'deckTop': {
+        // a draw (always) or a mill that ran short (owner 2026-12-16): how many, and why the cards came
+        const verb = (ev.as === 'mill' ? 'mill' : 'draw') + (seat === ev.who ? '' : 's'),
+          how =
+            ev.how === 'step'
+              ? 'draw step'
+              : ev.how === 'action'
+                ? 'Draw action'
+                : ev.source != null && st.objs[ev.source]
+                  ? 'by ' + n(ev.source)
+                  : 'by an effect',
+          cards = k => k + ' card' + (k === 1 ? '' : 's'),
+          short = !ev.got
+            ? ': ' + W.poss(ev.who) + ' deck is empty'
+            : ev.got < ev.want
+              ? ': ' + W.poss(ev.who) + ' deck ran out'
+              : '';
+        return (
+          W.Player(ev.who) +
+          ' ' +
+          verb +
+          ' ' +
+          (!ev.got ? 'nothing' : ev.got < ev.want ? cards(ev.got) + ' of ' + ev.want : cards(ev.got)) +
+          ' (' +
+          how +
+          ')' +
+          short
+        );
+      }
+      case 'foundNothing': {
+        // a spell resolved with nothing to work with (owner 2026-12-16)
+        const who = ev.what && st.objs[ev.what] ? n(ev.what) : 'A spell';
+        if (ev.kind === 'target')
+          return (
+            who +
+            ': ' +
+            (ev.gone.length > 1 ? 'its targets are' : 'its target is') +
+            ' no longer there or no longer legal (' +
+            ev.gone.map(n).join(', ') +
+            ')'
+          );
+        const said = seat == null || seat === ev.player ? ev.prompt : ev.prompt1;
+        return who + ' finds nothing' + (said ? ' (' + String(said).replace(/\s+/g, ' ').trim() + ')' : ' to pick');
+      }
       case 'coinToss':
         return W.Player(ev.winner) + ' win' + (seat === ev.winner ? '' : 's') + ' the coin toss';
       case 'gameOver':

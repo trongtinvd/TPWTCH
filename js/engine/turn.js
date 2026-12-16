@@ -90,9 +90,8 @@ const Turn = (function () {
     log(st, { type: 'step', step: s, player: st.turn.player });
   }
   const due = (st, kind) => (st.turn.due = kind);
-  function draw(st, p, n, as) {
-    const ctx = { state: st, controller: p };
-    for (let i = 0; i < n && st.deck[p].length; i++) Board.move(ctx, st.deck[p][0], 'hand', 'rule', as);
+  function draw(st, p, n, as, how) {
+    Board.fromTop({ state: st, controller: p }, p, n, 'hand', as, 'rule', how);
   }
   // opens the due window if a player wants it: the non-turn player's opp stop first, else the turn player's own stop
   function openDue(st) {
@@ -147,7 +146,7 @@ const Turn = (function () {
       if (openDue(st)) return;
       if (t.step === 'start') {
         step(st, 'draw');
-        draw(st, t.player, st.cfg.drawPhase, 'draw');
+        draw(st, t.player, st.cfg.drawPhase, 'draw', 'step');
         due(st, 'drawn');
       } else if (t.step === 'draw') {
         step(st, 'main');
@@ -279,7 +278,7 @@ const Turn = (function () {
       why: (st, p) => openFor(st, p) || (st.turn.step !== 'main' ? 'step' : ap(st, p) ? null : 'ap'),
       run(st, p) {
         spendAP(st, p, 'draw');
-        draw(st, p, st.cfg.drawAction, 'draw');
+        draw(st, p, st.cfg.drawAction, 'draw', 'action');
       },
     },
     // the combat button: pay combatCost action points, then enterCombat (both rules a map can change; Deep Sea Shark maps the

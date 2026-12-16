@@ -151,9 +151,27 @@ const Targets = (function () {
     kind,
     prompt: written(text) || worded(ctx, p, ctx.stmt && contains(ctx.stmt, node) ? ctx.stmt : node) || null,
   });
+  // nothing to work with at resolution (owner 2026-12-16: Scream Echoes found no Tearlaments Trap and the log said nothing): a pick /
+  // any with no option, or declared targets that are all gone, leave an event for the log. ctx.nothing is set while a stack object
+  // resolves (Stack.runCtx), shared by the whole spell: each node once
+  function nothing(ctx, kind, node, more) {
+    if (!ctx.nothing || ctx.nothing.has(node) || !ctx.state) return;
+    ctx.nothing.add(node);
+    Board.note(ctx.state, Object.assign({ type: 'foundNothing', kind, what: ctx.resolving || null }, more));
+  }
   const pick = (ctx, w, from, n, node, text) => {
-    const p = who(ctx, ctx.ev(w));
-    return choose(ctx, p, set(ctx, from), Math.floor(Engine.num(ctx.ev(n))), askAbout(ctx, 'pick', node, text, p));
+    const p = who(ctx, ctx.ev(w)),
+      k = Math.floor(Engine.num(ctx.ev(n))),
+      opts = set(ctx, from);
+    if (k > 0 && !opts.length)
+      nothing(ctx, 'pick', node, {
+        player: p,
+        prompt: written(text) || worded(ctx, p, ctx.stmt && contains(ctx.stmt, node) ? ctx.stmt : node) || null,
+        prompt1: written(text)
+          ? null
+          : worded(ctx, 1 - p, ctx.stmt && contains(ctx.stmt, node) ? ctx.stmt : node) || null,
+      });
+    return choose(ctx, p, opts, k, askAbout(ctx, 'pick', node, text, p));
   };
   R('pick', (ctx, a) => pick(ctx, a[0], a[1], a[2], ctx.node, a[3]));
   R('any', (ctx, a) => {
@@ -165,7 +183,12 @@ const Targets = (function () {
   R('target', (ctx, a) => {
     const node = ctx.node,
       from = legal(ctx, set(ctx, a[1]));
-    if (ctx.targets && ctx.targets.has(node)) return resolve(ctx, ctx.targets.get(node), from);
+    if (ctx.targets && ctx.targets.has(node)) {
+      const ids = ctx.targets.get(node),
+        out = resolve(ctx, ids, from);
+      if (ids.length && !out.length) nothing(ctx, 'target', node, { gone: ids.slice() });
+      return out;
+    }
     const p = who(ctx, ctx.ev(a[0]));
     return resolve(
       ctx,

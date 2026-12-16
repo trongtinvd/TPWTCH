@@ -100,9 +100,9 @@ Tests.add('engine-cards', () => {
   );
   const ver = st.ver;
   eq(
-    'draw: an empty deck draws nothing (0), no event, same version',
-    [run(st, ['draw', me, ['value', 1]]), st.events.length, st.ver],
-    [0, 1, ver]
+    'draw: an empty deck draws nothing (0), no move, only the log note (owner 2026-12-16), same version',
+    [run(st, ['draw', me, ['value', 1]]), st.events.length, st.events[st.events.length - 1].type, st.ver],
+    [0, 3, 'deckTop', ver]
   );
   eq('draw: the foe draws from its own deck', [run(st, ['draw', foe, ['value', 1]]), st.hand[1].length], [1, 1]);
   eq(
