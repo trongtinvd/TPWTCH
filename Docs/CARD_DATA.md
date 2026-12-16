@@ -152,6 +152,7 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 - **Hand and randomness:** `discard(who, n)`: each player picks n cards of their own hand (all if fewer), hand → GY `as: discard`. `shuffle(who)` and `shuffled(set)`: seeded (`cfg.seed`; generator state `st.rng`). `nth`: objects all in one pile (or the stack) by position; a mixed set by the move that put each one there. `stackObjects(any / spell / ability / trigger / attack)`.
 - **Zone HP:** a zone has `hp` only (no power); `maxHp` base 0 = no bar. Stat maps on a zone change its one shared bar; `dealDamage` / `removeDamage` act on a zone whose `maxHp` > 0. Nothing happens when it runs out (the effect that gave the bar decides); attacks do not hit it.
 - **Open:** a forced endless trigger loop nobody can stop (today only the 200 MB log cap would end it; MTG calls it a draw).
+- **Not built (owner 2026-12-16: skipped, probably unused): "unaffected by other spells and passives".** Newest wins means an older passive cannot undo a newer map, so it needs two things: an `original()` node in a map's "to" (the base meaning, like `prev()` but the bottom layer; `Dict.baseLookup`) and passives / map statuses dropping the objects that `affects(their source, x)` refuses, read below them. Then an `unaffected(what)` passive maps `affects` (refuse every other source) and every function about `what` to `original()`. Counters and damage are statuses, not maps, so they stay.
 
 ## Nodes
 

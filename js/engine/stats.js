@@ -54,6 +54,7 @@ const Stats = (function () {
         () => set(ctx, a[0]),
         prevV => f(prevV, Engine.num(ctx.ev(a[2])))
       ),
+      held: () => set(ctx, a[0]),
     };
   };
   // passiveMap(what, name, to): while the passive works, the function "name" gives "to" for the objects / zones of "what" (read
@@ -62,13 +63,17 @@ const Stats = (function () {
     const name = ctx.ev(a[1]);
     if (typeof name !== 'string' || !name || name[0] === '$') return 0;
     const memo = { ver: -1, xs: null }; // "what" read once per game state version (the view asks every zone)
+    const what = () => {
+      const st = ctx.state;
+      if (!st || memo.ver !== st.ver) Object.assign(memo, { ver: st ? st.ver : -1, xs: set(ctx, a[0]) });
+      return memo.xs;
+    };
     return {
       map: name,
+      held: what,
       fn: (c, args, prev) => {
         if (!args.length) return prev(c, args);
-        const st = ctx.state;
-        if (!st || memo.ver !== st.ver) Object.assign(memo, { ver: st ? st.ver : -1, xs: set(ctx, a[0]) });
-        const xs = memo.xs;
+        const xs = what();
         if (!set(c, args[0]).some(x => xs.includes(x))) return prev(c, args);
         let got = false,
           v;
@@ -88,6 +93,7 @@ const Stats = (function () {
   // rename(what, name) / cantAttack(what): the name / canAttack of one of the objects (read live) while the passive works
   const onePassive = (name, value) => (ctx, a) => ({
     map: name,
+    held: () => set(ctx, a[0]),
     fn: (c, args, prev) => {
       const x = set(c, args[0])[0];
       return x != null && set(ctx, a[0]).includes(x) ? value(ctx, a) : prev(c, args);
@@ -187,6 +193,7 @@ const Stats = (function () {
         to: a[2],
         params: Object.assign({}, ctx.params),
         controller: ctx.controller,
+        source: ctx.self == null ? null : ctx.self, // what put it there (the inspector's Maps section, owner 2026-12-16)
         until,
       };
       if (until === 'never') s.keep = true;
@@ -221,9 +228,11 @@ const Stats = (function () {
   // a map status as a dictionary entry, declared in dict d
   function statusEntry(st, holder, s, d) {
     const to = v => Engine.run(s.to, { state: st, dict: d, controller: s.controller, params: s.params, prevValue: v });
-    if (STATS.includes(s.name)) return { map: mapName(s.name), fn: perObject(s.name, () => [holder], to) };
+    const held = () => [holder];
+    if (STATS.includes(s.name)) return { map: mapName(s.name), fn: perObject(s.name, held, to), held };
     return {
       map: s.name,
+      held,
       fn: (c, args, prev) => {
         if (!args.length || !set(c, args[0]).includes(holder)) return prev(c, args);
         let got = false,
@@ -287,6 +296,7 @@ const Stats = (function () {
       });
     layers.sort((x, y) => x.seq - y.seq);
     let d = Dict.BASE;
+    const records = []; // one per map, oldest first: what the inspector shows (maps(st, x))
     building = st;
     try {
       for (const L of layers) {
@@ -301,15 +311,71 @@ const Stats = (function () {
             card: { cardId: L.o.source ? L.o.source.cardId : L.o.cardId, owner: L.o.owner },
           }).results;
         else entries = Engine.runSpell(L.sp, { state: st, dict: d, controller: L.p, self: L.p }).results; // a player's passive
-        for (const e of entries)
-          if (e && typeof e === 'object' && e.map && e.fn) d = Dict.extend(d, { name: e.map, fn: e.fn });
+        entries.forEach((e, i) => {
+          if (!e || typeof e !== 'object' || !e.map || !e.fn) return;
+          d = Dict.extend(d, { name: e.map, fn: e.fn });
+          records.push({
+            seq: L.seq,
+            kind: L.s ? 'status' : 'passive',
+            map: e.map,
+            source: L.s ? (L.s.source == null ? null : L.s.source) : L.o ? L.o.id : L.p,
+            spell: L.sp ? L.sp.name || null : null,
+            until: L.s ? L.s.until || null : null,
+            tree: L.s ? L.s.to : (L.sp.effect || [])[i],
+            held: e.held || (() => []),
+            dict: d, // the dictionary once this map is folded in ("after")
+          });
+        });
       }
     } finally {
       building = null;
     }
-    cache.set(st, { ver: st.ver, dict: d });
+    cache.set(st, { ver: st.ver, dict: d, records });
     return d;
   }
+  // ---- what the inspector shows (owner 2026-12-16): maps(st, x) = the maps of the game dictionary that hold x (an object id, a
+  // zone key or a player 0 / 1), newest first: {seq, kind: passive | status, map, source, spell, until, tree, after}. tree = the
+  // passive statement or the status's "to"; after = the stat once this map is folded in (power / maxHp of something that has the
+  // stat), else null. A stat map on something without that stat changes nothing and is not listed. Read once per state version
+  const held = new WeakMap(); // state -> {ver, by: Map x -> records}
+  const STAT_OF = { power: 'power', maxHp: 'hp' };
+  function maps(st, x) {
+    if (!st || !st.zones) return [];
+    dict(st);
+    let h = held.get(st);
+    if (!h || h.ver !== st.ver) {
+      h = { ver: st.ver, by: new Map() };
+      for (const r of cache.get(st).records) {
+        let xs;
+        try {
+          xs = [...new Set([].concat(r.held() || []))];
+        } catch (e) {
+          xs = [];
+        }
+        for (const y of xs) {
+          const stat = STAT_OF[r.map];
+          if (stat && !hasStat(st, y, stat)) continue;
+          const after = stat ? Engine.num(Engine.run([r.map, ['$v', [y]]], { state: st, dict: r.dict })) : null,
+            out = {
+              seq: r.seq,
+              kind: r.kind,
+              map: r.map,
+              source: r.source,
+              spell: r.spell,
+              until: r.until,
+              tree: r.tree,
+              after,
+            };
+          if (!h.by.has(y)) h.by.set(y, []);
+          h.by.get(y).unshift(out);
+        }
+      }
+      held.set(st, h);
+    }
+    return h.by.get(x) || [];
+  }
+  // a function's value for x before any map (power / maxHp: printed + counters)
+  const baseValue = (st, x, name) => Engine.num(Engine.run([name, ['$v', [x]]], { state: st, dict: Dict.BASE }));
   // the live game dictionary: always the dictionary of the state as it is now, so a spell that changes the board mid-way reads
   // the new passives and statuses (inline maps and capsule maps sit on top of it)
   const lives = new WeakMap();
@@ -332,5 +398,19 @@ const Stats = (function () {
     if (!lives.has(st)) lives.set(st, Object.freeze({ live: () => dict(st), parent: null }));
     return lives.get(st);
   }
-  return { STATS, mapName, dict, live, hasStat, spellsOf, spellAt, spellCard, spellMaps, keyOf, usable };
+  return {
+    STATS,
+    mapName,
+    dict,
+    maps,
+    baseValue,
+    live,
+    hasStat,
+    spellsOf,
+    spellAt,
+    spellCard,
+    spellMaps,
+    keyOf,
+    usable,
+  };
 })();

@@ -152,7 +152,68 @@ const EngineView = (function () {
     }
     return null;
   }
+  // ---- the maps that change something (owner 2026-12-16, the inspector's Maps section): Stats.maps, newest first. A map whose
+  // source this seat cannot see (a passive working from the foe's hand, a summon under a cloud) says only which function it maps
+  const exprText = new WeakMap(); // tree -> its words
+  function treeText(st, tree) {
+    if (!Array.isArray(tree) || typeof EngineText === 'undefined') return null;
+    if (!exprText.has(tree)) {
+      let t = null;
+      try {
+        t = EngineText.expr(tree, { pool: Object.values(st.pool) }) || null;
+      } catch (e) {
+        t = null;
+      }
+      exprText.set(tree, t);
+    }
+    return exprText.get(tree);
+  }
+  function sourceHidden(st, seat, all, x) {
+    const o = typeof x === 'string' ? st.objs[x] : null;
+    if (!o) return false; // nothing, a player, a zone
+    if (o.type === 'summon' && o.place.at === 'board') return clouded(st, seat, all, o.id);
+    return o.type === 'card' && !visible(o, seat, all);
+  }
+  function sourceName(st, x) {
+    if (x === 0 || x === 1) return null; // a player: the client names it
+    const o = st.objs[x];
+    if (!o) return null;
+    try {
+      return o.printed ? nameOf(st, o) : Board.label(o);
+    } catch (e) {
+      return null;
+    }
+  }
+  function mapsOf(st, seat, all, x) {
+    return Stats.maps(st, x).map(r =>
+      sourceHidden(st, seat, all, r.source)
+        ? { seq: r.seq, kind: r.kind, map: r.map, hidden: true, after: r.after }
+        : {
+            seq: r.seq,
+            kind: r.kind,
+            map: r.map,
+            source: r.source == null ? null : ref(st, seat, all, r.source),
+            sourceName: sourceName(st, r.source),
+            spell: r.spell,
+            until: r.until,
+            text: treeText(st, r.tree),
+            after: r.after,
+          }
+    );
+  }
+  // the stats before any map (printed + counters), for the steps power / HP took; null when it has neither
+  function baseOf(st, x) {
+    const b = {};
+    if (Stats.hasStat(st, x, 'power')) b.power = Stats.baseValue(st, x, 'power');
+    if (Stats.hasStat(st, x, 'hp')) b.maxHp = Stats.baseValue(st, x, 'maxHp');
+    return Object.keys(b).length ? b : null;
+  }
   function objView(st, seat, all, o) {
+    const v = objView_(st, seat, all, o);
+    if (!v.hidden) Object.assign(v, { maps: mapsOf(st, seat, all, o.id), base: baseOf(st, o.id) });
+    return v;
+  }
+  function objView_(st, seat, all, o) {
     const place = clone(o.place),
       ctl = Board.ctl(st, o.id);
     if (o.type === 'card') {
@@ -295,6 +356,11 @@ const EngineView = (function () {
     return a;
   }
   const PILES = ['hand', 'extra', 'gy', 'exile'];
+  // a zone's HP bar ({now, max}), null when it has none (zone HP: base 0, an effect maps it)
+  function zoneHp(st, key) {
+    const max = Engine.num(run(st, ['maxHp', ['$v', [key]]]));
+    return max > 0 ? { now: Engine.num(run(st, ['hp', ['$v', [key]]])), max } : null;
+  }
   function see(st, seat, opts) {
     const all = !!(opts && opts.all),
       objs = {},
@@ -341,6 +407,8 @@ const EngineView = (function () {
           main: z.main ? add(z.main) : null,
           supports: z.supports.map(add),
           statuses: statusesOf(st, seat, all, z),
+          maps: mapsOf(st, seat, all, z.key),
+          hp: zoneHp(st, z.key),
           spells: z.spells.length,
           usable: usable(st, z.key),
           covered: clouded(st, 1 - seat, false, z.key), // hidden from the other seat only
@@ -372,6 +440,7 @@ const EngineView = (function () {
         },
         stops: all || p === seat ? clone(st.stops ? st.stops[p] : null) : null,
         statuses: statusesOf(st, seat, all, st.players[p]),
+        maps: mapsOf(st, seat, all, p),
       })),
       piles,
       known,
