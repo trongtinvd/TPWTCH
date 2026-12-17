@@ -291,6 +291,7 @@ const Stack = (function () {
   const castSeq = (st, id) => Board.lastMove(st, id, e => e.to.at === 'stack').seq;
   // condition (once, the object already on the stack), modes, targets, costs; then the checks, the event and priority
   function onto(st, p, o, sp, ctx, type) {
+    ctx.putting = o.id; // the object going on the stack: never one of its own targets (owner 2026-12-17)
     const so = settle(sp, ctx, null, type !== 'trigger');
     if (typeof so === 'string') return so;
     o.stackObj = so;
@@ -322,7 +323,14 @@ const Stack = (function () {
         c = o && Board.isCard(o) && cardOf(st, o);
       if (!c || o.place.at === 'stack' || o.place.at === 'none') continue;
       const p = by == null ? o.owner : by,
-        cx = { state: st, controller: p, self: id, card: { cardId: o.cardId, owner: o.owner }, choose: ctx.choose },
+        cx = {
+          state: st,
+          controller: p,
+          self: id,
+          putting: id,
+          card: { cardId: o.cardId, owner: o.owner },
+          choose: ctx.choose,
+        },
         so = settle(c.defaultSpell, cx, skip);
       if (typeof so === 'string') continue;
       if (

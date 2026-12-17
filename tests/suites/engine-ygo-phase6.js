@@ -116,7 +116,23 @@ Tests.add('engine-ygo-phase6', () => {
       'endOfTurn',
     ],
   ];
+  // owner 2026-12-17 (playtest, Baronne de Fleur): a spell never targets itself. mirror (Quick spell) and glass's Fast activate
+  // target any stack object
+  const anyStack = ['target', 'me', ['stackObjects', 'any'], num(1), 'required'];
+  const mirror = card('mirror', 'spell', { name: 'Mirror' });
+  Object.assign(mirror.defaultSpell, { speed: 'Quick', effect: [['hitStack', anyStack, num(1)]] });
+  const glass = card('glass', 'summonUnit', { name: 'Glass', summonPower: 1, summonHp: 1 });
+  glass.activate = [
+    Object.assign(C.newSpell('activate', 'spell'), {
+      name: 'Crack',
+      speed: 'Fast',
+      in: ['board'],
+      effect: [['hitStack', anyStack, num(1)]],
+    }),
+  ];
   const pool = EngineLoader.load([
+    mirror,
+    glass,
     filler,
     pup,
     titan,
@@ -440,6 +456,42 @@ Tests.add('engine-ygo-phase6', () => {
       'Pup can’t arrive on the board for you: a hidden source (Closed) stops it'
     );
     eq('refused (hidden): the owner sees it', EngineView.see(st, 1).refused[0].source, g);
+  }
+  // ======== a spell never targets itself (owner 2026-12-17) ========
+  {
+    const st = game();
+    const m = add(st, 'mirror', 0, 'hand'),
+      g = put(st, 'glass', 0, 'z0f0');
+    eq('self target: a cast with only itself to target is refused', go(st, 0, 'cast', { card: m }), 'target');
+    eq(
+      'self target: an activation with only itself to target is refused',
+      go(st, 0, 'activate', { obj: g, i: 0 }),
+      'target'
+    );
+    eq('self target: the refused card stays in hand', st.objs[m].place.at, 'hand');
+    go(st, 0, 'cast', { card: add(st, 'filler', 0, 'hand') });
+    const f = st.stack[0];
+    go(st, 1, 'pass');
+    eq('self target: with another object on the stack the cast is allowed', go(st, 0, 'cast', { card: m }), null);
+    eq('self target: it targets the other object', st.objs[m].stackObj.decl, [[f]]);
+    go(st, 1, 'pass');
+    const before = st.stack.slice();
+    eq('self target: the activation is allowed too', go(st, 0, 'activate', { obj: g, i: 0 }), null);
+    if (st.choice)
+      eq(
+        'self target: the question leaves the activation out',
+        st.choice.options.every(x => before.includes(x)),
+        true
+      );
+    if (st.choice) answer(st, st.choice.options.slice(0, st.choice.n));
+    const a = st.stack.find(x => !before.includes(x));
+    eq('self target: the activation is on the stack', !!a, true);
+    if (a)
+      eq(
+        'self target: the activation targets one of the others',
+        before.includes(st.objs[a].stackObj.decl[0][0]),
+        true
+      );
   }
   // ======== zones' granted triggers ========
   {

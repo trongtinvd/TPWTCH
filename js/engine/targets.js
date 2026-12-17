@@ -263,7 +263,8 @@ const Targets = (function () {
     c.targets = targets;
     for (const t of nodesOf(spell, ctx.modes)) {
       const p = who(c, c.ev(t[1])),
-        real = legal(c, set(c, t[2])),
+        // a spell never targets itself (owner 2026-12-17, Baronne de Fleur): the object being put on the stack is left out
+        real = legal(c, set(c, t[2])).filter(x => x !== ctx.putting),
         from = offer(c, p, t[2], real),
         n = Math.floor(Engine.num(c.ev(t[3])));
       if (t[4] !== 'optional' && n > 0 && !from.length) return null;
