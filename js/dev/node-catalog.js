@@ -718,6 +718,22 @@ const NodeCatalog = (function () {
       [S('what', 'set'), L('type', 'str')],
       '1 if every object has the type (any case; a type also counts as every group above it in the type vocabularies, and by their aliases: a Dog is a Mammal).'
     ),
+    N(
+      'typesOf',
+      'value',
+      'set',
+      'types of',
+      [S('what', 'set')],
+      'The printed types of the objects, each once. Map it to give types: addMap(x, typesOf, union(prev(), "Aqua"), endOfTurn); has type and shares type read the gained ones.'
+    ),
+    N(
+      'sharesType',
+      'value',
+      'num',
+      'shares a type',
+      [S('what', 'set'), S('with', 'set')],
+      '1 if every object of the first set has a type in common with some object of the second (exact names, any case, gained types included, never "summoned"); none = 0. shares type(x, x) = x has a type.'
+    ),
     N('row', 'value', 'num', 'row of', [S('what', 'obj')], 'Front 0, back 1.'),
     N(
       'column',
@@ -1277,6 +1293,8 @@ const NodeCatalog = (function () {
     isLesser: '{what} [are Lesser Summons|is a Lesser Summon]',
     isIn: { t: '{what} [are|is] {place}', words: { place: PLACE } },
     hasType: '{what} [have|has] type "{type}"',
+    typesOf: 'the types of {what}',
+    sharesType: '{what} [share|shares] a type with {with}',
     row: '{what:poss} row',
     column: '{what:poss} column',
     history: {

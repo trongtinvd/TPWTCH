@@ -464,9 +464,32 @@
           c = o && o.printed && ctx.state.pool[o.cardId || (o.source && o.source.cardId)];
         if (!o || !o.printed) return false;
         if (type === 'summoned' && Board.isSummon(o)) return true; // the summon rule (owner 2026-12-13)
-        return (c && c.typeKeys ? c.typeKeys : o.printed.types.map(t => t.toLowerCase())).includes(type);
+        if ((c && c.typeKeys ? c.typeKeys : o.printed.types.map(t => t.toLowerCase())).includes(type)) return true;
+        return typesNow(ctx, x).includes(type); // a type gained through a typesOf map (Mudragon)
       };
     return ids.length && ids.every(has) ? 1 : 0;
+  });
+  // typesOf(what) (owner 2026-12-17, Mudragon): the printed types of the objects, each once, as written; a mappable function (a
+  // map gives a type: union(prev(), "Aqua")). typesNow = the types now through the dictionary, lowercase, never "summoned"
+  R('typesOf', (ctx, a) => {
+    const out = [];
+    for (const x of set(ctx, a[0])) {
+      const o = Board.obj(ctx.state, x);
+      for (const t of (o && o.printed && o.printed.types) || []) if (!out.includes(t)) out.push(t);
+    }
+    return out;
+  });
+  const typesNow = (ctx, x) =>
+    []
+      .concat(ctx.ev(['typesOf', ['$v', [x]]]) || [])
+      .map(t => String(t).toLowerCase())
+      .filter(t => t && t !== 'summoned');
+  // sharesType(what, with): 1 if every object of "what" has a type now in common with some object of "with" (exact names, any
+  // case; no type tree, never "summoned"); none = 0. sharesType(x, x) = x has a type
+  R('sharesType', (ctx, a) => {
+    const ids = set(ctx, a[0]),
+      other = new Set(set(ctx, a[1]).flatMap(y => typesNow(ctx, y)));
+    return ids.length && ids.every(x => typesNow(ctx, x).some(t => other.has(t))) ? 1 : 0;
   });
   R('owner', player('owner'));
   R('controller', player('controller'));

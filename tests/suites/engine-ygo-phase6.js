@@ -479,4 +479,38 @@ Tests.add('engine-ygo-phase6', () => {
     passAll(st);
     eq('zone trigger: gone at the end of the turn', Stats.spellsOf(st, st.zones.z1f2, 'trigger').length, 0);
   }
+  // ======== typesOf / sharesType ========
+  {
+    const st = game();
+    const sh = put(st, 'shell', 0, 'z0f0'),
+      gh = put(st, 'ghost', 0, 'z0f1'),
+      pu = put(st, 'pup', 0, 'z0f2');
+    eq('typesOf: the printed types', runAs(st, ['typesOf', v([sh, gh])], 0), ['Rock', 'Spirit']);
+    eq(
+      'sharesType: none in common; a summon with types shares with itself; none has no type',
+      [
+        runAs(st, ['sharesType', v([sh]), v([gh])], 0),
+        runAs(st, ['sharesType', v([sh]), v([sh])], 0),
+        runAs(st, ['sharesType', v([pu]), v([pu])], 0),
+      ],
+      [0, 1, 0]
+    );
+    eq(
+      'typesOf map: gains a type',
+      runAs(st, ['addMap', v([sh]), 'typesOf', ['union', ['prev'], ['string', 'Spirit']], 'endOfTurn'], 0),
+      1
+    );
+    eq(
+      'typesOf map: shares a type now, has the type (any case), keeps its own',
+      [
+        runAs(st, ['sharesType', v([sh]), v([gh])], 0),
+        runAs(st, ['hasType', v([sh]), 'spirit'], 0),
+        runAs(st, ['hasType', v([sh]), 'Rock'], 0),
+      ],
+      [1, 1, 1]
+    );
+    eq('sharesType: "summoned" never counts', runAs(st, ['sharesType', v([pu]), v([sh])], 0), 0);
+    Board.expire(st, 'endOfTurn');
+    eq('typesOf map: gone at the end of the turn', runAs(st, ['sharesType', v([sh]), v([gh])], 0), 0);
+  }
 });

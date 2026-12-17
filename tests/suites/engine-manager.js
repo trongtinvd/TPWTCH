@@ -166,10 +166,17 @@ Tests.add('engine-manager', () => {
   }
   // ---- an answer is its own line, in words, as said when answered; the small lines are marked (owner 2026-12-15)
   {
-    const g = make(6, [0, 1]), // seed 6: new nodes changed the fuzz cards (seed 5 asked no question in 300 steps after phase 6, seed 4 drew no card)
+    // the first fuzz seed from 4 whose random bot game has an answer and a draw in 300 steps (every new catalog node changes the
+    // random cards, owner 2026-12-17: a fixed seed had to be moved again and again)
+    let heard;
+    for (let seed = 4; seed < 16; seed++) {
+      const g = make(seed, [0, 1]);
       heard = [[], []];
-    [0, 1].forEach(s => g.attach(s, t => heard[s].push(...(JSON.parse(t).log || []))));
-    for (let i = 0; i < 300 && g.botDue(); i++) g.botStep();
+      [0, 1].forEach(s => g.attach(s, t => heard[s].push(...(JSON.parse(t).log || []))));
+      for (let i = 0; i < 300 && g.botDue(); i++) g.botStep();
+      if (heard[0].some(e => e.cmd.t === 'answer') && heard[0].some(e => e.ev.some(l => /deck → your hand/.test(l))))
+        break;
+    }
     const ans = heard[0].filter(e => e.cmd.t === 'answer');
     check(
       'manager log: an answer has its words (say), not repeated in its lines, no raw ids',
