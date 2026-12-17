@@ -80,6 +80,21 @@ const Triggers = (function () {
         }
       }
     }
+    // a zone's triggers (granted by spellsOf maps, owner 2026-12-17, Infinite Impermanence): self = the zone, controlled by the
+    // player who granted them (the newest spellsOf map's)
+    for (const z of Object.values(st.zones || {})) {
+      const maps = Stats.spellMaps(z);
+      if (!maps.length) continue;
+      const c = maps[maps.length - 1].controller;
+      if (c !== 0 && c !== 1) continue;
+      Stats.spellsOf(st, z, 'trigger').forEach(({ ref, sp }, index) => {
+        const key = z.key + '#' + ref;
+        if (!sp.when || done.has(key)) return;
+        if (!Engine.truthy(Engine.run(sp.when, { state: st, controller: c, self: z.key, event: ev }))) return;
+        done.add(key);
+        add(st, sp, { kind: 'trigger', self: z.key, index, spell: ref, controller: c, event: ev });
+      });
+    }
     // a player's triggers (granted by spellsOf maps, owner 2026-12-12): they work wherever its cards are; self = the player
     (st.players || []).forEach((pl, p) => {
       if (!Stats.spellMaps(pl).length) return;

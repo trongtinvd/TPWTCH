@@ -153,7 +153,8 @@ const Stats = (function () {
   // the spells of one kind an object has now: [{ref, sp}]. Only the maps on the object itself count (never a passive: which
   // passives there are depends on it)
   // a player has spells too (owner 2026-12-12): none printed, only the ones a spellsOf map gives it (Avacyn: Back in 1 turn)
-  const keyOf = (st, o) => (o.id != null ? o.id : st.players ? st.players.indexOf(o) : -1);
+  // a zone has spells too (owner 2026-12-17, Infinite Impermanence): only the ones a spellsOf map gives it; its key names it
+  const keyOf = (st, o) => (o.id != null ? o.id : o.key != null ? o.key : st.players ? st.players.indexOf(o) : -1);
   function spellsOf(st, o, kind) {
     const maps = spellMaps(o);
     if (!maps.length) return printedOf(st, cardIdOf(o))[kind];
@@ -374,6 +375,32 @@ const Stats = (function () {
     }
     return h.by.get(x) || [];
   }
+  // blame(st, name, holder, values) (owner 2026-12-17: a refused arrival names what refused it): the source (object id or player)
+  // of the newest map of the game dictionary on "name" that holds "holder" and turned the answer from yes to no, folding the maps
+  // in order; null when none did (the rule itself, or a map from a spell's own dictionary)
+  function blame(st, name, holder, values) {
+    if (!st || !st.zones) return null;
+    dict(st);
+    const c = cache.get(st);
+    if (!c) return null;
+    const call = d => Engine.truthy(Engine.run([name].concat(values.map(x => ['$v', x])), { state: st, dict: d }));
+    let before = call(Dict.BASE),
+      who = null;
+    for (const r of c.records) {
+      if (r.map !== name) continue;
+      let xs;
+      try {
+        xs = [].concat(r.held() || []);
+      } catch (e) {
+        xs = [];
+      }
+      if (!xs.includes(holder)) continue;
+      const now = call(r.dict);
+      if (before && !now) who = { source: r.source, spell: r.spell };
+      before = now;
+    }
+    return who;
+  }
   // a function's value for x before any map (power / maxHp: printed + counters)
   const baseValue = (st, x, name) => Engine.num(Engine.run([name, ['$v', [x]]], { state: st, dict: Dict.BASE }));
   // the live game dictionary: always the dictionary of the state as it is now, so a spell that changes the board mid-way reads
@@ -403,6 +430,7 @@ const Stats = (function () {
     mapName,
     dict,
     maps,
+    blame,
     baseValue,
     live,
     hasStat,

@@ -792,6 +792,41 @@ const EngineBoard = (function () {
     });
     return total;
   }
+  // a refused arrival (owner 2026-12-17, El Shaddoll Winda): the card whose map stopped it flies to the middle for a moment, so the
+  // player sees why their spell did not summon; a source this seat cannot see shows as a card back, "hidden source"
+  const FLASH_MS = 1300;
+  function flashRefused(old) {
+    if (!old || old.seat !== v.seat) return 0; // a game just shown, or the other seat: nothing new happened
+    const seen = new Set(((old && old.refused) || []).map(r => r.seq)),
+      list = (v.refused || []).filter(r => !seen.has(r.seq));
+    list.forEach((r, i) => {
+      const o = typeof r.source === 'string' ? v.objs[r.source] : null,
+        def = o && !o.hidden ? C.face(o) : null,
+        g = el('div', 'ghost'),
+        img = new Image(),
+        mid = { x: innerWidth / 2, y: innerHeight / 2 },
+        pos = sc => 'translate(' + (mid.x - 70) + 'px,' + (mid.y - 98) + 'px) scale(' + sc + ')';
+      g.style.setProperty('--tc', def ? cardColor(def) : '#8a7a4a');
+      if (def) img.src = artURL(def);
+      g.append(
+        img,
+        el('b', '', def ? def.name : typeof r.source === 'number' ? nameOf(r.source) : 'hidden source'),
+        el('i', '', (r.name ? r.name + ' can’t arrive' : 'Arrival stopped') + (r.spell ? ' · ' + r.spell : ''))
+      );
+      $.wrap.appendChild(g);
+      const an = g.animate(
+        [
+          { transform: pos(0.5), opacity: 0 },
+          { transform: pos(1.4), opacity: 1, offset: 0.2 },
+          { transform: pos(1.4), opacity: 1, offset: 0.8 },
+          { transform: pos(1.2), opacity: 0 },
+        ],
+        { duration: FLASH_MS, delay: i * FLASH_MS, easing: 'ease-out', fill: 'backwards' }
+      );
+      an.onfinish = an.oncancel = () => g.remove();
+    });
+    return list.length ? list.length * FLASH_MS : 0;
+  }
   function float(h) {
     const p = at(h.player != null ? h.player : h.id);
     if (!p) return;
@@ -1957,8 +1992,9 @@ const EngineBoard = (function () {
     d.hits.forEach(float);
     const flights = d.stack.filter(id => v.objs[id].type !== 'attack');
     flights.forEach(id => fly(v.objs[id], spots.get(id)));
-    const milled = mill(C.mills(old, v), old);
-    return Math.max(flights.length ? FLY_MS : d.hits.length ? 700 : 0, deaths ? DEATH_MS + 150 : 0, milled);
+    const milled = mill(C.mills(old, v), old),
+      flashed = flashRefused(old);
+    return Math.max(flights.length ? FLY_MS : d.hits.length ? 700 : 0, deaths ? DEATH_MS + 150 : 0, milled, flashed);
   }
   // a new turn (the HP changes are the engine's damage / life lines now, with their cause, owner 2026-12-15)
   function logTurn(a, b) {

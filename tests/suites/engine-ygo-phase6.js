@@ -90,11 +90,53 @@ Tests.add('engine-ygo-phase6', () => {
     { name: 't', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'] },
   ];
   snipe.defaultSpell.effect = [['dealDamage', ['param', 't'], num(1), 'normal']];
-  const pool = EngineLoader.load([filler, pup, titan, old, free, asker, freeAsker, shell, ghost, rock, zap, snipe]);
+  // gate: no main arrival for the foe while it is in its owner's hand (a hidden source) / on the board
+  const gate = card('gate', 'summonUnit', { name: 'Gate', summonPower: 1, summonHp: 5 });
+  gate.passive = [
+    Object.assign(pass('Closed', ['passiveMap', ['players', 'foe'], 'canArrive', num(0)]), { in: ['board', 'hand'] }),
+  ];
+  // ward (a capsule): the zone trigger: a summon enters this zone -> its granter gains 1 life; bless grants it to the foe's front zones
+  const ward = card('ward', 'spell', { name: 'Ward', capsule: true });
+  ward.defaultSpell.effect = [['note', 'never cast']];
+  ward.trigger = [
+    Object.assign(C.newSpell('trigger', 'spell'), {
+      name: 'Watch',
+      hp: 1,
+      when: ['onMove', ['summonsIn', ['self'], 'main'], 'any', 'board'],
+      effect: [['gainLife', me, num(1)]],
+    }),
+  ];
+  const bless = card('bless', 'spell', { name: 'Bless' });
+  bless.defaultSpell.effect = [
+    [
+      'addMap',
+      ['zones', 'foe', 'front', 'any'],
+      'spellsOf',
+      ['union', ['prev'], ['printedSpells', 'ward']],
+      'endOfTurn',
+    ],
+  ];
+  const pool = EngineLoader.load([
+    filler,
+    pup,
+    titan,
+    old,
+    free,
+    asker,
+    freeAsker,
+    shell,
+    ghost,
+    rock,
+    zap,
+    snipe,
+    gate,
+    ward,
+    bless,
+  ]);
   eq('ygo phase 6 engine: fixture cards load', pool.errors, []);
   eq(
     'validator: the fixture cards are valid',
-    [titan, old, free, asker, freeAsker, shell, ghost, rock, zap, snipe].flatMap(c =>
+    [titan, old, free, asker, freeAsker, shell, ghost, rock, zap, snipe, gate, ward, bless].flatMap(c =>
       C.validateCard(c).filter(e => e.level === 'error')
     ),
     []
@@ -347,5 +389,94 @@ Tests.add('engine-ygo-phase6', () => {
     );
     const e = st.events[st.events.length - 1];
     eq('declareName type: the event says the kind', [e.type, e.name, e.kind], ['declared', 'Spirit', 'type']);
+  }
+  // ======== a refused arrival names what refused it ========
+  {
+    const st = game();
+    const g = put(st, 'gate', 1, 'z1f0');
+    const c = add(st, 'pup', 0, 'hand');
+    eq('refused: the cast is allowed', go(st, 0, 'cast', { card: c }), null);
+    passAll(st);
+    const e = st.events.filter(x => x.type === 'arrivalRefused').pop();
+    eq(
+      'refused: an arrivalRefused note with the card and the map’s owner',
+      [e.player, e.what, e.cardId, e.source, e.spell],
+      [0, c, 'pup', g, 'Closed']
+    );
+    eq('refused: the card went to the GY', st.objs[c].place.at, 'gy');
+    eq(
+      'refused: the log names Gate',
+      EngineNarrate.line(st, e, 0),
+      'Pup can’t arrive on the board for you: Gate (Closed) stops it'
+    );
+    const v0 = EngineView.see(st, 0);
+    eq(
+      'refused: the seat view lists it',
+      v0.refused.map(r => [r.name, r.source, r.spell]),
+      [['Pup', g, 'Closed']]
+    );
+    eq('refused: a Lesser Summon refused too', runAs(st, ['SummonLesserUnit', 'pup', v([])], 0), 0);
+    eq(
+      'refused: its note has no object, the card id',
+      [st.refusals.length, st.refusals[1].what, st.refusals[1].cardId],
+      [2, null, 'pup']
+    );
+  }
+  {
+    // a source in its owner's hand: hidden from the other seat
+    const st = game();
+    const g = add(st, 'gate', 1, 'hand');
+    eq('refused (hidden): refused', runAs(st, ['SummonLesserUnit', 'pup', v([])], 0), 0);
+    const e = st.refusals[0];
+    eq('refused (hidden): the note has the real source', e.source, g);
+    eq(
+      'refused (hidden): seat 0 does not see the card',
+      EngineView.see(st, 0).objs[EngineView.see(st, 0).refused[0].source].hidden,
+      true
+    );
+    eq(
+      'refused (hidden): its log says a hidden source',
+      EngineNarrate.line(st, e, 0),
+      'Pup can’t arrive on the board for you: a hidden source (Closed) stops it'
+    );
+    eq('refused (hidden): the owner sees it', EngineView.see(st, 1).refused[0].source, g);
+  }
+  // ======== zones' granted triggers ========
+  {
+    const st = game();
+    go(st, 0, 'cast', { card: add(st, 'bless', 0, 'hand') });
+    passAll(st);
+    eq(
+      'zone trigger: the foe’s front zones hold it',
+      Stats.spellsOf(st, st.zones.z1f2, 'trigger').map(x => x.ref),
+      ['ward:trigger:0']
+    );
+    eq('zone trigger: not the back zones', Stats.spellsOf(st, st.zones.z1b2, 'trigger').length, 0);
+    const was = life(st);
+    Board.summon(Engine.ctx({ state: st, controller: 1 }), 'pup', 1, 1, 'z1f2', 'main');
+    eq(
+      'zone trigger: a summon entering that zone sets it off, for its granter',
+      st.pending.map(t => [t.self, t.controller]),
+      [['z1f2', 0]]
+    );
+    Turn.flow(st);
+    for (let i = 0; i < 5 && st.choice; i++) answer(st, st.choice.options.slice(0, st.choice.n));
+    const tr = st.stack[0];
+    eq(
+      'zone trigger: on the stack, its source = the zone',
+      [st.objs[tr].type, st.objs[tr].source],
+      ['trigger', 'z1f2']
+    );
+    const v0 = EngineView.see(st, 0),
+      lines = st.events.slice(-6).map(e => EngineNarrate.line(st, e, 1));
+    eq('zone trigger: the seat view shows it', !!v0.objs[tr], true);
+    eq('zone trigger: the log names the zone', lines.filter(l => l && /Watch/.test(l)).length > 0, true);
+    passAll(st);
+    eq('zone trigger: it resolves (its granter gains 1 life)', life(st), was + 1);
+    put(st, 'pup', 1, 'z1b2');
+    eq('zone trigger: another zone: nothing', life(st), was + 1);
+    go(st, 0, 'endTurn');
+    passAll(st);
+    eq('zone trigger: gone at the end of the turn', Stats.spellsOf(st, st.zones.z1f2, 'trigger').length, 0);
   }
 });

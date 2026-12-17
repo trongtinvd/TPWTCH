@@ -34,7 +34,7 @@
       return !z.main && (named || (z.owner === p && z.row === row));
     };
     // a refused arrival asks no zone question (canArrive, owner 2026-12-16)
-    if (role !== 'support' && !Board.mayArrive(ctx, p, lesser ? null : ctx.self)) return 0;
+    if (role !== 'support' && !Board.mayArrive(ctx, p, lesser ? null : ctx.self, cardId)) return 0;
     const options = (named ? zones : Object.keys(st.zones)).filter(fits);
     if (!options.length) return 0;
     const [zone] = choose(ctx, p, options, 1);

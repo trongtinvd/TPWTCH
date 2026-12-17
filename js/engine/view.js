@@ -459,6 +459,16 @@ const EngineView = (function () {
       zones,
       stack,
       objs,
+      // the latest main arrivals canArrive refused (owner 2026-12-17: the board flashes the card that stopped it): seq, the card's
+      // name, source = the refusing map's owner (an object id as this seat may see it, hidden if it cannot; a player 0 / 1; null =
+      // a rule), spell = the spell that holds the map
+      refused: (st.refusals || []).map(e => ({
+        seq: e.seq,
+        player: e.player,
+        name: (st.pool[e.cardId] || {}).name || '',
+        source: typeof e.source === 'string' && st.objs[e.source] ? add(e.source) : e.source == null ? null : e.source,
+        spell: e.spell || null,
+      })),
       choice: null,
     };
     const c = st.choice;

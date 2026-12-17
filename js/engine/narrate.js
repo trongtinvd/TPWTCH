@@ -250,6 +250,23 @@ const EngineNarrate = (function () {
         return null;
       case 'reveal':
         return n(ev.what) + ' revealed to ' + (ev.to.length > 1 ? 'both players' : W.player(ev.to[0]));
+      case 'arrivalRefused': {
+        // a main arrival that canArrive refused (owner 2026-12-17: not a silent failure), with the card whose map refused it
+        const what =
+            ev.what != null && st.objs[ev.what] ? n(ev.what) : (st.pool[ev.cardId] || {}).name || 'a Lesser Summon',
+          by = ev.source == null ? 'a rule' : n(ev.source),
+          src = by === 'a hidden card' ? 'a hidden source' : by;
+        return (
+          what[0].toUpperCase() +
+          what.slice(1) +
+          ' can’t arrive on the board for ' +
+          W.player(ev.player) +
+          ': ' +
+          src +
+          (ev.spell ? ' (' + ev.spell + ')' : '') +
+          ' stops it'
+        );
+      }
       case 'declared':
         return (
           W.Player(ev.player) +

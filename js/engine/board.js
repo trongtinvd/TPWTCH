@@ -208,7 +208,24 @@ const Board = (function () {
   // canArrive(player, object) (owner 2026-12-16, El Shaddoll Winda): can a main summon arrive on the board for that player (1 by
   // default; a passiveMap on the player changes it). Asked by every arrival as a main summon (summons, Lesser Summons, a move to the
   // board, a summon on top); supports and cards put beneath are not asked. The object is none for a Lesser Summon not made yet
-  const mayArrive = (ctx, player, id) => Engine.truthy(rule(ctx, 'canArrive', [player], id == null ? [] : [id]));
+  // a refusal leaves an arrivalRefused note naming the card whose map refused it (owner 2026-12-17: not a silent failure; the
+  // board flashes that card): what = the card (none for a Lesser Summon not made yet), source / spell = the map's owner
+  const mayArrive = (ctx, player, id, cardId) => {
+    if (Engine.truthy(rule(ctx, 'canArrive', [player], id == null ? [] : [id]))) return true;
+    const st = ctx.state,
+      by =
+        typeof Stats !== 'undefined' ? Stats.blame(st, 'canArrive', player, [[player], id == null ? [] : [id]]) : null;
+    const ev = note(st, {
+      type: 'arrivalRefused',
+      player,
+      what: id == null ? null : id,
+      cardId: cardId || (id != null && st.objs[id] ? st.objs[id].cardId || (st.objs[id].source || {}).cardId : null),
+      source: by ? by.source : null,
+      spell: by ? by.spell : null,
+    });
+    st.refusals = (st.refusals || []).concat([ev]).slice(-6); // the seat views show the latest (EngineView)
+    return false;
+  };
   function place(st, id, zone, role, by, dict) {
     const ctx = st.zones ? baseCtx(st, dict) : st; // (st, ..) from outside, or a node's ctx
     const o = obj(ctx.state, id);
@@ -421,7 +438,7 @@ const Board = (function () {
     if (!anyRow && role === 'main' && st.zones[zone] && st.zones[zone].row !== rule(ctx, 'rowFor', kind)) return null;
     const under = top && st.zones[zone] ? st.zones[zone].main : null;
     if (under ? !rule(ctx, 'zoneUsable', zone) : !canStand(ctx, o, zone, role)) return null;
-    if (role === 'main' && !mayArrive(ctx, controller, null)) return null;
+    if (role === 'main' && !mayArrive(ctx, controller, null, cardId)) return null;
     st.nextId++;
     st.objs[o.id] = o;
     if (under) moveTo(ctx, st.objs[under], { at: 'board', zone, role: 'support' }, 'effect', 'cover');
@@ -460,7 +477,7 @@ const Board = (function () {
     if (!anyRow && role === 'main' && st.zones[zone] && st.zones[zone].row !== rule(ctx, 'rowFor', kind)) return null;
     const under = top && st.zones[zone] ? st.zones[zone].main : null;
     if (under ? !rule(ctx, 'zoneUsable', zone) : !canStand(ctx, o, zone, role)) return null;
-    if (role === 'main' && !mayArrive(ctx, controller, st.objs[o.id] ? o.id : null)) return null;
+    if (role === 'main' && !mayArrive(ctx, controller, st.objs[o.id] ? o.id : null, cardId)) return null;
     if (!st.objs[o.id]) {
       st.nextCard++;
       st.objs[o.id] = o;
