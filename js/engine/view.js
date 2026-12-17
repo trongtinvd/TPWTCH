@@ -591,6 +591,12 @@ const EngineView = (function () {
     if (Turn.over(st) || st.choice) return out;
     for (const t of ['pass', 'draw', 'combat', 'endCombat', 'endTurn']) ok({ t });
     for (const id of st.hand[p]) ok({ t: 'cast', card: id });
+    // casts from another place the default spell's "in" lists (owner 2026-12-17: an extra deck unit from the extra deck)
+    for (const o of Object.values(st.objs)) {
+      const c = o.type === 'card' && o.owner === p && o.place.at !== 'hand' && st.pool[o.cardId],
+        w = c && c.defaultSpell && c.defaultSpell.in;
+      if (w && w.includes(o.place.at)) ok({ t: 'cast', card: o.id });
+    }
     for (const o of Object.values(st.objs)) {
       if ((o.type !== 'card' && o.type !== 'summon') || o.place.at === 'none' || (o.place.at === 'deck' && !o.fromDeck))
         continue;

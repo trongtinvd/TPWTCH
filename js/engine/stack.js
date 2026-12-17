@@ -189,12 +189,15 @@ const Stack = (function () {
     Damage.check(st);
   }
 
-  // ---- cast: a card's default spell from its owner's hand
+  // ---- cast: a card's default spell by its owner, from a place its "in" lists (default the hand; owner 2026-12-17: an extra deck
+  // unit with in: ['extra'] is cast from the extra deck, the same rule as a default spell cast as a trigger)
+  const castFrom = sp => (sp.in && sp.in.length ? sp.in : ['hand']);
   function cast(st, p, cmd, choose) {
     const o = Board.obj(st, cmd.card),
       c = o && Board.isCard(o) && cardOf(st, o),
-      sp = c && c.defaultSpell;
-    if (!sp || o.place.at !== 'hand' || o.owner !== p) return 'card';
+      sp = c && c.defaultSpell,
+      w = o && Triggers.where(o.place);
+    if (!sp || !w || w === 'board' || w === 'support' || !castFrom(sp).includes(w) || o.owner !== p) return 'card';
     if (sp.when) return 'trigger'; // cast only through its event (owner 2026-12-16, Kelbek / Agido): Stack.putTrigger
     const t = timing(st, p, sp);
     if (t) return t;
@@ -308,7 +311,14 @@ const Stack = (function () {
         so = settle(c.defaultSpell, cx, skip);
       if (typeof so === 'string') continue;
       if (
-        !Board.move(cx, id, 'stack', 'effect', ctx.job ? { as: 'cast', job: ctx.job.id } : 'cast') ||
+        // noCost: 1 = its cost was skipped (castWithoutCost; owner 2026-12-17: an extra deck unit picks no materials then)
+        !Board.move(
+          cx,
+          id,
+          'stack',
+          'effect',
+          Object.assign({ as: 'cast' }, ctx.job ? { job: ctx.job.id } : null, skip.cost ? { noCost: 1 } : null)
+        ) ||
         o.place.at !== 'stack'
       )
         continue;
@@ -357,7 +367,7 @@ const Stack = (function () {
       // a default spell cast as a trigger (owner 2026-12-16): the card itself goes on the stack from where it is (its "in"), as a
       // cast: condition, targets and costs now, like any cast but with no timing
       const w = Triggers.where(src.place);
-      let r = !w || !(sp.in && sp.in.length ? sp.in : ['hand']).includes(w) ? 'place' : null;
+      let r = !w || !castFrom(sp).includes(w) ? 'place' : null;
       if (!r && (!Board.move(ctx, src.id, 'stack', 'rule', { as: 'cast', trigger: 1 }) || src.place.at !== 'stack'))
         r = 'card'; // trigger: 1 = cast as a trigger (castAsTrigger)
       if (!r) r = onto(st, t.controller, src, sp, ctx, 'cast');

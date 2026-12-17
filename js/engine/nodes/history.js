@@ -111,6 +111,21 @@
       ? 1
       : 0;
   });
+  // castWithoutCost(what) (owner 2026-12-17, Time Thief / Bagooska): 1 if every object is a card on the stack that a castFree / castFreeBy
+  // cast with its cost skipped (an extra deck unit whose own cast picks its materials picks none then); an empty set = 0
+  Dict.register('castWithoutCost', (ctx, a) => {
+    const st = ctx.state,
+      v = ctx.ev(a[0]),
+      xs = Array.isArray(v) ? v : v == null || v === '' ? [] : [v];
+    if (!st || !xs.length) return 0;
+    return xs.every(x => {
+      const o = Board.obj(st, x),
+        e = o && Board.isCard(o) && o.place.at === 'stack' && Board.lastMove(st, x, m => m.to.at === 'stack');
+      return !!(e && e.noCost);
+    })
+      ? 1
+      : 0;
+  });
   // read once per game state version (a condition may ask it for every card)
   const cache = new WeakMap();
   Dict.register('history', (ctx, a) => {

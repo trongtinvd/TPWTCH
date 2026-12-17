@@ -815,6 +815,14 @@ const NodeCatalog = (function () {
       '1 if every object is a card on the stack that was cast as a trigger (a default spell with a "when": Kelbek, Agido), not by a plain cast; none = 0.'
     ),
     N(
+      'castWithoutCost',
+      'value',
+      'num',
+      'cast without its cost',
+      [S('what', 'set')],
+      '1 if every object is a card on the stack that a cast free cast with its cost skipped (a fusion casting an extra deck unit); none = 0. An extra deck unit that picks its own materials picks none then.'
+    ),
+    N(
       'spellContains',
       'value',
       'num',
@@ -1116,6 +1124,7 @@ const NodeCatalog = (function () {
     movedBy: 'how {what} last moved',
     arrivedFrom: 'where {what} last entered the board from',
     castAsTrigger: '{what} [were|was] cast as a trigger',
+    castWithoutCost: '{what} [were|was] cast without paying [their|its] cost',
     spellContains: 'a spell of {what} uses {node}{with:with|}',
     castsSummon: 'a spell of {what} casts a unit or enchantment for free',
     damageOn: {
@@ -1466,7 +1475,7 @@ const NodeCatalog = (function () {
     POWER_FRAMES = ['summonUnit', 'extraDeckUnit'],
     TOKEN_FRAMES = ['summonEnchantment', 'summonUnit'], // a token frame = a Lesser Summon, not deckable
     LOCKED = { summonEnchantment: 'SummonEnchantment', summonUnit: 'SummonUnit', extraDeckUnit: 'SummonUnit' }, // the default spell is locked to this node
-    IN = ['hand', 'board', 'support', 'gy', 'exile', 'deck']; // support = under a zone's main summon (suspended there)
+    IN = ['hand', 'board', 'support', 'gy', 'exile', 'deck', 'extra']; // support = under a zone's main summon (suspended there)
   // where a frame's array spells work by default (summon frame: on the board; spell frame: in hand). Every spell is the card's: a
   // summoned card is the card itself (the summon rule, owner 2026-12-13), so "in" alone says where a spell works (no "on")
   const whereFor = frame => (SUMMON_FRAMES.includes(frame) ? { in: ['board'] } : { in: ['hand'] });
@@ -1756,7 +1765,7 @@ const NodeCatalog = (function () {
       else if (
         (s.kind === 'activate' || s.kind === 'trigger') &&
         !(c && c.capsule) &&
-        s.in.some(z => z === 'hand' || z === 'deck') &&
+        s.in.some(z => z === 'hand' || z === 'deck' || z === 'extra') &&
         !JSON.stringify(s.cost || []).includes('["reveal",["self"]]')
       )
         out.push({
@@ -1764,7 +1773,7 @@ const NodeCatalog = (function () {
           level: 'warn',
           msg:
             'it works from a hidden place (' +
-            s.in.filter(z => z === 'hand' || z === 'deck').join(' / ') +
+            s.in.filter(z => z === 'hand' || z === 'deck' || z === 'extra').join(' / ') +
             '): its cost should reveal this card (reveal(self))',
         });
       else if (frame === 'spell' && (s.in.includes('board') || s.in.includes('support')))
@@ -1773,6 +1782,18 @@ const NodeCatalog = (function () {
           level: 'error',
           msg: 'a spell card is never summoned: never on the board',
         });
+    }
+    // a default spell may say where its card is cast from (owner 2026-12-17; default the hand): a pile, never the board
+    if (s.kind === 'default' && s.in !== undefined) {
+      const piles = ['hand', 'deck', 'gy', 'exile', 'extra'];
+      if (!Array.isArray(s.in) || !s.in.length || s.in.some(z => !piles.includes(z)))
+        out.push({
+          path: path.concat('in'),
+          level: 'error',
+          msg: 'a default spell is cast from some of ' + piles.join(' / '),
+        });
+      else if (s.in.includes('extra') && frame !== 'extraDeckUnit')
+        out.push({ path: path.concat('in'), level: 'error', msg: 'only an Extra Deck Unit card is in an extra deck' });
     }
     if (s.cond != null) refs(s.cond, path.concat('cond'));
     if (s.when != null) refs(s.when, path.concat('when'));
@@ -1846,12 +1867,37 @@ const NodeCatalog = (function () {
     if (!c.defaultSpell || c.defaultSpell.kind !== 'default')
       out.push({ path: ['defaultSpell'], level: 'error', msg: 'the default spell is missing' });
     if (LOCKED[c.frame] && c.defaultSpell) {
-      const e = c.defaultSpell.effect;
-      if (!(Array.isArray(e) && e.length >= 1 && Array.isArray(e[0]) && e[0][0] === LOCKED[c.frame]))
+      const e = c.defaultSpell.effect,
+        n = LOCKED[c.frame],
+        first = Array.isArray(e) && Array.isArray(e[0]) ? e[0] : null,
+        // an extra deck unit cast on its own may first check its materials (owner 2026-12-17): Then(a pure check, SummonUnit ..)
+        guarded =
+          c.frame === 'extraDeckUnit' &&
+          first &&
+          first[0] === 'Then' &&
+          first.length >= 3 &&
+          Array.isArray(first[2]) &&
+          first[2][0] === n &&
+          !checkPure(first[1], [], []).length;
+      if (!(first && (first[0] === n || guarded)))
         out.push({
           path: ['defaultSpell', 'effect'],
           level: 'error',
-          msg: 'the default spell of this frame starts with ' + LOCKED[c.frame] + ' (more statements may follow)',
+          msg:
+            'the default spell of this frame starts with ' +
+            n +
+            (c.frame === 'extraDeckUnit' ? ' or Then(a pure check, ' + n + ' ..)' : '') +
+            ' (more statements may follow)',
+        });
+      // castFree runs the params of an extra deck unit's default spell again, only its cost and condition are skipped
+      else if (
+        c.frame === 'extraDeckUnit' &&
+        (c.defaultSpell.params || []).some(p => JSON.stringify(p.value).includes('"target"'))
+      )
+        out.push({
+          path: ['defaultSpell', 'params'],
+          level: 'warn',
+          msg: 'a fusion spell that casts this card free asks these targets again: put materials in the cost',
         });
     }
     if (FRAMES.includes(c.frame))

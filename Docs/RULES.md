@@ -58,8 +58,10 @@ Every card is a spell; the frame is its data layout (full spec: `CARD_DATA.md` "
 | Spell                                   | any                                                                         | nothing by itself                     |
 | Summon Unit                             | starts with `SummonUnit`                                                    | itself: a summon with power and HP, front row |
 | Summon Enchantment                      | starts with `SummonEnchantment`                                             | itself: a summon with HP, no power, back row  |
-| Extra Deck Unit                         | starts with `SummonUnit`; `summonRule` = condition + what the materials are | itself, from the extra deck                   |
+| Extra Deck Unit                         | starts with `SummonUnit` (or `Then(a pure check, SummonUnit ..)`); `summonRule` = condition + what the materials are | itself, from the extra deck                   |
 | token (`token: true` on a summon frame) | only via `SummonLesserUnit` / `SummonLesserEnchantment`                     | a Lesser Summon, not deckable         |
+
+**Where a card is cast from** (owner 2026-12-17): the hand, unless its default spell's `in` lists other piles (the same rule as a card cast as a trigger): an extra deck unit with `in: ['extra']` is cast from its owner's extra deck, as a cast (Slow or Quick, on the stack; countered or failed = the GY). Other extra deck units are only summoned by other spells.
 
 Speed (Slow / Quick for a card, Slow / Fast for an ability), cost and condition are per spell. No universal mana: action points pay for the big actions (below).
 

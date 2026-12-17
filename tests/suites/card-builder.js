@@ -337,7 +337,9 @@ Tests.add('cardbuilder', () => {
   eq('cb: an old "on" field is an error', at(['gy'], 'summonUnit', { on: 'both' }), [
     'there is no "on" any more: "in" alone says where a spell works',
   ]);
-  eq('cb: in must name zones', at([], 'spell'), ['in must list some of hand / board / support / gy / exile / deck']);
+  eq('cb: in must name zones', at([], 'spell'), [
+    'in must list some of hand / board / support / gy / exile / deck / extra',
+  ]);
   // ---- the frames
   for (const f of C.FRAMES) eq('cb: an empty ' + f + ' card has no error', errs(C.validateCard(card(f))), []);
   eq('cb: the frames', C.FRAMES, ['spell', 'summonEnchantment', 'summonUnit', 'extraDeckUnit']);
@@ -378,7 +380,7 @@ Tests.add('cardbuilder', () => {
     0
   );
   eq(
-    'cb: the extra deck default spell is just the summon: no material parameters (owner 2026-12-10)',
+    'cb: the extra deck default spell starts with the summon (owner 2026-12-10; 2026-12-17: or Then(a pure check, SummonUnit))',
     errs(
       C.validateCard(
         card('extraDeckUnit', {
@@ -387,8 +389,61 @@ Tests.add('cardbuilder', () => {
         })
       )
     ),
-    ['the default spell of this frame starts with SummonUnit (more statements may follow)', 'unknown parameter "a"']
+    [
+      'the default spell of this frame starts with SummonUnit or Then(a pure check, SummonUnit ..) (more statements may follow)',
+      'unknown parameter "a"',
+    ]
   );
+  // owner 2026-12-17: an extra deck unit cast on its own (default spell in: ['extra']) pays / picks its own materials
+  {
+    const ed = more =>
+      card(
+        'extraDeckUnit',
+        Object.assign({ summonRule: Object.assign(C.newSpell('rule'), { materials: slots }) }, more)
+      );
+    const dflt = (effect, more) => Object.assign(sp('default', effect), more);
+    const sum = ['SummonUnit', null, 'main'];
+    eq(
+      'cb: extra deck default: Then(a pure check, SummonUnit ..) is allowed',
+      errs(C.validateCard(ed({ defaultSpell: dflt([['Then', ['value', 1], sum]]) }))),
+      []
+    );
+    eq(
+      'cb: extra deck default: the check must not change the game',
+      errs(C.validateCard(ed({ defaultSpell: dflt([['Then', draw1, sum]]) }))),
+      [
+        'the default spell of this frame starts with SummonUnit or Then(a pure check, SummonUnit ..) (more statements may follow)',
+      ]
+    );
+    eq(
+      'cb: a unit card has no guarded form',
+      errs(C.validateCard(card('summonUnit', { defaultSpell: dflt([['Then', ['value', 1], sum]]) }))),
+      ['the default spell of this frame starts with SummonUnit (more statements may follow)']
+    );
+    eq(
+      'cb: extra deck default cast from the extra deck',
+      errs(C.validateCard(ed({ defaultSpell: dflt([sum], { in: ['extra'] }) }))),
+      []
+    );
+    eq(
+      'cb: a default spell is cast from a pile only',
+      errs(C.validateCard(ed({ defaultSpell: dflt([sum], { in: ['board'] }) }))),
+      ['a default spell is cast from some of hand / deck / gy / exile / extra']
+    );
+    eq(
+      'cb: only an extra deck unit is cast from an extra deck',
+      errs(C.validateCard(card('summonUnit', { defaultSpell: dflt([sum], { in: ['extra'] }) }))),
+      ['only an Extra Deck Unit card is in an extra deck']
+    );
+    const tgt = { name: 'm', value: ['target', 'me', ['summons', 'me', 'board', 'main'], ['value', 1], 'required'] };
+    eq(
+      'cb: an extra deck default spell with a target param: warned (castFree asks it again)',
+      C.validateCard(ed({ defaultSpell: dflt([sum], { params: [tgt] }) }))
+        .filter(e => e.level === 'warn')
+        .map(e => e.msg),
+      ['a fusion spell that casts this card free asks these targets again: put materials in the cost']
+    );
+  }
   eq(
     'cb: SummonUnit needs a unit frame',
     errs(C.validateCard(card('spell', { defaultSpell: sp('default', [['SummonUnit', null, 'main']]) }))),
