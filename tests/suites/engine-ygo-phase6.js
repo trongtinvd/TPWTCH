@@ -522,6 +522,19 @@ Tests.add('engine-ygo-phase6', () => {
     const v0 = EngineView.see(st, 0),
       lines = st.events.slice(-6).map(e => EngineNarrate.line(st, e, 1));
     eq('zone trigger: the seat view shows it', !!v0.objs[tr], true);
+    // owner 2026-12-17 (playtest): it read "Hidden card" with no text; a zone is public, so both seats see its spell
+    const v1 = EngineView.see(st, 1);
+    eq(
+      'zone trigger: named by its zone and spell, for each seat',
+      [v0.objs[tr].name, v1.objs[tr].name],
+      ["Your foe's middle front: Watch", 'Your middle front: Watch']
+    );
+    eq(
+      'zone trigger: its text and box are shown',
+      [!!v0.objs[tr].text, v0.objs[tr].boxes.length > 0, !!v1.objs[tr].text],
+      [true, true, true]
+    );
+    eq('zone trigger: its source is the zone', v0.objs[tr].source, 'z1f2');
     eq('zone trigger: the log names the zone', lines.filter(l => l && /Watch/.test(l)).length > 0, true);
     passAll(st);
     eq('zone trigger: it resolves (its granter gains 1 life)', life(st), was + 1);
