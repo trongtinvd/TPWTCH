@@ -22,6 +22,18 @@ Tests.add('engine-text', () => {
     'Target foe summon loses all its spells until it leaves the board'
   );
 
+  // modes (owner 2026-12-17 playtest, Kitkallos: both modes read "1:", their always-true condition)
+  eq(
+    'text: modes: an always-offered mode shows only what it does; a conditional one says when',
+    ex([
+      'choose',
+      'me',
+      ['mode', v(1), ['draw', me, v(1)]],
+      ['mode', ['greaterThan', ['life', me], v(5)], ['draw', me, v(2)]],
+      ['draw', me, v(3)],
+    ]),
+    'Choose one — draw 1 card • if your life is greater than 5: draw 2 cards • draw 3 cards'
+  );
   // players: "you" as the subject of an action = an order
   eq('text: you draw = order', ex(['draw', me, v(1)]), 'Draw 1 card');
   eq('text: foe draws, plural noun', ex(['draw', foe, v(5)]), 'Your foe draws 5 cards');

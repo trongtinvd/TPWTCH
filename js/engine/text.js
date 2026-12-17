@@ -518,7 +518,12 @@ const EngineText = (function () {
         ],
       };
     },
-    mode: (n, ctx) => ({ sents: [fmt(R(n[1], ctx), 'bare') + ': ' + body(stmts([n[2]], ctx))] }),
+    // a mode whose condition is always true (a literal) shows only what it does; else "if <cond>: <does>" (owner 2026-12-17)
+    mode: (n, ctx) => {
+      const c = R(n[1], ctx),
+        does = body(stmts([n[2]], ctx));
+      return { sents: [c.lit != null && c.lit !== 0 ? does : 'if ' + fmt(c, 'bare') + ': ' + does] };
+    },
     repeat: (n, ctx) => {
       const N = R(n[1], ctx),
         times = N.lit != null ? N.lit + ' time' + (N.lit === 1 ? '' : 's') : '(' + text(N) + ') times';
