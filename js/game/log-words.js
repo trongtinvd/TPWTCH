@@ -382,7 +382,7 @@ const LogWords = (function () {
         });
     const evs = e.events || [],
       said = evs.find(x => x.type === 'answer' && x.say),
-      out = { say: said ? said.say : null, ev: [], minor: [], debug: dbg(evs) };
+      out = { say: said ? said.say : null, ev: [], minor: [], debug: dbg(evs.filter(x => x !== said)) }; // the answer = the command's line
     for (const x of evs) {
       if (x === said) continue;
       const t = line(x, seat);
