@@ -55,6 +55,20 @@ const Stack = (function () {
       };
     };
   }
+  // ---- the game in the middle of a resolution, while its question waits (L4, owner 2026-12-17): a state to show, never to play on.
+  // null when no such question is open. Kept outside the state (a WeakMap), so it changes no replay
+  const PREVIEW = new WeakMap();
+  function preview(st) {
+    const p = PREVIEW.get(st);
+    if (!p || !st.choice || p.choice !== st.choice) return null;
+    if (!p.state) {
+      p.state = JSON.parse(p.json);
+      p.state.pool = st.pool;
+      p.state.events = st.events.concat(p.events);
+    }
+    p.state.choice = st.choice;
+    return p.state;
+  }
   // run a step on st; a reason (string) or a need restores st. Returns null, a reason, or {need}
   function attempt(st, fn) {
     const s = snap(st);
@@ -64,6 +78,9 @@ const Stack = (function () {
       return r || null;
     } catch (e) {
       if (e && e.need) {
+        // the game as it was when the question came (owner 2026-12-17, L4: the board showed the state from before the resolution):
+        // kept outside the state for the seat views (Stack.preview); the step still runs again from the start with the answers
+        e.preview = { json: snap(st).json, events: st.events.slice(s.n) };
         // the cards this step revealed to the chooser go with the question: the state goes back to before the step
         const rng = st.rng,
           drew = st.events.slice(s.n).some(x => x.type === 'move' && x.from && x.from.at === 'deck');
@@ -597,6 +614,9 @@ const Stack = (function () {
     if (r && r.need) {
       const { told, ...need } = r.need;
       st.choice = Object.assign(need, { step: s, answers });
+      // a question in the middle of a resolution: the seat views show the board as it is at the question (L4)
+      if (s.kind === 'resolve' && r.preview)
+        PREVIEW.set(st, { choice: st.choice, json: r.preview.json, events: r.preview.events });
       if (fixed || told || need.player !== s.p) st.choice.fixed = true; // no cancel from here on
       if (told) st.choice.told = true; // this question shows something its chooser could not know before the step (no back)
       // what the question is about (owner 2026-12-12: logs said only "a choice"): its kind and the object asking
@@ -730,5 +750,5 @@ const Stack = (function () {
       log(st, { type: 'cancel', player: p, kind: s.kind, card: s.cmd.card || s.cmd.obj });
     },
   });
-  return { canCancel, canBack, resolve, check, spellOf, activates, baseHp, triggers, copy };
+  return { canCancel, canBack, resolve, check, spellOf, activates, baseHp, triggers, copy, preview };
 })();

@@ -976,13 +976,16 @@ const EngineBoard = (function () {
       : v.result
         ? L.turnLine(v)
         : q
-          ? q.title +
+          ? (v.resolving ? '(Resolving: the board shows the spell so far) ' : '') +
+            q.title +
             (q.list.length
               ? ' Pick in the list.'
               : ' Click ' +
                 (v.choice.options.every(x => C.how(v, x) === 'zone') ? 'a green zone.' : 'a marked target.'))
           : v.choice
-            ? nameOf(v.choice.player) + ' is choosing…'
+            ? nameOf(v.choice.player) +
+              ' is choosing…' +
+              (v.resolving ? ' (resolving: the board shows the spell so far)' : '')
             : nameOf(t.player) +
               '’s turn · ' +
               (STEPS[t.step] || t.step) +

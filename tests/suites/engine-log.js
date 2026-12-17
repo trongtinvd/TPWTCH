@@ -39,7 +39,14 @@ Tests.add('engine-log', () => {
   pickOne.defaultSpell.effect = [
     ['choose', 'me', ['mode', num(1), ['draw', me, num(1)]], ['mode', num(1), ['gainLife', me, num(2)]]],
   ];
-  const pool = EngineLoader.load(EngineCards.all().concat([fetch, hush, grab, toss, pickOne]));
+  // dig: mill 2, then pick a card in your GY to put into your hand (playtest 2026-12-17, Kelbek: the question showed the board from
+  // before the mill)
+  const dig = card('dig', 'spell', { name: 'Dig' });
+  dig.defaultSpell.effect = [
+    ['mill', me, num(2)],
+    ['move', ['pick', 'me', ['cards', me, 'gy'], num(1)], 'hand'],
+  ];
+  const pool = EngineLoader.load(EngineCards.all().concat([fetch, hush, grab, toss, pickOne, dig]));
   eq('log: fixture cards load', pool.errors, []);
   const none = { opp: {}, own: {} };
   const game = () => {
@@ -227,4 +234,45 @@ Tests.add('engine-log', () => {
     }),
     ['Time Thief Redoer does nothing (a condition in it was not met)', true]
   );
+  // ======== L4: a question in the middle of a resolution shows the board as it is then ========
+  {
+    const st = game();
+    const d = Board.addCard(st, 'dig', 0, 'hand');
+    go(st, 0, 'cast', { card: d });
+    go(st, 1, 'pass');
+    const deck0 = st.deck[0].length,
+      top2 = st.deck[0].slice(0, 2);
+    go(st, 0, 'pass');
+    eq('L4: the pick is asked', !!st.choice && st.choice.about && st.choice.about.kind, 'pick');
+    eq(
+      'L4: the real state is still from before the resolution (it runs again with the answer)',
+      st.deck[0].length,
+      deck0
+    );
+    const [v0, v1] = [0, 1].map(s => EngineView.see(st, s));
+    eq('L4: both seats see the board at the question, marked resolving', [v0.resolving, v1.resolving], [true, true]);
+    eq(
+      'L4: the deck is 2 cards smaller in the view',
+      [v0.players[0].counts.deck, v1.players[0].counts.deck],
+      [deck0 - 2, deck0 - 2]
+    );
+    eq(
+      'L4: the milled cards are in the GY the question picks from',
+      top2.every(id => v0.piles.gy[0].includes(id)),
+      true
+    );
+    eq(
+      'L4: the options are in the GY the seat sees',
+      st.choice.options.every(id => v0.piles.gy[0].includes(id)),
+      true
+    );
+    eq('L4: the question is in that view', !!v0.choice, true);
+    go(st, 0, 'answer', { ids: [top2[0]] });
+    const after = EngineView.see(st, 0);
+    eq(
+      'L4: answered: the real board, no longer marked',
+      [after.resolving, after.piles.hand[0].includes(top2[0])],
+      [undefined, true]
+    );
+  }
 });

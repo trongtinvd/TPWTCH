@@ -381,6 +381,12 @@ const EngineView = (function () {
     return max > 0 ? { now: Engine.num(run(st, ['hp', ['$v', [key]]])), max } : null;
   }
   function see(st, seat, opts) {
+    // a question in the middle of a resolution (L4, owner 2026-12-17): the board as it is at the question, marked resolving
+    const pv = st.choice && typeof Stack !== 'undefined' && Stack.preview ? Stack.preview(st) : null;
+    if (pv) return Object.assign(see_(pv, seat, opts), { resolving: true });
+    return see_(st, seat, opts);
+  }
+  function see_(st, seat, opts) {
     const all = !!(opts && opts.all),
       objs = {},
       add = id => {
