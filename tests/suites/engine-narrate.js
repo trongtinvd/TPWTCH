@@ -101,9 +101,14 @@ Tests.add('engine-narrate', () => {
   go(st, 0, 'cast', { card: ids[0][0] });
   const asked = N.events(st, from, 0).find(l => / asked/.test(l));
   check(
-    'narrate: a question names what asks (the card being cast)',
-    /^You are asked .*for Throwing Bandages: pick 1$/.test(asked || ''),
+    'narrate: a question names what asks (the card being cast) and what it is for (owner 2026-12-17: its prompt)',
+    /^You are asked \(target\) for Throwing Bandages: Remove 7 damage from target main summon$/.test(asked || ''),
     asked
+  );
+  check(
+    'narrate: the other seat reads only how many (the prompt is in the chooser’s words)',
+    N.events(st, from, 1).some(l => /^Your foe is asked \(target\).*: pick 1$/.test(l)),
+    N.events(st, from, 1).join(' / ')
   );
   check(
     'narrate: the foe does not see the card in the question while it is still in the hand',

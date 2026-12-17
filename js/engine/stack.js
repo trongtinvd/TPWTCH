@@ -613,7 +613,8 @@ const Stack = (function () {
         Object.assign(
           { type: 'choice', player: r.need.player, n: r.need.n },
           ab.kind ? { kind: ab.kind } : null,
-          about ? { about } : null
+          about ? { about } : null,
+          ab.prompt ? { prompt: ab.prompt } : null // in the chooser's words (owner 2026-12-17)
         )
       );
       return null;

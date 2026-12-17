@@ -31,7 +31,10 @@ Tests.add('engine-log', () => {
   grab.defaultSpell.effect = [
     ['move', ['target', 'me', ['cards', ['player', 'foe'], 'hand'], num(1), 'required'], 'gy'],
   ];
-  const pool = EngineLoader.load(EngineCards.all().concat([fetch, hush, grab]));
+  // toss: discard a card (playtest 2026-12-17, Tearlaments Heartbeat: the question had no prompt)
+  const toss = card('toss', 'spell', { name: 'Toss' });
+  toss.defaultSpell.effect = [['discard', me, num(1)]];
+  const pool = EngineLoader.load(EngineCards.all().concat([fetch, hush, grab, toss]));
   eq('log: fixture cards load', pool.errors, []);
   const none = { opp: {}, own: {} };
   const game = () => {
@@ -157,5 +160,22 @@ Tests.add('engine-log', () => {
     eq('log: leaving the board: the maps on it that end', leave.mapsEnded, [{ map: 'spellsOf', source: h }]);
     eq('log: frames are closed after each command', st.frames || [], []);
     eq('log: a frame event is an event', !!bySeq(st, st.events.find(e => e.parent != null).parent), true);
+  }
+  {
+    const st = game();
+    const t = Board.addCard(st, 'toss', 0, 'hand');
+    Board.addCard(st, '2_heal', 0, 'hand');
+    Board.addCard(st, '2_heal', 0, 'hand');
+    go(st, 0, 'cast', { card: t });
+    go(st, 1, 'pass');
+    const n = st.events.length;
+    go(st, 0, 'pass');
+    const q = since(st, n).find(e => e.type === 'choice');
+    eq('log: a discard question says what it is for', q && q.prompt, 'Discard 1 card from your hand');
+    eq(
+      'log: its line, for the chooser and the other seat',
+      [EngineNarrate.line(st, q, 0), EngineNarrate.line(st, q, 1)],
+      ['You are asked (pick) for Toss: Discard 1 card from your hand', 'Your foe is asked (pick) for Toss: pick 1']
+    );
   }
 });

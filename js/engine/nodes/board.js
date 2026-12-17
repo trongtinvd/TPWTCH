@@ -169,7 +169,9 @@
         ctx,
         p,
         st.hand[p].filter(id => Board.isCard(st.objs[id])),
-        n
+        n,
+        // owner 2026-12-17 (playtest, Tearlaments Heartbeat): the question said nothing about what it was for
+        { kind: 'pick', prompt: 'Discard ' + n + ' card' + (n === 1 ? '' : 's') + ' from your hand' }
       );
       for (const id of ids) k += Board.move(ctx, id, 'gy', 'effect', 'discard');
     }
