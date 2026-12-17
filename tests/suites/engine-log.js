@@ -77,7 +77,31 @@ Tests.add('engine-log', () => {
     eq('log: a resolving frame for the card', frame && frame.what, f);
     const draw = res.find(e => e.type === 'move' && e.from.at === 'deck');
     eq('log: the draw happens inside the resolving frame', draw.parent, frame.seq);
+    // Herald (playtest 2026-12-17): its own cost moved the target: not "no longer there"
+    eq(
+      'log: a target moved by the same spell’s own cost is not reported as gone',
+      res.filter(e => e.type === 'foundNothing'),
+      []
+    );
   }
+  {
+    // a target that left for another reason still is
+    const st = game();
+    const g = Board.addCard(st, 'grab', 0, 'hand'),
+      x = Board.addCard(st, '2_heal', 1, 'hand');
+    go(st, 0, 'cast', { card: g });
+    Board.move({ state: st, controller: 1 }, x, 'deck');
+    const n = st.events.length;
+    passAll(st);
+    eq(
+      'log: a target that left by another cause is reported',
+      since(st, n)
+        .filter(e => e.type === 'foundNothing')
+        .map(e => e.gone),
+      [[x]]
+    );
+  }
+
   // ======== maps and passives ========
   {
     const st = game();

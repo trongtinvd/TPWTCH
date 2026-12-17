@@ -170,6 +170,19 @@ const Targets = (function () {
   // nothing to work with at resolution (owner 2026-12-16: Scream Echoes found no Tearlaments Trap and the log said nothing): a pick /
   // any with no option, or declared targets that are all gone, leave an event for the log. ctx.nothing is set while a stack object
   // resolves (Stack.runCtx), shared by the whole spell: each node once
+  // whether x's latest move was a cost paid while the stack object `so` was being put on the stack (its putting frame)
+  function paidBy(st, x, so) {
+    if (!st || so == null) return false;
+    const ev = st.events;
+    for (let i = ev.length - 1; i >= 0; i--) {
+      const e = ev[i];
+      if (e.type !== 'move' || e.what !== x) continue;
+      if (e.by !== 'cost' || e.parent == null) return false;
+      for (let j = i - 1; j >= 0; j--) if (ev[j].seq === e.parent) return ev[j].type === 'putting' && ev[j].what === so;
+      return false;
+    }
+    return false;
+  }
   function nothing(ctx, kind, node, more) {
     if (!ctx.nothing || ctx.nothing.has(node) || !ctx.state) return;
     ctx.nothing.add(node);
@@ -206,7 +219,12 @@ const Targets = (function () {
     if (ctx.targets && ctx.targets.has(node)) {
       const ids = ctx.targets.get(node),
         out = resolve(ctx, ids, from);
-      if (ids.length && !out.length) nothing(ctx, 'target', node, { gone: ids.slice() });
+      if (ids.length && !out.length) {
+        // a target this same spell's cost moved is not "gone" (owner 2026-12-17 playtest, Herald of Orange Light: the Fairy it sends
+        // as its cost read "no longer there or no longer legal")
+        const gone = ids.filter(id => !paidBy(ctx.state, id, ctx.resolving));
+        if (gone.length) nothing(ctx, 'target', node, { gone });
+      }
       return out;
     }
     const p = who(ctx, ctx.ev(a[0]));
