@@ -104,8 +104,10 @@ const Board = (function () {
   function moveTo(ctx, o, to, by, as, pre) {
     // a move made while a spell's cost is being paid is logged as a cost (owner 2026-12-14: history tells a cost from an effect)
     if (by === 'effect' && ctx.paying) by = 'cost';
-    // only a unit, enchantment or extra deck unit card can be summoned, whichever way it would reach the board (owner 2026-12-13)
-    if (to.at === 'board' && isCard(o) && !summonable(ctx.state, o)) return 0;
+    // only a unit, enchantment or extra deck unit card can be summoned, whichever way it would reach the board (owner 2026-12-13);
+    // any other card can only be put beneath a main summon, as a plain card (owner 2026-12-17, Time Thief: putBeneath)
+    if (to.at === 'board' && isCard(o) && !summonable(ctx.state, o) && !(to.role === 'support' && from0(o) !== null))
+      return 0;
     const st = ctx.state,
       ev = pre || prepare(st, o, to, by, as),
       from = o.place,
@@ -134,7 +136,7 @@ const Board = (function () {
     if (to.at === 'deck' && from.at !== 'deck') o.deckIn = (o.deckIn || 0) + 1;
     // the summon rule (owner 2026-12-13): a card arriving on the board is summoned (same object, same id); a summoned card
     // leaving it is a plain card again, under its owner's control
-    if (isCard(o) && to.at === 'board') becomeSummon(st, o);
+    if (isCard(o) && to.at === 'board' && summonable(st, o)) becomeSummon(st, o);
     else if (isSummon(o) && !o.lesser && from.at === 'board' && to.at !== 'board') becomeCard(st, o);
     if (to.at === 'board') {
       const z = st.zones[to.zone];
@@ -147,6 +149,26 @@ const Board = (function () {
     if (T()) T().after(st, ev);
     if (mainLeft) mainLeft(ctx, [['$v', [o.id, from.zone]]]);
     return 1;
+  }
+  const from0 = o => (o.place.at === 'stack' || o.place.at === 'none' ? null : o.place.at);
+  // putBeneath (owner 2026-12-17, Time Thief / AA-ZEUS): an object goes beneath a main summon as a support, on top of its supports.
+  // A card from a pile: a unit / enchantment / extra deck unit card is summoned there (not asked canArrive: a support), any other card
+  // lies there as a plain card (no stats, no HP, never rises; to its owner's pile when the main leaves). A summon from the board
+  // brings its own supports along (they go first, so they stay beneath it). Not the main itself, not what already lies beneath it,
+  // nothing on the stack. 1 if it went there
+  function beneath(ctx, id, mainId) {
+    const st = ctx.state,
+      o = obj(st, id),
+      m = obj(st, mainId);
+    if (!o || !m || o === m || !isSummon(m) || !onBoard(m) || m.place.role !== 'main' || from0(o) === null) return 0;
+    if (!isCard(o) && !isSummon(o)) return 0;
+    const zone = m.place.zone,
+      to = () => ({ at: 'board', zone, role: 'support' });
+    if (onBoard(o) && o.place.zone === zone) return 0;
+    if (onBoard(o) && o.place.role === 'main')
+      for (const s of st.zones[o.place.zone].supports.slice().reverse())
+        moveTo(ctx, st.objs[s], to(), 'effect', 'beneath');
+    return moveTo(ctx, o, to(), 'effect', 'beneath');
   }
   // the summon side of a card: its printed stats (kind, power, HP) and the "summoned" type; the card side: its card values only
   function becomeSummon(st, o) {
@@ -200,10 +222,25 @@ const Board = (function () {
   // move(what, to). A summoned card: any pile of its owner (owner 2026-12-13: it is a card; cardDest decides), never the stack.
   // A Lesser Summon: any pile, it vanishes. A card: any pile of its owner, or the stack; where it really goes is the cardDest
   // rule. Already there = 0. The board: the move node (js/engine/nodes/board.js)
+  // canMove(x, to, source, running, player) (owner 2026-12-17, Bagooska): may an effect move x there (1 by default; a passiveMap on x
+  // changes it). Asked by effect moves only (not costs, not rules such as deaths); to = the place asked for (gy, hand, deckTop ..)
+  const mayMove = (ctx, id, to) =>
+    Engine.truthy(
+      rule(
+        ctx,
+        'canMove',
+        [id],
+        to,
+        ctx.self == null ? [] : ctx.self,
+        ctx.resolving == null ? [] : ctx.resolving,
+        ctx.controller == null ? [] : [ctx.controller]
+      )
+    );
   function move(ctx, id, to, by, as) {
     if (!ctx.ev) ctx = Engine.withDict(ctx, ctx.dict || gameDict(ctx.state)); // called from outside with a plain {state, controller}
     const o = obj(ctx.state, id);
     if (!o || o.place.at === 'none') return 0;
+    if ((by || 'effect') === 'effect' && !ctx.paying && !mayMove(ctx, id, to)) return 0;
     if (isSummon(o)) {
       if (to === 'stack' || to === 'board' || !(PILES.includes(to) || to === 'deckTop' || to === 'deckBottom'))
         return 0;
@@ -554,6 +591,7 @@ const Board = (function () {
   R('rowFor', (ctx, a) => (ctx.ev(a[0]) === 'enchantment' ? 'back' : 'front'));
   // the zone's main left (Q57): its supports die, top first (summons to the GY, Lesser Summons vanish). Called with one set: the
   // main that left and its zone, so a map on either changes it
+  R('canMove', () => 1);
   R('mainLeft', (ctx, a) => {
     const st = ctx.state,
       z = st.zones[[].concat(ctx.ev(a[0])).find(x => isZone(st, x))];
@@ -618,6 +656,7 @@ const Board = (function () {
       .map(x => x[2]);
   }
   return {
+    beneath,
     decide,
     random,
     shuffle,

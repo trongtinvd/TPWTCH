@@ -87,7 +87,10 @@ const EngineText = (function () {
       const i = d.args.findIndex(a => a.n === name),
         a = d.args[i];
       if (!a) return '';
-      if (a.kind === 'enum') return (words[name] || {})[n[i + 1]] ?? n[i + 1];
+      if (a.kind === 'enum') {
+        const k = n[i + 1] ?? (a.opts || [])[0]; // a tail enum left out reads as its first choice
+        return (words[name] || {})[k] ?? k;
+      }
       if (a.kind === 'lit')
         return mode === 'name' ? cardName(ctx, n[i + 1]) : ((words[name] || {})[n[i + 1]] ?? String(n[i + 1] ?? ''));
       if (a.rest) return body(n.slice(i + 1).flatMap(x => stmts([x], ctx)));

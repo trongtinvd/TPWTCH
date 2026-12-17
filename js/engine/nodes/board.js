@@ -387,6 +387,17 @@
       return e && e.over ? [e.over] : [];
     });
   });
+  // putBeneath(what, summon) (owner 2026-12-17, Time Thief / AA-ZEUS): each object goes beneath that main summon (Board.beneath). The
+  // count that went there
+  R('putBeneath', (ctx, a) => {
+    const st = ctx.state,
+      m = set(ctx, a[1]).find(x => {
+        const o = Board.obj(st, x);
+        return Board.isSummon(o) && Board.onBoard(o) && o.place.role === 'main';
+      });
+    if (!m) return 0;
+    return Targets.touch(ctx, set(ctx, a[0])).reduce((k, x) => k + Board.beneath(ctx, x, m), 0);
+  });
   // rise(what): supports become the main of their zone, if it has none. 1 / 0
   R('rise', (ctx, a) => Targets.touch(ctx, set(ctx, a[0])).reduce((k, x) => (Board.rise(ctx, x) ? 1 : k), 0));
   // lastPower(what): power now; off the board, the power each one had when it left it (the sum)

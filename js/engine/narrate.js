@@ -35,7 +35,7 @@ const EngineNarrate = (function () {
       const o = st.objs[id];
       if (!o) {
         if (st.zones[id]) return zone(id);
-        if (typeof id === 'string' && id.startsWith('name:')) return id.slice(5);
+        if (typeof id === 'string' && (id.startsWith('name:') || id.startsWith('type:'))) return id.slice(5);
         return String(id);
       }
       if (o.type === 'attack') return name(o.source) + "'s attack";
@@ -251,7 +251,13 @@ const EngineNarrate = (function () {
       case 'reveal':
         return n(ev.what) + ' revealed to ' + (ev.to.length > 1 ? 'both players' : W.player(ev.to[0]));
       case 'declared':
-        return W.Player(ev.player) + ' declare' + (seat === ev.player ? '' : 's') + ' ' + ev.name;
+        return (
+          W.Player(ev.player) +
+          ' declare' +
+          (seat === ev.player ? '' : 's') +
+          (ev.kind === 'type' ? ' the type ' : ' ') +
+          ev.name
+        );
       case 'reorder':
         return (
           W.Player(ev.player) +

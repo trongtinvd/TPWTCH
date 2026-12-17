@@ -47,21 +47,39 @@
           .map(c => c.name)
       ),
     ].sort();
+  // declareName(who, kind) (owner 2026-12-17, Mudragon: kind type): a type of the pool's cards instead, as printed, with the groups
+  // above it in the type vocabularies (lowercase there), each once whatever its case; never "summoned"
+  const types = st => {
+    const seen = new Map();
+    for (const c of Object.values(st.pool))
+      for (const t of (c.types || []).concat(c.typeKeys || []))
+        if (t && !seen.has(String(t).toLowerCase())) seen.set(String(t).toLowerCase(), String(t));
+    seen.delete('summoned');
+    return [...seen.values()].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase()));
+  };
   R('declareName', (ctx, a) => {
     const st = ctx.state,
-      p = players(ctx, a[0])[0];
+      p = players(ctx, a[0])[0],
+      kind = a.length > 1 && ctx.ev(a[1]) === 'type' ? 'type' : 'name';
     if (p == null) return 0;
     const [x] = Targets.choose(
       ctx,
       p,
-      names(st).map(s => 'name:' + s),
+      (kind === 'type' ? types(st) : names(st)).map(s => kind + ':' + s),
       1,
-      { kind: 'name' }
+      { kind }
     );
     if (!x) return 0;
-    if (ctx.job) ctx.job.name = x.slice(5);
+    const said = x.slice(kind.length + 1);
+    if (ctx.job) ctx.job.name = said;
     // source: whose spell declared it (lastDeclared reads it, owner 2026-12-16)
-    Triggers.emit(st, { type: 'declared', player: p, name: x.slice(5), source: ctx.self == null ? null : ctx.self });
+    Triggers.emit(st, {
+      type: 'declared',
+      player: p,
+      name: said,
+      source: ctx.self == null ? null : ctx.self,
+      ...(kind === 'type' ? { kind } : {}),
+    });
     st.ver++;
     return 1;
   });

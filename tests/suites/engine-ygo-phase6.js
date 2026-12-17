@@ -42,11 +42,61 @@ Tests.add('engine-ygo-phase6', () => {
   ];
   const freeAsker = card('freeAsker', 'spell', { name: 'Free asker' });
   freeAsker.defaultSpell.effect = [['castFree', ['cards', me, 'hand'], 'cost']];
-  const pool = EngineLoader.load([filler, pup, titan, old, free, asker, freeAsker]);
+  // ---- putBeneath, legalTarget / affects / canMove maps, targetsOf, declareName type
+  const pass = (name, effect) =>
+    Object.assign(C.newSpell('passive', 'summonUnit'), { name, in: ['board'], effect: [effect] });
+  const foeP = ['players', 'foe'];
+  const byFoe = k => ['count', ['intersect', ['callArg', k], foeP]];
+  // shell: the foe's spells cannot target it
+  const shell = card('shell', 'summonUnit', { name: 'Shell', summonPower: 1, summonHp: 5, types: ['Rock'] });
+  shell.passive = [pass('Hard', ['passiveMap', ['self'], 'legalTarget', ['and', ['prev'], ['not', byFoe(4)]]])];
+  // ghost: the foe's stack spells that do not target it do not touch it
+  const ghost = card('ghost', 'summonUnit', { name: 'Ghost', summonPower: 1, summonHp: 5, types: ['Spirit'] });
+  ghost.passive = [
+    pass('Faint', [
+      'passiveMap',
+      ['self'],
+      'affects',
+      [
+        'and',
+        ['prev'],
+        [
+          'not',
+          [
+            'and',
+            ['count', ['callArg', 3]],
+            byFoe(4),
+            ['not', ['count', ['intersect', ['targetsOf', ['callArg', 3]], ['self']]]],
+          ],
+        ],
+      ],
+    ]),
+  ];
+  // rock: the foe's effects cannot move it to the GY
+  const rock = card('rock', 'summonUnit', { name: 'Rock', summonPower: 1, summonHp: 5 });
+  rock.passive = [
+    pass('Heavy', [
+      'passiveMap',
+      ['self'],
+      'canMove',
+      ['and', ['prev'], ['not', ['and', ['sameText', ['callArg', 2], ['string', 'gy']], byFoe(5)]]],
+    ]),
+  ];
+  // zap: 1 damage to every foe main summon (no target); snipe: 1 damage to a targeted foe main summon
+  const zap = card('zap', 'spell', { name: 'Zap' });
+  zap.defaultSpell.effect = [['dealDamage', ['summons', 'foe', 'board', 'main'], num(1), 'normal']];
+  const snipe = card('snipe', 'spell', { name: 'Snipe' });
+  snipe.defaultSpell.params = [
+    { name: 't', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'] },
+  ];
+  snipe.defaultSpell.effect = [['dealDamage', ['param', 't'], num(1), 'normal']];
+  const pool = EngineLoader.load([filler, pup, titan, old, free, asker, freeAsker, shell, ghost, rock, zap, snipe]);
   eq('ygo phase 6 engine: fixture cards load', pool.errors, []);
   eq(
     'validator: the fixture cards are valid',
-    [titan, old, free, asker, freeAsker].flatMap(c => C.validateCard(c).filter(e => e.level === 'error')),
+    [titan, old, free, asker, freeAsker, shell, ghost, rock, zap, snipe].flatMap(c =>
+      C.validateCard(c).filter(e => e.level === 'error')
+    ),
     []
   );
 
@@ -146,5 +196,156 @@ Tests.add('engine-ygo-phase6', () => {
       [st.objs[t].place.at, apOf(st)],
       ['board', ap]
     );
+  }
+  // ======== putBeneath ========
+  const runAs = (st, n, p, self) =>
+    Engine.run(n, { state: st, controller: p, self, choose: (w, o, k) => o.slice(0, k) });
+  const v = x => ['$v', x];
+  const zoneOf = (st, id) => st.objs[id].place;
+  {
+    const st = game();
+    const m = put(st, 'pup', 0, 'z0f0'),
+      u = add(st, 'pup', 1, 'deck'), // a foe's unit card
+      sp = add(st, 'filler', 1, 'deck'); // a foe's spell card
+    eq(
+      'putBeneath: a unit card and a spell card from the foe’s deck',
+      runAs(st, ['putBeneath', v([u, sp]), v([m])], 0),
+      2
+    );
+    eq(
+      'putBeneath: the unit card is summoned there as a support',
+      [st.objs[u].type, zoneOf(st, u).role, zoneOf(st, u).zone],
+      ['summon', 'support', 'z0f0']
+    );
+    eq(
+      'putBeneath: the spell card lies there as a plain card',
+      [st.objs[sp].type, zoneOf(st, sp).role],
+      ['card', 'support']
+    );
+    eq('putBeneath: the newest on top', st.zones.z0f0.supports, [sp, u]);
+    eq('putBeneath: no main arrival counted', runAs(st, ['history', v(0), 'mainSummons', 'turn'], 0), 1);
+    eq('summons: the plain card is no summon', runAs(st, ['summons', 'any', 'board', 'support'], 0), [u]);
+    eq('summonsIn: the plain card counts as a support', runAs(st, ['summonsIn', v(['z0f0']), 'support'], 0), [sp, u]);
+    eq('isFrame: reads the plain card’s frame', runAs(st, ['isFrame', v([sp]), 'spell'], 0), 1);
+    eq('rise: a plain card never rises', runAs(st, ['rise', v([sp])], 0), 0);
+    eq('putBeneath: already beneath it = 0', runAs(st, ['putBeneath', v([u]), v([m])], 0), 0);
+    eq('putBeneath: the main itself = 0', runAs(st, ['putBeneath', v([m]), v([m])], 0), 0);
+    // a shift takes the plain card along
+    eq(
+      'shift: the plain card goes along',
+      [runAs(st, ['shift', v(m), v(['z0f1'])], 0), zoneOf(st, sp).zone],
+      [1, 'z0f1']
+    );
+    // a main from another zone brings its supports
+    const m2 = put(st, 'pup', 0, 'z0f3'),
+      s2 = put(st, 'pup', 0, 'z0f3', 'support');
+    eq('putBeneath: a main with its support', runAs(st, ['putBeneath', v([m2]), v([m])], 0), 1);
+    eq(
+      'putBeneath: both beneath, the main above its support, nothing died',
+      [st.zones.z0f1.supports, st.zones.z0f3.main, st.objs[s2].place.at],
+      [[m2, s2, sp, u], null, 'board']
+    );
+    // the main leaves: the summoned supports and the plain card go to their owners' GYs
+    eq('main leaves: moved', runAs(st, ['move', v([m]), 'gy'], 0), 1);
+    eq(
+      'main leaves: everything beneath went to its owner’s GY',
+      [u, sp, m2, s2].map(x => [st.objs[x].place.at, st.objs[x].type]),
+      [
+        ['gy', 'card'],
+        ['gy', 'card'],
+        ['gy', 'card'],
+        ['gy', 'card'],
+      ]
+    );
+    eq('main leaves: the foe’s cards in the foe’s GY', [st.gy[1].includes(u), st.gy[1].includes(sp)], [true, true]);
+  }
+  {
+    // a spell card can not be moved onto the board any other way
+    const st = game();
+    const sp = add(st, 'filler', 0, 'gy');
+    eq('move: a spell card to the board is still refused', runAs(st, ['move', v([sp]), 'board'], 0), 0);
+  }
+
+  // ======== legalTarget / affects / canMove: maps on the object ========
+  {
+    const st = game();
+    const sh = put(st, 'shell', 1, 'z1f0'),
+      pu = put(st, 'pup', 1, 'z1f1');
+    eq(
+      'legalTarget map: the foe cannot target Shell',
+      runAs(st, ['target', 'me', ['summons', 'foe', 'board', 'main'], num(2)], 0),
+      [pu]
+    );
+    eq('legalTarget map: its controller can', runAs(st, ['target', 'me', v([sh, pu]), num(2)], 1).length, 2);
+  }
+  {
+    const st = game();
+    const g = put(st, 'ghost', 1, 'z1f0'),
+      pu = put(st, 'pup', 1, 'z1f1');
+    const hp = x => runAs(st, ['hp', v(x)], 0);
+    go(st, 0, 'cast', { card: add(st, 'zap', 0, 'hand') });
+    passAll(st);
+    eq('affects map: an untargeted foe spell skips Ghost, hits the other', [hp(g), hp(pu)], [5, 0]);
+    go(st, 0, 'cast', { card: add(st, 'snipe', 0, 'hand') });
+    passAll(st);
+    eq('affects map: a foe spell that targets Ghost touches it', hp(g), 4);
+    eq(
+      'affects map: a passive or rule (no stack object) still touches it',
+      runAs(st, ['dealDamage', v([g]), num(1), 'normal'], 0),
+      1
+    );
+    eq(
+      'affects map: its controller’s spells touch it',
+      [runAs(st, ['dealDamage', v([g]), num(1), 'normal'], 1), hp(g)],
+      [1, 2]
+    );
+  }
+  {
+    const st = game();
+    const r = put(st, 'rock', 1, 'z1f0');
+    eq(
+      'canMove map: a foe effect cannot move Rock to the GY',
+      [runAs(st, ['move', v([r]), 'gy'], 0), st.objs[r].place.at],
+      [0, 'board']
+    );
+    eq('canMove map: to the hand is allowed', runAs(st, ['move', v([r]), 'hand'], 0), 1);
+    const r2 = put(st, 'rock', 1, 'z1f1');
+    eq('canMove map: its controller’s effect moves it', runAs(st, ['move', v([r2]), 'gy'], 1), 1);
+    const r3 = put(st, 'rock', 1, 'z1f2');
+    eq(
+      'canMove map: a rule move (a death) is not asked',
+      Board.moveAll(Engine.ctx({ state: st, controller: 0 }), [r3], 'gy', 'rule'),
+      1
+    );
+    eq('canMove: 1 by default', runAs(st, ['canMove', v([r3]), v('gy'), v([]), v([]), v([0])], 0), 1);
+  }
+
+  // ======== targetsOf ========
+  {
+    const st = game();
+    const pu = put(st, 'pup', 1, 'z1f0');
+    go(st, 0, 'cast', { card: add(st, 'snipe', 0, 'hand') });
+    const sn = st.stack[0];
+    eq('targetsOf: a stack object’s declared targets', runAs(st, ['targetsOf', v([sn])], 0), [pu]);
+    eq('targetsOf: anything else = empty', runAs(st, ['targetsOf', v([pu])], 0), []);
+  }
+
+  // ======== declareName type ========
+  {
+    const st = game();
+    let opts = null;
+    const n = Engine.run(['declareName', me, 'type'], {
+      state: st,
+      controller: 0,
+      self: null,
+      choose: (w, o, k, about) => ((opts = { o, about }), ['type:Spirit']),
+    });
+    eq(
+      'declareName type: offers the pool’s types, never summoned',
+      [n, opts.o, opts.about.kind],
+      [1, ['type:Rock', 'type:Spirit'], 'type']
+    );
+    const e = st.events[st.events.length - 1];
+    eq('declareName type: the event says the kind', [e.type, e.name, e.kind], ['declared', 'Spirit', 'type']);
   }
 });

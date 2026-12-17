@@ -141,6 +141,14 @@ const NodeCatalog = (function () {
       'Moves a main summon and its supports (same order) to an adjacent zone with no main (owner 2026-12-12): horizontal = left / right on its own side, vertical = up / down (its other row, or the facing zone of the other side), all = the four (default). Any row. zone = allowed zones (empty = any). Nothing dies.'
     ),
     N(
+      'putBeneath',
+      'effect',
+      'action',
+      'Put beneath',
+      [S('what', 'set'), S('summon', 'set')],
+      'Each object goes beneath the main summon, on top of its supports: a unit, enchantment or extra deck unit card is summoned there as a support, any other card lies there as a plain card (it never rises; to its owner\u2019s pile when the main leaves). A main summon from the board brings its supports along. Returns how many went there.'
+    ),
+    N(
       'rise',
       'effect',
       'action',
@@ -234,8 +242,8 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Declare a card name',
-      [S('who', 'player')],
-      'The player names any card of the game. Read it with "declared name".'
+      [S('who', 'player'), E('kind', ['name', 'type'], { tail: true })],
+      'The player names any card of the game (kind type: a type of the game\u2019s cards). Read it with "declared name" / "last declared".'
     ),
     N('reveal', 'effect', 'action', 'Reveal', [S('what', 'set')], 'Reveals the cards to both players.'),
     N('shuffle', 'effect', 'action', 'Shuffle deck', [S('who', 'player')], 'Shuffles the player’s deck.'),
@@ -526,7 +534,7 @@ const NodeCatalog = (function () {
       'set',
       'summons in',
       [S('zones', 'set'), E('role', ['all', 'main', 'support'])],
-      'The summons standing in those zones (the main first, then its supports).'
+      'The summons standing in those zones (the main first, then its supports; plain cards put beneath count as supports).'
     ),
     N(
       'covered',
@@ -813,6 +821,14 @@ const NodeCatalog = (function () {
       'cast as a trigger',
       [S('what', 'set')],
       '1 if every object is a card on the stack that was cast as a trigger (a default spell with a "when": Kelbek, Agido), not by a plain cast; none = 0.'
+    ),
+    N(
+      'targetsOf',
+      'set',
+      'set',
+      'targets of',
+      [S('what', 'set')],
+      'The targets the stack objects declared, each once (empty for anything else).'
     ),
     N(
       'castWithoutCost',
@@ -1125,6 +1141,7 @@ const NodeCatalog = (function () {
     arrivedFrom: 'where {what} last entered the board from',
     castAsTrigger: '{what} [were|was] cast as a trigger',
     castWithoutCost: '{what} [were|was] cast without paying [their|its] cost',
+    targetsOf: 'the targets of {what}',
     spellContains: 'a spell of {what} uses {node}{with:with|}',
     castsSummon: 'a spell of {what} casts a unit or enchantment for free',
     damageOn: {
@@ -1134,6 +1151,7 @@ const NodeCatalog = (function () {
         whose: { any: '', me: 'you dealt ', foe: 'your foe dealt ' },
       },
     },
+    putBeneath: 'Put {what:each} beneath {summon}',
     rise: 'Make {what:each} the main summon of its zone',
     shift: {
       t: 'Shift {what} to {mode}{zone:among|}',
@@ -1175,7 +1193,7 @@ const NodeCatalog = (function () {
     revealTo: '{who} [look|looks] at {what:each}',
     lookReorder:
       '{who} [look|looks] at the top {n} card{n:s} of {whose:poss} deck and [put|puts] them back on top in any order',
-    declareName: '{who} [declare|declares] a card name',
+    declareName: { t: '{who} [declare|declares] {kind}', words: { kind: { name: 'a card name', type: 'a type' } } },
     declaredName: 'the declared name',
     lastDeclared: 'the card name {what} declared this turn',
     isFrame: {
@@ -1374,6 +1392,9 @@ const NodeCatalog = (function () {
     'materialFits', // owner 2026-12-14: can this object fill this material slot (Kaleido-Heart, King of the Swamp)
     'spellsUsable', // owner 2026-12-16: can this object's activates / triggers be used (Gravekeeper's Trap)
     'canArrive', // owner 2026-12-16: can a main summon arrive on the board for this player (El Shaddoll Winda)
+    'legalTarget', // owner 2026-12-17: (x, source, running, player) may x be targeted (Mudragon, Bagooska, Spirit of the Sand)
+    'affects', // owner 2026-12-17: (x, source, running, player) may an action touch x (Underworld Goddess, Spirit of the Sand)
+    'canMove', // owner 2026-12-17: (x, to, source, running, player) may an effect move x there (Bagooska)
   ];
   const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)

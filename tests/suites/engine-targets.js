@@ -169,11 +169,12 @@ Tests.add('engine-targets', () => {
   Engine.runSpell(sp, Object.assign(opts(st, 0, 'wolf'), { targets: d.targets }));
   eq('fallback: an emptied target falls back (guard it with if)', Damage.life(st, 0), 17);
 
-  // ---- legalTarget(source, x) and affects(source, x): dictionary checks a map can change
-  const noFox = (name, off) => ({ name, fn: (c, a, prev) => (Engine.value(c, a[1]) === off ? 0 : prev(c, a)) });
+  // ---- legalTarget(x, source, running, player) and affects(x, source, running, player): dictionary checks a map can change
+  // (owner 2026-12-17: x first, so a passiveMap on x changes only the checks about it)
+  const noFox = (name, off) => ({ name, fn: (c, a, prev) => (Engine.value(c, a[0]) === off ? 0 : prev(c, a)) });
   st = board();
   const dict = Dict.extend(Stats.live(st), noFox('legalTarget', 'c3'));
-  eq('legalTarget: base = 1 for anything', run(st, ['legalTarget', v('c1'), v('c3')]), 1);
+  eq('legalTarget: base = 1 for anything', run(st, ['legalTarget', v('c3'), v('c1')]), 1);
   eq('legalTarget: a map removes an option', run(st, tgt(foes, 2), 0, { dict }), ['c2']);
   eq('legalTarget: pick is not a target', run(st, ['pick', 'me', foes, ['value', 2]], 0, { dict }), ['c2', 'c3']);
   d = Targets.declare(
@@ -199,7 +200,7 @@ Tests.add('engine-targets', () => {
   );
   const fromWolf = Dict.extend(Stats.live(st), {
     name: 'affects',
-    fn: (c, a, prev) => (Engine.value(c, a[0]) === 'c1' ? 0 : prev(c, a)),
+    fn: (c, a, prev) => ([].concat(Engine.value(c, a[1])).includes('c1') ? 0 : prev(c, a)),
   });
   eq(
     'affects: source = self',

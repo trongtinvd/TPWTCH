@@ -23,6 +23,7 @@ const EngineTableLogic = (function () {
   function optionLabel(v, x) {
     if (typeof x === 'number') return x === v.seat ? 'you' : 'foe';
     if (String(x).startsWith('name:')) return x.slice(5); // a declared card name
+    if (String(x).startsWith('type:')) return x.slice(5); // a declared type (owner 2026-12-17)
     const labels = ((v.choice || {}).about || {}).labels;
     if (labels && labels[x]) return labels[x]; // a mode, by the words the engine sent
     if (v.objs[x]) return nameOf(v, x);
@@ -46,6 +47,8 @@ const EngineTableLogic = (function () {
         return a.prompt ? a.prompt + ':' : 'Choose ' + n + ':';
       case 'name':
         return 'Declare a card name:';
+      case 'type':
+        return 'Declare a type:';
       case 'reorder':
         return (
           'Put them back on top of ' + (a.whose === v.seat ? 'your' : "the foe's") + ' deck (first picked = the top):'

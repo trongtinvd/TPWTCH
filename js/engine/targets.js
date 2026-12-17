@@ -23,17 +23,33 @@ const Targets = (function () {
       lo = Math.min(min == null ? n : min, k);
     return [...new Set(ctx.choose(chooser, options, k, about, lo) || [])].filter(x => options.includes(x)).slice(0, k);
   }
+  // legalTarget / affects(x, source, running, player) (owner 2026-12-17: mappable, x first so a passiveMap on x changes only the
+  // checks about it): source = the object whose spell it is (ctx.self), running = the stack object resolving now (none while it
+  // is put on the stack, for a passive or a rule), player = who plays the spell
   const check = (ctx, name, x) =>
     Engine.truthy(
       Dict.need(ctx.dict, name)(ctx, [
-        ['$v', ctx.self || null],
         ['$v', x],
+        ['$v', ctx.self == null ? [] : ctx.self],
+        ['$v', ctx.resolving == null ? [] : ctx.resolving],
+        ['$v', ctx.controller == null ? [] : [ctx.controller]],
       ])
     );
   const legal = (ctx, xs) => xs.filter(x => check(ctx, 'legalTarget', x));
   // ---- engine checks: base = 1 (shields come later, owner); maps change them (taunt, "can't be targeted", "unaffected")
   R('legalTarget', () => 1);
   R('affects', () => 1);
+  // targetsOf(what) (owner 2026-12-17, Underworld Goddess / Spirit of the Sand): the targets the stack objects declared (each once)
+  R('targetsOf', (ctx, a) => {
+    const st = ctx.state,
+      out = [];
+    for (const x of set(ctx, a[0])) {
+      const o = Board.obj(st, x);
+      for (const t of (o && o.stackObj && o.stackObj.decl ? o.stackObj.decl : []).flat())
+        if (!out.includes(t)) out.push(t);
+    }
+    return out;
+  });
   // ---- hidden zones (King Eye, owner 2026-12-06): visibleTo(what) = the players who can see it (base: both). A summon or zone a
   // player cannot see is a cloud to them: when they target, each hidden zone is offered in place of what stands there (every
   // hidden zone, so nothing leaks), and at resolution resolveTarget(cloud, from) passes the effect to what lies underneath
