@@ -12,7 +12,7 @@ const Combat = (function () {
   };
   function log(st, ev) {
     ev.seq = ++st.seq;
-    st.events.push(ev);
+    st.events.push(Board.stamp(st, ev));
     st.ver++;
     return ev;
   }

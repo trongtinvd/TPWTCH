@@ -119,6 +119,8 @@ const Board = (function () {
         ? Dict.need(ctx.dict || Dict.BASE, 'mainLeft')
         : null; // a shift takes its supports along
     if (!pre && T()) T().before(st, ev);
+    const passivesBefore = Stats.workingPassives(st, o),
+      mapsBefore = o.statuses.filter(s => s.kind === 'map');
     lift(st, o);
     // leaving the board ends every status; so does entering it: a card enters the board fresh, without the maps and counters it
     // got on the stack or in a pile (owner 2026-12-13, after review)
@@ -145,7 +147,17 @@ const Board = (function () {
     } else if (to.at !== 'none') drop(st, o, to);
     o.place = to.at === 'deck' ? { at: 'deck' } : to;
     touch(st);
-    st.events.push(ev);
+    // what the move started or ended (owner 2026-12-17: the log shows every change): maps that ended with it, passives that
+    // started or stopped working
+    const kept = new Set(o.statuses),
+      dropped = mapsBefore.filter(s => !kept.has(s)).map(s => ({ map: s.name, source: s.source }));
+    if (dropped.length) ev.mapsEnded = dropped;
+    const passivesAfter = Stats.workingPassives(st, o),
+      on = passivesAfter.filter(x => !passivesBefore.includes(x)),
+      off = passivesBefore.filter(x => !passivesAfter.includes(x));
+    if (on.length) ev.passivesOn = on;
+    if (off.length) ev.passivesOff = off;
+    st.events.push(stamp(st, ev));
     if (T()) T().after(st, ev);
     if (mainLeft) mainLeft(ctx, [['$v', [o.id, from.zone]]]);
     return 1;
@@ -404,8 +416,30 @@ const Board = (function () {
   // an event for the log only (no trigger reads it)
   function note(st, ev) {
     ev.seq = ++st.seq;
-    st.events.push(ev);
+    st.events.push(stamp(st, ev));
     return ev;
+  }
+  // ---- the log as a debugging record (owner 2026-12-17: the log's first job is finding and reproducing bugs). Every event gets
+  // cmdN = the replay step (0-based index of the accepted command) it happened in (none during setup), and parent = the seq of the
+  // frame it happened inside (a spell being put on the stack, a spell resolving: Board.frame), so a log can show causes
+  function stamp(st, ev) {
+    if (st.cmdAt != null && ev.cmdN == null) ev.cmdN = st.cmdAt;
+    if (st.frames && st.frames.length && ev.parent == null && ev.seq !== st.frames[st.frames.length - 1])
+      ev.parent = st.frames[st.frames.length - 1];
+    return ev;
+  }
+  // run fn inside a frame: ev is logged first (it gets a seq), and every event logged while fn runs has parent = that seq. A frame left
+  // open by a throw (a question that must be asked first) is closed here too
+  function frame(st, ev, fn) {
+    note(st, ev);
+    if (!st.frames) st.frames = [];
+    const depth = st.frames.length;
+    st.frames.push(ev.seq);
+    try {
+      return fn();
+    } finally {
+      if (st.frames) st.frames.length = Math.min(st.frames.length, depth);
+    }
   }
   // a new Summon object from a pool card; enters with one move from nowhere. null if the zone cannot take it
   // anyRow: a zone named by the card (summon nodes) may be in either row (owner 2026-12-06, The Vine)
@@ -517,7 +551,7 @@ const Board = (function () {
       const to = players.filter(p => !o.statuses.some(s => s.kind === 'revealed' && s.to.includes(p)));
       if (!to.length) continue;
       addStatus(st, id, { kind: 'revealed', to });
-      st.events.push({ type: 'reveal', what: id, to, seq: ++st.seq });
+      st.events.push(stamp(st, { type: 'reveal', what: id, to, seq: ++st.seq }));
       k = 1;
     }
     return k;
@@ -526,7 +560,7 @@ const Board = (function () {
   function decide(st, result) {
     if (st.result) return;
     st.result = result;
-    st.events.push(Object.assign({ type: 'gameOver', seq: ++st.seq }, result));
+    st.events.push(stamp(st, Object.assign({ type: 'gameOver', seq: ++st.seq }, result)));
     st.ver++;
   }
   // a support becomes the main of its zone, which has none (Shieldguard, owner 2026-12-09): it keeps its statuses and does not
@@ -586,10 +620,18 @@ const Board = (function () {
   // statuses with until = when (endOfTurn) end on every object, zone and player; the number ended (the turn step calls it later)
   function expire(st, when) {
     let n = 0;
-    const cut = list => list.filter(s => (s.until === when ? (n++, false) : true));
-    for (const o of Object.values(st.objs)) o.statuses = cut(o.statuses);
-    for (const z of Object.values(st.zones)) z.statuses = cut(z.statuses);
-    if (st.players) for (const pl of st.players) pl.statuses = cut(pl.statuses);
+    const ended = [];
+    const cut = (list, on) =>
+      list.filter(s => {
+        if (s.until !== when) return true;
+        n++;
+        if (s.kind === 'map') ended.push({ type: 'mapEnded', on, map: s.name, source: s.source, why: when });
+        return false;
+      });
+    for (const o of Object.values(st.objs)) o.statuses = cut(o.statuses, o.id);
+    for (const z of Object.values(st.zones)) z.statuses = cut(z.statuses, z.key);
+    if (st.players) st.players.forEach((pl, p) => (pl.statuses = cut(pl.statuses, p)));
+    for (const e of ended) note(st, e); // owner 2026-12-17: an effect ending is logged too
     if (n) touch(st);
     return n;
   }
@@ -645,7 +687,7 @@ const Board = (function () {
     touch(st);
     const ev = { type: 'shuffle', who: p };
     if (T()) T().emit(st, ev);
-    else st.events.push(Object.assign(ev, { seq: ++st.seq }));
+    else st.events.push(stamp(st, Object.assign(ev, { seq: ++st.seq })));
     return 1;
   }
   // ---- positions (stage 9, owner 2026-12-05): 1 = the oldest, least likely to change (deck and stack: the bottom; other piles:
@@ -687,6 +729,8 @@ const Board = (function () {
     random,
     shuffle,
     note,
+    stamp,
+    frame,
     age,
     byAge,
     PILES,

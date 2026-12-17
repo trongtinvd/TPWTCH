@@ -12,7 +12,7 @@ const Stack = (function () {
   };
   function log(st, ev) {
     ev.seq = ++st.seq;
-    st.events.push(ev);
+    st.events.push(Board.stamp(st, ev));
     st.ver++;
     return ev;
   }
@@ -292,7 +292,10 @@ const Stack = (function () {
   // condition (once, the object already on the stack), modes, targets, costs; then the checks, the event and priority
   function onto(st, p, o, sp, ctx, type) {
     ctx.putting = o.id; // the object going on the stack: never one of its own targets (owner 2026-12-17)
-    const so = settle(sp, ctx, null, type !== 'trigger');
+    // a frame: its targets, questions and costs are logged inside it (owner 2026-12-17, the log shows causes)
+    const so = Board.frame(st, { type: 'putting', what: o.id, kind: type, player: p }, () =>
+      settle(sp, ctx, null, type !== 'trigger')
+    );
     if (typeof so === 'string') return so;
     o.stackObj = so;
     if (type === 'cast') so.cast = castSeq(st, o.id);
@@ -331,7 +334,9 @@ const Stack = (function () {
           card: { cardId: o.cardId, owner: o.owner },
           choose: ctx.choose,
         },
-        so = settle(c.defaultSpell, cx, skip);
+        so = Board.frame(st, { type: 'putting', what: id, kind: 'cast', player: p, free: 1 }, () =>
+          settle(c.defaultSpell, cx, skip)
+        );
       if (typeof so === 'string') continue;
       if (
         // noCost: 1 = its cost was skipped (castWithoutCost; owner 2026-12-17: an extra deck unit picks no materials then)
@@ -557,18 +562,21 @@ const Stack = (function () {
       return null;
     }
     const fizzled = !!(o.stackObj && o.stackObj.fizzles);
-    if (o.type === 'attack')
-      Combat.resolve(st, o); // combat.js
-    else if (!fizzled) {
-      const sp = spellOf(st, o),
-        ctx = runCtx(st, o, choose);
-      const m = Targets.modes(sp, ctx, (o.stackObj && o.stackObj.modes) || [], (o.stackObj && o.stackObj.duds) || []);
-      ctx.duds = m ? m.duds : [];
-      ctx.modes = m ? m.modes : new Map();
-      ctx.targets = targetsOf(sp, o.stackObj && o.stackObj.decl, ctx.modes);
-      ctx.fixed = fixedOf(sp, o.stackObj && o.stackObj.fixed);
-      Engine.runSpell(sp, ctx);
-    }
+    // a frame: everything the spell does is logged inside it (owner 2026-12-17)
+    Board.frame(st, { type: 'resolving', what: id }, () => {
+      if (o.type === 'attack')
+        Combat.resolve(st, o); // combat.js
+      else if (!fizzled) {
+        const sp = spellOf(st, o),
+          ctx = runCtx(st, o, choose);
+        const m = Targets.modes(sp, ctx, (o.stackObj && o.stackObj.modes) || [], (o.stackObj && o.stackObj.duds) || []);
+        ctx.duds = m ? m.duds : [];
+        ctx.modes = m ? m.modes : new Map();
+        ctx.targets = targetsOf(sp, o.stackObj && o.stackObj.decl, ctx.modes);
+        ctx.fixed = fixedOf(sp, o.stackObj && o.stackObj.fixed);
+        Engine.runSpell(sp, ctx);
+      }
+    });
     if (onStack(o)) leave(st, o, 'resolve');
     else delete o.stackObj;
     log(st, Object.assign({ type: 'resolve', what: id }, fizzled ? { fizzled } : null));

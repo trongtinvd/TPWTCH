@@ -11,7 +11,7 @@ const Turn = (function () {
   const clone = x => JSON.parse(JSON.stringify(x));
   function log(st, ev) {
     ev.seq = ++st.seq;
-    st.events.push(ev);
+    st.events.push(Board.stamp(st, ev));
     st.ver++;
     return ev;
   }
@@ -365,8 +365,16 @@ const Turn = (function () {
   function act(st, p, cmd) {
     const w = why(st, p, cmd);
     if (w) return w;
-    CMD[cmd.t].run(st, p, cmd);
-    if (!['surrender', 'leave', 'continue'].includes(cmd.t)) flow(st);
+    // the replay step this command is (owner 2026-12-17: every event says which command it came from)
+    const n = st.cmds || 0;
+    st.cmdAt = n;
+    try {
+      CMD[cmd.t].run(st, p, cmd);
+      if (!['surrender', 'leave', 'continue'].includes(cmd.t)) flow(st);
+    } finally {
+      st.cmdAt = null;
+    }
+    st.cmds = n + 1;
     return null;
   }
   // more commands (stack.js: cast, activate, answer, cancel): {fields: {name: type}, why, run}

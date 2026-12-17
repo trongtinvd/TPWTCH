@@ -117,7 +117,7 @@ const Triggers = (function () {
   // any other event (damage, healed, life, paid, turnStart, combatStart, attack ...): pushed with the next seq, matched now
   function emit(st, ev) {
     ev.seq = ++st.seq;
-    st.events.push(ev);
+    st.events.push(Board.stamp(st, ev));
     match(st, ev, now);
     return ev;
   }

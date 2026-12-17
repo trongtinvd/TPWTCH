@@ -137,13 +137,42 @@ const EngineNarrate = (function () {
         const own = st.objs[ev.what] ? st.objs[ev.what].owner : null,
           n = () => W.moved(ev);
         // an arrival on the board is a summon (owner 2026-12-13): where it came from, unless from nowhere (a Lesser Summon)
+        const fx = moveEffects(W, ev);
         if (ev.from && ev.from.at !== 'board' && ev.to.at === 'board')
           return (
-            n() + ' enters ' + place(W, ev.to, own) + (ev.from.at === 'none' ? '' : ' from ' + place(W, ev.from, own))
+            n() +
+            ' enters ' +
+            place(W, ev.to, own) +
+            (ev.from.at === 'none' ? '' : ' from ' + place(W, ev.from, own)) +
+            fx
           );
-        if (ev.to && ev.to.at === 'none') return n() + ' vanishes (' + place(W, ev.from, own) + ')';
-        return n() + ': ' + place(W, ev.from, own) + ' → ' + place(W, ev.to, own) + (how ? ' (' + how + ')' : '');
+        if (ev.to && ev.to.at === 'none') return n() + ' vanishes (' + place(W, ev.from, own) + ')' + fx;
+        return n() + ': ' + place(W, ev.from, own) + ' → ' + place(W, ev.to, own) + (how ? ' (' + how + ')' : '') + fx;
       }
+      case 'map': {
+        // owner 2026-12-17: a map changed the game without a line. The player line names what did it; the statement's own words
+        // (card text, may hold node words) are for the debug log (ev.text)
+        const src = ev.source != null ? n(ev.source) : null,
+          until =
+            { endOfTurn: ' until the end of the turn', leaves: ' until it leaves the board', never: '' }[ev.until] ||
+            '';
+        return (
+          up(n(ev.on)) +
+          ' is affected by ' +
+          (src || 'an effect') +
+          (ev.spell && ev.spell !== src ? ' (' + ev.spell + ')' : '') +
+          until
+        );
+      }
+      case 'mapEnded':
+        return (
+          (ev.source != null ? 'The effect of ' + n(ev.source) : 'An effect') +
+          ' on ' +
+          n(ev.on) +
+          ' ends (' +
+          ev.map +
+          ')'
+        );
       case 'cast':
         return (
           W.Player(ev.player) +
@@ -247,6 +276,8 @@ const EngineNarrate = (function () {
       case 'window':
         return '· stop: ' + ev.kind + ' (' + ev.stage + ')';
       case 'windowClosed':
+      case 'putting': // frames (owner 2026-12-17): the cast / resolve lines say it; the debug log shows them
+      case 'resolving':
         return null;
       case 'reveal':
         return n(ev.what) + ' revealed to ' + (ev.to.length > 1 ? 'both players' : W.player(ev.to[0]));
@@ -364,6 +395,16 @@ const EngineNarrate = (function () {
         return ev.type + ' ' + JSON.stringify(c);
       }
     }
+  }
+  const up = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
+  // what a move started or ended (owner 2026-12-17): its maps that ended, passives that started / stopped working
+  function moveEffects(W, ev) {
+    const out = [];
+    if (ev.passivesOn) out.push('its passives start: ' + ev.passivesOn.join(', '));
+    if (ev.passivesOff) out.push('its passives stop: ' + ev.passivesOff.join(', '));
+    if (ev.mapsEnded)
+      out.push('effects on it end: ' + ev.mapsEnded.map(m => (m.source != null ? W.name(m.source) : m.map)).join(', '));
+    return out.length ? ' — ' + out.join('; ') : '';
   }
   // ": 20 → 15 HP" after a damage / life line (owner 2026-12-15); sign: -1 lost, 1 gained
   const hpLeft = (ev, sign) =>

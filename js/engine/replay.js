@@ -7,12 +7,15 @@ const Replay = (function () {
   const FORMAT = 'tpwtch-replay',
     VERSION = 1;
   // FNV-1a 32-bit over the state as JSON (without the pool: the frozen card data), as 8 hex digits
+  const SKIP = new Set(['cmdN', 'parent', 'frames', 'cmds', 'cmdAt']);
   function hash(st) {
     const pool = st.pool;
     st.pool = null;
     let s;
     try {
-      s = JSON.stringify(st);
+      // the log's bookkeeping (owner 2026-12-17: cmdN / parent on events, frames, the command count) is left out: it changes no play,
+      // so older replays still match
+      s = JSON.stringify(st, (k, v) => (SKIP.has(k) ? undefined : v));
     } finally {
       st.pool = pool;
     }

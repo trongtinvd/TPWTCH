@@ -205,9 +205,52 @@ const Stats = (function () {
       } else if (Board.obj(st, x) && Board.obj(st, x).place.at !== 'none') Board.addStatus(st, x, s);
       else continue;
       n++;
+      // logged (owner 2026-12-17: a map changed the game without a line): on what, which map, from what, and the statement in words
+      Board.note(st, {
+        type: 'map',
+        on: x,
+        map: name,
+        until,
+        source: s.source,
+        spell: spellNameOf(st, ctx.resolving),
+        text: statementText(ctx.node),
+      });
     }
     return n ? 1 : 0;
   });
+  // the name of the spell a stack object runs (an ability / trigger: its spell; a card: its default spell or the card)
+  function spellNameOf(st, id) {
+    const o = id == null ? null : st.objs[id];
+    if (!o) return null;
+    if (o.spell) return (spellAt(st, o.spell) || {}).name || null;
+    const c = o.cardId && st.pool[o.cardId];
+    return c ? (c.defaultSpell && c.defaultSpell.name) || c.name || null : null;
+  }
+  // the words of a statement (its card text), cached per tree; null when it cannot be worded
+  const stmtWords = new WeakMap();
+  function statementText(tree) {
+    if (!Array.isArray(tree) || typeof EngineText === 'undefined') return null;
+    if (!stmtWords.has(tree)) {
+      let t = null;
+      try {
+        t = EngineText.expr(tree) || null;
+      } catch (e) {
+        t = null;
+      }
+      stmtWords.set(tree, t);
+    }
+    return stmtWords.get(tree);
+  }
+  // the names of an object's passive spells that work where it is now (the board: a main summon's; elsewhere: those whose "in"
+  // names the place). A move logs the ones that start or stop (owner 2026-12-17)
+  function workingPassives(st, o) {
+    if (!o || !(Board.isCard(o) || Board.isSummon(o))) return [];
+    const w = Triggers.where(o.place);
+    if (!w || w === 'support') return [];
+    return spellsOf(st, o, 'passive')
+      .filter(({ sp }) => (w === 'board' ? works(sp) : sp.in && sp.in.includes(w)))
+      .map(({ sp }) => sp.name || 'passive');
+  }
   // prev = the older meaning, worked out only when the map reads it: a map that never reads prev replaces the call (a rule map
   // like Deep Sea Shark's skips the combat, owner 2026-12-06)
   R('prev', ctx => (ctx.prevGet ? ctx.prevGet() : ctx.prevValue === undefined ? null : ctx.prevValue));
@@ -435,6 +478,7 @@ const Stats = (function () {
     live,
     hasStat,
     spellsOf,
+    workingPassives,
     spellAt,
     spellCard,
     spellMaps,

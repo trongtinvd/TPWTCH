@@ -1,0 +1,137 @@
+// engine-log.js - the log as a debugging record (owner 2026-12-17: "the log's most important role is debugging and reproducing
+// bugs"): every event says which command (replay step) it came from and which frame it happened inside (a spell being put on the
+// stack, a spell resolving); maps added / ended and passives starting / stopping are logged; a target that the spell's own cost
+// moved is not reported as gone (playtest 2026-12-17, Herald of Orange Light)
+Tests.add('engine-log', () => {
+  const { eq } = Tests.ctx;
+  const C = NodeCatalog;
+  const num = x => ['value', x],
+    me = ['player', 'me'];
+  const card = (id, frame, more) => Object.assign(C.setFrame(C.emptyCard(), frame), { id, name: id, spellHp: 1 }, more);
+  // fetch: pick a card in your hand as a target, discard it as the cost, draw 1
+  const fetch = card('fetch', 'spell', { name: 'Fetch' });
+  Object.assign(fetch.defaultSpell, {
+    params: [{ name: 'f', value: ['target', 'me', ['cards', me, 'hand'], num(1), 'required'] }],
+    cost: [['move', ['param', 'f'], 'gy']],
+    effect: [['draw', me, ['fix', ['count', ['param', 'f']]]]],
+  });
+  // hush: target a foe summon, it loses its spells until the end of the turn
+  const hush = card('hush', 'spell', { name: 'Hush' });
+  hush.defaultSpell.effect = [
+    [
+      'addMap',
+      ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'],
+      'spellsOf',
+      ['noObjects'],
+      'endOfTurn',
+    ],
+  ];
+  // grab: target a card in your foe's hand, put it into their GY
+  const grab = card('grab', 'spell', { name: 'Grab' });
+  grab.defaultSpell.effect = [
+    ['move', ['target', 'me', ['cards', ['player', 'foe'], 'hand'], num(1), 'required'], 'gy'],
+  ];
+  const pool = EngineLoader.load(EngineCards.all().concat([fetch, hush, grab]));
+  eq('log: fixture cards load', pool.errors, []);
+  const none = { opp: {}, own: {} };
+  const game = () => {
+    const st = Board.newState(pool.cards, { stops: [none, none] });
+    for (const p of [0, 1]) for (let i = 0; i < 8; i++) Board.addCard(st, '2_heal', p, 'deck');
+    Turn.begin(st);
+    for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
+    return st;
+  };
+  const go = (st, p, t, more) => Turn.act(st, p, Object.assign({ t }, more));
+  const passAll = st => {
+    for (let i = 0; i < 40 && (st.stack.length || st.choice); i++)
+      if (st.choice) go(st, st.choice.player, 'answer', { ids: st.choice.options.slice(0, st.choice.n) });
+      else go(st, st.turn.priority, 'pass');
+  };
+  const since = (st, n) => st.events.slice(n);
+  const bySeq = (st, seq) => st.events.find(e => e.seq === seq);
+
+  // ======== replay step and frames ========
+  {
+    const st = game();
+    const f = Board.addCard(st, 'fetch', 0, 'hand'),
+      h = Board.addCard(st, '2_heal', 0, 'hand');
+    const n0 = st.events.length;
+    eq(
+      'log: setup events have no step',
+      st.events.slice(0, n0).some(e => e.cmdN != null),
+      false
+    );
+    go(st, 0, 'cast', { card: f });
+    const cast = since(st, n0);
+    eq('log: every event of the first command is step 0', [...new Set(cast.map(e => e.cmdN))], [0]);
+    const putting = cast.find(e => e.type === 'putting');
+    eq('log: a putting frame for the card', [putting && putting.what, putting && putting.kind], [f, 'cast']);
+    const cost = cast.find(e => e.type === 'move' && e.what === h);
+    eq('log: the cost move happens inside the putting frame', [cost.by, cost.parent], ['cost', putting.seq]);
+    eq('log: the cast line itself is not inside its own frame', cast.find(e => e.type === 'cast').parent, undefined);
+    const n1 = st.events.length;
+    passAll(st);
+    const res = since(st, n1);
+    eq('log: later commands have later steps', Math.min(...res.map(e => e.cmdN)), 1);
+    const frame = res.find(e => e.type === 'resolving');
+    eq('log: a resolving frame for the card', frame && frame.what, f);
+    const draw = res.find(e => e.type === 'move' && e.from.at === 'deck');
+    eq('log: the draw happens inside the resolving frame', draw.parent, frame.seq);
+  }
+  // ======== maps and passives ========
+  {
+    const st = game();
+    const w = Board.summon(Engine.ctx({ state: st, controller: 1 }), '80_el_shaddoll_winda', 1, 1, 'z1f2', 'main');
+    st.pending = [];
+    const enter = st.events.filter(e => e.type === 'move' && e.what === w).pop();
+    eq('log: a summon entering: the passives that start', enter.passivesOn, ['One Arrival', 'Shadow Veil']);
+    const h = Board.addCard(st, 'hush', 0, 'hand');
+    go(st, 0, 'cast', { card: h });
+    const n = st.events.length;
+    passAll(st);
+    const map = since(st, n).find(e => e.type === 'map');
+    eq(
+      'log: a map added: on what, which map, until, from what, the spell, its words',
+      map && [map.on, map.map, map.until, map.source, map.spell, !!map.text],
+      [w, 'spellsOf', 'endOfTurn', h, 'Hush', true]
+    );
+    eq(
+      'log: the map line names what did it',
+      EngineNarrate.line(st, map, 1),
+      'El Shaddoll Winda is affected by Hush until the end of the turn'
+    );
+    const n2 = st.events.length;
+    go(st, 0, 'endTurn');
+    passAll(st);
+    const ended = since(st, n2).filter(e => e.type === 'mapEnded');
+    eq(
+      'log: the map ends at the end of the turn',
+      ended.map(e => [e.on, e.map, e.why]),
+      [[w, 'spellsOf', 'endOfTurn']]
+    );
+    eq(
+      'log: the map-ended line',
+      EngineNarrate.line(st, ended[0], 0),
+      'The effect of Hush on El Shaddoll Winda ends (spellsOf)'
+    );
+    const n3 = st.events.length;
+    Board.move({ state: st, controller: 1 }, w, 'gy');
+    const leave = since(st, n3).find(e => e.type === 'move' && e.what === w);
+    eq('log: leaving the board: the passives that stop', leave.passivesOff, ['One Arrival', 'Shadow Veil']);
+  }
+  {
+    // a map that ends because its holder leaves the board
+    const st = game();
+    const w = Board.summon(Engine.ctx({ state: st, controller: 1 }), '80_el_shaddoll_winda', 1, 1, 'z1f2', 'main');
+    st.pending = [];
+    const h = Board.addCard(st, 'hush', 0, 'hand');
+    go(st, 0, 'cast', { card: h });
+    passAll(st);
+    const n = st.events.length;
+    Board.move({ state: st, controller: 1 }, w, 'gy');
+    const leave = since(st, n).find(e => e.type === 'move' && e.what === w);
+    eq('log: leaving the board: the maps on it that end', leave.mapsEnded, [{ map: 'spellsOf', source: h }]);
+    eq('log: frames are closed after each command', st.frames || [], []);
+    eq('log: a frame event is an event', !!bySeq(st, st.events.find(e => e.parent != null).parent), true);
+  }
+});
