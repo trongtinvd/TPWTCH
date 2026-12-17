@@ -4,7 +4,7 @@
   "id": "77_herald_of_orange_light",
   "name": "Herald of Orange Light",
   "packs": ["YGO: Tearlaments Ishizu"],
-  "types": ["Fairy"],
+  "types": ["Fairy", "Tuner"],
   "art": "assets/3dModels/cards/77_herald_of_orange_light.glb",
   "spellHp": 1,
   "summonHp": 1,

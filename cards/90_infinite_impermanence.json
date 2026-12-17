@@ -1,0 +1,75 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "90_infinite_impermanence",
+  "name": "Infinite Impermanence",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Trap"],
+  "art": "assets/3dModels/cards/90_infinite_impermanence.glb",
+  "spellHp": 0,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Quick",
+    "cond": null,
+    "cost": [],
+    "params": [
+      {
+        "name": "t",
+        "value": [
+          "target",
+          "me",
+          ["summons", "foe", "board", "main"],
+          ["value", 1],
+          "required",
+          "Choose a main summon your foe controls"
+        ]
+      }
+    ],
+    "effect": [
+      [
+        "Combine",
+        [
+          "hitStack",
+          [
+            "filter",
+            ["union", ["stackObjects", "ability"], ["stackObjects", "trigger"]],
+            ["count", ["intersect", ["sourceCard", ["it"]], ["param", "t"]]]
+          ],
+          ["value", 5]
+        ],
+        [
+          "addMap",
+          [
+            "filter",
+            [
+              "summonsIn",
+              ["filter", ["zones", "any", "any", "any"], ["equal", ["column", ["it"]], ["column", ["param", "t"]]]],
+              "main"
+            ],
+            ["isEnchantment", ["it"]]
+          ],
+          "spellsOf",
+          ["noObjects"],
+          "endOfTurn"
+        ],
+        [
+          "addMap",
+          ["filter", ["zones", "any", "any", "any"], ["equal", ["column", ["it"]], ["column", ["param", "t"]]]],
+          "spellsOf",
+          ["union", ["prev"], ["printedSpells", "83_impermanences_watch"]],
+          "endOfTurn"
+        ],
+        ["addMap", ["param", "t"], "spellsOf", ["noObjects"], "endOfTurn"]
+      ]
+    ],
+    "desc": {
+      "text": "Target a main summon your foe controls: deal 5 damage to its spells on the stack, and it loses all its spells until the end of the turn. The enchantments in its column lose all their spells until the end of the turn, and so does any enchantment that enters a zone of that column this turn.",
+      "of": "6a0a45fe",
+      "caps": {"83_impermanences_watch": "fc616e3d"}
+    }
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

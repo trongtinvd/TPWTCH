@@ -1,0 +1,182 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "87_time_thief_redoer",
+  "name": "Time Thief Redoer",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Psychic"],
+  "art": "assets/3dModels/cards/87_time_thief_redoer.glb",
+  "spellHp": 2,
+  "summonHp": 3,
+  "summonPower": 4,
+  "summonRule": {
+    "kind": "rule",
+    "condition": null,
+    "materials": [
+      {
+        "name": "a",
+        "where": ["and", ["isUnit", ["param", "a"]], ["not", ["isFrame", ["param", "a"], "extraDeckUnit"]]]
+      },
+      {
+        "name": "b",
+        "where": ["and", ["isUnit", ["param", "b"]], ["not", ["isFrame", ["param", "b"], "extraDeckUnit"]]]
+      }
+    ],
+    "matDesc": {"text": "Two units that are not extra deck units.", "of": "256a15f4"}
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["extraDeckRule", ["self"], ["summons", "me", "board", "main"]],
+    "cost": [],
+    "params": [
+      {
+        "name": "m",
+        "value": [
+          "materials",
+          "me",
+          ["self"],
+          ["filter", ["summons", "me", "board", "main"], ["not", ["castWithoutCost", ["self"]]]]
+        ]
+      }
+    ],
+    "effect": [
+      [
+        "Then",
+        ["or", ["castWithoutCost", ["self"]], ["equal", ["count", ["param", "m"]], ["value", 2]]],
+        ["SummonUnit", ["union", ["zones", "me", "front", "empty"], ["zoneOf", ["param", "m"]]], "top"]
+      ],
+      ["putBeneath", ["param", "m"], ["self"]]
+    ],
+    "in": ["extra"],
+    "desc": {
+      "text": "Cast from your extra deck. Summon this card in an empty zone or the zone of one of its materials, then put both materials beneath it (none when a spell casts it free).",
+      "of": "5345365b"
+    }
+  },
+  "activate": [
+    {
+      "name": "Time Redo",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 3,
+      "oncePerTurn": true,
+      "cond": null,
+      "cost": [["move", ["union", ["param", "u"], ["param", "s"], ["param", "e"]], "gy"]],
+      "params": [
+        {
+          "name": "u",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["summonsIn", ["zoneOf", ["self"]], "support"],
+              ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ],
+            ["value", 1],
+            "optional",
+            "Choose a unit support to send (or none)"
+          ]
+        },
+        {
+          "name": "s",
+          "value": [
+            "target",
+            "me",
+            ["filter", ["summonsIn", ["zoneOf", ["self"]], "support"], ["or", ["isFrame", ["it"], "spell"]]],
+            ["value", 1],
+            "optional",
+            "Choose a spell support to send (or none)"
+          ]
+        },
+        {
+          "name": "e",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["summonsIn", ["zoneOf", ["self"]], "support"],
+              ["or", ["isFrame", ["it"], "summonEnchantment"]]
+            ],
+            ["value", 1],
+            "optional",
+            "Choose a enchantment support to send (or none)"
+          ]
+        }
+      ],
+      "effect": [
+        [
+          "Combine",
+          [
+            "if",
+            ["fix", ["count", ["param", "u"]]],
+            [
+              "Then",
+              ["move", ["self"], "exile"],
+              [
+                "addMap",
+                ["player", "me"],
+                "spellsOf",
+                ["union", ["prev"], ["printedSpells", "82_time_thiefs_return"]],
+                "endOfTurn"
+              ]
+            ],
+            ["value", 0]
+          ],
+          ["if", ["fix", ["count", ["param", "s"]]], ["draw", ["player", "me"], ["value", 1]], ["value", 0]],
+          [
+            "if",
+            ["fix", ["count", ["param", "e"]]],
+            [
+              "move",
+              [
+                "pick",
+                "me",
+                ["summons", "foe", "board", "main"],
+                ["value", 1],
+                "Choose a foe main summon to put on top of its owner’s deck"
+              ],
+              "deckTop"
+            ],
+            ["value", 0]
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "Send up to 3 supports of this summon of different kinds to the GY. Unit: exile this summon until the end of the turn. Spell: draw 1 card. Enchantment: put a main summon your foe controls on top of its owner’s deck.",
+        "of": "0671fa8d",
+        "caps": {"82_time_thiefs_return": "2931a495"}
+      }
+    }
+  ],
+  "trigger": [
+    {
+      "name": "Time Steal",
+      "kind": "trigger",
+      "hp": 3,
+      "oncePerTurn": false,
+      "when": ["onTurnStart", ["player", "me"]],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "putBeneath",
+          ["nth", ["cards", ["player", "foe"], "deck"], ["count", ["cards", ["player", "foe"], "deck"]]],
+          ["self"]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "At the start of your turn: you may put the top card of your foe’s deck beneath this summon.",
+        "of": "7c8d1ab2"
+      }
+    }
+  ],
+  "passive": []
+}

@@ -1,0 +1,48 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "82_time_thiefs_return",
+  "name": "Time Thief’s Return",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Psychic"],
+  "art": "assets/3dModels/cards/82_time_thiefs_return.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["note", "Holds the trigger a player gets from Time Thief Redoer; never cast"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Time Thief’s Return",
+      "kind": "trigger",
+      "hp": 0,
+      "oncePerTurn": false,
+      "when": ["onTurnEnd", ["players", "any"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "move",
+          [
+            "filter",
+            ["cards", ["player", "me"], "exile"],
+            ["sameText", ["name", ["it"]], ["string", "Time Thief Redoer"]]
+          ],
+          "board"
+        ]
+      ],
+      "in": ["hand"],
+      "desc": {"text": "At the end of this turn: summon Time Thief Redoer from your exile.", "of": "ecb18ef6"}
+    }
+  ],
+  "passive": []
+}

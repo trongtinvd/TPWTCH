@@ -1,0 +1,162 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "85_baronne_de_fleur",
+  "name": "Baronne de Fleur",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Warrior"],
+  "art": "assets/3dModels/cards/85_baronne_de_fleur.glb",
+  "spellHp": 2,
+  "summonHp": 4,
+  "summonPower": 5,
+  "summonRule": {
+    "kind": "rule",
+    "condition": null,
+    "materials": [
+      {"name": "a", "where": ["and", ["isUnit", ["param", "a"]], ["hasType", ["param", "a"], "Tuner"]]},
+      {"name": "b", "where": ["and", ["isUnit", ["param", "b"]], ["not", ["hasType", ["param", "b"], "Tuner"]]]}
+    ],
+    "matDesc": {"text": "A Tuner unit + a unit that is not a Tuner.", "of": "826c2077"}
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["extraDeckRule", ["self"], ["summons", "me", "board", "main"]],
+    "cost": [["move", ["materials", "me", ["self"], ["summons", "me", "board", "main"]], "gy"]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]],
+    "in": ["extra"],
+    "desc": {
+      "text": "Cast from your extra deck: send a Tuner main summon and a main unit that is not a Tuner you control to the GY; summon this card.",
+      "of": "f42c0d10"
+    }
+  },
+  "activate": [
+    {
+      "name": "Petal Storm",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 3,
+      "oncePerTurn": true,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            ["summons", "any", "board", "main"],
+            ["value", 1],
+            "required",
+            "Choose a main summon to destroy"
+          ]
+        }
+      ],
+      "effect": [["move", ["param", "t"], "gy"]],
+      "in": ["board"],
+      "desc": {"text": "Target a main summon; destroy it.", "of": "a27664df"}
+    },
+    {
+      "name": "Fleur Guard",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 1,
+      "oncePerTurn": false,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["union", ["stackObjects", "spell"], ["stackObjects", "ability"], ["stackObjects", "trigger"]],
+              [
+                "or",
+                [
+                  "count",
+                  [
+                    "filter",
+                    ["sourceCard", ["it"]],
+                    [
+                      "or",
+                      ["isUnit", ["it"]],
+                      ["isFrame", ["it"], "summonUnit"],
+                      ["isFrame", ["it"], "extraDeckUnit"]
+                    ]
+                  ]
+                ],
+                ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+              ]
+            ],
+            ["value", 1],
+            "required",
+            "Choose a spell that comes from a unit"
+          ]
+        }
+      ],
+      "effect": [
+        [
+          "Combine",
+          ["hitStack", ["param", "t"], ["value", 3]],
+          [
+            "dealDamage",
+            ["filter", ["sourceCard", ["param", "t"]], ["isIn", ["it"], "board"]],
+            ["value", 3],
+            "normal"
+          ]
+        ],
+        [
+          "addMap",
+          ["self"],
+          "spellsOf",
+          ["except", ["prev"], ["fallback", ["string", "85_baronne_de_fleur:activate:1"], ["noObjects"]]],
+          "leaves"
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "Target a spell on the stack that comes from a unit; deal 3 damage to it and 3 damage to that unit, then this summon loses this spell.",
+        "of": "c4fd946f"
+      }
+    },
+    {
+      "name": "Fleur Return",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 0,
+      "oncePerTurn": true,
+      "cond": null,
+      "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+      "params": [
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["cards", ["player", "me"], "gy"],
+              ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ],
+            ["value", 1],
+            "required",
+            "Choose a unit card in your GY"
+          ]
+        }
+      ],
+      "effect": [["Then", ["move", ["self"], "extra"], ["move", ["param", "t"], "board"]]],
+      "in": ["board"],
+      "desc": {
+        "text": "1 AP; target a unit card in your GY: return this summon to your extra deck, then summon that card.",
+        "of": "7f2908c4"
+      }
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

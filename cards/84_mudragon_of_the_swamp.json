@@ -1,0 +1,111 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "84_mudragon_of_the_swamp",
+  "name": "Mudragon of the Swamp",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Wyrm"],
+  "art": "assets/3dModels/cards/84_mudragon_of_the_swamp.glb",
+  "spellHp": 3,
+  "summonHp": 3,
+  "summonPower": 3,
+  "summonRule": {
+    "kind": "rule",
+    "condition": null,
+    "materials": [
+      {
+        "name": "a",
+        "where": [
+          "and",
+          [
+            "or",
+            ["isUnit", ["param", "a"]],
+            ["isFrame", ["param", "a"], "summonUnit"],
+            ["isFrame", ["param", "a"], "extraDeckUnit"]
+          ],
+          ["sharesType", ["param", "a"], ["param", "a"]]
+        ]
+      },
+      {
+        "name": "b",
+        "where": [
+          "and",
+          [
+            "or",
+            ["isUnit", ["param", "b"]],
+            ["isFrame", ["param", "b"], "summonUnit"],
+            ["isFrame", ["param", "b"], "extraDeckUnit"]
+          ],
+          ["sharesType", ["param", "b"], ["param", "b"]],
+          ["not", ["sharesType", ["param", "b"], ["param", "a"]]]
+        ]
+      }
+    ],
+    "matDesc": {"text": "Two units that share no type (each has a type).", "of": "5ae14451"}
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["value", 0],
+    "cost": [],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "Mudragon of the Swamp cannot cast itself.", "of": "a66a4cd9"}
+  },
+  "activate": [
+    {
+      "name": "Mud Shift",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 0,
+      "oncePerTurn": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "Then",
+          ["declareName", ["player", "me"], "type"],
+          [
+            "addMap",
+            ["self"],
+            "typesOf",
+            ["union", ["prev"], ["fallback", ["lastDeclared", ["callArg", 1]], ["noObjects"]]],
+            "endOfTurn"
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {"text": "Declare a type: this summon gains it until the end of the turn.", "of": "20906055"}
+    }
+  ],
+  "trigger": [],
+  "passive": [
+    {
+      "name": "Swamp Veil",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          [
+            "filter",
+            ["summons", "me", "board", "main"],
+            [
+              "or",
+              ["sharesType", ["it"], ["self"]],
+              ["count", ["intersect", ["typesOf", ["it"]], ["fallback", ["lastDeclared", ["self"]], ["noObjects"]]]]
+            ]
+          ],
+          "legalTarget",
+          ["and", ["prev"], ["not", ["count", ["intersect", ["callArg", 4], ["players", "foe"]]]]]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "Your foe’s spells cannot target your main summons that share a type with this summon.",
+        "of": "c0c44b99"
+      }
+    }
+  ]
+}

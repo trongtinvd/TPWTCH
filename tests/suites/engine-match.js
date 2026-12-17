@@ -73,15 +73,15 @@ Tests.add('engine-match', () => {
   eq('match: life', g.view(0).players[0].life, 15);
   eq('match: strike back off by default', !!g.state.cfg.strikeBack, false);
   // ---- bots play a whole game; the replay plays again to the same end
-  const bb = M.create({ mode: 'botbot', seed: 5, decks: [full, full], shuffle: true }); // seed 5: a game of usual length (owner 2026-12-16: with the Gravekeeper cards seed 1 runs 1100+ steps)
-  const run = M.runBots(bb, Fuzz.rng(5), 4000);
+  const bb = M.create({ mode: 'botbot', seed: 7, decks: [full, full], shuffle: true }); // seed 7: a game of usual length (owner 2026-12-16: with the Gravekeeper cards seed 1 ran 1100+ steps; 2026-12-17: with phase 6 seed 5 ran 1600+)
+  const run = M.runBots(bb, Fuzz.rng(7), 4000);
   check('match: bot vs bot ends or hits the cap, never stuck', !run.stuck);
   eq('match: commands recorded', bb.rep.cmds.length, run.steps);
   const rep = bb.replay();
   eq('match: bot game replays to the same end', Replay.check(JSON.parse(JSON.stringify(rep))), null);
   eq(
     'match: same seed, same bot game',
-    M.runBots(M.create({ mode: 'botbot', seed: 5, decks: [full, full], shuffle: true }), Fuzz.rng(5), 4000).steps,
+    M.runBots(M.create({ mode: 'botbot', seed: 7, decks: [full, full], shuffle: true }), Fuzz.rng(7), 4000).steps,
     run.steps
   );
   // ---- replay viewer: a host at any step of a replay

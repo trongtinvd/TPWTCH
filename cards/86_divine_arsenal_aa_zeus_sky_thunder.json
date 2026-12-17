@@ -1,0 +1,106 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "86_divine_arsenal_aa_zeus_sky_thunder",
+  "name": "Divine Arsenal AA-ZEUS - Sky Thunder",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Machine"],
+  "art": "assets/3dModels/cards/86_divine_arsenal_aa_zeus_sky_thunder.glb",
+  "spellHp": 2,
+  "summonHp": 5,
+  "summonPower": 5,
+  "summonRule": {
+    "kind": "rule",
+    "condition": null,
+    "materials": [
+      {
+        "name": "a",
+        "where": ["and", ["isUnit", ["param", "a"]], ["count", ["summonsIn", ["zoneOf", ["param", "a"]], "support"]]]
+      }
+    ],
+    "matDesc": {"text": "A unit with a support beneath it.", "of": "15cd5b7f"}
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["extraDeckRule", ["self"], ["summons", "me", "board", "main"]],
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [
+      [
+        "Then",
+        [
+          "count",
+          [
+            "zoneOf",
+            ["filter", ["summons", "me", "board", "main"], ["count", ["summonsIn", ["zoneOf", ["it"]], "support"]]]
+          ]
+        ],
+        [
+          "SummonUnit",
+          [
+            "zoneOf",
+            ["filter", ["summons", "me", "board", "main"], ["count", ["summonsIn", ["zoneOf", ["it"]], "support"]]]
+          ],
+          "top"
+        ]
+      ]
+    ],
+    "in": ["extra"],
+    "desc": {
+      "text": "Cast from your extra deck. 1 AP; summon this card on top of a main unit you control that has a support: that unit and its supports become this summon’s supports.",
+      "of": "ceb3cacf"
+    }
+  },
+  "activate": [
+    {
+      "name": "Sky Thunder",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 0,
+      "oncePerTurn": false,
+      "cond": ["greaterThan", ["count", ["summonsIn", ["zoneOf", ["self"]], "support"]], ["value", 1]],
+      "cost": [
+        [
+          "move",
+          [
+            "pick",
+            "me",
+            ["summonsIn", ["zoneOf", ["self"]], "support"],
+            ["value", 2],
+            "Choose 2 supports of this summon to send to the GY"
+          ],
+          "gy"
+        ]
+      ],
+      "params": [],
+      "effect": [["move", ["except", ["summons", "any", "board", "main"], ["self"]], "gy"]],
+      "in": ["board"],
+      "desc": {
+        "text": "Send 2 supports of this summon to the GY: send every other main summon to the GY.",
+        "of": "7e699e9f"
+      }
+    }
+  ],
+  "trigger": [
+    {
+      "name": "Arsenal Reload",
+      "kind": "trigger",
+      "hp": 0,
+      "oncePerTurn": false,
+      "when": ["onDies", ["except", ["summons", "me", "board", "main"], ["self"]]],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["putBeneath", ["filter", ["eventObj", "subject"], ["isIn", ["it"], "gy"]], ["self"]]],
+      "in": ["board"],
+      "desc": {
+        "text": "When another main summon you control dies: you may put that card beneath this summon as a support.",
+        "of": "0c9205db"
+      }
+    }
+  ],
+  "passive": []
+}

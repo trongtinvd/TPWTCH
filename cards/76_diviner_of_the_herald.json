@@ -4,7 +4,7 @@
   "id": "76_diviner_of_the_herald",
   "name": "Diviner of the Herald",
   "packs": ["YGO: Tearlaments Ishizu"],
-  "types": ["Fairy"],
+  "types": ["Fairy", "Tuner"],
   "art": "assets/3dModels/cards/76_diviner_of_the_herald.glb",
   "spellHp": 0,
   "summonHp": 1,

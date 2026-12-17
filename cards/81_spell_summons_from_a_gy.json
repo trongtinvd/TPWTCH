@@ -1,0 +1,37 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "81_spell_summons_from_a_gy",
+  "name": "Spell Summons From a GY",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "art": "assets/3dModels/cards/81_spell_summons_from_a_gy.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [{"name": "x", "value": ["self"]}],
+    "effect": [
+      [
+        "and",
+        ["check", "68_spell_summons_something", ["arg", "x", ["param", "x"]]],
+        [
+          "or",
+          ["spellContains", ["param", "x"], ["string", "cards"], ["string", "gy"]],
+          ["isIn", ["sourceCard", ["param", "x"]], "gy"]
+        ]
+      ]
+    ],
+    "desc": {
+      "text": "Its spell would summon something (check Spell Summons Something) and it reads a GY, or the card it comes from is in a GY.",
+      "of": "36c839fe",
+      "caps": {"68_spell_summons_something": "07f19326"}
+    }
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

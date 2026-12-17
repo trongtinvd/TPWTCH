@@ -1,0 +1,178 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "89_underworld_goddess_of_the_closed_world",
+  "name": "Underworld Goddess of the Closed World",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Fiend"],
+  "art": "assets/3dModels/cards/89_underworld_goddess_of_the_closed_world.glb",
+  "spellHp": 0,
+  "summonHp": 5,
+  "summonPower": 5,
+  "summonRule": {
+    "kind": "rule",
+    "condition": null,
+    "materials": [
+      {"name": "a", "where": ["and", ["isUnit", ["param", "a"]], ["value", 1]]},
+      {
+        "name": "b",
+        "where": [
+          "and",
+          ["isUnit", ["param", "b"]],
+          [
+            "not",
+            [
+              "and",
+              ["equal", ["controller", ["param", "b"]], ["player", "foe"]],
+              ["or", ["equal", ["controller", ["param", "a"]], ["player", "foe"]]]
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "c",
+        "where": [
+          "and",
+          ["isUnit", ["param", "c"]],
+          [
+            "not",
+            [
+              "and",
+              ["equal", ["controller", ["param", "c"]], ["player", "foe"]],
+              [
+                "or",
+                ["equal", ["controller", ["param", "a"]], ["player", "foe"]],
+                ["equal", ["controller", ["param", "b"]], ["player", "foe"]]
+              ]
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "d",
+        "where": [
+          "and",
+          ["isUnit", ["param", "d"]],
+          [
+            "not",
+            [
+              "and",
+              ["equal", ["controller", ["param", "d"]], ["player", "foe"]],
+              [
+                "or",
+                ["equal", ["controller", ["param", "a"]], ["player", "foe"]],
+                ["equal", ["controller", ["param", "b"]], ["player", "foe"]],
+                ["equal", ["controller", ["param", "c"]], ["player", "foe"]]
+              ]
+            ]
+          ]
+        ]
+      }
+    ],
+    "matDesc": {"text": "Four units; at most one of them may be a unit your foe controls.", "of": "b0c9d3b3"}
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["extraDeckRule", ["self"], ["summons", "any", "board", "main"]],
+    "cost": [
+      ["spendAP", ["player", "me"], ["value", 1]],
+      ["move", ["materials", "me", ["self"], ["summons", "any", "board", "main"]], "gy"]
+    ],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]],
+    "in": ["extra"],
+    "desc": {
+      "text": "Cast from your extra deck. 1 AP, send the 4 materials to their owners’ GYs; summon this card.",
+      "of": "a176267c"
+    }
+  },
+  "activate": [
+    {
+      "name": "Closed Gate",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 3,
+      "oncePerTurn": true,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["union", ["stackObjects", "spell"], ["stackObjects", "ability"], ["stackObjects", "trigger"]],
+              [
+                "and",
+                ["equal", ["controller", ["it"]], ["player", "foe"]],
+                ["check", "81_spell_summons_from_a_gy", ["arg", "x", ["it"]]]
+              ]
+            ],
+            ["value", 1],
+            "required",
+            "Choose a foe spell that summons from a GY"
+          ]
+        }
+      ],
+      "effect": [["hitStack", ["param", "t"], ["value", 5]]],
+      "in": ["board"],
+      "desc": {
+        "text": "Target a spell on the stack your foe controls that would summon from a GY; deal 5 damage to it.",
+        "of": "f52aafd8",
+        "caps": {"81_spell_summons_from_a_gy": "e015b03f"}
+      }
+    }
+  ],
+  "trigger": [
+    {
+      "name": "Closed World",
+      "kind": "trigger",
+      "hp": 3,
+      "oncePerTurn": false,
+      "when": ["onMove", ["self"], "any", "board"],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["addMap", ["summons", "foe", "board", "main"], "spellsOf", ["noObjects"], "leaves"]],
+      "in": ["board"],
+      "desc": {
+        "text": "When this summon enters: you may make the main summons your foe controls lose all their spells.",
+        "of": "6ad76959"
+      }
+    }
+  ],
+  "passive": [
+    {
+      "name": "Underworld Throne",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["self"],
+          "affects",
+          [
+            "and",
+            ["prev"],
+            [
+              "or",
+              ["not", ["count", ["callArg", 3]]],
+              ["count", ["intersect", ["callArg", 3], ["stackObjects", "attack"]]],
+              ["not", ["count", ["intersect", ["callArg", 4], ["players", "foe"]]]],
+              ["count", ["intersect", ["targetsOf", ["callArg", 3]], ["self"]]]
+            ]
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "Your foe’s spells on the stack do not affect this summon unless they target it.",
+        "of": "75789b5b"
+      }
+    }
+  ]
+}

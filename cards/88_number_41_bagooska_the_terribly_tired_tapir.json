@@ -1,0 +1,174 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "88_number_41_bagooska_the_terribly_tired_tapir",
+  "name": "Number 41: Bagooska the Terribly Tired Tapir",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Fiend"],
+  "art": "assets/3dModels/cards/88_number_41_bagooska_the_terribly_tired_tapir.glb",
+  "spellHp": 2,
+  "summonHp": 3,
+  "summonPower": 4,
+  "summonRule": {
+    "kind": "rule",
+    "condition": null,
+    "materials": [
+      {
+        "name": "a",
+        "where": ["and", ["isUnit", ["param", "a"]], ["not", ["isFrame", ["param", "a"], "extraDeckUnit"]]]
+      },
+      {
+        "name": "b",
+        "where": ["and", ["isUnit", ["param", "b"]], ["not", ["isFrame", ["param", "b"], "extraDeckUnit"]]]
+      }
+    ],
+    "matDesc": {"text": "Two units that are not extra deck units.", "of": "256a15f4"}
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["extraDeckRule", ["self"], ["summons", "me", "board", "main"]],
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [
+      {
+        "name": "m",
+        "value": [
+          "materials",
+          "me",
+          ["self"],
+          ["filter", ["summons", "me", "board", "main"], ["not", ["castWithoutCost", ["self"]]]]
+        ]
+      }
+    ],
+    "effect": [
+      [
+        "Then",
+        ["or", ["castWithoutCost", ["self"]], ["equal", ["count", ["param", "m"]], ["value", 2]]],
+        ["SummonUnit", ["union", ["zones", "me", "front", "empty"], ["zoneOf", ["param", "m"]]], "top"]
+      ],
+      ["putBeneath", ["param", "m"], ["self"]]
+    ],
+    "in": ["extra"],
+    "desc": {
+      "text": "Cast from your extra deck. 1 AP; summon this card in an empty zone or the zone of one of its materials, then put both materials beneath it (none when a spell casts it free).",
+      "of": "7393dba1"
+    }
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Terribly Tired",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": false,
+      "when": ["onTurnStart", ["player", "me"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "move",
+          [
+            "pick",
+            "me",
+            ["union", ["summonsIn", ["zoneOf", ["self"]], "support"], ["self"]],
+            ["value", 1],
+            "Send this summon or one of its supports to the GY"
+          ],
+          "gy"
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "At the start of your turn: send this summon or one of its supports to the GY.",
+        "of": "d2abfb2c"
+      }
+    }
+  ],
+  "passive": [
+    {
+      "name": "Sleepy Veil",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["self"],
+          "legalTarget",
+          ["and", ["prev"], ["not", ["count", ["intersect", ["callArg", 4], ["players", "foe"]]]]]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {"text": "Your foe’s spells cannot target this summon.", "of": "a688bbe6"}
+    },
+    {
+      "name": "Heavy Sleep",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["self"],
+          "canMove",
+          [
+            "and",
+            ["prev"],
+            [
+              "not",
+              [
+                "and",
+                ["sameText", ["callArg", 2], ["string", "gy"]],
+                ["count", ["intersect", ["callArg", 5], ["players", "foe"]]]
+              ]
+            ]
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {"text": "Your foe’s spells cannot send this summon to the GY.", "of": "edf4b571"}
+    },
+    {
+      "name": "Deep Sleep",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["self"],
+          "diesAtLethal",
+          [
+            "and",
+            ["prev"],
+            ["lessThan", ["add", ["hp", ["self"]], ["damageOn", ["self"], "spell", "foe"]], ["value", 0]]
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {"text": "Damage from your foe’s spells cannot kill this summon.", "of": "1c8cdccf"}
+    },
+    {
+      "name": "Big Yawn",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          [
+            "filter",
+            ["union", ["stackObjects", "ability"], ["stackObjects", "trigger"]],
+            [
+              "count",
+              [
+                "filter",
+                ["sourceCard", ["it"]],
+                ["and", ["isIn", ["it"], "board"], ["equal", ["controller", ["it"]], ["player", "foe"]]]
+              ]
+            ]
+          ],
+          "stackHp",
+          ["value", -1]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {"text": "Activate and trigger spells of summons your foe controls have stack HP -1.", "of": "874529b1"}
+    }
+  ]
+}

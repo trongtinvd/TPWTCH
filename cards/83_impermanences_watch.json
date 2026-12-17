@@ -1,0 +1,41 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "83_impermanences_watch",
+  "name": "Impermanence’s Watch",
+  "packs": ["YGO: Tearlaments Ishizu"],
+  "types": ["Trap"],
+  "art": "assets/3dModels/cards/83_impermanences_watch.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["note", "Holds the trigger the zones get from Infinite Impermanence; never cast"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Impermanence’s Watch",
+      "kind": "trigger",
+      "hp": 2,
+      "oncePerTurn": false,
+      "when": ["onMove", ["filter", ["summonsIn", ["self"], "main"], ["isEnchantment", ["it"]]], "any", "board"],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["addMap", ["eventObj", "subject"], "spellsOf", ["noObjects"], "endOfTurn"]],
+      "in": ["hand"],
+      "desc": {
+        "text": "When an enchantment enters this zone: it loses all its spells until the end of the turn.",
+        "of": "f7bd5c6b"
+      }
+    }
+  ],
+  "passive": []
+}
