@@ -328,6 +328,23 @@ const Fuzz = (function () {
       if (st.ap[p].some(x => x.spent && !x.spent.why)) bad.push('action point spent with no reason');
     return bad;
   }
+  // ---- the log (owner 2026-12-17, L6): every new event worded for each seat must read as plain words (no engine ids, zone keys,
+  // mode ids, card ids, node words, missing values, unworded events), and the debug level must word it too
+  function logProblem(st, from) {
+    for (const e of st.events.slice(from))
+      for (const seat of [0, 1, null]) {
+        let t;
+        try {
+          const se = EngineEvents.forSeat(st, e, seat);
+          t = seat == null ? LogWords.debug(se, null) : LogWords.line(se, seat);
+        } catch (x) {
+          return 'wording ' + e.type + ' threw: ' + ((x && x.message) || x);
+        }
+        if (seat != null && t != null && !LogWords.plain(t))
+          return 'seat ' + seat + ' reads "' + t + '" (' + JSON.stringify(e).slice(0, 300) + ')';
+      }
+    return null;
+  }
   // the state as JSON without the pool; the event log (append-only) only by its length, so the cost stays flat as the game grows
   const snap = (st, full) => {
     const pool = st.pool,
@@ -407,6 +424,7 @@ const Fuzz = (function () {
           JSON.stringify({ turn: st.turn, choice: st.choice, stack: st.stack, pending: st.pending })
         );
       const before = snap(st),
+        evFrom = st.events.length,
         t0 = Date.now();
       res.cmds.push(m);
       res.steps++;
@@ -423,6 +441,8 @@ const Fuzz = (function () {
       if (snap(st) === before && m.cmd.t !== 'setStop') return fail('legal command changed nothing', JSON.stringify(m));
       bad = problems(st, cards0);
       if (bad.length) return fail('after ' + JSON.stringify(m), bad.slice(0, 4).join('; '));
+      const log = logProblem(st, evFrom);
+      if (log) return fail('log after ' + JSON.stringify(m), log);
     }
     res.ended = !!st.result;
     // the state stays JSON, and the same commands give the same game (the rng lives in the state)

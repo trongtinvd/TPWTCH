@@ -23,6 +23,13 @@ const LogWords = (function () {
   };
   const PILES = { gy: 'GY', deck: 'deck', hand: 'hand', exile: 'exile', extra: 'extra deck' };
   const UNTIL = { endOfTurn: ' until the end of the turn', leaves: ' until it leaves the board', never: '' };
+  // words a player should never read in a log line (owner 2026-12-17, L6): engine ids (c17, a20, t0, s3), zone keys (z1f2), stub ids
+  // (h5d7286b2), mode ids, card ids (83_impermanences_watch), node words (parameter), missing values, an unworded event (JSON)
+  const NODE_WORDS =
+    /\b(?:[acst]\d+|z[01][fb]\d|h[0-9a-f]{8}|mode\d+|\d+_[a-z0-9]+(?:_[a-z0-9]+)*)\b|\bparameters?\b|\bundefined\b|\bNaN\b|\bnull\b|\[object|\{"|^\w+ \{/;
+  const plain = t => t != null && !NODE_WORDS.test(String(t));
+  // generated card text in a player line only when it reads as plain words (the debug line always has it)
+  const said = t => (t != null && plain(t) ? flat(t) : null);
   const up = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
   const flat = t => String(t).replace(/\s+/g, ' ').trim();
   const hpLeft = (ev, sign) =>
@@ -115,7 +122,7 @@ const LogWords = (function () {
       case 'activate':
         return W.Player(ev.player) + ' activate' + W.s(ev.player) + ' ' + n(ev.what);
       case 'trigger':
-        return 'Trigger: ' + n(ev.what) + ' goes on the stack' + (ev.does ? ' (' + ev.does + ')' : '');
+        return 'Trigger: ' + n(ev.what) + ' goes on the stack' + (said(ev.does) ? ' (' + said(ev.does) + ')' : '');
       case 'triggerFailed':
         return 'Trigger of ' + n(ev.self) + ' (' + ev.spellName + ') not used: ' + (REASONS[ev.why] || ev.why);
       case 'castFailed':
@@ -188,7 +195,7 @@ const LogWords = (function () {
           (ev.kind ? ' (' + ev.kind + ')' : '') +
           (ev.about ? ' for ' + n(ev.about) : '') +
           // the prompt is worded for the chooser: the other seat reads only how many
-          (ev.prompt && (seat == null || seat === ev.player) ? ': ' + flat(ev.prompt) : ': pick ' + ev.n)
+          (said(ev.prompt) && (seat == null || seat === ev.player) ? ': ' + said(ev.prompt) : ': pick ' + ev.n)
         );
       case 'answer':
         if (ev.say) return ev.say;
@@ -271,9 +278,10 @@ const LogWords = (function () {
         if (ev.kind === 'check')
           return (
             who +
-            ' does nothing (not met: ' +
-            flat(ev.prompt || 'its condition') +
-            ')' +
+            // owner 2026-12-17 (playtest, Time Thief Redoer): the condition's generated words held node words
+            (said(ev.prompt)
+              ? ' does nothing (not met: ' + said(ev.prompt) + ')'
+              : ' does nothing (a condition in it was not met)') +
             (ev.selfAt
               ? '; this card' +
                 (ev.selfAt.at === 'stack'
@@ -283,7 +291,7 @@ const LogWords = (function () {
                     : ' is in ' + W.place(ev.selfAt) + ' now')
               : '')
           );
-        const txt = ev.prompt && flat(ev.prompt);
+        const txt = said(ev.prompt);
         return who + ' finds nothing' + (!txt ? ' to pick' : ev.quoted ? ' ("' + txt + '")' : ' (' + txt + ')');
       }
       case 'coinToss':
@@ -337,7 +345,9 @@ const LogWords = (function () {
       '] ' +
       t +
       (ids.length ? ' {' + ids.join(', ') + '}' : '') +
-      (ev.type === 'map' && ev.text ? ' [' + ev.map + ': ' + flat(ev.text) + ']' : '')
+      (ev.type === 'map' && ev.text ? ' [' + ev.map + ': ' + flat(ev.text) + ']' : '') +
+      (ev.prompt && !plain(ev.prompt) ? ' [text: ' + flat(ev.prompt) + ']' : '') +
+      (ev.does && !plain(ev.does) ? ' [text: ' + flat(ev.does) + ']' : '')
     );
   }
   // the small lines (owner 2026-12-15: the in-game log shows them only with "All events"): plain moves between piles (draws, mills,
@@ -386,5 +396,5 @@ const LogWords = (function () {
     }
     return out;
   }
-  return { line, debug, words, minor, entry };
+  return { line, debug, words, minor, entry, plain };
 })();

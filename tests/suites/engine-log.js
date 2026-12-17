@@ -34,7 +34,12 @@ Tests.add('engine-log', () => {
   // toss: discard a card (playtest 2026-12-17, Tearlaments Heartbeat: the question had no prompt)
   const toss = card('toss', 'spell', { name: 'Toss' });
   toss.defaultSpell.effect = [['discard', me, num(1)]];
-  const pool = EngineLoader.load(EngineCards.all().concat([fetch, hush, grab, toss]));
+  // pickOne: choose one of two modes (playtest 2026-12-17: the log read "mode1")
+  const pickOne = card('pickOne', 'spell', { name: 'Pick One' });
+  pickOne.defaultSpell.effect = [
+    ['choose', 'me', ['mode', num(1), ['draw', me, num(1)]], ['mode', num(1), ['gainLife', me, num(2)]]],
+  ];
+  const pool = EngineLoader.load(EngineCards.all().concat([fetch, hush, grab, toss, pickOne]));
   eq('log: fixture cards load', pool.errors, []);
   const none = { opp: {}, own: {} };
   const game = () => {
@@ -178,4 +183,48 @@ Tests.add('engine-log', () => {
       ['You are asked (pick) for Toss: Discard 1 card from your hand', 'Your foe is asked (pick) for Toss: pick 1']
     );
   }
+  // ======== plain words (L6) ========
+  {
+    const st = game();
+    const c = Board.addCard(st, 'pickOne', 0, 'hand');
+    st.cfg = Object.assign({}, st.cfg, { askForced: true });
+    go(st, 0, 'cast', { card: c });
+    if (st.choice) go(st, 0, 'answer', { ids: ['mode2'] });
+    const a = st.events.filter(e => e.type === 'answer').pop();
+    eq('log: a mode answer reads its words, not its id', a && a.say[0], 'You choose "Gain 2 life" for Pick One');
+  }
+  eq(
+    'log: plain words: engine ids, zone keys, stub ids, mode ids, card ids and node words are not',
+    [
+      'c17 dies',
+      'z1f2',
+      'h5d7286b2',
+      'mode1',
+      '83_impermanences_watch',
+      'the "m" parameter',
+      'x undefined',
+      'move {"a":1}',
+    ].map(LogWords.plain),
+    [false, false, false, false, false, false, false, false]
+  );
+  eq(
+    'log: plain words: names and numbers are',
+    [
+      'Number 41: Bagooska takes 3 damage: 5 → 2 HP',
+      'L4: The Librarian enters your thumb front',
+      'P1 draws 2 cards',
+    ].map(LogWords.plain),
+    [true, true, true]
+  );
+  eq(
+    'log: a check whose words are not plain says so generically (playtest: Time Thief Redoer); the debug line keeps them',
+    (e => [LogWords.line(e, 0), / \[text: the "m" parameter equals 2\]$/.test(LogWords.debug(e, null))])({
+      type: 'foundNothing',
+      kind: 'check',
+      what: { id: 'c9', kind: 'card', owner: 0, name: 'Time Thief Redoer' },
+      prompt: 'the "m" parameter equals 2',
+      seq: 9,
+    }),
+    ['Time Thief Redoer does nothing (a condition in it was not met)', true]
+  );
 });

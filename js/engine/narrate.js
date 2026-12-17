@@ -92,7 +92,11 @@ const EngineNarrate = (function () {
     const pick = id => {
       if (st.zones[id]) return W.zone(id);
       if (id === 'yes' || id === 'no') return id;
-      if (/^mode\d+$/.test(id) && ab.labels) return '"' + (ab.labels[+id.slice(4)] || id) + '"';
+      // a mode by its label (keyed by its option id; owner 2026-12-17: the log read "mode1"), else "option 1"
+      if (/^mode\d+$/.test(id)) {
+        const l = ab.labels && ab.labels[id];
+        return l && l !== id ? '"' + String(l).replace(/\s+/g, ' ').trim() + '"' : 'option ' + id.slice(4);
+      }
       if (/^t\d+$/.test(id) && ab.triggers) {
         const t = ab.triggers[+id.slice(1)];
         const sp = t && Stats.spellAt(st, t.spell);
