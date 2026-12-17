@@ -89,7 +89,7 @@
       "effect": [["Then", ["move", ["param", "t"], "deckTop"], ["shuffle", ["owner", ["param", "t"]]]]],
       "in": ["board"],
       "desc": {
-        "text": "When this card enter or when a Aqua unit is put from your hand or GY into the deck: target a main summoned your opponent control; shuffle it into the deck.",
+        "text": "When this card enter or when a Aqua unit is sent to your GY by a spell: target a main summoned your opponent control; shuffle it into the deck.",
         "of": "cd97eb72"
       }
     },
@@ -131,7 +131,7 @@
       "kind": "passive",
       "effect": [["passiveMap", ["self"], "materialFits", ["value", 0]]],
       "in": ["hand", "board", "gy", "exile", "deck"],
-      "desc": {"text": "Tearlaments Reinoheart cannot be used as fusion material.", "of": "5347eaa5"}
+      "desc": {"text": "Tearlaments Kaleido-Heart cannot be used as fusion material.", "of": "5347eaa5"}
     }
   ]
 }

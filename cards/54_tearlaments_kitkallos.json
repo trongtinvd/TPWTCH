@@ -144,7 +144,7 @@
       "effect": [["mill", ["player", "me"], ["value", 5]]],
       "in": ["gy"],
       "desc": {
-        "text": "If this card is sent to GY by a spell: mill 3 card",
+        "text": "If this card is sent to GY by a spell: mill 5 cards.",
         "of": "a50ccd87",
         "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
       }
