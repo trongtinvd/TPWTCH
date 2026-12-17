@@ -109,6 +109,7 @@ const Stack = (function () {
     Object.assign(ctx, { resolving: o.id, nothing: new Set() });
     if (Board.isCard(self)) ctx.card = { cardId: self.cardId, owner: self.owner };
     if (o.stackObj && o.stackObj.cast) ctx.cast = o.stackObj.cast; // its summons remember it (materialsOf)
+    if (o.stackObj && o.stackObj.matJob != null) ctx.castJob = o.stackObj.matJob; // materials paid in its own cost
     if (o.stackObj && o.stackObj.event) ctx.event = o.stackObj.event; // a trigger reads the event it matched
     if (o.stackObj && o.stackObj.events) ctx.events = o.stackObj.events; // a "one or more" trigger: all of them
     return ctx;
@@ -232,13 +233,18 @@ const Stack = (function () {
     if (!(skip && skip.cost)) {
       // moves made here are logged as costs (Board moveTo reads ctx.paying; owner 2026-12-14)
       ctx.paying = true;
+      // materials paid in a cast's own cost (owner 2026-12-17, Baronne / Underworld Goddess): their moves are marked by this job
+      // and the cast's move gets the same job, so materialsOf(summon) reads them like a fusion's
+      if (!ctx.job) ctx.job = { id: ctx.state.seq, materials: {} };
       try {
         for (const t of sp.cost || []) if (!Engine.truthy(Engine.run(t, ctx))) return 'cost';
       } finally {
         delete ctx.paying;
       }
     }
-    const so = { decl };
+    const so = { decl },
+      mj = skip && skip.cost ? null : matJob(ctx);
+    if (mj != null) so.matJob = mj;
     if (fixed.length) so.fixed = fixed;
     if (m.list.length) so.modes = m.list;
     if (m.duds.length) so.duds = m.duds.map(d => d.at);
@@ -246,6 +252,15 @@ const Stack = (function () {
     if (ctx.event) so.event = ctx.event;
     if (ctx.events) so.events = ctx.events;
     return so;
+  }
+  // materials paid in a cast's own cost: the job that marked them (none marked: null). The stack object keeps it, the summon the
+  // cast makes gets it (castJob: materialsOf reads it like a fusion's cast job). No event is changed: copies of the state share them
+  function matJob(ctx) {
+    const st = ctx.state,
+      j = ctx.job;
+    return j && ctx.self != null && st.events.some(e => e.as === 'material' && e.job === j.id && e.pays === ctx.self)
+      ? j.id
+      : null;
   }
   // can the costs that need no answer be paid (owner 2026-12-12: a cost that cannot be paid is refused by the server before any
   // question, so it never reaches a client)? The costs that read no target, param, fixed number, mode or "it" are tried on the

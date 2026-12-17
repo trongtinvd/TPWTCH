@@ -32,6 +32,31 @@ const Dict = (function () {
     if (!f) throw new Error('unknown node ' + name);
     return f;
   }
+  // mapped(dict, name): does any map in the dictionary change this name (memoized per dictionary object: they never change). A
+  // costly check can be skipped when nothing maps it (owner 2026-12-17: canMove and typesOf are asked very often)
+  const mappedMemo = new WeakMap();
+  function mapped(dict, name) {
+    if (!dict) return false;
+    let m = mappedMemo.get(dict);
+    if (m && m.has(name)) return m.get(name);
+    let r = false,
+      live = false;
+    for (let d = dict; d; d = d.parent) {
+      if (d.live) {
+        live = true;
+        r = mapped(d.live(), name);
+        break;
+      }
+      if (!d.table && d.entry && d.entry.name === name) {
+        r = true;
+        break;
+      }
+    }
+    if (live) return r; // the live game dictionary changes with the game: never memoized
+    if (!m) mappedMemo.set(dict, (m = new Map()));
+    m.set(name, r);
+    return r;
+  }
   // the meaning before any map (the base tables only): what a self-reading value returns (rule 7)
   function baseLookup(dict, name) {
     for (let d = dict; d; d = d.parent) {
@@ -47,5 +72,5 @@ const Dict = (function () {
     if (has(BASE_TABLE, name)) throw new Error('node registered twice: ' + name);
     BASE_TABLE[name] = fn;
   };
-  return { make, extend, lookup, need, baseLookup, register, BASE };
+  return { make, extend, lookup, need, baseLookup, mapped, register, BASE };
 })();

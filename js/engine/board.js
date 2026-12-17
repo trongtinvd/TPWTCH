@@ -151,12 +151,17 @@ const Board = (function () {
     return 1;
   }
   const from0 = o => (o.place.at === 'stack' || o.place.at === 'none' ? null : o.place.at);
+  // the main a summon on top covers: a material picked by this spell (Time Thief on a material's zone) is marked as one
+  const coverAs = (ctx, id) => {
+    const m = ctx.job && ctx.job.materials && ctx.job.materials[id];
+    return m != null ? { as: 'material', pays: m, job: ctx.job.id, cover: 1 } : 'cover';
+  };
   // putBeneath (owner 2026-12-17, Time Thief / AA-ZEUS): an object goes beneath a main summon as a support, on top of its supports.
   // A card from a pile: a unit / enchantment / extra deck unit card is summoned there (not asked canArrive: a support), any other card
   // lies there as a plain card (no stats, no HP, never rises; to its owner's pile when the main leaves). A summon from the board
   // brings its own supports along (they go first, so they stay beneath it). Not the main itself, not what already lies beneath it,
   // nothing on the stack. 1 if it went there
-  function beneath(ctx, id, mainId) {
+  function beneath(ctx, id, mainId, as) {
     const st = ctx.state,
       o = obj(st, id),
       m = obj(st, mainId);
@@ -168,7 +173,7 @@ const Board = (function () {
     if (onBoard(o) && o.place.role === 'main')
       for (const s of st.zones[o.place.zone].supports.slice().reverse())
         moveTo(ctx, st.objs[s], to(), 'effect', 'beneath');
-    return moveTo(ctx, o, to(), 'effect', 'beneath');
+    return moveTo(ctx, o, to(), 'effect', as || 'beneath');
   }
   // the summon side of a card: its printed stats (kind, power, HP) and the "summoned" type; the card side: its card values only
   function becomeSummon(st, o) {
@@ -257,7 +262,8 @@ const Board = (function () {
     if (!ctx.ev) ctx = Engine.withDict(ctx, ctx.dict || gameDict(ctx.state)); // called from outside with a plain {state, controller}
     const o = obj(ctx.state, id);
     if (!o || o.place.at === 'none') return 0;
-    if ((by || 'effect') === 'effect' && !ctx.paying && !mayMove(ctx, id, to)) return 0;
+    if ((by || 'effect') === 'effect' && !ctx.paying && Dict.mapped(ctx.dict, 'canMove') && !mayMove(ctx, id, to))
+      return 0;
     if (isSummon(o)) {
       if (to === 'stack' || to === 'board' || !(PILES.includes(to) || to === 'deckTop' || to === 'deckBottom'))
         return 0;
@@ -441,7 +447,7 @@ const Board = (function () {
     if (role === 'main' && !mayArrive(ctx, controller, null, cardId)) return null;
     st.nextId++;
     st.objs[o.id] = o;
-    if (under) moveTo(ctx, st.objs[under], { at: 'board', zone, role: 'support' }, 'effect', 'cover');
+    if (under) moveTo(ctx, st.objs[under], { at: 'board', zone, role: 'support' }, 'effect', coverAs(ctx, under));
     moveTo(
       ctx,
       o,
@@ -486,7 +492,10 @@ const Board = (function () {
     if (ctx.cast)
       o.cast = ctx.cast; // the cast that made it (materialsOf): the latest summon of this card
     else delete o.cast;
-    if (under) moveTo(ctx, st.objs[under], { at: 'board', zone, role: 'support' }, 'effect', 'cover');
+    if (ctx.cast && ctx.castJob != null)
+      o.castJob = ctx.castJob; // materials paid in that cast's own cost (owner 2026-12-17)
+    else delete o.castJob;
+    if (under) moveTo(ctx, st.objs[under], { at: 'board', zone, role: 'support' }, 'effect', coverAs(ctx, under));
     moveTo(
       ctx,
       o,

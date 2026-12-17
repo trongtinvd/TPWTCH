@@ -396,7 +396,18 @@
         return Board.isSummon(o) && Board.onBoard(o) && o.place.role === 'main';
       });
     if (!m) return 0;
-    return Targets.touch(ctx, set(ctx, a[0])).reduce((k, x) => k + Board.beneath(ctx, x, m), 0);
+    // materials picked by this spell (Time Thief, Bagooska: picked at resolution): their move is marked, and the card's cast gets
+    // the job, so materialsOf reads them (owner 2026-12-17)
+    const mats = (ctx.job && ctx.job.materials) || {};
+    const k = Targets.touch(ctx, set(ctx, a[0])).reduce(
+      (n, x) =>
+        n + Board.beneath(ctx, x, m, mats[x] != null ? { as: 'material', pays: mats[x], job: ctx.job.id } : null),
+      0
+    );
+    const o = Board.obj(st, m);
+    if (o && ctx.job && st.events.some(e => e.as === 'material' && e.job === ctx.job.id && e.pays === m))
+      o.castJob = ctx.job.id;
+    return k;
   });
   // rise(what): supports become the main of their zone, if it has none. 1 / 0
   R('rise', (ctx, a) => Targets.touch(ctx, set(ctx, a[0])).reduce((k, x) => (Board.rise(ctx, x) ? 1 : k), 0));
@@ -465,7 +476,7 @@
         if (!o || !o.printed) return false;
         if (type === 'summoned' && Board.isSummon(o)) return true; // the summon rule (owner 2026-12-13)
         if ((c && c.typeKeys ? c.typeKeys : o.printed.types.map(t => t.toLowerCase())).includes(type)) return true;
-        return typesNow(ctx, x).includes(type); // a type gained through a typesOf map (Mudragon)
+        return Dict.mapped(ctx.dict, 'typesOf') && typesNow(ctx, x).includes(type); // a type gained through a typesOf map (Mudragon)
       };
     return ids.length && ids.every(has) ? 1 : 0;
   });

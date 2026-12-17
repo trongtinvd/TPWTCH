@@ -113,9 +113,11 @@
       // the latest summon of a card (owner 2026-12-13: L4 reads the latest time it was summoned), also after it left the board
       const o = Board.obj(st, id),
         cast = o && o.cast ? st.events.find(e => e.type === 'move' && e.seq === o.cast) : null;
-      if (!cast || cast.job == null) return [];
+      // the cast's job (a fusion's), or the job that marked the materials of its own cast (owner 2026-12-17: castJob)
+      const job = cast && cast.job != null ? cast.job : o && o.castJob != null ? o.castJob : null;
+      if (!cast || job == null) return [];
       return st.events
-        .filter(e => e.type === 'move' && e.as === 'material' && e.job === cast.job && e.pays === cast.what)
+        .filter(e => e.type === 'move' && e.as === 'material' && e.job === job && e.pays === cast.what)
         .map(e => e.what);
     });
   });
