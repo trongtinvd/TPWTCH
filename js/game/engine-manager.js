@@ -68,28 +68,18 @@ const EngineManager = (function () {
           if (s === p) c.name = (host.state.pool[c.cardId] || {}).name || c.cardId;
           else delete c.cardId;
         }
-        // ev: what the command made happen, as lines in this seat's words, only what it may see (js/engine/narrate.js, owner
-        // 2026-12-12); the first command's entry also holds the game's start
-        // say: an answer in words, as the command's own line (owner 2026-12-15); minor: the indexes of the small lines in ev
-        const lines = EngineNarrate.tagged(st, from, s),
-          said = cmd.t === 'answer' ? lines.find(x => x.answer) : null,
-          kept = lines.filter(x => x !== said);
+        // events: what the command made happen, as this seat may know it (js/engine/events.js; owner 2026-12-17, the logging
+        // rework: the client words them, js/game/log-words.js LogWords.entry); the first command's entry also holds the game's start
         const entry = {
           n,
           p,
           cmd: c,
-          ev: kept.map(x => x.t),
-          minor: kept.map((x, i) => (x.minor ? i : -1)).filter(i => i >= 0),
+          events: st.events.slice(from).map(e => EngineEvents.forSeat(st, e, s)),
           turn: sent.turn,
           step: sent.step,
           tp: sent.tp,
         };
-        if (said) entry.say = said.t;
-        if (start)
-          entry.start = st.events
-            .slice(0, start)
-            .map(e => EngineNarrate.line(st, e, s))
-            .filter(Boolean);
+        if (start) entry.start = st.events.slice(0, start).map(e => EngineEvents.forSeat(st, e, s));
         logs[s].push(entry);
       }
     });

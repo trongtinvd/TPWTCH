@@ -6,6 +6,7 @@
 //   --export=DIR  with --fuzz: write each game as a replay file DIR/fuzz-seed<S>.json (a failed game up to the command that failed)
 //   --replay=FILE  play a replay file again (js/engine/replay.js) and check it ends the same; no suites run
 //   --trace=FILE  print a replay as a debug trace: each command with turn, step, priority, AP and stack, then every event it made
+//                 ([#step seq<frame] line {ids}, indented under the frame it happened in: a spell being put on the stack / resolving)
 //   a file path: load that file (after the harness) instead of the suites listed in index.html
 const vm = require('vm');
 const fs = require('fs');
@@ -49,6 +50,7 @@ const scripts = [
   'js/content/decks.js',
   'js/content/engine-decks.js', // the cards as a deck pool
   ...listed(/<script src="(js\/engine\/[^"]+)">/g), // the engine (Docs/ARCHITECTURE.md)
+  'js/game/log-words.js', // the log's words, from seat events alone (the client's)
   'js/game/engine-host.js', // the game host (no DOM)
   'js/game/engine-table-logic.js', // the dev table's pure part
   'js/game/engine-client.js', // the 3D board's pure part

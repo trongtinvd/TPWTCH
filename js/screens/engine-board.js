@@ -59,7 +59,7 @@ const EngineBoard = (function () {
     @media (pointer: fine) { #pick.order { max-height: min(78vh, 900px); width: min(420px, 60vw); } }
     #pick .sboxes { margin: 0 0 4px; font-size: 12px; font-weight: 400; }
     #stack .ll { font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
-    #stack .ll.ev { padding-left: 12px; font-size: 10px; opacity: .75; } #stack .xbtn.on { color: var(--gold, #e8c66a); }
+    #stack .ll.ev { padding-left: 12px; font-size: 10px; opacity: .75; } #stack .ll.dbg { white-space: pre-wrap; font-family: monospace; } #stack .xbtn.on { color: var(--gold, #e8c66a); }
     #stack .ll.p { color: #8db8f5; } #stack .ll.o { color: #f0a09c; } #stack .ll.hit { padding-left: 8px; color: var(--fg); opacity: .8; }
     .float { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; font: 700 30px var(--title-font); text-shadow: 0 0 5px #000, 0 2px 2px #000; }
     .float.bad { color: #ff6a5c; } .float.good { color: #6fe69a; }
@@ -1146,26 +1146,29 @@ const EngineBoard = (function () {
         '',
       ];
       // turn by turn (owner 2026-12-14): a header at each turn's start step, a line at each step, each command with the step it
-      // was sent in; the lines are this seat's (hidden information stays hidden)
+      // was sent in and as sent (JSON); the lines are this seat's (hidden information stays hidden), at the debug level (owner
+      // 2026-12-17: the log is first for finding and reproducing bugs): [#step seq<frame] line {ids}, indented under its frame
       let turn = 0;
       const lines = list => {
-        for (const t of list || []) {
-          const m = /^· (.+) (\S+) step$/.exec(t);
+        for (const d of list || []) {
+          const t = d.replace(/^\s*\[[^\]]*\] /, ''),
+            m = /^· (.+) (\S+) step(?: \{.*\})?$/.exec(t);
           if (m && m[2] === 'start') {
             turn++;
             out.push('', '══════ Turn ' + turn + ' · ' + m[1] + ' turn ══════');
           }
           if (m) out.push('── ' + m[1] + ' ' + m[2] + ' step ──');
-          else if (!/^— .* turn starts —$/.test(t)) out.push('    ' + t);
+          else if (!/^— .* turn starts —/.test(t)) out.push('    ' + d);
         }
       };
       for (const e of (msg && msg.log) || []) {
+        const w = LogWords.entry(e, v.seat);
         if (e.start) {
           out.push('══════ Game start ══════');
-          lines(e.start);
+          lines(w.startDebug);
         }
-        out.push('#' + e.n + (e.step ? ' [' + e.step + ']' : '') + ' ' + cmdText(e, v));
-        lines(e.ev);
+        out.push('#' + e.n + (e.step ? ' [' + e.step + ']' : '') + ' ' + cmdText(e, v) + '   ' + JSON.stringify(e.cmd));
+        lines(w.debug);
       }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([out.join('\n') + '\n'], { type: 'text/plain' }));
@@ -1201,9 +1204,11 @@ const EngineBoard = (function () {
       // questions, stops) only with All events
       lines.slice(-(full ? 400 : 200)).forEach(l => {
         if (l.t) $.stack.appendChild(el('div', 'll ' + l.c, l.t));
-        (l.ev || []).forEach((t, i) => {
-          if (full || !(l.minor || []).includes(i)) $.stack.appendChild(el('div', 'll ev', t));
-        });
+        if (full) (l.debug || []).forEach(t => $.stack.appendChild(el('div', 'll ev dbg', t)));
+        else
+          (l.ev || []).forEach((t, i) => {
+            if (!(l.minor || []).includes(i)) $.stack.appendChild(el('div', 'll ev', t));
+          });
       });
       $.stack.scrollTop = end ? $.stack.scrollHeight : keep;
       return;
@@ -2002,19 +2007,25 @@ const EngineBoard = (function () {
   }
   // one entry of the manager's log as a line: the command (an answer in the engine's words, as said when answered), the lines it
   // made, which of them are small (shown with All events). A pass or a stop has no command line
+  // owner 2026-12-17 (the logging rework): the entry holds seat events, worded here (LogWords); "All events" = the debug level
   function logLine(e, view) {
-    const start = e.start || [],
-      ev = start.concat(e.ev || []),
-      minor = start.map((_, i) => i).concat((e.minor || []).map(i => i + start.length));
+    const w = LogWords.entry(e, view.seat),
+      start = w.start || [],
+      ev = start.concat(w.ev),
+      minor = start.map((_, i) => i).concat(w.minor.map(i => i + start.length));
     const quiet = e.cmd.t === 'pass' || e.cmd.t === 'setStop';
     return {
       c: quiet ? 'q' : e.p === view.seat ? 'p' : 'o',
       t: quiet ? '' : cmdText(e, view),
       ev,
       minor,
+      debug: (w.startDebug || []).concat(w.debug),
     };
   }
-  const cmdText = (e, view) => (e.say ? e.say : nameOf(e.p) + ': ' + L.label(view, e.cmd));
+  const cmdText = (e, view) => {
+    const w = LogWords.entry(e, view.seat);
+    return w.say ? w.say : nameOf(e.p) + ': ' + L.label(view, e.cmd);
+  };
   // a note stays in the status line for a moment
   const fade = () => {
     const t = note;

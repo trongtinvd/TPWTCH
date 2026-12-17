@@ -1,6 +1,7 @@
 // engine-manager.js - js/game/engine-manager.js (the game manager: one game, JSON text to and from its clients, a log per seat,
 // the bot seats) and js/game/engine-link.js (a client's end: the last state it was sent, one command out at a time).
 Tests.add('engine-manager', () => {
+  const W = (e, seat) => LogWords.entry(e, seat); // an entry's seat events in words (owner 2026-12-17: the client words its log)
   const { check, eq } = Tests.ctx;
   const make = (seed, bots) =>
     EngineManager.create({ host: EngineHost.fuzz(seed, { cfg: { life: 17 } }), bots, rng: Fuzz.rng(seed + 5) });
@@ -85,7 +86,9 @@ Tests.add('engine-manager', () => {
   const e0 = hist.log[0];
   eq(
     'manager: the first entry holds the game start (the deal) apart from what its command made',
-    [Array.isArray(e0.start) && e0.start.some(l => /\(deal\)$/.test(l)), (e0.ev || []).some(l => /\(deal\)$/.test(l))],
+    (w => [Array.isArray(w.start) && w.start.some(l => /\(deal\)$/.test(l)), w.ev.some(l => /\(deal\)$/.test(l))])(
+      LogWords.entry(e0, sp.seat)
+    ),
     [true, false]
   );
   eq(
@@ -146,22 +149,22 @@ Tests.add('engine-manager', () => {
     const last = s => got[s][got[s].length - 1];
     check(
       'manager log: an entry has its event lines',
-      Array.isArray(last(t).ev) && last(t).ev.length > 0,
+      Array.isArray(last(t).events) && W(last(t), t).ev.length > 0,
       JSON.stringify(last(t))
     );
     check(
       'manager log: the first entry holds the game start (the opening draws)',
-      got[t][0].ev.some(l => /deck → your hand/.test(l)),
-      JSON.stringify(got[t][0].ev.slice(0, 3))
+      (w => w.start.concat(w.ev).some(l => /deck → your hand/.test(l)))(W(got[t][0], t)),
+      JSON.stringify(W(got[t][0], t).start.slice(0, 3))
     );
     if (drawCmd.t === 'draw')
       check(
         'manager log: the foe hears of hidden cards only',
-        last(1 - t)
+        W(last(1 - t), 1 - t)
           .ev.filter(l => /your foe's deck → your foe's hand/.test(l))
           .every(l => /^a hidden card/.test(l)) &&
-          last(1 - t).ev.some(l => /your foe's deck → your foe's hand/.test(l)),
-        JSON.stringify(last(1 - t).ev)
+          W(last(1 - t), 1 - t).ev.some(l => /your foe's deck → your foe's hand/.test(l)),
+        JSON.stringify(W(last(1 - t), 1 - t).ev)
       );
   }
   // ---- an answer is its own line, in words, as said when answered; the small lines are marked (owner 2026-12-15)
@@ -174,21 +177,26 @@ Tests.add('engine-manager', () => {
       heard = [[], []];
       [0, 1].forEach(s => g.attach(s, t => heard[s].push(...(JSON.parse(t).log || []))));
       for (let i = 0; i < 300 && g.botDue(); i++) g.botStep();
-      if (heard[0].some(e => e.cmd.t === 'answer') && heard[0].some(e => e.ev.some(l => /deck → your hand/.test(l))))
+      if (
+        heard[0].some(e => e.cmd.t === 'answer') &&
+        heard[0].some(e => W(e, 0).ev.some(l => /deck → your hand/.test(l)))
+      )
         break;
     }
     const ans = heard[0].filter(e => e.cmd.t === 'answer');
     check(
       'manager log: an answer has its words (say), not repeated in its lines, no raw ids',
       ans.length > 0 &&
-        ans.every(e => typeof e.say === 'string' && !e.ev.includes(e.say) && !/: [a-z]\d+$/.test(e.say)),
+        ans.every(e =>
+          (w => typeof w.say === 'string' && !w.ev.includes(w.say) && !/: [a-z]\d+$/.test(w.say))(W(e, 0))
+        ),
       JSON.stringify(ans.slice(0, 2))
     );
-    const draws = heard[0].filter(e => e.ev.some(l => /deck → your hand/.test(l)));
+    const draws = heard[0].filter(e => W(e, 0).ev.some(l => /deck → your hand/.test(l)));
     check(
       'manager log: the moves of a draw are small lines (All events)',
       draws.length > 0 &&
-        draws.every(e => e.ev.every((l, i) => !/deck → your hand/.test(l) || (e.minor || []).includes(i))),
+        draws.every(e => (w => w.ev.every((l, i) => !/deck → your hand/.test(l) || w.minor.includes(i)))(W(e, 0))),
       JSON.stringify(draws.slice(0, 1))
     );
   }

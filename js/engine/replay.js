@@ -88,7 +88,14 @@ const Replay = (function () {
       names = (rep.meta && rep.meta.names) || [],
       who = p => 'P' + (p + 1) + (names[p] ? ' ' + names[p] : ''),
       name = id => EngineNarrate.line(st, { type: 'resolve', what: id }, null).replace(/ resolves$/, ''),
-      lines = ['== setup', ...EngineNarrate.events(st, 0, null).map(l => '    ' + l)];
+      depth = new Map(), // seq -> how deep its frame is (owner 2026-12-17: the trace shows causes, each event under its frame)
+      dbg = from =>
+        st.events.slice(from).map(e => {
+          const d = e.parent != null && depth.has(e.parent) ? depth.get(e.parent) + 1 : 0;
+          depth.set(e.seq, d);
+          return '    ' + '  '.repeat(d) + EngineNarrate.debug(st, e, null);
+        }),
+      lines = ['== setup', ...dbg(0)];
     let problem = null;
     for (let i = 0; i < rep.cmds.length; i++) {
       const m = rep.cmds[i],
@@ -127,7 +134,7 @@ const Replay = (function () {
         problem = { step: i, cmd: m, why };
         break;
       }
-      for (const l of EngineNarrate.events(st, from, null)) lines.push('    ' + l);
+      for (const l of dbg(from)) lines.push(l);
     }
     return { lines, problem, state: st };
   }
