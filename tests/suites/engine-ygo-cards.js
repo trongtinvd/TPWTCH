@@ -139,6 +139,56 @@ Tests.add('engine-ygo-cards', () => {
   run(st, ['dealDamage', v([r1]), num(9), 'normal'], 1);
   Damage.check(st);
   eq('Reinoheart: killed after that, it is exiled', at(st, r1), 'exile');
+  // owner 2026-12-17 (playtest): the cost reveals any Tearlaments card from your hand or board (a spell too); at resolution the
+  // revealed card is sent, or if it left, another Tearlaments from your hand or board: Reinoheart itself when nothing else is left
+  {
+    const st = game();
+    const r = add(st, 'reino', 0, 'hand'),
+      hb = add(st, '62_tearlaments_heartbeat', 0, 'hand');
+    run(st, ['move', v([r]), 'gy']);
+    settle(st);
+    eq('Reinoheart: a Tearlaments spell in hand can be revealed and is sent', [at(st, r), at(st, hb)], ['board', 'gy']);
+  }
+  {
+    const st = game();
+    const r = add(st, 'reino', 0, 'hand'),
+      s = add(st, 'scheiren', 0, 'hand');
+    run(st, ['move', v([r]), 'gy']);
+    Turn.flow(st);
+    while (st.choice)
+      go(st, st.choice.player, 'answer', {
+        ids: st.choice.options.includes('yes') ? ['yes'] : st.choice.options.slice(0, st.choice.n),
+      });
+    eq('Reinoheart: on the stack, Scheiren revealed', [st.stack.length, at(st, s)], [1, 'hand']);
+    run(st, ['move', v([s]), 'exile']);
+    const seen = [];
+    settle(st, c => (seen.push(c.options.slice()), null));
+    eq('Reinoheart: the revealed card left, nothing else: it is back, then sends itself (exiled)', at(st, r), 'exile');
+    eq('Reinoheart: the revealed card stays where it went', at(st, s), 'exile');
+    eq(
+      'Reinoheart: it sent itself (its only option; a bare test state settles it alone)',
+      EngineNarrate.events(st, 0, 1).filter(l => /Reinoheart: your foe's thumb front → your foe's exile/.test(l))
+        .length,
+      1
+    );
+  }
+  {
+    const st = game();
+    const r = add(st, 'reino', 0, 'hand'),
+      s = add(st, 'scheiren', 0, 'hand');
+    run(st, ['move', v([r]), 'gy']);
+    Turn.flow(st);
+    while (st.choice)
+      go(st, st.choice.player, 'answer', {
+        ids: st.choice.options.includes('yes') ? ['yes'] : st.choice.options.slice(0, st.choice.n),
+      });
+    run(st, ['move', v([s]), 'exile']);
+    const hb = add(st, '62_tearlaments_heartbeat', 0, 'hand');
+    const seen = [];
+    settle(st, c => (c.options.includes(r) ? (seen.push(c.options.slice()), [hb]) : null));
+    eq('Reinoheart: revealed card gone, another Tearlaments in hand: pick it or Reinoheart', seen, [[hb, r]]);
+    eq('Reinoheart: the picked card is sent, Reinoheart stays', [at(st, hb), at(st, r)], ['gy', 'board']);
+  }
   // its trigger checks the card is still in the GY (owner 2026-12-14: a fusion put it in the deck first, it came back from there)
   st = game();
   const r3 = add(st, 'reino', 0, 'hand');

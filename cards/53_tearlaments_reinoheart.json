@@ -65,16 +65,12 @@
             "me",
             [
               "union",
-              [
-                "filter",
-                ["cards", ["player", "me"], "hand"],
-                ["and", ["hasType", ["it"], "Tearlaments"], ["isFrame", ["it"], "summonUnit"]]
-              ],
+              ["filter", ["cards", ["player", "me"], "hand"], ["hasType", ["it"], "Tearlaments"]],
               ["filter", ["summons", "me", "board", "main"], ["hasType", ["it"], "Tearlaments"]]
             ],
             ["value", 1],
             "required",
-            "Reveal a Tearlaments unit from your hand or board"
+            "Reveal a Tearlaments card from your hand or board"
           ]
         }
       ],
@@ -84,13 +80,43 @@
           ["isIn", ["self"], "gy"],
           ["move", ["self"], "board"],
           ["addMap", ["self"], "cardDest", ["string", "exile"], "leaves"],
-          ["move", ["param", "r"], "gy"]
+          [
+            "if",
+            [
+              "count",
+              [
+                "intersect",
+                ["param", "r"],
+                [
+                  "union",
+                  ["filter", ["cards", ["player", "me"], "hand"], ["hasType", ["it"], "Tearlaments"]],
+                  ["filter", ["summons", "me", "board", "main"], ["hasType", ["it"], "Tearlaments"]]
+                ]
+              ]
+            ],
+            ["move", ["param", "r"], "gy"],
+            [
+              "move",
+              [
+                "pick",
+                "me",
+                [
+                  "union",
+                  ["filter", ["cards", ["player", "me"], "hand"], ["hasType", ["it"], "Tearlaments"]],
+                  ["filter", ["summons", "me", "board", "main"], ["hasType", ["it"], "Tearlaments"]]
+                ],
+                ["value", 1],
+                "Send a Tearlaments card from your hand or board to the GY"
+              ],
+              "gy"
+            ]
+          ]
         ]
       ],
       "in": ["gy"],
       "desc": {
-        "text": "If this card is sent to gy by a spell: you can revive this card (but exile it when it leave the board), then send another \"Tearlaments\" from your hand or board to GY.",
-        "of": "8894b468",
+        "text": "If this card is sent to GY by a spell: reveal a \"Tearlaments\" card from your hand or board; you can revive this card (but exile it when it leaves the board), then send the revealed card to the GY. If it is no longer in your hand or board, send another \"Tearlaments\" from your hand or board instead (this card, if nothing else is left).",
+        "of": "9c55c102",
         "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
       }
     }
