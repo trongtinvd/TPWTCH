@@ -78,7 +78,7 @@ Tests.add('engine-capsule', () => {
     'a: empty action slot',
   ]);
   // the limit (owner ruling 2026-12-05: 200 MB or 10 s, configurable)
-  eq('loader: the default limit', Engine.LIMITS, { bytes: 200 * 1024 * 1024, ms: 10000 });
+  eq('loader: the default limit', Engine.LIMITS, { bytes: 200 * 1024 * 1024, ms: 10000, cmdMs: 10000 });
   const chain = [card('c0', [v(1)])];
   for (let i = 1; i < 8; i++)
     chain.push(

@@ -54,8 +54,10 @@ const EngineHost = (function () {
           threw = false;
         if (cmd && Array.isArray(cmd.ids))
           cmd = Object.assign({}, cmd, { ids: cmd.ids.map(x => EngineView.real(st, p, x)) });
+        // one command may run cmdMs (owner 2026-12-18): past it, it is stopped as an engine error (refused, the game put back)
+        const ms = (rep.limits && rep.limits.cmdMs) || Engine.LIMITS.cmdMs;
         try {
-          why = Turn.act(st, p, cmd);
+          why = Engine.timed(ms, () => Turn.act(st, p, cmd));
         } catch (e) {
           why = 'threw: ' + ((e && e.message) || e);
           threw = true;

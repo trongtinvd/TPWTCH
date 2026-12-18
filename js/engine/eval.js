@@ -2,12 +2,34 @@
 // Docs/ARCHITECTURE.md "Card engine". Nodes evaluate their arguments only when they ask (ctx.ev), so Then / if / and stay lazy.
 const Engine = (function () {
   // owner ruling 2026-12-05: capsule inlining and nested grants stop at 200 MB or 10 s, whichever comes first (configurable)
-  const LIMITS = { bytes: 200 * 1024 * 1024, ms: 10000 };
+  // cmdMs (owner 2026-12-18): one command may run this long (EngineHost.send, a replay's limits.cmdMs overrides it); past it the
+  // command is stopped as an engine error (refused, the game put back) instead of freezing the page
+  const LIMITS = { bytes: 200 * 1024 * 1024, ms: 10000, cmdMs: 10000 };
+  // the running timed command (timed): its end time; once past it every node throws the same error, so an error swallowed by a
+  // value read does not let the run go on. The clock is read every 256 nodes
+  let deadline = 0,
+    ticks = 0,
+    expired = null,
+    limitMs = 0;
+  function timed(ms, fn) {
+    const was = { deadline, ticks, expired, limitMs };
+    deadline = Date.now() + ms;
+    ticks = 0;
+    expired = null;
+    limitMs = ms;
+    try {
+      return fn();
+    } finally {
+      ({ deadline, ticks, expired, limitMs } = was);
+    }
+  }
   // 0, empty, '' and an empty set are falsy
   const truthy = v => (Array.isArray(v) ? v.length > 0 : !!v);
   // a value as a number: a set counts its objects; anything else that is not a finite number is 0
   const num = v => (Array.isArray(v) ? v.length : typeof v === 'number' && isFinite(v) ? v : 0);
   function ev(ctx, tree) {
+    if (deadline && (expired || ((++ticks & 255) === 0 && Date.now() > deadline)))
+      throw (expired = expired || new Error('time limit: the command ran longer than ' + limitMs / 1000 + ' s'));
     if (tree == null) return null;
     if (!Array.isArray(tree)) return tree; // an inline enum / literal argument
     const f = Dict.need(ctx.dict, tree[0]),
@@ -81,6 +103,6 @@ const Engine = (function () {
       working.pop();
     }
   }
-  return { LIMITS, truthy, num, run, runSpell, call, value: ev, withDict, withFields, ctx: makeCtx };
+  return { LIMITS, timed, truthy, num, run, runSpell, call, value: ev, withDict, withFields, ctx: makeCtx };
 })();
 Dict.register('$v', (ctx, a) => a[0]); // internal: a value passed by Engine.call

@@ -170,3 +170,84 @@ Tests.add('engine-rollback-bot', () => {
     'the bot hit an engine error on every action it tried and stopped; export the log to report it'
   );
 });
+// item 1 (owner 2026-12-18): a command that runs past the time limit (a loop inside one resolution would freeze the page, so the
+// player could not report it) is stopped as an engine error, refused and the game put back. Engine.LIMITS.cmdMs (10 s), a replay's
+// limits.cmdMs overrides it; replays and the fuzz harness play without it
+Tests.add('engine-rollback-time', () => {
+  const { check, eq } = Tests.ctx;
+  const spin = () => {
+    for (;;) Engine.run(['add', 1, 2], {});
+  };
+  eq('time: the default limit of a command is 10 s', Engine.LIMITS.cmdMs, 10000);
+  let msg = null;
+  try {
+    Engine.timed(20, spin);
+  } catch (e) {
+    msg = e.message;
+  }
+  eq('time: a run past its limit is stopped', msg, 'time limit: the command ran longer than 0.02 s');
+  eq('time: outside a timed run nothing is limited', Engine.run(['add', 1, 2], {}), 3);
+  eq(
+    'time: a run inside its limit returns its value',
+    Engine.timed(1000, () => Engine.run(['add', 2, 2], {})),
+    4
+  );
+  // an error swallowed inside the run does not let it go on: the next node throws again
+  let again = null;
+  try {
+    Engine.timed(20, () => {
+      try {
+        spin();
+      } catch (e) {
+        /* swallowed, as some value reads do */
+      }
+      Engine.run(['add', 1, 1], {});
+    });
+  } catch (e) {
+    again = e.message;
+  }
+  check('time: an expired run keeps throwing after a swallowed error', /^time limit/.test(again || ''));
+
+  // the host: the command is refused as an engine error, the game put back
+  const h = EngineHost.fuzz(7),
+    r = Fuzz.rng(4);
+  for (let i = 0; i < 20 && h.waitingFor() != null; i++) h.randomStep(h.waitingFor(), r);
+  const hash = Replay.hash(h.state),
+    cmds = h.rep.cmds.length,
+    p = h.waitingFor(),
+    cmd = h.actions(p)[0],
+    real = Turn.act,
+    was = Engine.LIMITS.cmdMs;
+  Engine.LIMITS.cmdMs = 30;
+  Turn.act = st => {
+    Turn.act = real;
+    st.turn.n += 50;
+    spin();
+  };
+  let why;
+  try {
+    why = h.send(p, cmd);
+  } finally {
+    Turn.act = real;
+    Engine.LIMITS.cmdMs = was;
+  }
+  eq('time: the host refuses it as an engine error', why, 'threw: time limit: the command ran longer than 0.03 s');
+  eq('time: ... the game put back, nothing recorded', [Replay.hash(h.state), h.rep.cmds.length], [hash, cmds]);
+  eq('time: ... the same command then plays', h.send(p, cmd), null);
+  const h2 = EngineHost.fuzz(7, {});
+  h2.rep.limits = Object.assign({}, h2.rep.limits, { cmdMs: 25 });
+  Turn.act = () => {
+    Turn.act = real;
+    spin();
+  };
+  try {
+    why = h2.send(h2.waitingFor(), h2.actions(h2.waitingFor())[0]);
+  } finally {
+    Turn.act = real;
+  }
+  eq(
+    'time: a replay limits.cmdMs overrides the default',
+    why,
+    'threw: time limit: the command ran longer than 0.025 s'
+  );
+});
