@@ -235,6 +235,15 @@ const NodeCatalog = (function () {
       [S('who', 'player')],
       'Ends the player’s turn when this Passing spell resolves (only in a Passing spell): nothing happens after it.'
     ),
+    // owner 2026-12-19 (Deep Sea Shark)
+    N(
+      'activateRole',
+      'effect',
+      'action',
+      'Activate role spell for free',
+      [S('who', 'player'), E('role', ['combat', 'passing'])],
+      'Puts the player’s Combat or Passing spell on the stack for free: cost not paid, once per turn ignored, no timing.'
+    ),
     N(
       'revealTo',
       'effect',
@@ -668,6 +677,15 @@ const NodeCatalog = (function () {
       [E('of', WHO), E('row', ['front', 'back', 'any']), E('state', ['empty', 'occupied', 'any'])],
       'Board zones.'
     ),
+    // owner 2026-12-19 (Gravekeeper's Trap: the cards drawn by the foe's Value spell)
+    N(
+      'eventSource',
+      'set',
+      'set',
+      'event source',
+      [],
+      'Inside a trigger: the stack object whose resolution the event happened in; nothing if it happened outside one.'
+    ),
     N(
       'stackObjects',
       'set',
@@ -938,6 +956,23 @@ const NodeCatalog = (function () {
       'The card name the spells of the object declared last this turn, read from the history; none this turn = "". Gravekeeper’s Trap: one trigger declares, another reads it.'
     ),
     N('combats', 'value', 'num', 'combats', [S('who', 'player')], 'How many combats the player entered this turn.'),
+    // owner 2026-12-19 (the cards changed by the avatar update)
+    N(
+      'roleOf',
+      'value',
+      'str',
+      'role of',
+      [S('what', 'set')],
+      'The role of a Value / Combat / Passing spell: "value", "combat" or "passing"; "" for anything else.'
+    ),
+    N(
+      'roleSpells',
+      'value',
+      'num',
+      'role spells this turn',
+      [S('who', 'player'), E('role', ['value', 'combat', 'passing']), E('when', ['put', 'resolved'])],
+      'How many times this turn the player’s spell of that role was put on the stack (put) or resolved (resolved), read from the history. Deep Sea Shark: "for the first time this turn".'
+    ),
     N(
       'turnStep',
       'value',
@@ -1095,7 +1130,15 @@ const NodeCatalog = (function () {
       [L('i', 'num', 1)],
       'Inside a map "to": argument i (1 = the first) of the call being changed, e.g. dealtDamage(source, to, n).'
     ),
-    N('unmap', 'meta', 'action', 'end this map', [], 'Inside an addMap "to": removes that map (it ends itself).'),
+    // returns a number (1 if the map was removed) so a rule map can end itself and give a value (Deep Sea Shark, owner 2026-12-19)
+    N(
+      'unmap',
+      'meta',
+      'num',
+      'end this map',
+      [],
+      'Inside an addMap "to": removes that map (it ends itself); 1 if it was removed.'
+    ),
     N('fix', 'meta', 'num', 'read early', [S('value', 'num')], 'Reads the number when the spell is put on the stack.'),
     N('note', 'meta', 'action', 'note', [L('text', 'str')], 'A comment for the designer. Does nothing.'),
   ];
@@ -1309,6 +1352,7 @@ const NodeCatalog = (function () {
           canActivate: 'whether their activate spells can be used',
           attackSpeed: 'the speed their units attack at',
           canStrikeBack: 'whether it can strike back',
+          resolves: 'whether their spells on the stack resolve',
         },
       },
     },
@@ -1390,6 +1434,18 @@ const NodeCatalog = (function () {
     stackPos: '{what:poss} stack position',
     counters: 'the number of {kind} counters on {what}',
     combats: 'the number of combats {who} entered this turn',
+    roleOf: 'the role of {what}',
+    roleSpells: {
+      t: 'the number of times {who:poss} {role} spell {when} this turn',
+      words: {
+        role: { value: 'Value', combat: 'Combat', passing: 'Passing' },
+        when: { put: 'was put on the stack', resolved: 'resolved' },
+      },
+    },
+    activateRole: {
+      t: '{who} [activate|activates] {who:poss} {role} spell for free',
+      words: { role: { combat: 'Combat', passing: 'Passing' } },
+    },
     turnStep: 'the step of the turn',
     slowTiming: '{who} could cast a Slow spell now',
     mentions: '{what} [mention|mentions] "{name}"',
@@ -1483,6 +1539,7 @@ const NodeCatalog = (function () {
     'canActivate', // (object): may its controller activate its activate spells now (Prisoner's lock while it attacks)
     'attackSpeed', // (player): none / slow / fast: when that player's summoned units may attack (the Combat rules passive)
     'canStrikeBack', // (summon, attacker): may a summon hit by an attack strike back (Prisoner's Combat rules: not the foe's)
+    'resolves', // owner 2026-12-19: (x, object): x = the stack object, then its controller; 0 = countered now (Deep Sea Shark)
   ];
   const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)

@@ -310,7 +310,12 @@ const EngineClient = (function () {
   }
   // a status as words; null = nothing a player needs to read
   function status(v, s) {
-    const until = s.until === 'endOfTurn' ? ' (until end of turn)' : '',
+    const until =
+        s.until === 'endOfTurn' || s.until === 'passingResolved'
+          ? ' (until end of turn)'
+          : s.until === 'passingPut'
+            ? ' (until the Passing spell is put on the stack)'
+            : '',
       src = s.source && v.objs[s.source] && v.objs[s.source].name ? ' from ' + v.objs[s.source].name : '';
     switch (s.kind) {
       case 'damage':

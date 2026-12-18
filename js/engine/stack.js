@@ -582,6 +582,82 @@ const Stack = (function () {
   // canActivate(object) (owner 2026-12-18, Prisoner's lock): an engine rule asked before every activation; a player = its index
   const canActivate = (st, p, x) => Engine.truthy(Engine.call({ state: st, controller: p }, 'canActivate', [x]));
   R('canActivate', () => 1);
+  // resolves(x, object) (owner 2026-12-19): an engine rule asked when a stack object would resolve (after its stack HP), first with
+  // x = the object, then with x = its controller (a map on a player covers its stack objects to come: Deep Sea Shark). 1 by
+  // default; 0 = countered (it leaves the stack and does nothing; a card goes to the GY by rule). Asked once per resolution
+  R('resolves', () => 1);
+  const resolves = (st, o) => {
+    const c = { state: st, controller: o.controller };
+    return (
+      Engine.truthy(Engine.call(c, 'resolves', [o.id, o.id])) &&
+      Engine.truthy(Engine.call(c, 'resolves', [o.controller, o.id]))
+    );
+  };
+  // roleOf(what): the role of a Value / Combat / Passing spell ("value", "combat", "passing"), "" for anything else
+  R('roleOf', (ctx, a) => {
+    const x = [].concat(ctx.ev(a[0]) == null ? [] : ctx.ev(a[0]))[0],
+      o = x == null ? null : ctx.state.objs[x];
+    return (o && o.role) || '';
+  });
+  // roleSpells(who, role, when): how many times this turn the player's spell of that role was put on the stack ("put") or resolved
+  // ("resolved"), from the history (owner 2026-12-19, Deep Sea Shark: "for the first time this turn")
+  R('roleSpells', (ctx, a) => {
+    const st = ctx.state,
+      ps = set(ctx, a[0]),
+      role = ctx.ev(a[1]),
+      when = ctx.ev(a[2]);
+    let k = 0;
+    for (let i = st.events.length - 1; i >= 0; i--) {
+      const e = st.events[i];
+      if (e.type === 'step' && e.step === 'start') break;
+      if (e.type === 'roleSpell' && ps.includes(e.player) && e.role === role && e.when === when) k++;
+    }
+    return k;
+  });
+  // activateRole(who, role): puts that player's Combat or Passing spell on the stack for free: cost not paid, once per turn ignored,
+  // no timing (owner 2026-12-19, Deep Sea Shark). Its condition and targets as usual. 1 if one went on the stack
+  R('activateRole', (ctx, a) => {
+    const st = ctx.state,
+      role = ctx.ev(a[1]);
+    let k = 0;
+    for (const p of set(ctx, a[0])) {
+      if (p !== 0 && p !== 1) continue;
+      const all = Stats.spellsOf(st, st.players[p], 'activate'),
+        i = all.findIndex(x => x.sp.role === role);
+      if (i < 0) continue;
+      const sp = all[i].sp,
+        id = Board.addAbility(Engine.ctx({ state: st, controller: p }), p, i, p, 'ability', all[i].ref),
+        o = st.objs[id],
+        cx = { state: st, controller: p, self: p, putting: id, choose: ctx.choose },
+        so = Board.frame(st, { type: 'putting', what: id, kind: 'activate', player: p, free: 1 }, () =>
+          settle(sp, cx, IGNORE.cost)
+        );
+      if (typeof so === 'string') {
+        Board.vanish(Engine.ctx({ state: st, controller: p }), id);
+        continue;
+      }
+      o.stackObj = so;
+      o.role = sp.role;
+      log(st, { type: 'activate', what: id, player: p, free: true });
+      if (o.role === 'passing') Board.expire(st, 'passingPut');
+      Triggers.emit(st, { type: 'roleSpell', player: p, role: o.role, when: 'put', what: id });
+      k = 1;
+    }
+    return k;
+  });
+  // eventSource(): the stack object whose resolution the event happened in (the nearest resolving frame around it), or nothing
+  // (owner 2026-12-19, Gravekeeper's Trap: the cards drawn by the foe's Value spell)
+  R('eventSource', ctx => {
+    const st = ctx.state;
+    let p = ctx.event ? ctx.event.parent : null;
+    while (p != null) {
+      const f = st.events.find(e => e.seq === p);
+      if (!f) break;
+      if (f.type === 'resolving') return st.objs[f.what] ? [f.what] : [];
+      p = f.parent;
+    }
+    return [];
+  });
   // isRoleSpell(what): every object is a role spell on the stack (Shielded Action, owner 2026-12-18)
   R('isRoleSpell', (ctx, a) => {
     const xs = [].concat(ctx.ev(a[0]) || []);
@@ -608,6 +684,13 @@ const Stack = (function () {
     if (hpThen != null && hpThen <= -1) {
       leave(st, o, 'counter');
       log(st, { type: 'countered', what: id, hp: hpThen });
+      check(st);
+      return null;
+    }
+    // the engine rule resolves (owner 2026-12-19, Deep Sea Shark): asked of the object, then of its controller; 0 = countered now
+    if (!resolves(st, o)) {
+      leave(st, o, 'counter');
+      log(st, { type: 'countered', what: id, why: 'rule' });
       check(st);
       return null;
     }

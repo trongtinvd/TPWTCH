@@ -108,7 +108,7 @@ Tests.add('engine-damage', () => {
   st = fresh();
   const t = unit(st, 'wolf');
   dmg(st, t, 1, 'temporary');
-  eq('temporary: damage until end of turn', [hp(st, t), Board.expire(st, 'endOfTurn'), hp(st, t)], [1, 1, 2]);
+  eq('temporary: damage until end of turn', [hp(st, t), Board.expire(st, 'passingResolved'), hp(st, t)], [1, 1, 2]);
   st = fresh();
   const f = unit(st, 'wolf');
   eq(
@@ -116,7 +116,7 @@ Tests.add('engine-damage', () => {
     [
       run(st, ['dealDamage', v(f), ['value', 9], v(['temporary', 'nonLethal'])]),
       Damage.check(st),
-      Board.expire(st, 'endOfTurn'),
+      Board.expire(st, 'passingResolved'),
       hp(st, f),
     ],
     [1, 0, 1, 2]
@@ -188,7 +188,7 @@ Tests.add('engine-damage', () => {
   run(st, ['dealDamage', ['player', 'me'], ['value', 4], 'temporary']);
   eq(
     'temporary on a player: ends at end of turn',
-    [life(st, 0), Board.expire(st, 'endOfTurn'), life(st, 0)],
+    [life(st, 0), Board.expire(st, 'passingResolved'), life(st, 0)],
     [16, 1, 20]
   );
   run(st, ['dealDamage', ['player', 'me'], ['value', 4], 'normal']);
@@ -235,7 +235,7 @@ Tests.add('engine-damage', () => {
   dmg(st, z, 2, 'temporary');
   eq(
     'zone HP: temporary damage ends at end of turn',
-    [hp(st, z), Board.expire(st, 'endOfTurn') > 0, hp(st, z)],
+    [hp(st, z), Board.expire(st, 'passingResolved') > 0, hp(st, z)],
     [-2, true, 0]
   );
   run(st, ['move', v(zw), 'gy']);

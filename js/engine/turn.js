@@ -208,6 +208,9 @@ const Turn = (function () {
           due(st, 'mainStart');
         }
       } else if (t.step === 'end') {
+        // the old turn (games without avatars, until it is deleted) ends the avatar turn's until values here too (owner 2026-12-19)
+        Board.expire(st, 'passingPut');
+        Board.expire(st, 'passingResolved');
         Board.expire(st, 'endOfTurn');
         startTurn(st, nextPlayer(st, t.player));
       } else {
@@ -442,7 +445,14 @@ const Turn = (function () {
     if (!shape(c, cmd)) return 'shape';
     if (cmd.t !== 'continue' && over(st)) return 'over';
     if (st.choice && cmd.t !== 'continue' && !ANY_TIME.includes(cmd.t)) return 'choice'; // a pending choice first
-    return c.why(st, p, cmd);
+    // asking changes nothing: a passive read on the way may use the seeded random generator (a power map whose set is
+    // shuffled(..)), which would make the game differ from its replay (fuzz seed 5, 2026-12-19)
+    const rng = st.rng;
+    try {
+      return c.why(st, p, cmd);
+    } finally {
+      st.rng = rng;
+    }
   }
   function act(st, p, cmd) {
     const w = why(st, p, cmd);

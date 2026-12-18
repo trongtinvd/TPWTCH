@@ -95,7 +95,7 @@ const Damage = (function () {
         continue;
       }
       const s = { kind: 'damage', amount: d, orig: d, flags, source: ctx.self || null, player: ctx.controller }; // player: who dealt it (damageOn)
-      if (flags.includes('temporary')) s.until = 'endOfTurn';
+      if (flags.includes('temporary')) s.until = 'passingResolved'; // ends with the turn (the avatar update)
       add(st, h, s);
       const ev = event(st, {
         type: 'damage',

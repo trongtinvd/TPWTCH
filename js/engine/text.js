@@ -353,6 +353,7 @@ const EngineText = (function () {
     covered: (n, ctx) => one('the summon covered by ' + fmt(R(n[1], ctx), 'each'), null, 'summon'),
     printedSpells: (n, ctx) => one('the spells of ' + cardName(ctx, n[1]), null, 'spell'),
     noObjects: () => one('nothing', null, 'object'),
+    eventSource: () => one('the spell it happened in', null, 'object'),
     callArg: (n, ctx) =>
       ctx.acts === 'dealtDamage' && n[1] < 3
         ? one(n[1] === 1 ? 'the source' : 'the damaged object', null, 'object')
@@ -361,7 +362,13 @@ const EngineText = (function () {
           : num(n[1] + ' (call argument)', { simple: true }),
     addMap: (n, ctx) => {
       if (n[2] !== 'spellsOf') return viaTemplate(n, ctx);
-      const until = { endOfTurn: ' until end of turn', leaves: ' until it leaves the board' }[n[4]] || '';
+      const until =
+        {
+          endOfTurn: ' until end of turn',
+          passingResolved: ' until end of turn',
+          passingPut: ' until the Passing spell is put on the stack',
+          leaves: ' until it leaves the board',
+        }[n[4]] || '';
       // union(prev, more): it keeps its spells and gains more (owner 2026-12-12, Avacyn: Back in 1 turn)
       const to = n[3],
         keeps = Array.isArray(to) && to[0] === 'union' && to.slice(1).some(x => Array.isArray(x) && x[0] === 'prev');
