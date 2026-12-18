@@ -655,6 +655,10 @@ const Board = (function () {
     return extra && (to === 'hand' || to === 'deckTop' || to === 'deckBottom') ? 'extra' : to;
   });
   R('canArrive', () => 1);
+  // the avatar update (owner 2026-12-18): when a player's summoned units may attack (the Combat rules passive maps it: slow / fast)
+  // and whether a summon hit by an attack may strike back (Prisoner's Combat rules: not the foe's summons)
+  R('attackSpeed', () => 'none');
+  R('canStrikeBack', () => 1);
   R('zoneUsable', (ctx, a) => !ctx.state.zones[ctx.ev(a[0])].statuses.some(s => s.kind === 'unusable'));
   R('rowFor', (ctx, a) => (ctx.ev(a[0]) === 'enchantment' ? 'back' : 'front'));
   // the zone's main left (Q57): its supports die, top first (summons to the GY, Lesser Summons vanish). Called with one set: the

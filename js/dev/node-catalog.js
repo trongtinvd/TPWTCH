@@ -221,6 +221,15 @@ const NodeCatalog = (function () {
       [S('who', 'player')],
       'The player enters a combat now, no action point (only in their own turn, from main or right after a combat).'
     ),
+    // the avatar update (owner 2026-12-18): a Passing spell ends its player's turn; only allowed in a spell with role passing
+    N(
+      'endTurn',
+      'effect',
+      'action',
+      'End turn',
+      [S('who', 'player')],
+      'Ends the player’s turn when this Passing spell resolves (only in a Passing spell): nothing happens after it.'
+    ),
     N(
       'revealTo',
       'effect',
@@ -252,7 +261,12 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Map a function',
-      [S('what', 'set'), L('name', 'str', 'power'), S('to', 'any'), E('until', ['endOfTurn', 'leaves', 'never'])],
+      [
+        S('what', 'set'),
+        L('name', 'str', 'power'),
+        S('to', 'any'),
+        E('until', ['endOfTurn', 'leaves', 'never', 'passingPut', 'passingResolved']),
+      ],
       'A status on each object or zone: the function "name" gives "to" for it ("previous value" = the value before). Newest wins.'
     ),
     N('win', 'effect', 'action', 'Win the game', [S('who', 'player')], 'The player wins.'),
@@ -377,6 +391,15 @@ const NodeCatalog = (function () {
     ),
     N('onTurnStart', 'event', 'event', 'turn starts', [S('whose', 'player')], 'At the start of the player’s turn.'),
     N('onTurnEnd', 'event', 'event', 'turn ends', [S('whose', 'player')], 'At the end of the player’s turn.'),
+    // the avatar update (owner 2026-12-18): a player's Value / Combat / Passing spell put on the stack or resolved
+    N(
+      'onRoleSpell',
+      'event',
+      'event',
+      'role spell',
+      [S('whose', 'player'), E('role', ['value', 'combat', 'passing']), E('when', ['put', 'resolved'])],
+      'When the player’s Value / Combat / Passing spell is put on the stack (put) or resolves (resolved).'
+    ),
     N(
       'onCombatStart',
       'event',
@@ -1233,12 +1256,19 @@ const NodeCatalog = (function () {
     gainAP: '{who} [gain|gains] {n} action point{n:s}',
     spendAP: '{who} [spend|spends] {n} action point{n:s}',
     enterCombat: '{who} [enter|enters] a combat',
+    endTurn: '{who} [end|ends] [your|their] turn',
     reveal: 'Reveal {what:each}',
     shuffle: '{who} [shuffle your|shuffles their] deck',
     addMap: {
       t: '{until}the {name} of {what:each} becomes {to:bare}',
       words: {
-        until: { endOfTurn: 'Until end of turn, ', leaves: '', never: '' },
+        until: {
+          endOfTurn: 'Until end of turn, ',
+          leaves: '',
+          never: '',
+          passingPut: 'Until the Passing spell is put on the stack, ',
+          passingResolved: 'Until end of turn, ',
+        },
         name: { enterCombat: 'combat entry', combatCost: 'combat cost (in action points)', visibleTo: 'visibility' },
       },
     },
@@ -1252,6 +1282,9 @@ const NodeCatalog = (function () {
           combatCost: 'the combat cost',
           spellsUsable: 'whether its activate and trigger spells can be used',
           canArrive: 'whether a main summon can arrive on the board for them',
+          canActivate: 'whether their activate spells can be used',
+          attackSpeed: 'the speed their units attack at',
+          canStrikeBack: 'whether it can strike back',
         },
       },
     },
@@ -1281,6 +1314,14 @@ const NodeCatalog = (function () {
       words: { by: { any: '', combat: 'combat ', effect: 'effect ', attack: 'attack ' } },
     },
     onTurnStart: { lead: 'At', t: 'the start of {whose:poss} turn' },
+    onRoleSpell: {
+      lead: 'When',
+      t: '{whose:poss} {role} spell {when}',
+      words: {
+        role: { value: 'Value', combat: 'Combat', passing: 'Passing' },
+        when: { put: 'is put on the stack', resolved: 'resolves' },
+      },
+    },
     onTurnEnd: { lead: 'At', t: 'the end of {whose:poss} turn' },
     onCombatStart: { lead: 'At', t: 'the start of {whose:poss} combat' },
     onCombatEnd: { lead: 'At', t: 'the end of {whose:poss} combat' },
@@ -1413,6 +1454,10 @@ const NodeCatalog = (function () {
     'legalTarget', // owner 2026-12-17: (x, source, running, player) may x be targeted (Mudragon, Bagooska, Spirit of the Sand)
     'affects', // owner 2026-12-17: (x, source, running, player) may an action touch x (Underworld Goddess, Spirit of the Sand)
     'canMove', // owner 2026-12-17: (x, to, source, running, player) may an effect move x there (Bagooska)
+    // the avatar update (owner 2026-12-18)
+    'canActivate', // (object): may its controller activate its activate spells now (Prisoner's lock while it attacks)
+    'attackSpeed', // (player): none / slow / fast: when that player's summoned units may attack (the Combat rules passive)
+    'canStrikeBack', // (summon, attacker): may a summon hit by an attack strike back (Prisoner's Combat rules: not the foe's)
   ];
   const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)
@@ -1503,13 +1548,17 @@ const NodeCatalog = (function () {
     return out;
   }
   // ---- the card. Frames are one-use wands: layout + semantic weight
-  const FRAMES = ['spell', 'summonEnchantment', 'summonUnit', 'extraDeckUnit'];
+  // character (owner 2026-12-18, the avatar update): an avatar, never in a deck; its spells are its player's (no default spell)
+  const FRAMES = ['spell', 'summonEnchantment', 'summonUnit', 'extraDeckUnit', 'character'];
   const FRAME_LABELS = {
     spell: 'Spell',
     summonEnchantment: 'Summon Enchantment',
     summonUnit: 'Summon Unit',
     extraDeckUnit: 'Extra Deck Unit',
+    character: 'Character',
   };
+  // role spells (owner 2026-12-18): each character has one of each; the same names on every avatar so cards can refer to them
+  const ROLES = { value: 'trigger', combat: 'activate', passing: 'activate' }; // role -> its spell kind
   const SUMMON_FRAMES = ['summonEnchantment', 'summonUnit', 'extraDeckUnit'],
     POWER_FRAMES = ['summonUnit', 'extraDeckUnit'],
     TOKEN_FRAMES = ['summonEnchantment', 'summonUnit'], // a token frame = a Lesser Summon, not deckable
@@ -1517,7 +1566,8 @@ const NodeCatalog = (function () {
     IN = ['hand', 'board', 'support', 'gy', 'exile', 'deck', 'extra']; // support = under a zone's main summon (suspended there)
   // where a frame's array spells work by default (summon frame: on the board; spell frame: in hand). Every spell is the card's: a
   // summoned card is the card itself (the summon rule, owner 2026-12-13), so "in" alone says where a spell works (no "on")
-  const whereFor = frame => (SUMMON_FRAMES.includes(frame) ? { in: ['board'] } : { in: ['hand'] });
+  const whereFor = frame =>
+    SUMMON_FRAMES.includes(frame) ? { in: ['board'] } : frame === 'character' ? {} : { in: ['hand'] }; // a character's spells are its player's: no place
   // a spell: {name, kind, speed, hp, oncePerTurn (activate, trigger), when, may, cond, cost:[], params:[{name, value}], effect:[], in:[]}
   const SPELL_KINDS = {
     default: { label: 'Default spell', stmt: 'action', speeds: ['Slow', 'Quick'], params: true }, // runs when the card resolves
@@ -1586,6 +1636,8 @@ const NodeCatalog = (function () {
     trigger: [],
     passive: [],
     summonRule: newSpell('rule'),
+    life: 20, // character: starting life
+    race: { distance: 0, speed: 1, acceleration: 0 }, // character: the turn order race stats
   });
   // change the frame: an untouched default spell and untouched spell places follow it; the locked default spell is reset
   function setFrame(c, f) {
@@ -1791,7 +1843,30 @@ const NodeCatalog = (function () {
         });
       }
     }
-    if (k.where) {
+    // role spells (owner 2026-12-18): only on a character; value = a trigger, combat / passing = activates. endTurn only in a
+    // Passing spell
+    if (s.role !== undefined) {
+      if (frame !== 'character')
+        out.push({
+          path: path.concat('role'),
+          level: 'error',
+          msg: 'a role (Value / Combat / Passing) is only on a character',
+        });
+      else if (!ROLES[s.role] || ROLES[s.role] !== s.kind)
+        out.push({
+          path: path.concat('role'),
+          level: 'error',
+          msg: 'role: the value spell is a trigger, the combat and passing spells are activates',
+        });
+    }
+    for (const f of ['cost', 'effect'])
+      (Array.isArray(s[f]) ? s[f] : []).forEach((n, i) =>
+        walk(n, path.concat(f, i), (x, xp) => {
+          if (x[0] === 'endTurn' && s.role !== 'passing')
+            out.push({ path: xp, level: 'error', msg: 'endTurn is only in a Passing spell' });
+        })
+      );
+    if (k.where && frame !== 'character') {
       if (s.on !== undefined)
         out.push({
           path: path.concat('on'),
@@ -1862,7 +1937,7 @@ const NodeCatalog = (function () {
   }
   // the spells a frame has, as [path, spell] (path = keys into the card)
   function spellsOf(c) {
-    const out = [[['defaultSpell'], c.defaultSpell]];
+    const out = c.frame === 'character' ? [] : [[['defaultSpell'], c.defaultSpell]];
     if (c.frame === 'extraDeckUnit') out.push([['summonRule'], c.summonRule]);
     for (const f in LISTS) (c[f] || []).forEach((s, i) => out.push([[f, i], s]));
     return out;
@@ -1895,6 +1970,29 @@ const NodeCatalog = (function () {
         out.push({ path: [k], level: 'error', msg: k + ' must be a whole number >= ' + min });
     };
     whole('spellHp', 0);
+    if (c.frame === 'character') {
+      whole('life', 0);
+      const r = c.race;
+      if (!r || typeof r !== 'object' || !['distance', 'speed', 'acceleration'].every(k => Number.isInteger(r[k])))
+        out.push({ path: ['race'], level: 'error', msg: 'race needs whole numbers distance, speed, acceleration' });
+      for (const role in ROLES) {
+        const n = (c[ROLES[role]] || []).filter(x => x && x.role === role).length,
+          elsewhere = ['activate', 'trigger'].some(
+            l => l !== ROLES[role] && (c[l] || []).some(x => x && x.role === role)
+          );
+        if (n !== 1 && !elsewhere)
+          out.push({
+            path: [ROLES[role]],
+            level: n ? 'error' : 'empty', // a draft may still lack one; two is broken
+            msg:
+              'a character has exactly one ' +
+              role +
+              ' spell (' +
+              (ROLES[role] === 'trigger' ? 'a trigger' : 'an activate') +
+              ')',
+          });
+      }
+    }
     if (SUMMON_FRAMES.includes(c.frame)) whole('summonHp', 0);
     if (POWER_FRAMES.includes(c.frame)) whole('summonPower', 0);
     if (TOKEN_FRAMES.includes(c.frame) && typeof c.token !== 'boolean')
@@ -1903,7 +2001,7 @@ const NodeCatalog = (function () {
       out.push({ path: ['capsule'], level: 'error', msg: 'capsule must be true / false' });
     for (const f in LISTS)
       if (!Array.isArray(c[f])) out.push({ path: [f], level: 'error', msg: f + ' must be a list' });
-    if (!c.defaultSpell || c.defaultSpell.kind !== 'default')
+    if (c.frame !== 'character' && (!c.defaultSpell || c.defaultSpell.kind !== 'default'))
       out.push({ path: ['defaultSpell'], level: 'error', msg: 'the default spell is missing' });
     if (LOCKED[c.frame] && c.defaultSpell) {
       const e = c.defaultSpell.effect,
@@ -1954,6 +2052,14 @@ const NodeCatalog = (function () {
     if (TOKEN_FRAMES.includes(c.frame)) o.token = c.token;
     if (c.capsule) o.capsule = true; // optional: only capsules use it (never in a deck, owner 2026-12-12)
     if (c.frame === 'extraDeckUnit') o.summonRule = c.summonRule;
+    if (c.frame === 'character')
+      return Object.assign(o, {
+        life: c.life,
+        race: c.race,
+        activate: c.activate,
+        trigger: c.trigger,
+        passive: c.passive,
+      });
     return Object.assign(o, {
       defaultSpell: c.defaultSpell,
       activate: c.activate,

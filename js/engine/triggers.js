@@ -185,6 +185,16 @@ const Triggers = (function () {
   // anyEvent(events ..): any one of them (owner 2026-12-12: "when this enters or dies" is one trigger, Aerid Konstrari)
   R('anyEvent', (ctx, a) => (a.some(x => Engine.truthy(ctx.ev(x))) ? 1 : 0));
   E('onTurnEnd', 1, playerEvent('turnEnd'));
+  // a player's Value / Combat / Passing spell put on the stack or resolved (the avatar update, owner 2026-12-18)
+  E('onRoleSpell', 3, (ctx, a) => {
+    const e = evt(ctx);
+    return e.type === 'roleSpell' &&
+      set(ctx, a[0]).includes(e.player) &&
+      e.role === ctx.ev(a[1]) &&
+      e.when === ctx.ev(a[2])
+      ? 1
+      : 0;
+  });
   E('onCombatStart', 1, playerEvent('combatStart'));
   E('onCombatEnd', 1, playerEvent('combatEnd'));
   // a draw: a card moved as "draw"; the drawer = the card's owner

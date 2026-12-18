@@ -31,8 +31,9 @@ const Damage = (function () {
       if (HP_KINDS.includes(s.kind) || (s.kind === 'map' && s.name === 'hp')) if (!top || s.seq > top.seq) top = s;
     return !!top && top.kind === 'damage' && top.flags.includes('nonLethal');
   }
+  // a player's starting life: their avatar's (st.players[p].life, the avatar update) unless the game gives one (cfg.life)
   const life = (st, p) =>
-    st.cfg.life +
+    (st.players[p].life != null ? st.players[p].life : st.cfg.life) +
     amount(st.players[p].statuses, 'life') -
     amount(st.players[p].statuses, 'damage') -
     amount(st.players[p].statuses, 'paid');

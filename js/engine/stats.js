@@ -180,7 +180,7 @@ const Stats = (function () {
   const holderOf = (st, x) =>
     x === 0 || x === 1 ? st.players && st.players[x] : Board.isZone(st, x) ? st.zones[x] : Board.obj(st, x);
   // ---- addMap(what, name, to, until): a map status on each object / zone. "to" is an expression; prev = the value before it
-  const UNTIL = ['endOfTurn', 'leaves', 'never'];
+  const UNTIL = ['endOfTurn', 'leaves', 'never', 'passingPut', 'passingResolved']; // the avatar update (owner 2026-12-18)
   R('addMap', (ctx, a) => {
     const st = ctx.state,
       name = ctx.ev(a[1]),

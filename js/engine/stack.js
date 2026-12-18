@@ -161,7 +161,8 @@ const Stack = (function () {
   }
 
   // ---- stack HP: the printed HP (card: spellHp, ability: its spell's hp) minus stackDamage statuses
-  const noHp = o => o.type === 'attack'; // an attack has no HP: never hit, never countered (stage 10d)
+  // an attack has no HP: never hit, never countered (stage 10d); nor has a role spell (Value / Combat / Passing, owner 2026-12-18)
+  const noHp = o => o.type === 'attack' || !!o.role;
   function baseHp(st, o) {
     if (noHp(o)) return 0;
     if (Board.isCard(o)) return cardOf(st, o).spellHp || 0;
@@ -316,7 +317,9 @@ const Stack = (function () {
     if (typeof so === 'string') return so;
     o.stackObj = so;
     if (type === 'cast') so.cast = castSeq(st, o.id);
+    if (sp.role) o.role = sp.role; // a role spell (the avatar update): no HP, its events
     log(st, { type, what: o.id, player: p });
+    if (o.role) Triggers.emit(st, { type: 'roleSpell', player: p, role: o.role, when: 'put', what: o.id });
     check(st);
     // a trigger (or a card cast as one): the player who would get priority keeps it (Turn.flow)
     if (type !== 'trigger' && !ctx.event) Turn.added(st, p);
@@ -551,6 +554,7 @@ const Stack = (function () {
   }
   // ---- activate: an activate spell of a summon (main, on the board) or a card (in its "in" places), by its controller
   function activate(st, p, cmd, choose) {
+    if (cmd.obj === 'player') return activatePlayer(st, p, cmd, choose);
     const src = Board.obj(st, cmd.obj);
     if (!src || !(Board.isSummon(src) || Board.isCard(src))) return 'ability';
     const a = activates(st, src)[cmd.i];
@@ -561,10 +565,26 @@ const Stack = (function () {
     const t = timing(st, p, a.sp);
     if (t) return t;
     if (a.sp.oncePerTurn && usedThisTurn(st, src.id, a.ref)) return 'once';
+    if (!canActivate(st, p, src.id)) return 'ability';
     const ctx = { state: st, controller: p, self: src.id, choose };
     if (Board.isCard(src)) ctx.card = { cardId: src.cardId, owner: src.owner };
     const id = Board.addAbility(Engine.ctx({ state: st, controller: p }), src.id, cmd.i, p, 'ability', a.ref);
     return onto(st, p, st.objs[id], a.sp, ctx, 'activate');
+  }
+  // canActivate(object) (owner 2026-12-18, Prisoner's lock): an engine rule asked before every activation; a player = its index
+  const canActivate = (st, p, x) => Engine.truthy(Engine.call({ state: st, controller: p }, 'canActivate', [x]));
+  R('canActivate', () => 1);
+  // a player's own activate spell (obj "player", the avatar update): its avatar's Combat / Passing spells or any granted one. No
+  // place; Value and Combat spells are once per turn (a countered one counts)
+  function activatePlayer(st, p, cmd, choose) {
+    const a = Stats.spellsOf(st, st.players[p], 'activate')[cmd.i];
+    if (!a || !Stats.usable(st, st.players[p]) || !canActivate(st, p, p)) return 'ability';
+    const t = timing(st, p, a.sp);
+    if (t) return t;
+    if ((a.sp.oncePerTurn || a.sp.role === 'combat' || a.sp.role === 'value') && usedThisTurn(st, p, a.ref))
+      return 'once';
+    const id = Board.addAbility(Engine.ctx({ state: st, controller: p }), p, cmd.i, p, 'ability', a.ref);
+    return onto(st, p, st.objs[id], a.sp, { state: st, controller: p, self: p, choose }, 'activate');
   }
   // ---- resolve the top object: its spell with the declared targets, then it leaves (unless the spell moved it), then the checks
   function resolveTop(st, choose) {
@@ -597,6 +617,8 @@ const Stack = (function () {
     if (onStack(o)) leave(st, o, 'resolve');
     else delete o.stackObj;
     log(st, Object.assign({ type: 'resolve', what: id }, fizzled ? { fizzled } : null));
+    if (o.role)
+      Triggers.emit(st, { type: 'roleSpell', player: o.controller, role: o.role, when: 'resolved', what: id });
     check(st);
     return null;
   }
@@ -750,5 +772,5 @@ const Stack = (function () {
       log(st, { type: 'cancel', player: p, kind: s.kind, card: s.cmd.card || s.cmd.obj });
     },
   });
-  return { canCancel, canBack, resolve, check, spellOf, activates, baseHp, triggers, copy, preview };
+  return { canCancel, canBack, resolve, check, spellOf, activates, baseHp, triggers, copy, preview, hpNow, noHp };
 })();

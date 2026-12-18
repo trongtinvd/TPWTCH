@@ -173,6 +173,22 @@ const Turn = (function () {
     const c = (st.cfg = Object.assign({ hand: 5, drawPhase: 1, drawAction: 2, first: 0, race: null }, st.cfg));
     st.stops = clone(c.stops || STOPS_DEFAULT);
     st.race = c.race ? clone(c.race) : null;
+    // the avatars (owner 2026-12-18, cfg.avatars = [character id, character id]): each character's spells become its player's
+    // (a spellsOf map that never ends), its life is the player's starting life unless the game gives one, its race stats are the
+    // race unless the game turns it off (noRace) or gives its own
+    const av = Array.isArray(c.avatars)
+      ? c.avatars.map(id => st.pool[id]).filter(x => x && x.frame === 'character')
+      : [];
+    if (av.length === 2) {
+      av.forEach((ch, p) => {
+        Engine.run(['addMap', ['$v', [p]], 'spellsOf', ['union', ['prev'], ['printedSpells', ch.id]], 'never'], {
+          state: st,
+          controller: p,
+        });
+        if (c.life == null) st.players[p].life = ch.life;
+      });
+      if (!c.race && !c.noRace) st.race = av.map(ch => clone(ch.race));
+    }
     st.ap = [[], []];
     st.turn = {
       n: 0,

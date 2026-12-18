@@ -342,7 +342,7 @@ Tests.add('cardbuilder', () => {
   ]);
   // ---- the frames
   for (const f of C.FRAMES) eq('cb: an empty ' + f + ' card has no error', errs(C.validateCard(card(f))), []);
-  eq('cb: the frames', C.FRAMES, ['spell', 'summonEnchantment', 'summonUnit', 'extraDeckUnit']);
+  eq('cb: the frames', C.FRAMES, ['spell', 'summonEnchantment', 'summonUnit', 'extraDeckUnit', 'character']);
   eq('cb: a spell card starts with an empty default spell', C.emptyCard().defaultSpell.effect, []);
   eq('cb: the unit default spell is SummonUnit', card('summonUnit').defaultSpell.effect, [
     ['SummonUnit', null, 'main'],
