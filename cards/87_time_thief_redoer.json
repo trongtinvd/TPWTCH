@@ -121,7 +121,7 @@
                 ["player", "me"],
                 "spellsOf",
                 ["union", ["prev"], ["printedSpells", "82_time_thiefs_return"]],
-                "endOfTurn"
+                "passingResolved"
               ]
             ],
             ["value", 0]
@@ -148,8 +148,8 @@
       "in": ["board"],
       "desc": {
         "text": "Send up to 3 supports of this summon of different kinds to the GY. Unit: exile this summon until the end of the turn. Spell: draw 1 card. Enchantment: put a main summon your foe controls on top of its owner’s deck.",
-        "of": "0671fa8d",
-        "caps": {"82_time_thiefs_return": "2931a495"}
+        "of": "f37325b9",
+        "caps": {"82_time_thiefs_return": "30b94c2d"}
       }
     }
   ],
@@ -159,7 +159,7 @@
       "kind": "trigger",
       "hp": 3,
       "oncePerTurn": false,
-      "when": ["onTurnStart", ["player", "me"]],
+      "when": ["onRoleSpell", ["player", "me"], "value", "resolved"],
       "may": true,
       "cond": null,
       "cost": [],
@@ -173,8 +173,8 @@
       ],
       "in": ["board"],
       "desc": {
-        "text": "At the start of your turn: you may put the top card of your foe’s deck beneath this summon.",
-        "of": "7c8d1ab2"
+        "text": "When your Value spell resolves: you may put the top card of your foe’s deck beneath this summon.",
+        "of": "9527200c"
       }
     }
   ],

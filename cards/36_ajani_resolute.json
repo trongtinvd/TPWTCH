@@ -26,14 +26,14 @@
       "name": "Daily Vigor",
       "kind": "trigger",
       "hp": 1,
-      "when": ["onTurnStart", ["player", "me"]],
+      "when": ["onRoleSpell", ["player", "me"], "value", "resolved"],
       "may": false,
       "cond": null,
       "cost": [],
       "params": [],
       "effect": [["gainLife", ["player", "me"], ["value", 1]]],
       "in": ["board"],
-      "desc": {"text": "at the start of your turn: gain 1 life", "of": "0cac4314"}
+      "desc": {"text": "when your Value spell resolves: gain 1 life", "of": "83cf6752"}
     }
   ],
   "passive": [

@@ -1,6 +1,6 @@
 # Rules
 
-How the game plays, as the engine (`js/engine/`) runs it now. **[not built]** marks what is designed but not in the engine yet. **[avatar update]** marks the avatar update agreed on 2026-12-18 (avatars in the deck; Value / Combat / Passing spells replace the draw step, the combat phase, End turn and the Draw action): the engine plays it in every game whose two players have avatars (`cfg.avatars`; built: role spells, player activates, the new turn, attack speed, strike back, the until values, the debug options); a game without avatars (old tests, old replays) still plays the old turn until they are moved over, then the old turn is deleted. Built too: the two test avatars (`92_prisoner`, `93_village_maiden`), a game from two decks that both have an `avatar`. Not built yet: the deck editor's avatar picker (until then decks have no avatar and menu games play the old turn), the cards that change, the client, the fuzz with avatars (the old rules are in git). Only the current rules are here: the history of rulings is in git. How cards are written: `CARD_DATA.md`. How the code is split: `ARCHITECTURE.md`.
+How the game plays, as the engine (`js/engine/`) runs it now. **[not built]** marks what is designed but not in the engine yet. **[avatar update]** marks the avatar update agreed on 2026-12-18 (avatars in the deck; Value / Combat / Passing spells replace the draw step, the combat phase, End turn and the Draw action): the engine plays it in every game whose two players have avatars (`cfg.avatars`; built: role spells, player activates, the new turn, attack speed, strike back, the until values, the debug options); a game without avatars (old tests, old replays) still plays the old turn until they are moved over, then the old turn is deleted. Built too: the two test avatars (`92_prisoner`, `93_village_maiden`), a game from two decks that both have an `avatar`. Built too (owner 2026-12-19): the cards that change (see "Cards changed by the avatar update"; in a game without avatars they no longer react to the old turn's start, combat or end). Not built yet: the deck editor's avatar picker (until then decks have no avatar and menu games play the old turn), the client, the fuzz with avatars (the old rules are in git). Only the current rules are here: the history of rulings is in git. How cards are written: `CARD_DATA.md`. How the code is split: `ARCHITECTURE.md`.
 
 ## Board
 
@@ -205,14 +205,17 @@ Gaining life adds to a player's life (`gainLife`); paying life (`payLife`) is lo
 
 ## Cards changed by the avatar update [avatar update]
 
-- **Deep Sea Shark:** enter trigger, cost pay 3 life: the foe's next Combat spell is countered (when it would resolve it leaves the stack and does nothing; its AP stays spent; it still counts as their Combat spell this turn). Second trigger: when your Combat spell resolves for the first time this turn, cost your foe draws 5: activate your Combat spell again for free (on the stack, cost not paid, once per turn ignored).
+Built (owner 2026-12-19). In a game without avatars these cards no longer react to the old turn.
+
+- **Deep Sea Shark:** enter trigger, cost pay 3 life: the foe's next Combat spell is countered (when it would resolve it leaves the stack and does nothing; its AP stays spent; it still counts as their Combat spell this turn): a `resolves` map on the foe player that ends itself (`unmap`), so two Sharks counter the next two Combat spells, one each. Second trigger: when your Combat spell resolves for the first time this turn (`roleSpells(me, combat, resolved) = 1`), cost your foe draws 5: activate your Combat spell again for free (`activateRole`: on the stack, cost not paid, once per turn ignored).
 - **Black Hawk:** "at the start of your combat" -> when your Combat spell resolves.
 - **Darklight Phoenix:** "when you enter combat" -> when your Combat spell is put on the stack.
-- **Heaven and Sun, The Vine, Ajani Resolute, Back in 1 turn, L4: The Librarian (draw), Time Thief Redoer, Bagooska:** "at the start of your turn" -> when your Value spell resolves.
-- **Gravekeeper's Trap:** its declaration -> when the foe's Value spell is put on the stack; its discard -> the cards the foe draws by their Value spell only (it does nothing against Village Maiden, whose Value spell draws nothing).
+- **Heaven and Sun, The Vine, Ajani Resolute, Back in 1 turn, L4: The Librarian (draw), Time Thief Redoer, Bagooska, Emrakul (its Countdown in exile):** "at the start of your turn" -> when your Value spell resolves (`onRoleSpell(me, value, resolved)`). Turn start (`onTurnStart`) is only for Value spells (a Card Builder warning until the old turn is deleted).
+- **Gravekeeper's Trap:** its declaration -> when the foe's Value spell is put on the stack; its discard -> the cards the foe draws by their Value spell only (`roleOf(eventSource()) = value`; it does nothing against Village Maiden, whose Value spell draws nothing).
 - **Instant Fusion Limit, Time Thief's Return:** "at the end of your turn" -> when your Passing spell is put on the stack (so they can be ordered with other triggers).
-- Every "until end of turn" in the existing cards -> until the Passing spell resolves (temporary damage, Scream, Mudragon, Impermanence, Quick Intuition, Aerid, Black Hawk, Time Thief).
-- Unchanged: Vanguard (spends an attack counter), Emrakul (counts turns).
+- Every "until end of turn" in the existing cards -> until the Passing spell resolves (`passingResolved`: temporary damage, Scream, Mudragon, Impermanence, Quick Intuition, Aerid, Black Hawk, Time Thief).
+- Instant Fusion's description reads Instant Fusion Limit: "when your Passing spell is put on the stack it is sent to the GY".
+- Unchanged: Vanguard (spends an attack counter).
 
 ## Summon replacement
 

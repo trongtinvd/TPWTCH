@@ -27,14 +27,14 @@
       "kind": "trigger",
       "hp": 2,
       "oncePerTurn": false,
-      "when": ["onTurnEnd", ["player", "me"]],
+      "when": ["onRoleSpell", ["player", "me"], "passing", "put"],
       "may": false,
       "cond": null,
       "cost": [],
       "params": [],
       "effect": [["move", ["self"], "gy"]],
       "in": ["board"],
-      "desc": {"text": "At the end of your turn: send this summon to the GY.", "of": "69f007f6"}
+      "desc": {"text": "When your Passing spell is put on the stack: send this summon to the GY.", "of": "f83fb566"}
     }
   ],
   "passive": [

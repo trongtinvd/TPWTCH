@@ -26,13 +26,25 @@
       "cond": null,
       "cost": [["payLife", ["player", "me"], ["value", 3]]],
       "params": [],
-      "effect": [["addMap", ["player", "foe"], "enterCombat", ["unmap"], "never"]],
+      "effect": [
+        [
+          "addMap",
+          ["player", "foe"],
+          "resolves",
+          [
+            "and",
+            ["not", ["and", ["sameText", ["roleOf", ["callArg", 2]], ["string", "combat"]], ["unmap"]]],
+            ["prev"]
+          ],
+          "never"
+        ]
+      ],
       "when": ["onEnter", ["self"]],
       "may": true,
       "in": ["board"],
       "desc": {
-        "text": "When this enters, you may:\nCost: pay 3 life.\nYour foe’s next combat does not happen (they still spend the action point).",
-        "of": "a6d60fad"
+        "text": "When this enters, you may:\nCost: pay 3 life.\nYour foe’s next Combat spell is countered (they still pay its cost, and it still counts as their Combat spell this turn).",
+        "of": "9ec07c41"
       }
     },
     {
@@ -42,13 +54,19 @@
       "cond": null,
       "cost": [["draw", ["player", "foe"], ["value", 5]]],
       "params": [],
-      "effect": [["enterCombat", ["player", "me"]]],
-      "when": ["onCombatEnd", ["player", "me"], ["equal", ["combats", ["player", "me"]], ["value", 1]]],
+      "effect": [["activateRole", ["player", "me"], "combat"]],
+      "when": [
+        "onRoleSpell",
+        ["player", "me"],
+        "combat",
+        "resolved",
+        ["equal", ["roleSpells", ["player", "me"], "combat", "resolved"], ["value", 1]]
+      ],
       "may": true,
       "in": ["board"],
       "desc": {
-        "text": "When your first combat of the turn ends, you may:\nCost: your foe draws 5 cards.\nEnter a second combat at once.",
-        "of": "b53f5723"
+        "text": "When your Combat spell resolves for the first time this turn, you may:\nCost: your foe draws 5 cards.\nActivate your Combat spell again for free.",
+        "of": "1e10f8f3"
       }
     }
   ],

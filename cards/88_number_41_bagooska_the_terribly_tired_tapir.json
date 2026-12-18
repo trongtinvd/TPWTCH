@@ -62,7 +62,7 @@
       "kind": "trigger",
       "hp": 1,
       "oncePerTurn": false,
-      "when": ["onTurnStart", ["player", "me"]],
+      "when": ["onRoleSpell", ["player", "me"], "value", "resolved"],
       "may": false,
       "cond": null,
       "cost": [],
@@ -82,8 +82,8 @@
       ],
       "in": ["board"],
       "desc": {
-        "text": "At the start of your turn: send this summon or one of its supports to the GY.",
-        "of": "d2abfb2c"
+        "text": "When your Value spell resolves: send this summon or one of its supports to the GY.",
+        "of": "7ba874f2"
       }
     }
   ],

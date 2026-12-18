@@ -72,12 +72,12 @@
             ["self"],
             "typesOf",
             ["union", ["prev"], ["fallback", ["lastDeclared", ["callArg", 1]], ["noObjects"]]],
-            "endOfTurn"
+            "passingResolved"
           ]
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "Declare a type: this summon gains it until the end of the turn.", "of": "20906055"}
+      "desc": {"text": "Declare a type: this summon gains it until the end of the turn.", "of": "916480e1"}
     }
   ],
   "trigger": [],

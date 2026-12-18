@@ -51,22 +51,22 @@
           ],
           "spellsOf",
           ["noObjects"],
-          "endOfTurn"
+          "passingResolved"
         ],
         [
           "addMap",
           ["filter", ["zones", "any", "any", "any"], ["equal", ["column", ["it"]], ["column", ["param", "t"]]]],
           "spellsOf",
           ["union", ["prev"], ["printedSpells", "83_impermanences_watch"]],
-          "endOfTurn"
+          "passingResolved"
         ],
-        ["addMap", ["param", "t"], "spellsOf", ["noObjects"], "endOfTurn"]
+        ["addMap", ["param", "t"], "spellsOf", ["noObjects"], "passingResolved"]
       ]
     ],
     "desc": {
       "text": "Target a main summon your foe controls: deal 5 damage to its spells on the stack, and it loses all its spells until the end of the turn. The enchantments in its column lose all their spells until the end of the turn, and so does any enchantment that enters a zone of that column this turn.",
-      "of": "6a0a45fe",
-      "caps": {"83_impermanences_watch": "fc616e3d"}
+      "of": "1cbcb626",
+      "caps": {"83_impermanences_watch": "acb7e595"}
     }
   },
   "activate": [],

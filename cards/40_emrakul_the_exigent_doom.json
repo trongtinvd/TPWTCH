@@ -64,8 +64,10 @@
       "kind": "trigger",
       "hp": 1,
       "when": [
-        "onTurnStart",
+        "onRoleSpell",
         ["player", "me"],
+        "value",
+        "resolved",
         ["greaterThan", ["counters", ["self"], ["string", "time"]], ["value", 0]]
       ],
       "may": false,

@@ -25,12 +25,12 @@
         ],
         "damageTo",
         ["value", 0],
-        "endOfTurn"
+        "passingResolved"
       ]
     ],
     "desc": {
       "text": "Draw until you have 7 cards in hand.\nYou may target a main summon or an object on the stack: it takes no damage until end of turn.",
-      "of": "0a9d9a01"
+      "of": "56ce9335"
     }
   },
   "activate": [

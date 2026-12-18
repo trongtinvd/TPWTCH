@@ -95,10 +95,10 @@
       "cost": [],
       "params": [],
       "effect": [["draw", ["player", "me"], ["value", 1]]],
-      "when": ["onTurnStart", ["player", "me"]],
+      "when": ["onRoleSpell", ["player", "me"], "value", "resolved"],
       "may": false,
       "in": ["board"],
-      "desc": {"text": "At the start of your turn:\nDraw a card.", "of": "bafe3647"}
+      "desc": {"text": "When your Value spell resolves:\nDraw a card.", "of": "06cae689"}
     }
   ],
   "passive": []

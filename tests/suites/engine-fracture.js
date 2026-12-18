@@ -44,7 +44,20 @@ Tests.add('engine-fracture', () => {
     const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
     return [st, ids];
   };
+  // the avatar turn (owner 2026-12-19: the cards changed by the avatar update are tested in avatar games): two Village Maidens
+  // (Value: gain 2 AP; Combat, Slow, 1 AP: an attack counter on each summoned unit; Passing: draw 2, end the turn)
+  const MAIDEN = '93_village_maiden';
+  const agame = (hand0, hand1) => {
+    const st = Board.newState(pool.cards, { stops: [none, none], avatars: [MAIDEN, MAIDEN], noRace: true, first: 0 });
+    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
+    Turn.begin(st);
+    settle(st); // the Value spell
+    for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
+    const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
+    return [st, ids];
+  };
   const go = (st, p, t, more) => Turn.act(st, p, Object.assign({ t }, more));
+  const combatSpell = (st, p) => go(st, p, 'activate', { obj: 'player', i: 0 });
   const yes = o => (o.includes('yes') ? ['yes'] : o),
     no = o => (o.includes('no') ? ['no'] : o);
   const settle = (st, pick) => {
@@ -84,6 +97,8 @@ Tests.add('engine-fracture', () => {
       i++
     ) {
       if (st.choice || st.stack.length) settle(st, pick);
+      else if (st.avatarTurn)
+        go(st, st.turn.player, 'activate', { obj: 'player', i: 1 }); // the Passing spell
       else go(st, st.turn.player, 'endTurn');
       settle(st, pick);
     }
@@ -217,13 +232,13 @@ Tests.add('engine-fracture', () => {
   settle(st);
   eq('Aerid: dying gives 1 AP', Turn.ap(st, 0), ap2 + 1);
 
-  // ---- Ajani Resolute: life at turn start; +2/+2 to your summons per 4 life counters
-  [st] = game();
+  // ---- Ajani Resolute: life when your Value spell resolves; +2/+2 to your summons per 4 life counters
+  [st] = agame();
   const aj = put(st, '36_ajani_resolute', 0, 'z0f0'),
     mate = put(st, 'pup', 0, 'z0f1');
   toTurn(st, 1);
   toTurn(st, 0);
-  eq('Ajani Resolute: gained 1 life at the start of your turn (a counter at once)', ctr(st, aj, 'life'), 1);
+  eq('Ajani Resolute: gained 1 life when your Value spell resolved (a counter at once)', ctr(st, aj, 'life'), 1);
   run(st, ['gainLife', ['$v', 0], num(2)]);
   eq('Ajani Resolute: 3 counters: no bonus yet', [power(st, aj), power(st, mate)], [2, 1]);
   run(st, ['gainLife', ['$v', 0], num(5)]);
@@ -303,26 +318,37 @@ Tests.add('engine-fracture', () => {
   eq('Bloodline Recollector: a unit died: cast free', [cast(st, 0, second), Turn.ap(st, 0)], [null, ap1]);
   settle(st);
 
-  // ---- Darklight Phoenix: back from the GY when your combat starts, if something went to a GY this turn
-  [st, ids] = game(['2_heal']);
+  // ---- Darklight Phoenix: back from the GY when you put your Combat spell on the stack, if something went to a GY this turn
+  [st, ids] = agame(['2_heal']);
   const ph = put(st, '39_darklight_phoenix', 0, 'z0f3');
   run(st, ['move', ['$v', [ph]], 'gy']);
   settle(st);
   toTurn(st, 1);
   toTurn(st, 0);
   giveAP(st, 0, 2);
-  go(st, 0, 'combat');
+  combatSpell(st, 0);
   settle(st);
   eq('Darklight Phoenix: nothing went to a GY this turn: it stays', at(st, ph), 'gy');
-  go(st, 0, 'endCombat');
+  toTurn(st, 1);
+  toTurn(st, 0);
   cast(st, 0, ids[0][0]); // Heal goes to the GY
   settle(st);
-  go(st, 0, 'combat');
+  eq('Darklight Phoenix: the Combat spell goes on the stack', combatSpell(st, 0), null);
+  Turn.flow(st);
+  eq(
+    'Darklight Phoenix: its trigger asks (may) while the Combat spell waits on the stack',
+    [st.choice && st.choice.about.kind, st.stack.length],
+    ['may', 1]
+  );
   settle(st, yes);
-  eq('Darklight Phoenix: a card went to the GY: it returns at combat start', at(st, ph).split(' ')[1], 'main');
+  eq(
+    'Darklight Phoenix: a card went to the GY: it returned when the Combat spell was put on the stack',
+    at(st, ph).split(' ')[1],
+    'main'
+  );
 
-  // ---- Emrakul: exile from hand, 5 of your turns, then cast free from exile
-  [st, ids] = game(['40_emrakul_the_exigent_doom']);
+  // ---- Emrakul: exile from hand, 5 of your turns (each time your Value spell resolves), then cast free from exile
+  [st, ids] = agame(['40_emrakul_the_exigent_doom']);
   const em = ids[0][0];
   eq('Emrakul: Exigent Exile', go(st, 0, 'activate', { obj: em, i: 0 }), null);
   eq('Emrakul: exiled as the cost', at(st, em), 'exile');
@@ -422,8 +448,8 @@ Tests.add('engine-fracture', () => {
   );
 
   // ---- Avacyn: hope = your summons do not die at HP -1; horror = the player gets "Back in 1 turn"
-  const avacyn = mode => {
-    const [g, h] = game(['44_avacyn_angel_of_hope_horror']);
+  const avacyn = (mode, avatars) => {
+    const [g, h] = (avatars ? agame : game)(['44_avacyn_angel_of_hope_horror']);
     giveAP(g, 0, 3);
     cast(g, 0, h[0][0]);
     settle(g, o => (o.length === 2 && o.every(x => typeof x === 'string' && !x.startsWith('z')) ? [o[mode]] : o));
@@ -440,7 +466,7 @@ Tests.add('engine-fracture', () => {
   Damage.check(st);
   eq('Avacyn (hope): gone: it dies at once', at(st, hurt), 'gy');
 
-  [st, av] = avacyn(1);
+  [st, av] = avacyn(1, true); // Back in 1 turn: when your Value spell resolves (the avatar update)
   eq('Avacyn: horror chosen', ctr(st, av, 'horror'), 1);
   const fallen = put(st, 'pup', 0, 'z0f0'),
     gone = put(st, '45_amass_token', 0, 'z0f1');
@@ -454,7 +480,7 @@ Tests.add('engine-fracture', () => {
       ctr(st, fallen, 'back in 1 turn'),
       Stats.spellsOf(st, st.players[0], 'trigger').map(e => e.sp.name),
     ],
-    ['gy', 1, ['Back in 1 turn']]
+    ['gy', 1, ['Value spell', 'Back in 1 turn']]
   );
   run(st, ['move', ['$v', [av]], 'gy']); // Avacyn leaves: the player keeps the trigger
   settle(st);
@@ -462,7 +488,7 @@ Tests.add('engine-fracture', () => {
   eq('Back in 1 turn: not on the foe’s turn', at(st, fallen), 'gy');
   toTurn(st, 0, yes);
   eq(
-    'Back in 1 turn: at the start of your turn, yes: back on the board',
+    'Back in 1 turn: your Value spell resolved, yes: back on the board',
     [at(st, fallen).split(' ')[1], ctr(st, fallen, 'back in 1 turn')],
     ['main', 0]
   );

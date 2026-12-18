@@ -55,10 +55,18 @@ Tests.add('engine-ygo-phase3', () => {
     kit: '54_tearlaments_kitkallos',
   };
   const none = { opp: {}, own: {} };
-  const game = () => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+  // avatars: two Village Maidens, the avatar turn (owner 2026-12-19: the cards changed by the avatar update are tested there)
+  const game = avatars => {
+    const st = Board.newState(
+      pool.cards,
+      Object.assign(
+        { stops: [none, none] },
+        avatars ? { avatars: ['93_village_maiden', '93_village_maiden'], noRace: true, first: 0 } : null
+      )
+    );
     for (const p of [0, 1]) for (let i = 0; i < 15; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    if (avatars) settle(st); // the Value spell
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     return st;
   };
@@ -401,8 +409,8 @@ Tests.add('engine-ygo-phase3', () => {
   settle(st, ch => (ch.options.includes(ex) ? [ex] : null));
   eq('Cryme: sent to the GY by a spell: the exiled Tear back to the hand', at(st, ex), 'hand');
 
-  // ======== Instant Fusion (+ Instant Fusion Limit) ========
-  st = game();
+  // ======== Instant Fusion (+ Instant Fusion Limit: when your Passing spell is put on the stack) ========
+  st = game(true);
   run(st, ['gainAP', me, num(1)]);
   const inf = add(st, 'instant', 0, 'hand'),
     ik = add(st, 'kit', 0, 'extra');
@@ -415,10 +423,16 @@ Tests.add('engine-ygo-phase3', () => {
     [at(st, ik), from(st, ik), st.ap[0].filter(x => x.spent).length, canAttack(ik)],
     ['board', 'extra', 2, false]
   );
-  go(st, 0, 'endTurn');
+  go(st, 0, 'activate', { obj: 'player', i: 1 }); // the Passing spell
+  Turn.flow(st);
+  eq(
+    'Instant Fusion: the Passing spell put on the stack: Fades goes on the stack above it',
+    st.stack.map(x => st.objs[x].role || 'trigger'),
+    ['trigger', 'passing']
+  );
   settle(st);
   eq(
-    'Instant Fusion: at the end of your turn it went to the GY, by a spell',
+    'Instant Fusion: it went to the GY, by a spell, before the turn ended',
     [at(st, ik), movedBy(st, ik)],
     ['gy', 'effect']
   );

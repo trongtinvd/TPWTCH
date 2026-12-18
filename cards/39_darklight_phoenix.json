@@ -26,8 +26,10 @@
       "kind": "trigger",
       "hp": 1,
       "when": [
-        "onCombatStart",
+        "onRoleSpell",
         ["player", "me"],
+        "combat",
+        "put",
         ["greaterThan", ["history", ["players", "any"], "toGy", "turn"], ["value", 0]]
       ],
       "may": true,
@@ -37,8 +39,8 @@
       "effect": [["move", ["self"], "board"]],
       "in": ["gy"],
       "desc": {
-        "text": "When you enter combat, if a card was put into a GY this turn: you may return this card from your GY to the board.",
-        "of": "735a8745"
+        "text": "When you put your Combat spell on the stack, if a card was put into a GY this turn: you may return this card from your GY to the board.",
+        "of": "0282e94a"
       }
     }
   ],

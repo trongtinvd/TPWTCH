@@ -979,15 +979,23 @@ Tests.add('engine-pool2', () => {
   until(q.g, 'name');
   go(q.g, 0, 'answer', { ids: name('Archer') });
   eq('L4: a card you already knew can be named and cast', q.g.choice.about.kind, 'sayYes');
-  // your turn starts: draw 1 (with the draw phase: 2)
   go(q.g, 0, 'answer', { ids: ['no'] });
   settle(q.g);
-  go(q.g, 0, 'endTurn');
-  settle(q.g);
-  const h0 = q.g.hand[0].length;
-  go(q.g, 1, 'endTurn');
-  settle(q.g);
-  eq('L4: the start of your turn: draws 1, then the draw phase', [q.g.turn.player, q.g.hand[0].length - h0], [0, 2]);
+  // when your Value spell resolves: draw 1 (the avatar update, owner 2026-12-19: Village Maidens, whose Value spell draws nothing)
+  {
+    const MAIDEN = '93_village_maiden';
+    const g = Board.newState(pool.cards, { stops: [none, none], avatars: [MAIDEN, MAIDEN], noRace: true, first: 0 });
+    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(g, 'filler', p, 'deck');
+    Turn.begin(g);
+    settle(g);
+    put(g, '17_l4_the_librarian', 0, 'z0f0');
+    settle(g);
+    const passTurn = p => (go(g, p, 'activate', { obj: 'player', i: 1 }), settle(g));
+    passTurn(0);
+    const h0 = g.hand[0].length;
+    passTurn(1);
+    eq('L4: your Value spell resolved: draws 1', [g.turn.player, g.hand[0].length - h0], [0, 1]);
+  }
   // L4 reads the latest time it was summoned (owner 2026-12-13): bounced (to the extra deck) and summoned again without Heaven
   // and Sun, the old materials no longer count
   const lib = mains(q.g, 0).find(x => q.g.objs[x].cardId === '17_l4_the_librarian'),

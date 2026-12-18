@@ -1941,6 +1941,17 @@ const NodeCatalog = (function () {
           msg: 'role: the value spell is a trigger, the combat and passing spells are activates',
         });
     }
+    // the turn starts only for the Value spell (owner 2026-12-18 / 2026-12-19): other cards react to the Value spell instead (a
+    // warning while the old turn's tests still use turn start)
+    if (Array.isArray(s.when) && s.role !== 'value')
+      walk(s.when, path.concat('when'), (x, xp) => {
+        if (x[0] === 'onTurnStart')
+          out.push({
+            path: xp,
+            level: 'warn', // an error once the old turn is deleted (its tests still use turn start)
+            msg: 'onTurnStart is only in a Value spell: use onRoleSpell(whose, value, resolved)',
+          });
+      });
     for (const f of ['cost', 'effect'])
       (Array.isArray(s[f]) ? s[f] : []).forEach((n, i) =>
         walk(n, path.concat(f, i), (x, xp) => {

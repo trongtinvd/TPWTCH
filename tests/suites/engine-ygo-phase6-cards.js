@@ -94,10 +94,18 @@ Tests.add('engine-ygo-phase6-cards', () => {
     ]
   );
   const none = { opp: {}, own: {} };
-  const game = (n = 15) => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+  // avatars: two Village Maidens, the avatar turn (owner 2026-12-19: the cards changed by the avatar update are tested there)
+  const game = (n = 15, avatars) => {
+    const st = Board.newState(
+      pool.cards,
+      Object.assign(
+        { stops: [none, none] },
+        avatars ? { avatars: ['93_village_maiden', '93_village_maiden'], noRace: true, first: 0 } : null
+      )
+    );
     for (const p of [0, 1]) for (let i = 0; i < n; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    if (avatars) settle(st); // the Value spell
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     return st;
   };
@@ -139,6 +147,7 @@ Tests.add('engine-ygo-phase6-cards', () => {
       .map(c => c.card);
   const acts = (st, o) => Stack.activates(st, st.objs[o]).length;
   // the foe gets priority with my filler on the stack
+  const passing = (st, p) => go(st, p, 'activate', { obj: 'player', i: 1 }); // the Passing spell
   const opening = st => go(st, 0, 'cast', { card: add(st, 'filler', 0, 'hand') });
   let st;
 
@@ -263,9 +272,10 @@ Tests.add('engine-ygo-phase6-cards', () => {
     );
   }
 
-  // ======== Time Thief Redoer ========
+  // ======== Time Thief Redoer (the avatar update: Time Steal when my Value spell resolves; Time Thief's Return when a Passing spell
+  // is put on the stack) ========
   {
-    st = game();
+    st = game(15, true);
     const t = add(st, 'thief', 0, 'extra'),
       a = put(st, 'pup', 0, 'z0f0'),
       b = put(st, 'wyrmling', 0, 'z0f1');
@@ -279,13 +289,17 @@ Tests.add('engine-ygo-phase6-cards', () => {
     );
     eq('Time Thief: no AP', ap(st, 0), was);
     eq('Time Thief: its materials are recorded (materialsOf)', run(st, ['materialsOf', v([t])]).sort(), [a, b].sort());
-    // Time Steal at the start of my turn
-    go(st, 0, 'endTurn');
+    // Time Steal when my Value spell resolves
+    passing(st, 0);
     settle(st);
-    go(st, 1, 'endTurn');
-    const top = st.deck[1][0];
+    passing(st, 1);
     settle(st);
-    eq('Time Thief: Time Steal put the foe’s top card beneath it', st.zones.z0f1.supports[0], top);
+    const top = st.zones.z0f1.supports[0];
+    eq(
+      'Time Thief: Time Steal put a card of the foe’s deck beneath it (their top card)',
+      [st.turn.player, st.objs[top].owner, st.objs[top].cardId],
+      [0, 1, 'filler']
+    );
     eq('Time Thief: a spell card lies there as a plain card', st.objs[top].type, 'card');
     // Time Redo: the spell support -> draw 1; the unit support -> exiled until the end of the turn
     const hand = st.hand[0].length;
@@ -293,9 +307,9 @@ Tests.add('engine-ygo-phase6-cards', () => {
     settle(st, picks(a, top));
     eq('Time Thief: the supports went to the GY as the cost', [at(st, a), at(st, top)], ['gy', 'gy']);
     eq('Time Thief: drew 1; exiled', [st.hand[0].length - hand, at(st, t)], [1, 'exile']);
-    go(st, 0, 'endTurn');
+    passing(st, 0);
     settle(st);
-    eq('Time Thief: back on the board at the end of the turn', at(st, t), 'board');
+    eq('Time Thief: back on the board when the Passing spell was put on the stack', at(st, t), 'board');
     eq('Time Thief: its other material died with it when it left', at(st, b), 'gy');
   }
   {
@@ -358,7 +372,7 @@ Tests.add('engine-ygo-phase6-cards', () => {
     eq('Bagooska: the foe can return it to the hand (extra deck)', run(st, ['move', v([g]), 'hand'], 1), 1);
   }
   {
-    st = game();
+    st = game(15, true);
     const g = put(st, 'tapir', 0, 'z0f0'),
       s1 = put(st, 'pup', 0, 'z0f0', 'support'),
       bz = put(st, 'buzzer', 1, 'z1f0');
@@ -374,15 +388,15 @@ Tests.add('engine-ygo-phase6-cards', () => {
     const myLife = life(st, 0);
     settle(st);
     eq('Bagooska: my own summons’ activates resolve', life(st, 0), myLife + 1);
-    // Terribly Tired: the start of my next turn: send it or a support to the GY
-    go(st, 0, 'endTurn');
+    // Terribly Tired: when my next Value spell resolves: send it or a support to the GY
+    passing(st, 0);
     settle(st);
-    go(st, 1, 'endTurn');
+    passing(st, 1);
     settle(st, picks(s1));
-    eq('Bagooska: at the start of my turn a support went to the GY', [at(st, s1), at(st, g)], ['gy', 'board']);
-    go(st, 0, 'endTurn');
+    eq('Bagooska: my Value spell resolved: a support went to the GY', [at(st, s1), at(st, g)], ['gy', 'board']);
+    passing(st, 0);
     settle(st);
-    go(st, 1, 'endTurn');
+    passing(st, 1);
     settle(st);
     eq('Bagooska: no support left: it sent itself', at(st, g), 'gy');
   }

@@ -43,10 +43,15 @@ Tests.add('engine-ygo-phase4-cards', () => {
     ex: '75_exchange_of_the_spirit',
   };
   const none = { opp: {}, own: {} };
-  const game = (n = 15) => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+  // avatars: the avatar turn with these two characters (owner 2026-12-19: the cards changed by the avatar update)
+  const game = (n = 15, avatars) => {
+    const st = Board.newState(
+      pool.cards,
+      Object.assign({ stops: [none, none] }, avatars ? { avatars, noRace: true, first: 0 } : null)
+    );
     for (const p of [0, 1]) for (let i = 0; i < n; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    if (avatars) settle(st); // the Value spell
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     return st;
   };
@@ -238,9 +243,10 @@ Tests.add('engine-ygo-phase4-cards', () => {
   eq('Trap: cast in response (Fast)', go(st, 0, 'cast', { card: t2 }), null);
   eq('Trap: in response it costs 1 AP', apOf(st, 0), ap0 - 1);
 
-  // the Omen and the Curse: a name declared at the start of the foe's turn; their draw-step draws with that name are discarded
+  // the Omen and the Curse (the avatar update): a name declared when the foe's Value spell is put on the stack; the cards their Value
+  // spell draws with that name are discarded. The foe is a Prisoner (Value spell: draw 1, gain 1 AP)
   {
-    const st = game();
+    const st = game(15, ['93_village_maiden', '92_prisoner']);
     const tp = put(st, 'trap', 0, 'z0b0');
     let declared = null;
     const named = name => ch => {
@@ -250,15 +256,15 @@ Tests.add('engine-ygo-phase4-cards', () => {
     };
     const foeHand = n(st, 1, 'hand'),
       foeGy = n(st, 1, 'gy');
-    go(st, 0, 'endTurn');
+    go(st, 0, 'activate', { obj: 'player', i: 1 }); // my Passing spell
     settle(st, named('Filler'));
     eq(
-      'Trap Omen: I declared a name at the start of the foe’s turn',
+      'Trap Omen: I declared a name when the foe’s Value spell was put on the stack',
       [declared, run(st, ['lastDeclared', v([tp])])],
       [0, 'Filler']
     );
     eq(
-      'Trap Curse: the foe’s draw-step card (named Filler) was discarded',
+      'Trap Curse: the card the foe’s Value spell drew (named Filler) was discarded',
       [n(st, 1, 'hand') - foeHand, n(st, 1, 'gy') - foeGy, st.turn.player],
       [0, 1, 1]
     );
@@ -267,11 +273,25 @@ Tests.add('engine-ygo-phase4-cards', () => {
       st.events.some(e => e.type === 'reveal' || e.type === 'revealed'),
       true
     );
-    // a Draw action is not the normal draw
+    // a draw by anything else is not the Value spell's
     const before2 = n(st, 1, 'hand');
-    go(st, 1, 'draw');
+    run(st, ['draw', me, num(2)], 1);
     settle(st);
-    eq('Trap Curse: a Draw action in the main step discards nothing', n(st, 1, 'hand') - before2, st.cfg.drawAction);
+    eq('Trap Curse: a draw outside the Value spell discards nothing', n(st, 1, 'hand') - before2, 2);
+  }
+  // against a Village Maiden (her Value spell draws nothing): the Omen declares, the Curse has nothing to discard
+  {
+    const st = game(15, ['93_village_maiden', '93_village_maiden']);
+    put(st, 'trap', 0, 'z0b0');
+    const foeHand = n(st, 1, 'hand'),
+      foeGy = n(st, 1, 'gy');
+    go(st, 0, 'activate', { obj: 'player', i: 1 });
+    settle(st, ch => (ch.options.some(o => String(o).startsWith('name:')) ? ['name:Filler'] : null));
+    eq(
+      'Trap Curse: a Village Maiden foe: nothing drawn, nothing discarded',
+      [st.turn.player, n(st, 1, 'hand') - foeHand, n(st, 1, 'gy') - foeGy],
+      [1, 0, 0]
+    );
   }
 
   // ======== Exchange of the Spirit ========

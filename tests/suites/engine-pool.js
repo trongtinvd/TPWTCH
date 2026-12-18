@@ -91,6 +91,27 @@ Tests.add('engine-pool', () => {
     return s;
   };
 
+  // the avatar turn (owner 2026-12-19: the cards changed by the avatar update are tested in avatar games): both players are Village
+  // Maidens (Value: gain 2 AP; Combat, 1 AP: an attack counter on each summoned unit; Passing: draw 2, end the turn; Fast attacks)
+  const MAIDEN = '93_village_maiden';
+  const agame = (hand0, hand1) => {
+    const st = Board.newState(pool.cards, { stops: [none, none], avatars: [MAIDEN, MAIDEN], noRace: true, first: 0 });
+    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
+    Turn.begin(st);
+    settle(st); // the Value spell
+    for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
+    const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
+    for (const p of [0, 1]) Engine.run(['gainAP', ['player', 'me'], ['value', 4]], { state: st, controller: p });
+    return [st, ids];
+  };
+  const combatSpell = (st, p) => go(st, p, 'activate', { obj: 'player', i: 0 });
+  // the turn player's Passing spell: the turn ends, the next player's Value spell resolves
+  const passTurn = (st, p, pick) => {
+    go(st, p, 'activate', { obj: 'player', i: 1 });
+    return settle(st, pick);
+  };
+  const atkOn = (st, id) => run(st, ['counters', ['$v', [id]], ['string', 'attack']]);
+
   // ---- Heal: Quick. Gain 3 life.
   let [st, ids] = game(['2_heal']);
   eq(
@@ -238,20 +259,19 @@ Tests.add('engine-pool', () => {
     [null, 'exile', 3]
   );
 
-  // ---- Black Hawk 1/0: at the start of your combat: double its power 5 times, until end of turn
-  [st] = game();
+  // ---- Black Hawk 1/0: when your Combat spell resolves: double its power 5 times, until end of turn (the avatar update)
+  [st] = agame();
   const hawk = put(st, '8_black_hawk', 0, 'z0f1');
   eq('Black Hawk: alive at 0 HP', [st.objs[hawk].place.at, hp(st, hawk)], ['board', 0]);
-  go(st, 0, 'combat');
-  eq('Black Hawk: combat start: power 1 x 2^5 = 32', power(settle(st), hawk), 32);
+  eq('Black Hawk: the Combat spell on the stack: power still 1', [combatSpell(st, 0), power(st, hawk)], [null, 1]);
+  eq('Black Hawk: the Combat spell resolved: power 1 x 2^5 = 32', power(settle(st), hawk), 32);
   go(st, 0, 'attack', { obj: hawk });
   eq('Black Hawk: the attack hits for 32', life(settle(st), 1), -12);
-  [st] = game();
+  [st] = agame();
   const hawk2 = put(st, '8_black_hawk', 0, 'z0f1');
-  go(st, 0, 'combat');
+  combatSpell(st, 0);
   settle(st);
-  go(st, 0, 'endTurn');
-  eq('Black Hawk: back to 1 at end of turn', power(settle(st), hawk2), 1);
+  eq('Black Hawk: back to 1 when the Passing spell resolves', power(passTurn(st, 0), hawk2), 1);
 
   // ---- Shield Army 0/10: enters: 2 Lesser copies (not again from the copies)
   [st, ids] = game(['9_shield_army']);
@@ -444,7 +464,7 @@ Tests.add('engine-pool', () => {
   );
 
   // ---- Heaven and Sun: exile 5 with counters; each turn the foe gives one back
-  [st, ids] = game(['20_heaven_and_sun']);
+  [st, ids] = agame(['20_heaven_and_sun']);
   const exiled = st.deck[0].slice(0, 5);
   cast(st, 0, ids[0][0]);
   settle(st);
@@ -459,12 +479,10 @@ Tests.add('engine-pool', () => {
     run(st, ['counters', ['$v', [hs]], ['string', 'filler']]),
     5
   );
-  go(st, 0, 'endTurn');
-  settle(st);
-  go(st, 1, 'endTurn');
-  settle(st);
+  passTurn(st, 0);
+  passTurn(st, 1);
   eq(
-    'Heaven and Sun: your turn start: one returns to hand, its counter removed',
+    'Heaven and Sun: your Value spell resolved: one returns to hand, its counter removed',
     [exiled.filter(x => at(st, x) === 'hand').length, run(st, ['counters', ['$v', [hs]], ['string', 'filler']])],
     [1, 4]
   );
@@ -559,50 +577,57 @@ Tests.add('engine-pool', () => {
     [[foeGy], 4]
   );
 
-  // ---- Deep Sea Shark 6/4: enters: may pay 3: the foe's next combat button only ends the map; after your first combat: may
-  // have the foe draw 5: enter a second combat now (owner 2026-12-06)
+  // ---- Deep Sea Shark 6/4 (the avatar update, owner 2026-12-19): enters: may pay 3: the foe's next Combat spell is countered (a
+  // map on the foe player that ends itself; its point stays spent, it counts as their Combat spell); when your Combat spell
+  // resolves for the first time this turn: may have the foe draw 5: activate your Combat spell again for free
   const yes = o => (o.includes('yes') ? ['yes'] : o),
     no = o => (o.includes('no') ? ['no'] : o);
   const maps = (st, p) => st.players[p].statuses.filter(x => x.kind === 'map').length;
-  [st, ids] = game(['24_deep_sea_shark']);
+  const sharkMaps = (st, p) => st.players[p].statuses.filter(x => x.kind === 'map' && x.name === 'resolves').length;
+  [st, ids] = agame(['24_deep_sea_shark']);
   cast(st, 0, ids[0][0]);
   settle(st, yes);
-  eq('Shark: "yes": pays 3, a map on the foe', [life(st, 0), maps(st, 1)], [17, 1]);
-  go(st, 0, 'endTurn');
+  const shark = ids[0][0];
+  eq('Shark: "yes": pays 3, a map on the foe', [life(st, 0), sharkMaps(st, 1)], [17, 1]);
+  passTurn(st, 0);
+  const sharkFoe = put(st, '4_archer', 1, 'z1f0');
   settle(st);
   const ap1 = Turn.ap(st, 1);
-  eq(
-    'Shark: the foe presses combat: the point is spent, no combat, the map is gone',
-    [st.turn.player, go(st, 1, 'combat'), st.turn.step, Turn.ap(st, 1), maps(st, 1)],
-    [1, null, 'main', ap1 - 1, 0]
-  );
-  run(st, ['gainAP', ['player', 'me'], num(1)], 1);
-  eq('Shark: the next combat works', [go(st, 1, 'combat'), st.turn.step], [null, 'combat']);
-  go(st, 1, 'endTurn');
+  eq('Shark: the foe activates their Combat spell', [st.turn.player, combatSpell(st, 1)], [1, null]);
   settle(st);
-  const deck1 = st.deck[1].length;
-  eq('Shark: your combat', [st.turn.player, go(st, 0, 'combat'), go(st, 0, 'endCombat')], [0, null, null]);
+  eq(
+    'Shark: it is countered: no attack counter, its point spent, the map is gone, it counts as their Combat spell',
+    [atkOn(st, sharkFoe), Turn.ap(st, 1), sharkMaps(st, 1), combatSpell(st, 1)],
+    [0, ap1 - 1, 0, 'once']
+  );
+  passTurn(st, 1);
+  passTurn(st, 0);
+  combatSpell(st, 1);
+  settle(st);
+  eq('Shark: the foe’s next Combat spell resolves', atkOn(st, sharkFoe), 1);
+  passTurn(st, 1);
+  for (let i = 0; i < 10; i++) Board.addCard(st, 'filler', 1, 'deck');
+  const deck1 = st.deck[1].length,
+    ap0 = Turn.ap(st, 0);
+  eq('Shark: your Combat spell', [st.turn.player, combatSpell(st, 0)], [0, null]);
   settle(st, yes);
   eq(
-    'Shark: after your first combat, "yes": the foe draws 5, a second combat starts at once (no point spent)',
-    [st.deck[1].length, st.turn.step, st.turn.combats],
-    [deck1 - 5, 'combat', 2]
+    'Shark: it resolved, "yes": the foe draws 5, your Combat spell again for free (2 counters, 1 point spent), no third',
+    [st.deck[1].length, atkOn(st, shark), Turn.ap(st, 0), st.stack.length],
+    [deck1 - 5, 2, ap0 - 1, 0]
   );
-  go(st, 0, 'endCombat');
-  settle(st, yes);
-  eq(
-    'Shark: after the second combat: no trigger, back to main',
-    [st.deck[1].length, st.turn.step],
-    [deck1 - 5, 'main']
-  );
-  [st, ids] = game(['24_deep_sea_shark']);
+  [st, ids] = agame(['24_deep_sea_shark']);
   cast(st, 0, ids[0][0]);
   settle(st, no);
-  eq('Shark: "no": no life paid, no map', [life(st, 0), maps(st, 1)], [20, 0]);
-  go(st, 0, 'combat');
-  go(st, 0, 'endCombat');
+  eq('Shark: "no": no life paid, no map', [life(st, 0), sharkMaps(st, 1)], [20, 0]);
+  const deck1b = st.deck[1].length;
+  combatSpell(st, 0);
   settle(st, no);
-  eq('Shark: "no" after combat: no draw, main', [st.deck[1].length, st.turn.step], [7, 'main']);
+  eq(
+    'Shark: "no" after the Combat spell: no draw, one counter',
+    [st.deck[1].length, atkOn(st, ids[0][0])],
+    [deck1b, 1]
+  );
   // ---- maps on players; a map that never reads prev replaces the call (lazy prev); combatCost (owner 2026-12-06)
   [st, ids] = game([]);
   run(st, ['addMap', ['player', 'foe'], 'gainLife', num(0), 'endOfTurn'], 0);
@@ -648,8 +673,9 @@ Tests.add('engine-pool', () => {
   go(st, 1, 'endCombat');
   settle(st);
   eq('attack counters: the game removes them when the combat ends', atk(st, arch), 0);
-  // ---- The Vine 1/1: enters / your turn start: 4 times the closest zone without it or a Vine: its main to the GY, a Vine there
-  [st, ids] = game([]);
+  // ---- The Vine 1/1: enters / your Value spell resolves: 4 times the closest zone without it or a Vine: its main to the GY, a
+  // Vine there
+  [st, ids] = agame([]);
   const foeArcher = put(st, '4_archer', 1, 'z1f2');
   const vine = put(st, '26_the_vine', 0, 'z0f2');
   settle(st);
@@ -671,12 +697,10 @@ Tests.add('engine-pool', () => {
   );
   check('The Vine: a back zone took a Vine', vz.includes('z0b2'));
   check('The Vine: the Vines are yours', mains(st, 0).length === 5);
-  go(st, 0, 'endTurn');
-  settle(st);
-  go(st, 1, 'endTurn');
-  settle(st);
+  passTurn(st, 0);
+  passTurn(st, 1);
   eq(
-    'The Vine: your next turn start: 4 more',
+    'The Vine: your next Value spell resolved: 4 more',
     [st.turn.player, vineZones(st).length, at(st, vine)],
     [0, 8, 'z0f2 main']
   );

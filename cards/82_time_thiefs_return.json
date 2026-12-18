@@ -24,7 +24,7 @@
       "kind": "trigger",
       "hp": 0,
       "oncePerTurn": false,
-      "when": ["onTurnEnd", ["players", "any"]],
+      "when": ["onRoleSpell", ["players", "any"], "passing", "put"],
       "may": false,
       "cond": null,
       "cost": [],
@@ -41,7 +41,10 @@
         ]
       ],
       "in": ["hand"],
-      "desc": {"text": "At the end of this turn: summon Time Thief Redoer from your exile.", "of": "ecb18ef6"}
+      "desc": {
+        "text": "When a Passing spell is put on the stack: summon Time Thief Redoer from your exile.",
+        "of": "3b084d1a"
+      }
     }
   ],
   "passive": []

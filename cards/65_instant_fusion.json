@@ -29,9 +29,9 @@
       ]
     ],
     "desc": {
-      "text": "2 AP; summon an extra deck unit card from your extra deck onto the board. It can’t attack, and at the end of your turn it is sent to the GY.",
+      "text": "2 AP; summon an extra deck unit card from your extra deck onto the board. It can’t attack, and when your Passing spell is put on the stack it is sent to the GY.",
       "of": "ab8251b3",
-      "caps": {"66_instant_fusion_limit": "33f82f41"}
+      "caps": {"66_instant_fusion_limit": "3f49d631"}
     }
   },
   "activate": [],

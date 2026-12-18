@@ -111,12 +111,12 @@
           ]
         ]
       ],
-      "when": ["onTurnStart", ["player", "me"]],
+      "when": ["onRoleSpell", ["player", "me"], "value", "resolved"],
       "may": false,
       "in": ["board"],
       "desc": {
-        "text": "At the start of your turn:\n4 times: pick the closest zone (any row, either side) that holds neither this nor a Vine. Put the summon there into the GY and summon a Lesser Vine in that zone.",
-        "of": "b3a3d9eb"
+        "text": "When your Value spell resolves:\n4 times: pick the closest zone (any row, either side) that holds neither this nor a Vine. Put the summon there into the GY and summon a Lesser Vine in that zone.",
+        "of": "defd81ed"
       }
     }
   ],

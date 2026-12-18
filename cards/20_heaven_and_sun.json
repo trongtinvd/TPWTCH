@@ -56,12 +56,12 @@
           ["Combine", ["move", ["it"], "hand"], ["removeCounter", ["self"], ["name", ["it"]], ["value", 1]]]
         ]
       ],
-      "when": ["onTurnStart", ["player", "me"]],
+      "when": ["onRoleSpell", ["player", "me"], "value", "resolved"],
       "may": false,
       "in": ["board"],
       "desc": {
-        "text": "At the start of your turn:\nYour foe picks one of the cards this summon exiled. Put it into your hand.",
-        "of": "cc385b48"
+        "text": "When your Value spell resolves:\nYour foe picks one of the cards this summon exiled. Put it into your hand.",
+        "of": "b3f4268e"
       }
     }
   ],

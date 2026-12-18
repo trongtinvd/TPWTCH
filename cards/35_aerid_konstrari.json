@@ -50,13 +50,13 @@
           ["self"],
           "power",
           ["add", ["prev"], ["count", ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]]]],
-          "endOfTurn"
+          "passingResolved"
         ]
       ],
       "in": ["board"],
       "desc": {
         "text": "when this card attack: it gain +x/+0 where x is the number unit you control",
-        "of": "338decbe"
+        "of": "b45f635a"
       }
     }
   ],
