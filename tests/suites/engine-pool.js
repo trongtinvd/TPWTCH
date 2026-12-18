@@ -26,7 +26,10 @@ Tests.add('engine-pool', () => {
     'AP: every Slow card from a hand costs 1 action point, nothing else does',
     EngineCards.all()
       .filter(
-        c => !c.capsule && !(c.packs || []).some(p => p === 'MTG: Reality Fracture' || p === 'YGO: Tearlaments Ishizu')
+        c =>
+          !c.capsule &&
+          c.frame !== 'character' && // a character has no default spell (owner 2026-12-18: its spells print their own costs)
+          !(c.packs || []).some(p => p === 'MTG: Reality Fracture' || p === 'YGO: Tearlaments Ishizu')
       ) // those print their own costs (owner 2026-12-12; YGO pack: a "1 AP" cost only where the owner writes it, 2026-12-14)
       .filter(c => paysAP(c) !== (c.defaultSpell.speed === 'Slow' && c.frame !== 'extraDeckUnit' && !c.token))
       .map(c => c.id),
@@ -752,11 +755,11 @@ Tests.add('engine-pool', () => {
   eq('clouds: a cast is offered the same whatever they hide', [offered(null), offered('4_archer')], [true, true]);
   // ---- packs (owner 2026-12-13): every card that had no pack went into "beta"
   eq(
-    'packs: the cards made before packs are all in "beta", and only those (91: Spirit of the Sand, an old card rebuilt 2026-12-17)',
+    'packs: the cards made before packs are all in "beta", and only those (91: Spirit of the Sand, an old card rebuilt 2026-12-17; 92 / 93: the test avatars Prisoner and Village Maiden, owner 2026-12-18)',
     EngineCards.all()
       .filter(c => (c.packs || []).includes('beta'))
       .map(c => Number(c.id.split('_')[0]))
       .sort((a, b) => a - b),
-    Array.from({ length: 34 }, (_, i) => i + 1).concat([91])
+    Array.from({ length: 34 }, (_, i) => i + 1).concat([91, 92, 93])
   );
 });

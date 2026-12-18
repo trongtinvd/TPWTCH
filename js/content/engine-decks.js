@@ -18,7 +18,8 @@ const EngineDecks = (function () {
       const loaded = res.cards,
         list = Object.values(loaded),
         defs = source
-          .filter(c => !loaded[c.id].token && !loaded[c.id].capsule) // capsule-only cards (owner 2026-12-12) are never in decks
+          // capsule-only cards (owner 2026-12-12) and characters (avatars, owner 2026-12-18) are never in decks
+          .filter(c => !loaded[c.id].token && !loaded[c.id].capsule && c.frame !== 'character')
           .map(c => {
             const l = loaded[c.id],
               type = c.frame === 'spell' ? 'spell' : c.frame === 'summonEnchantment' ? 'enchantment' : 'creature',
@@ -104,5 +105,10 @@ const EngineDecks = (function () {
       }
     return (deck.extra || []).slice().concat(main);
   }
-  return { MIN, MAX, EXTRA, pool, defs, packs, byId, builtins, problem, listFor };
+  // the avatars (characters, owner 2026-12-18): picked per deck in the deck editor; {id, name, art}
+  const avatars = () =>
+    pool()
+      .source.filter(c => c.frame === 'character')
+      .map(c => ({ id: c.id, name: c.name, art: c.art || '' }));
+  return { MIN, MAX, EXTRA, pool, defs, packs, byId, builtins, problem, listFor, avatars };
 })();

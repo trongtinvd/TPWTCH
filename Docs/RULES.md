@@ -1,6 +1,6 @@
 # Rules
 
-How the game plays, as the engine (`js/engine/`) runs it now. **[not built]** marks what is designed but not in the engine yet. **[avatar update]** marks the avatar update agreed on 2026-12-18 (avatars in the deck; Value / Combat / Passing spells replace the draw step, the combat phase, End turn and the Draw action): the engine plays it in every game whose two players have avatars (`cfg.avatars`; built: role spells, player activates, the new turn, attack speed, strike back, the until values, the debug options); a game without avatars (old tests, old replays) still plays the old turn until they are moved over, then the old turn is deleted. Not built yet: the character files (Prisoner, Village Maiden), decks with avatars, the cards that change, the client (the old rules are in git). Only the current rules are here: the history of rulings is in git. How cards are written: `CARD_DATA.md`. How the code is split: `ARCHITECTURE.md`.
+How the game plays, as the engine (`js/engine/`) runs it now. **[not built]** marks what is designed but not in the engine yet. **[avatar update]** marks the avatar update agreed on 2026-12-18 (avatars in the deck; Value / Combat / Passing spells replace the draw step, the combat phase, End turn and the Draw action): the engine plays it in every game whose two players have avatars (`cfg.avatars`; built: role spells, player activates, the new turn, attack speed, strike back, the until values, the debug options); a game without avatars (old tests, old replays) still plays the old turn until they are moved over, then the old turn is deleted. Built too: the two test avatars (`92_prisoner`, `93_village_maiden`), a game from two decks that both have an `avatar`. Not built yet: the deck editor's avatar picker (until then decks have no avatar and menu games play the old turn), the cards that change, the client, the fuzz with avatars (the old rules are in git). Only the current rules are here: the history of rulings is in git. How cards are written: `CARD_DATA.md`. How the code is split: `ARCHITECTURE.md`.
 
 ## Board
 
@@ -70,7 +70,7 @@ Speed (Slow / Quick for a card, Slow / Fast for an ability), cost and condition 
 
 ## Avatars [avatar update]
 
-- An **avatar** (character) is a data file, one per character (`characters/<id>.json`, frame `character`, built in the Card Builder): id, name, model / icon, pack, starting life, turn race stats (Initial Distance, Speed, Acceleration), and its spells: activate / trigger / passive arrays like a card's. Its spells are loaded on its player at setup (player spells).
+- An **avatar** (character) is a data file, one per character (`cards/<id>.json` like any card, frame `character`, numbered like the cards: `92_prisoner`, `93_village_maiden`; never in a deck): id, name, model / icon, pack, starting life, turn race stats (Initial Distance, Speed, Acceleration), and its spells: activate / trigger / passive arrays like a card's. Its spells are loaded on its player at setup (player spells).
 - Every avatar has exactly one spell of each **role**, with the same name for every avatar so that cards can refer to them (`role` field; the validator checks one of each):
   - **Value spell** (`value`, a trigger on "your turn starts"): the first spell of every turn, turn 1 included.
   - **Combat spell** (`combat`, an activate): usually gives attack counters.

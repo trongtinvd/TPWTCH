@@ -245,3 +245,108 @@ Tests.add('engine-avatar-turn', () => {
     ['main', 1, 6]
   );
 });
+// the real test avatars (cards/92_prisoner.json, 93_village_maiden.json; owner 2026-12-18, RULES "Avatars")
+Tests.add('engine-avatar-chars', () => {
+  const { eq, check } = Tests.ctx;
+  const pool = EngineLoader.load(EngineCards.all()).cards;
+  check('chars: both load with the pool', !!pool['92_prisoner'] && !!pool['93_village_maiden']);
+  const none = { opp: {}, own: {} };
+  const game = avatars => {
+    const st = Board.newState(pool, { stops: [none, none], avatars, first: 0, noRace: true, askForced: false });
+    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, i < 6 ? '2_heal' : '3_zap', p, 'deck');
+    Turn.begin(st);
+    return st;
+  };
+  const go = (st, p, t, more) => Turn.act(st, p, Object.assign({ t }, more));
+  // every question answered with its first options; passes until the stack is empty (or the turn changes when asked)
+  const settle = (st, turn) => {
+    for (let i = 0; i < 80; i++) {
+      if (st.choice) go(st, st.choice.player, 'answer', { ids: st.choice.options.slice(0, st.choice.n || 1) });
+      else if (st.stack.length && (turn == null || st.turn.n === turn)) go(st, st.turn.priority, 'pass');
+      else break;
+    }
+  };
+  const run = (st, n, p) => Engine.run(n, { state: st, controller: p || 0 });
+  const counters = (st, id) => run(st, ['counters', ['$v', [id]], ['string', 'attack']]);
+  const put = (st, id, p, col) => {
+    const s = Board.summon(Engine.ctx({ state: st, controller: p }), id, p, p, Board.zoneKey(p, 'front', col), 'main');
+    Turn.flow(st);
+    settle(st);
+    return s;
+  };
+  // Prisoner (player 1) vs Village Maiden (player 2)
+  const st = game(['92_prisoner', '93_village_maiden']);
+  const h0 = st.hand[0].length;
+  settle(st);
+  eq('Prisoner: Value spell: drew 1, gained 1 AP', [st.hand[0].length - h0, Turn.ap(st, 0)], [1, 1]);
+  const a = put(st, '4_archer', 0, 0),
+    b = put(st, '9_shield_army', 1, 0);
+  eq('Prisoner: Combat spell (1 AP)', go(st, 0, 'activate', { obj: 'player', i: 0 }), null);
+  settle(st);
+  eq('Prisoner: a counter on each summoned unit, the point spent', [counters(st, a), Turn.ap(st, 0)], [1, 0]);
+  eq('Prisoner: attacks at Slow speed', go(st, 0, 'attack', { obj: a }), null);
+  // the lock: Maiden cannot activate while Prisoner's attack is on the stack
+  eq(
+    'Prisoner: the foe cannot activate while the attack is on the stack',
+    go(st, 1, 'activate', { obj: 'player', i: 1 }),
+    'ability'
+  );
+  const hit = st.objs[a].statuses.filter(s => s.kind === 'damage').length;
+  settle(st);
+  eq(
+    'Prisoner: the foe’s summon did not strike back',
+    st.objs[a].statuses.filter(s => s.kind === 'damage').length,
+    hit
+  );
+  check(
+    'Prisoner: (the attack hit the foe’s Shield Army)',
+    st.objs[b].statuses.some(s => s.kind === 'damage')
+  );
+  const deck0 = st.deck[0].length;
+  eq('Prisoner: Passing spell', go(st, 0, 'activate', { obj: 'player', i: 1 }), null);
+  settle(st, 1);
+  eq('Prisoner: the turn ended, Maiden’s turn', [st.turn.n, st.turn.player], [2, 1]);
+  eq(
+    'Prisoner: the deck kept its cards (top / bottom), the counters ended',
+    [st.deck[0].length, counters(st, a)],
+    [deck0, 0]
+  );
+  // Village Maiden
+  settle(st);
+  eq('Maiden: Value spell: 2 AP, no draw', Turn.ap(st, 1), 2);
+  go(st, 1, 'activate', { obj: 'player', i: 0 });
+  settle(st);
+  eq('Maiden: counters', counters(st, b), 1);
+  const h1 = st.hand[1].length;
+  go(st, 1, 'activate', { obj: 'player', i: 1 });
+  settle(st, 2);
+  eq('Maiden: Passing spell drew 2 and ended the turn', [st.hand[1].length - h1, st.turn.n], [2, 3]);
+  eq('Maiden: her counters stay', counters(st, b), 1);
+  // Shielded Action: a role spell on the stack cannot be targeted
+  settle(st);
+  go(st, 0, 'activate', { obj: 'player', i: 1 });
+  const role = st.stack[0];
+  eq(
+    'Shielded Action: the Passing spell is not a legal target',
+    Engine.call({ state: st, controller: 1 }, 'legalTarget', [role, null, null, 1]),
+    0
+  );
+});
+Tests.add('engine-avatar-decks', () => {
+  const { eq, check } = Tests.ctx;
+  eq(
+    'decks: the avatars of the pool',
+    EngineDecks.avatars().map(a => a.id),
+    ['92_prisoner', '93_village_maiden']
+  );
+  check('decks: a character is never a deck card', !EngineDecks.defs().some(d => d.id === '92_prisoner'));
+  const deck = av => Object.assign({ cards: ['2_heal', '3_zap'], extra: [] }, av ? { avatar: av } : {});
+  const h = EngineMatch.create({ mode: 'self', seed: 3, decks: [deck('92_prisoner'), deck('93_village_maiden')] });
+  eq(
+    'decks: a game from two decks with avatars plays the avatar turn',
+    [h.state.avatarTurn, h.rep.cfg.avatars],
+    [true, ['92_prisoner', '93_village_maiden']]
+  );
+  const old = EngineMatch.create({ mode: 'self', seed: 3, decks: [deck(), deck('92_prisoner')] });
+  eq('decks: a deck without an avatar: the old turn (for now)', !!old.state.avatarTurn, false);
+});

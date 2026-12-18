@@ -95,7 +95,7 @@ Tests.add('card-files', () => {
   eq(
     'pool: a card that does not load stays out of the decks',
     [!!EngineDecks.byId('99_broken'), EngineDecks.pool().errors.length > 0, EngineDecks.defs().length],
-    [false, true, before.filter(c => !c.token && !c.capsule).length] // capsule-only cards are never in decks (owner 2026-12-12)
+    [false, true, before.filter(c => !c.token && !c.capsule && c.frame !== 'character').length] // capsule-only cards are never in decks (owner 2026-12-12)
   );
   E.set(before);
 

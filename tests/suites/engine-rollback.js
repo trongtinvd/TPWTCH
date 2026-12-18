@@ -16,11 +16,14 @@ Tests.add('engine-rollback', () => {
     };
     return () => (Turn.act = real);
   };
+  // a game in the middle (a random game that ended early is tried again on the next seed: the fuzz cards change with the nodes)
   const mid = seed => {
-    const h = EngineHost.fuzz(seed),
-      r = Fuzz.rng(seed + 11);
-    for (let i = 0; i < 40 && h.waitingFor() != null; i++) h.randomStep(h.waitingFor(), r);
-    return { h, r };
+    for (let k = seed; ; k++) {
+      const h = EngineHost.fuzz(k),
+        r = Fuzz.rng(k + 11);
+      for (let i = 0; i < 40 && h.waitingFor() != null; i++) h.randomStep(h.waitingFor(), r);
+      if (h.waitingFor() != null && h.actions(h.waitingFor()).length) return { h, r };
+    }
   };
   const replayed = h => Replay.hash(Replay.play(JSON.parse(JSON.stringify(h.rep)), { loaded: h.state.pool }).state);
 

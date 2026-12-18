@@ -720,6 +720,15 @@ const NodeCatalog = (function () {
     N('value', 'value', 'num', 'value', [L('n', 'num')], 'A constant number.'),
     N('string', 'value', 'str', 'string', [L('text', 'str')], 'A constant text.'),
     N('isUnit', 'value', 'num', 'is unit', [S('what', 'set')], '1 if every object is a unit summon, else 0.'),
+    // the avatar update (owner 2026-12-18): a player's Value / Combat / Passing spell on the stack (Shielded Action)
+    N(
+      'isRoleSpell',
+      'value',
+      'num',
+      'is a role spell',
+      [S('what', 'set')],
+      '1 if every object is a Value, Combat or Passing spell on the stack, else 0.'
+    ),
     N(
       'isEnchantment',
       'value',
@@ -1344,6 +1353,7 @@ const NodeCatalog = (function () {
     onCast: { lead: 'When', t: '{who} [cast|casts] a spell' },
     onMove: { lead: 'When', t: '{what:one} [move|moves]{from}{to}', words: { from: FROM, to: TO } },
     isUnit: '{what} [are units|is a unit]',
+    isRoleSpell: '{what} [are Value, Combat or Passing spells|is a Value, Combat or Passing spell]',
     isEnchantment: '{what} [are enchantments|is an enchantment]',
     isSummon: '{what} [are Summons|is a Summon]',
     isLesser: '{what} [are Lesser Summons|is a Lesser Summon]',

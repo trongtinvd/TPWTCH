@@ -582,6 +582,11 @@ const Stack = (function () {
   // canActivate(object) (owner 2026-12-18, Prisoner's lock): an engine rule asked before every activation; a player = its index
   const canActivate = (st, p, x) => Engine.truthy(Engine.call({ state: st, controller: p }, 'canActivate', [x]));
   R('canActivate', () => 1);
+  // isRoleSpell(what): every object is a role spell on the stack (Shielded Action, owner 2026-12-18)
+  R('isRoleSpell', (ctx, a) => {
+    const xs = [].concat(ctx.ev(a[0]) || []);
+    return xs.length && xs.every(x => !!(ctx.state.objs[x] && ctx.state.objs[x].role)) ? 1 : 0;
+  });
   // a player's own activate spell (obj "player", the avatar update): its avatar's Combat / Passing spells or any granted one. No
   // place; Value and Combat spells are once per turn (a countered one counts)
   function activatePlayer(st, p, cmd, choose) {

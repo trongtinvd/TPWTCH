@@ -8,9 +8,12 @@ Tests.add('engine-match', () => {
   const defs = D.defs(),
     ids = defs.map(d => d.id);
   eq(
-    'decks: every built card is in the pool, tokens and capsules are not',
+    'decks: every built card is in the pool, tokens, capsules and characters are not',
     ids.length,
-    EngineCards.ids().filter(id => !D.pool().cards[id].token && !D.pool().cards[id].capsule).length
+    EngineCards.ids().filter(id => {
+      const c = D.pool().cards[id];
+      return !c.token && !c.capsule && c.frame !== 'character'; // characters are avatars, never deck cards (2026-12-18)
+    }).length
   );
   check('decks: no token in the pool (Drummer)', !ids.includes('19_drummer'));
   const archer = D.byId('4_archer'),

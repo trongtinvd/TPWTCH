@@ -28,6 +28,7 @@ Tests.add('card-art', () => {
     used = {};
   for (const c of EngineCards.all()) {
     const a = c.art || '';
+    if (!a && c.frame === 'character') continue; // an avatar's model is the owner's own (owner 2026-12-18): none yet
     if (!a) {
       bad.push(c.id + ': no art');
       continue;

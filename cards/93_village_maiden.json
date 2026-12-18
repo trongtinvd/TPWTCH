@@ -1,0 +1,93 @@
+{
+  "v": 2,
+  "frame": "character",
+  "id": "93_village_maiden",
+  "name": "Village Maiden",
+  "packs": ["beta"],
+  "art": "",
+  "spellHp": 0,
+  "life": 20,
+  "race": {"distance": 0, "speed": 1, "acceleration": 0},
+  "activate": [
+    {
+      "name": "Combat spell",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 0,
+      "oncePerTurn": false,
+      "cond": null,
+      "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+      "params": [],
+      "effect": [
+        [
+          "addCounter",
+          ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+          ["string", "attack"],
+          ["value", 1]
+        ]
+      ],
+      "role": "combat",
+      "desc": {
+        "text": "Spend 1 AP: put an attack counter on each summoned unit you control (they do not go away at the end of the turn).",
+        "of": "0670af02"
+      }
+    },
+    {
+      "name": "Passing spell",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 0,
+      "oncePerTurn": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["draw", ["player", "me"], ["value", 2]], ["endTurn", ["player", "me"]]],
+      "role": "passing",
+      "desc": {"text": "Draw 2 cards, end your turn.", "of": "983bd517"}
+    }
+  ],
+  "trigger": [
+    {
+      "name": "Value spell",
+      "kind": "trigger",
+      "hp": 0,
+      "oncePerTurn": false,
+      "when": ["onTurnStart", ["player", "me"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["gainAP", ["player", "me"], ["value", 2]]],
+      "role": "value",
+      "desc": {"text": "When your turn starts: gain 2 AP.", "of": "10e7ee66"}
+    }
+  ],
+  "passive": [
+    {
+      "name": "Combat rules",
+      "kind": "passive",
+      "effect": [["passiveMap", ["players", "me"], "attackSpeed", ["string", "fast"]]],
+      "desc": {
+        "text": "Summoned units you control can spend an attack counter to attack at Fast speed.",
+        "of": "de25da45"
+      }
+    },
+    {
+      "name": "Shielded Action",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          [
+            "filter",
+            ["stackObjects", "any"],
+            ["and", ["isRoleSpell", ["it"]], ["equal", ["controller", ["it"]], ["player", "me"]]]
+          ],
+          "legalTarget",
+          ["value", 0]
+        ]
+      ],
+      "desc": {"text": "Your Value / Combat / Passing spells cannot be targeted.", "of": "44045b66"}
+    }
+  ]
+}
