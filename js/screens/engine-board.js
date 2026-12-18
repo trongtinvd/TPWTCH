@@ -2079,7 +2079,9 @@ const EngineBoard = (function () {
         if (cmd.t !== 'setStop') ((picks = []), (binned = []), (orderRows = null));
         if (cmd.t === 'setStop' && mode === 'bot') Settings.set('engineStops', nv.players[nv.seat].stops); // the default for the next game
       }
-    } else if (!msg.error && !msg.full) asker = null; // the other player acted: our cast no longer asks
+    } else if (msg.error === 'botError')
+      note = 'Stopped: ' + L.reason(msg.error); // the bot hit an engine error on every action (owner 2026-12-18, R3)
+    else if (!msg.error && !msg.full) asker = null; // the other player acted: our cast no longer asks
     for (const e of msg.log || []) lines.push(logLine(e, nv));
     if (before && !msg.full) logTurn(before, nv);
     const ms = render();

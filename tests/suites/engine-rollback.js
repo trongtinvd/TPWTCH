@@ -105,3 +105,68 @@ Tests.add('engine-rollback-words', () => {
   );
   eq('rollback: other codes are unchanged', EngineTableLogic.reason('ap'), 'not enough action points');
 });
+// R3 (owner 2026-12-18): a bot command that throws is left out for another legal one; every one throwing = the bot stops with an
+// error instead of freezing
+Tests.add('engine-rollback-bot', () => {
+  const { check, eq } = Tests.ctx;
+  // Turn.act throws on the live game (not on the rebuild's new state): n times, or always (n = Infinity)
+  const breakLive = (h, n) => {
+    const real = Turn.act;
+    let left = n;
+    Turn.act = (st, p, cmd) => {
+      if (st === h.state && left > 0) {
+        left--;
+        throw new Error('bot boom');
+      }
+      return real(st, p, cmd);
+    };
+    return () => (Turn.act = real);
+  };
+  const h = EngineHost.fuzz(5),
+    r = Fuzz.rng(3);
+  // on to a step where the waiting seat has two legal commands or more (one to throw, another to play)
+  const legal = () =>
+    Fuzz.candidates(h.state, h.waitingFor(), Fuzz.rng(1)).filter(c => !Turn.why(h.state, h.waitingFor(), c)).length;
+  for (let i = 0; i < 25 || (i < 200 && legal() < 2); i++) h.randomStep(h.waitingFor(), r);
+  eq('bot: (a step with a choice of commands)', legal() >= 2, true);
+  const cmds = h.rep.cmds.length,
+    hash = Replay.hash(h.state);
+  let undo = breakLive(h, 1);
+  const got = h.randomStep(h.waitingFor(), r);
+  undo();
+  check('bot: a command that threw is left out, another one is played', !!got);
+  eq('bot: ... one command recorded, one error kept', [h.rep.cmds.length, h.errors.length], [cmds + 1, 1]);
+  eq('bot: ... the game still replays to the same end', Replay.check(h.replay()), null);
+  const cmds2 = h.rep.cmds.length,
+    hash2 = Replay.hash(h.state),
+    errs = h.errors.length;
+  undo = breakLive(h, Infinity);
+  const none = h.randomStep(h.waitingFor(), r);
+  undo();
+  eq('bot: every command throwing = no command played', [none, h.rep.cmds.length], [null, cmds2]);
+  check('bot: ... each try is kept as an error', h.errors.length > errs);
+  eq('bot: ... and the game is as it was', Replay.hash(h.state), hash2);
+  check('bot: (the first rollback left the game playable)', hash !== hash2);
+
+  // the manager: a bot seat whose every command throws stops; the human seat is told
+  const hm = EngineHost.fuzz(11);
+  const g = EngineManager.create({ host: hm, bots: [hm.waitingFor()], rng: Fuzz.rng(2) }),
+    human = 1 - hm.waitingFor(),
+    out = [];
+  g.attach(human, t => out.push(JSON.parse(t)));
+  g.receive(human, { t: 'hello', id: 1 });
+  out.length = 0;
+  undo = breakLive(hm, Infinity);
+  const stepped = g.botStep();
+  undo();
+  eq('bot: the manager bot step fails', stepped, false);
+  eq('bot: ... the bot is no longer due (it does not try again)', g.botDue(), false);
+  const msg = out.slice(-1)[0];
+  eq('bot: ... the human seat is sent the state with the error botError', msg && msg.error, 'botError');
+  check('bot: ... with the engine error entries in its log', msg && msg.log.some(e => e.bug === 'threw: bot boom'));
+  eq(
+    'bot: the client words it',
+    EngineTableLogic.reason('botError'),
+    'the bot hit an engine error on every action it tried and stopped; export the log to report it'
+  );
+});

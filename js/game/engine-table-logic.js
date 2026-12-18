@@ -77,6 +77,7 @@ const EngineTableLogic = (function () {
     cond: 'its condition is not met',
     once: 'already used this turn',
     back: 'that answer can no longer be taken back',
+    botError: 'the bot hit an engine error on every action it tried and stopped; export the log to report it',
   };
   // an engine error (owner 2026-12-18): the command threw and was refused, the game put back; the message is in the debug log
   const reason = code =>

@@ -101,10 +101,21 @@ const EngineHost = (function () {
         const why = host.send(p, { t: 'devAdd', cardId: id });
         return why ? { id: null, why } : { id, why: null };
       },
-      // a random legal command for p (the fuzz candidates, seeded by r): sent, returned; null if p has none
+      // a random legal command for p (the fuzz candidates, seeded by r): sent, returned; null if p has none. A command that throws
+      // (an engine error: refused, the game put back, kept in errors) is left out and the next one tried (owner 2026-12-18, R3):
+      // null when every legal one threw
       randomStep(p, r) {
         const list = r.shuffle(Fuzz.candidates(st, p, r));
-        for (const cmd of list) if (!Turn.why(st, p, cmd)) return host.send(p, cmd) ? null : cmd;
+        for (const cmd of list) {
+          let why;
+          try {
+            why = Turn.why(st, p, cmd);
+          } catch (e) {
+            why = 'threw';
+          }
+          if (why) continue;
+          if (!host.send(p, cmd)) return cmd;
+        }
         return null;
       },
     };

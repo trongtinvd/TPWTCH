@@ -33,6 +33,7 @@ const EngineManager = (function () {
       kind: m.kind || 'self',
     };
     const rev = () => host.rep.cmds.length;
+    let botStopped = false; // a bot seat hit an engine error on every command it tried (botStep)
     let evAt = 0; // the engine events already written into the logs
     // the game's start (setup, the first turn's start up to the first command) is its own part of the first entry, and every
     // entry says the turn and step it was sent in (owner 2026-12-14: the exported log reads turn by turn, like the replay)
@@ -169,10 +170,20 @@ const EngineManager = (function () {
         changed(s, q.id);
       },
       // the bot whose turn it is to act plays one random legal command: true when it did
-      botDue: () => waiting() != null && bots.has(waiting()),
+      // a bot that hit an engine error on every command it tried stops (owner 2026-12-18, R3): not due again, every seat is sent
+      // the state with error botError (the engine error entries are in the logs)
+      botDue: () => !botStopped && waiting() != null && bots.has(waiting()),
       botStep() {
         if (!mgr.botDue()) return false;
-        if (!EngineMatch.step(host, rng)) return false;
+        const errs = host.errors.length;
+        if (!EngineMatch.step(host, rng)) {
+          if (host.errors.length > errs) {
+            botStopped = true;
+            for (const s of [0, 1]) if (out[s]) deliver(s, stateOf(s, { error: 'botError' }));
+            listeners.forEach(f => f());
+          }
+          return false;
+        }
         changed(null);
         return true;
       },
