@@ -319,6 +319,7 @@ const Stack = (function () {
     if (type === 'cast') so.cast = castSeq(st, o.id);
     if (sp.role) o.role = sp.role; // a role spell (the avatar update): no HP, its events
     log(st, { type, what: o.id, player: p });
+    if (o.role === 'passing') Board.expire(st, 'passingPut'); // statuses until the Passing spell is put on the stack end now
     if (o.role) Triggers.emit(st, { type: 'roleSpell', player: p, role: o.role, when: 'put', what: o.id });
     check(st);
     // a trigger (or a card cast as one): the player who would get priority keeps it (Turn.flow)
@@ -475,8 +476,15 @@ const Stack = (function () {
     // the game is over (and not both players chose to go on): the triggers wait, nothing goes on the stack (owner 2026-12-14:
     // Aerid's Surge went on the stack after "Game over"); they go on if the game goes on
     if (st.result && (st.goOn || []).length < 2) return;
-    const list = Triggers.take(st),
-      tp = st.turn.player;
+    let list = Triggers.take(st);
+    const tp = st.turn.player;
+    // the Value spell is always the first spell of the turn (owner 2026-12-18): it goes on the stack before any other pending
+    // trigger, outside the order question
+    const values = list.filter(t => Triggers.spellOf(st, t).role === 'value');
+    if (values.length) {
+      list = list.filter(t => !values.includes(t));
+      for (const t of values) putTrigger(st, t, choose, false);
+    }
     for (const p of [tp, 1 - tp]) {
       // past its once-per-turn limit: dropped before the order question (it would not go on the stack anyway)
       const g = list.filter(t => {

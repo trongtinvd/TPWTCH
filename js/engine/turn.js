@@ -4,8 +4,24 @@
 // itself (flow). A window (stop) is due when a step begins and opens once the stack is empty, non-turn player first. No deferred
 // commands (owner 2026-12-05: the "main phase ended" stop is gone; combatStart and end cover it).
 const Turn = (function () {
-  const STOPS = ['turnStart', 'drawn', 'mainStart', 'combatStart', 'combatEnd', 'stackEmpty', 'end'];
+  const STOPS = [
+    'turnStart',
+    'drawn',
+    'mainStart',
+    'combatStart',
+    'combatEnd',
+    'stackEmpty',
+    'end',
+    'value',
+    'combat',
+    'passing',
+  ];
   const STOPS_DEFAULT = [0, 1].map(() => ({ opp: { stackEmpty: true, end: true }, own: {} }));
+  // the avatar update (owner 2026-12-18): stops on the Value / Combat / Passing spell (the client stops when that spell is on the
+  // stack) and stack emptied; default as the non-turn player: stack emptied and the Passing spell
+  const STOPS_AVATAR = [0, 1].map(() => ({ opp: { stackEmpty: true, passing: true }, own: {} }));
+  // a game whose players both have avatars plays the new turn (st.avatarTurn); others play the old turn until they are moved over
+  const avatarTurn = st => !!st.avatarTurn;
   const RACE = ['distance', 'speed', 'acceleration'];
   const other = p => 1 - p;
   const clone = x => JSON.parse(JSON.stringify(x));
@@ -118,10 +134,42 @@ const Turn = (function () {
     const t = st.turn;
     Object.assign(t, { n: t.n + 1, player: p, combats: 0, ending: false, priority: p, passes: 0 });
     step(st, 'start');
+    if (avatarTurn(st)) {
+      // no point by rule: points come from spells; a debug rule draw first (cfg.drawPhase), then the turn start event (the Value
+      // spell triggers on it and goes on the stack first: Stack.triggers)
+      if (st.cfg.drawPhase > 0) draw(st, p, st.cfg.drawPhase, 'draw', 'step');
+      emit(st, { type: 'turnStart', player: p });
+      return;
+    }
     gainAP(st, p);
     emit(st, { type: 'turnStart', player: p });
     due(st, 'turnStart');
   }
+  // the avatar update: the Passing spell resolved with endTurn: the turn ends at once. Triggers it set off are dropped (too late),
+  // statuses that end with the turn end, the next turn starts
+  function endNow(st) {
+    const t = st.turn;
+    t.endNow = false;
+    for (const x of st.pending || [])
+      log(st, { type: 'triggerFailed', why: 'tooLate', self: x.self, index: x.index, spell: x.spell });
+    st.pending = [];
+    Board.expire(st, 'passingResolved');
+    Board.expire(st, 'endOfTurn');
+    log(st, { type: 'turnEnded', player: t.player });
+    t.window = null;
+    startTurn(st, nextPlayer(st, t.player));
+  }
+  // endTurn(who): only while that player's Passing spell resolves in their own turn (owner 2026-12-18); 1 if it will end the turn
+  Dict.register('endTurn', (ctx, a) => {
+    const st = ctx.state,
+      t = st && st.turn,
+      v = ctx.ev(a[0]),
+      p = Array.isArray(v) ? v[0] : v,
+      o = st && ctx.resolving != null ? st.objs[ctx.resolving] : null;
+    if (!t || !avatarTurn(st) || !o || o.role !== 'passing' || o.controller !== p || t.player !== p) return 0;
+    t.endNow = true;
+    return 1;
+  });
   function enterEnd(st) {
     step(st, 'end');
     emit(st, { type: 'turnEnd', player: st.turn.player });
@@ -144,7 +192,9 @@ const Turn = (function () {
       const t = st.turn; // (read after the triggers: a choice step restores the state object by object)
       if (t.window || st.stack.length) return;
       if (openDue(st)) return;
-      if (t.step === 'start') {
+      if (t.step === 'start' && avatarTurn(st)) {
+        step(st, 'main'); // no draw step: the main phase is the only phase
+      } else if (t.step === 'start') {
         step(st, 'draw');
         draw(st, t.player, st.cfg.drawPhase, 'draw', 'step');
         due(st, 'drawn');
@@ -170,7 +220,8 @@ const Turn = (function () {
 
   // ---- begin: the defaults, opening hands (moved as deal: not drawn), the first player, turn 1
   function begin(st) {
-    const c = (st.cfg = Object.assign({ hand: 5, drawPhase: 1, drawAction: 2, first: 0, race: null }, st.cfg));
+    const raw = Object.assign({}, st.cfg), // what the game itself set (the avatar turn has other defaults)
+      c = (st.cfg = Object.assign({ hand: 5, drawPhase: 1, drawAction: 2, first: 0, race: null }, st.cfg));
     st.stops = clone(c.stops || STOPS_DEFAULT);
     st.race = c.race ? clone(c.race) : null;
     // the avatars (owner 2026-12-18, cfg.avatars = [character id, character id]): each character's spells become its player's
@@ -188,6 +239,11 @@ const Turn = (function () {
         if (c.life == null) st.players[p].life = ch.life;
       });
       if (!c.race && !c.noRace) st.race = av.map(ch => clone(ch.race));
+      st.avatarTurn = true;
+      if (!c.stops) st.stops = clone(STOPS_AVATAR);
+      // the debug options (a rule draw per turn, the Draw action) are off unless the game sets them (real games do not use them)
+      c.drawPhase = raw.drawPhase != null ? raw.drawPhase : 0;
+      c.drawAction = raw.drawAction != null ? raw.drawAction : 0;
     }
     st.ap = [[], []];
     st.turn = {
@@ -215,6 +271,7 @@ const Turn = (function () {
   }
   function afterResolve(st) {
     const t = st.turn;
+    if (t.endNow) return endNow(st);
     t.priority = t.window && t.window.stage === 'foe' ? other(t.player) : t.player;
     t.passes = 0;
     if (!st.stack.length && !t.window && !(st.pending && st.pending.length)) due(st, 'stackEmpty');
@@ -290,10 +347,14 @@ const Turn = (function () {
         } else closeWindow(st);
       },
     },
+    // the avatar update: only a debug option (cfg.drawAction > 0), for 0 points
     draw: {
-      why: (st, p) => openFor(st, p) || (st.turn.step !== 'main' ? 'step' : ap(st, p) ? null : 'ap'),
+      why: (st, p) =>
+        avatarTurn(st) && !(st.cfg.drawAction > 0)
+          ? 'step'
+          : openFor(st, p) || (st.turn.step !== 'main' ? 'step' : avatarTurn(st) || ap(st, p) ? null : 'ap'),
       run(st, p) {
-        spendAP(st, p, 'draw');
+        if (!avatarTurn(st)) spendAP(st, p, 'draw');
         draw(st, p, st.cfg.drawAction, 'draw', 'action');
       },
     },
@@ -301,7 +362,9 @@ const Turn = (function () {
     // foe's enterCombat to end the map itself: the points are spent, no combat, owner 2026-12-06)
     combat: {
       why: (st, p) =>
-        openFor(st, p) || (st.turn.step !== 'main' ? 'step' : ap(st, p) >= combatCost(st, p) ? null : 'ap'),
+        avatarTurn(st)
+          ? 'step'
+          : openFor(st, p) || (st.turn.step !== 'main' ? 'step' : ap(st, p) >= combatCost(st, p) ? null : 'ap'),
       run(st, p) {
         for (let i = combatCost(st, p); i > 0; i--) spendAP(st, p, 'combat');
         const ctx = Engine.ctx({ state: st, controller: p });
@@ -309,11 +372,14 @@ const Turn = (function () {
       },
     },
     endCombat: {
-      why: (st, p) => openFor(st, p) || (st.turn.step === 'combat' ? null : 'step'),
+      why: (st, p) => (avatarTurn(st) ? 'step' : openFor(st, p) || (st.turn.step === 'combat' ? null : 'step')),
       run: st => endCombat(st, false),
     },
     endTurn: {
-      why: (st, p) => openFor(st, p) || (st.turn.step === 'main' || st.turn.step === 'combat' ? null : 'step'),
+      why: (st, p) =>
+        avatarTurn(st)
+          ? 'step' // the Passing spell ends the turn (owner 2026-12-18)
+          : openFor(st, p) || (st.turn.step === 'main' || st.turn.step === 'combat' ? null : 'step'),
       run: st => (st.turn.step === 'combat' ? endCombat(st, true) : enterEnd(st)),
     },
     // a player's own stop, any time: role opp (as the non-turn player) / own (as the turn player)
@@ -413,5 +479,6 @@ const Turn = (function () {
     afterResolve,
     command,
     resolver: null,
+    avatarTurn,
   };
 })();

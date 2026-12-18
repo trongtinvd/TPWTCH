@@ -56,15 +56,19 @@
   R('addCounter', (ctx, a) => {
     const st = ctx.state,
       name = String(ctx.ev(a[1]) || ''),
-      n = count(ctx, a[2]);
+      n = count(ctx, a[2]),
+      // until (optional, owner 2026-12-18): counters that end then are their own status (counted with the others)
+      u = a[3] != null ? ctx.ev(a[3]) : null,
+      until = u && u !== 'never' ? u : null;
     if (!name || n <= 0) return 0;
     let k = 0;
     for (const x of Targets.touch(ctx, set(ctx, a[0]))) {
       const h = holderOf(st, x);
       if (!h || (h.place && h.place.at === 'none')) continue;
-      const s = h.statuses.find(y => y.kind === 'counter' && y.name === name);
+      const s = h.statuses.find(y => y.kind === 'counter' && y.name === name && (y.until || null) === until);
       if (s) s.amount += n;
-      else h.statuses.push({ kind: 'counter', name, amount: n, seq: ++st.seq });
+      else
+        h.statuses.push(Object.assign({ kind: 'counter', name, amount: n, seq: ++st.seq }, until ? { until } : null));
       st.ver++;
       Triggers.emit(st, { type: 'counter', what: x, name, n, source: ctx.self || null });
       k = 1;
@@ -78,12 +82,21 @@
     if (n <= 0) return 0;
     let k = 0;
     for (const x of Targets.touch(ctx, set(ctx, a[0]))) {
-      const h = holderOf(st, x),
-        i = h ? h.statuses.findIndex(y => y.kind === 'counter' && y.name === name) : -1;
-      if (i < 0) continue;
-      const s = h.statuses[i];
-      s.amount -= Math.min(n, s.amount);
-      if (!s.amount) h.statuses.splice(i, 1);
+      const h = holderOf(st, x);
+      if (!h) continue;
+      // the ones that end soonest (with an until) are spent first
+      const list = h.statuses
+        .filter(y => y.kind === 'counter' && y.name === name)
+        .sort((p, q) => !!q.until - !!p.until);
+      let left = n;
+      for (const s of list) {
+        if (!left) break;
+        const m = Math.min(left, s.amount);
+        s.amount -= m;
+        left -= m;
+        if (!s.amount) h.statuses.splice(h.statuses.indexOf(s), 1);
+      }
+      if (left === n) continue;
       st.ver++;
       k = 1;
     }

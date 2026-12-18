@@ -97,7 +97,13 @@ const Combat = (function () {
       if (!m || !Stats.hasStat(st, m, 'hp')) continue;
       const h = Math.max(hp(st, m), 0),
         deal = left > h ? h + 1 : left,
-        unit = st.cfg.strikeBack && st.objs[m].printed.kind === 'unit',
+        // strike back: on by default in the avatar turn (debug noStrikeBack turns it off) unless canStrikeBack says no (Prisoner);
+        // the old turn: the game option strikeBack
+        strikes = Turn.avatarTurn(st)
+          ? !st.cfg.noStrikeBack &&
+            Engine.truthy(Engine.call({ state: st, controller: o.controller }, 'canStrikeBack', [m, o.source]))
+          : st.cfg.strikeBack,
+        unit = strikes && st.objs[m].printed.kind === 'unit',
         back = unit ? power(st, m) : 0; // read before it may die
       hit = true;
       run(st, ['dealDamage', ['$v', m], ['value', deal], 'combat'], { controller: o.controller, self: o.source });
@@ -113,10 +119,22 @@ const Combat = (function () {
   }
 
   // ---- the attack command: turn player, combat step, open game state (empty stack), a main summon they control with a counter
+  // the avatar update (owner 2026-12-18): no combat step; the player's attackSpeed (their Combat rules) says when: slow = their own
+  // main phase, empty stack, no window; fast = whenever they hold priority; none = never
+  const speedOf = (st, p) => Engine.call({ state: st, controller: p }, 'attackSpeed', [p]);
+  function timing(st, p) {
+    if (!Turn.avatarTurn(st)) {
+      const w = Turn.openFor(st, p);
+      return w || (st.turn.step !== 'combat' ? 'step' : null);
+    }
+    const sp = speedOf(st, p);
+    if (sp === 'fast') return st.turn.priority === p ? null : 'priority';
+    if (sp !== 'slow') return 'cannot';
+    return Turn.openFor(st, p) || (st.turn.step !== 'main' ? 'step' : null);
+  }
   function why(st, p, cmd) {
-    const w = Turn.openFor(st, p);
+    const w = timing(st, p);
     if (w) return w;
-    if (st.turn.step !== 'combat') return 'step';
     const o = Board.obj(st, cmd.obj);
     if (!isMain(o) || Board.ctl(st, o.id) !== p) return 'attacker';
     if (!can(st, o.id)) return 'cannot';

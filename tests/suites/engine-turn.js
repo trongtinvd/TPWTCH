@@ -235,7 +235,18 @@ Tests.add('engine-turn', () => {
     ],
     ['stop', 'stop']
   );
-  eq('stop kinds', Turn.STOPS, ['turnStart', 'drawn', 'mainStart', 'combatStart', 'combatEnd', 'stackEmpty', 'end']);
+  eq('stop kinds', Turn.STOPS, [
+    'turnStart',
+    'drawn',
+    'mainStart',
+    'combatStart',
+    'combatEnd',
+    'stackEmpty',
+    'end',
+    'value',
+    'combat',
+    'passing',
+  ]);
 
   // ---- priority on a non-empty stack: two passes in a row resolve the top (the resolver is stage 10b; a stub here)
   st = game();

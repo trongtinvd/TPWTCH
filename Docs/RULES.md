@@ -1,6 +1,6 @@
 # Rules
 
-How the game plays, as the engine (`js/engine/`) runs it now. **[not built]** marks what is designed but not in the engine yet. **[avatar update]** marks the avatar update agreed on 2026-12-18 (avatars in the deck; Value / Combat / Passing spells replace the draw step, the combat phase, End turn and the Draw action): written here first for review, the engine still runs the old turn until it is built (the old rules are in git). Only the current rules are here: the history of rulings is in git. How cards are written: `CARD_DATA.md`. How the code is split: `ARCHITECTURE.md`.
+How the game plays, as the engine (`js/engine/`) runs it now. **[not built]** marks what is designed but not in the engine yet. **[avatar update]** marks the avatar update agreed on 2026-12-18 (avatars in the deck; Value / Combat / Passing spells replace the draw step, the combat phase, End turn and the Draw action): the engine plays it in every game whose two players have avatars (`cfg.avatars`; built: role spells, player activates, the new turn, attack speed, strike back, the until values, the debug options); a game without avatars (old tests, old replays) still plays the old turn until they are moved over, then the old turn is deleted. Not built yet: the character files (Prisoner, Village Maiden), decks with avatars, the cards that change, the client (the old rules are in git). Only the current rules are here: the history of rulings is in git. How cards are written: `CARD_DATA.md`. How the code is split: `ARCHITECTURE.md`.
 
 ## Board
 

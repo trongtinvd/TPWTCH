@@ -1,0 +1,247 @@
+// engine-avatar-turn.js - the avatar update, part 2 (owner 2026-12-18, RULES "Turn and action points", "Combat" [avatar update]):
+// a game whose two players have avatars plays the new turn. Turn start -> the Value spell is the first spell put on the stack ->
+// main phase (the only phase) -> the Passing spell resolves -> the turn ends at once (triggers it set off are dropped). No point per
+// turn by rule, no draw step, no combat phase, no End turn / Draw (debug options only); attacks at the speed attackSpeed gives;
+// strike back on by default (canStrikeBack); until values passingPut / passingResolved; counters with an until.
+Tests.add('engine-avatar-turn', () => {
+  const { eq, check } = Tests.ctx;
+  const C = NodeCatalog;
+  const card = (id, frame, more) => Object.assign(C.setFrame(C.emptyCard(), frame), { id, name: id }, more);
+  const me = ['player', 'me'],
+    num = x => ['value', x],
+    v = x => ['$v', x],
+    mine = ['summons', 'me', 'board', 'main'];
+  const role = (kind, r, effect, more) =>
+    Object.assign(C.newSpell(kind, 'character'), { name: r, role: r, effect, hp: 0 }, more);
+  const passive = effect => Object.assign(C.newSpell('passive', 'character'), { effect });
+  const hero = (id, speed, extra) =>
+    card(id, 'character', {
+      life: 20,
+      race: { distance: 0, speed: 1, acceleration: 0 },
+      trigger: [role('trigger', 'value', [['gainAP', me, num(1)]], { when: ['onTurnStart', me], may: false })],
+      activate: [
+        role('activate', 'combat', [['addCounter', mine, ['string', 'attack'], num(1), 'passingResolved']], {
+          cost: [['spendAP', me, num(1)]],
+        }),
+        role('activate', 'passing', [
+          ['draw', me, num(1)],
+          ['endTurn', me],
+        ]),
+      ],
+      passive: speed
+        ? [passive([['passiveMap', ['players', 'me'], 'attackSpeed', ['string', speed]]])].concat(extra || [])
+        : [],
+    });
+  const filler = card('filler', 'spell', { spellHp: 0 });
+  Object.assign(filler.defaultSpell, { speed: 'Slow', effect: [['gainLife', me, num(0)]] });
+  const unit = (id, power, hp, more) =>
+    card(id, 'summonUnit', Object.assign({ summonPower: power, summonHp: hp }, more));
+  const trig = (when, effect) => Object.assign(C.newSpell('trigger', 'summonUnit'), { when, effect, may: false });
+  const drawWatch = unit('drawwatch', 1, 5, { trigger: [trig(['onDraw', me], [['gainLife', me, num(5)]])] });
+  const oldStart = unit('oldstart', 1, 5, { trigger: [trig(['onTurnStart', me], [['gainLife', me, num(2)]])] });
+  const timer = card('timer', 'spell', { spellHp: 0 });
+  Object.assign(timer.defaultSpell, {
+    speed: 'Quick',
+    effect: [
+      ['addMap', ['players', 'me'], 'canActivate', num(1), 'passingPut'],
+      ['addMap', ['players', 'me'], 'canStrikeBack', num(1), 'passingResolved'],
+    ],
+  });
+  const nostrike = card('nostrike', 'spell', { spellHp: 0 });
+  Object.assign(nostrike.defaultSpell, {
+    speed: 'Quick',
+    effect: [['addMap', ['summons', 'foe', 'board', 'main'], 'canStrikeBack', num(0), 'never']],
+  });
+  const quick = card('quick', 'spell', { spellHp: 0 });
+  Object.assign(quick.defaultSpell, { speed: 'Quick', effect: [['gainLife', me, num(0)]] });
+  const pool = EngineLoader.load([
+    hero('slowpoke', 'slow'),
+    hero('fastone', 'fast'),
+    hero('pacifist', null),
+    filler,
+    unit('u3', 3, 4),
+    unit('u2', 2, 9),
+    drawWatch,
+    oldStart,
+    timer,
+    nostrike,
+    quick,
+  ]);
+  eq('turn fixture: loads', pool.errors, []);
+  const none = { opp: {}, own: {} };
+  const game = (avatars, cfg) => {
+    const st = Board.newState(pool.cards, Object.assign({ stops: [none, none], avatars, first: 0, noRace: true }, cfg));
+    for (const p of [0, 1]) for (let i = 0; i < 10; i++) Board.addCard(st, 'filler', p, 'deck');
+    Turn.begin(st);
+    return st;
+  };
+  const go = (st, p, t, more) => Turn.act(st, p, Object.assign({ t }, more));
+  const passAll = st => {
+    for (let i = 0; i < 40 && st.stack.length && !st.choice; i++) go(st, st.turn.priority, 'pass');
+  };
+  const run = (st, n, p) => Engine.run(n, { state: st, controller: p || 0 });
+  const life = (st, p) => run(st, ['life', v(p)]);
+  const put = (st, id, p, col) => {
+    const s = Board.summon(Engine.ctx({ state: st, controller: p }), id, p, p, Board.zoneKey(p, 'front', col), 'main');
+    Turn.flow(st);
+    passAll(st);
+    return s;
+  };
+  const counters = (st, id) => run(st, ['counters', v([id]), ['string', 'attack']]);
+  const roleOf = (st, id) => st.objs[id] && st.objs[id].role;
+
+  // ---- turn start: the Value spell first, no point by rule, no draw step
+  let st = game(['slowpoke', 'slowpoke']);
+  eq('start: turn 1, player 1, the start step', [st.turn.n, st.turn.player, st.turn.step], [1, 0, 'start']);
+  eq('start: the Value spell is on the stack, alone', [st.stack.length, roleOf(st, st.stack[0])], [1, 'value']);
+  eq('start: no action point by rule, no card drawn', [Turn.ap(st, 0), st.hand[0].length], [0, 5]);
+  eq('start: the turn player keeps priority (a trigger)', st.turn.priority, 0);
+  check('start: a Slow card waits (the Value spell first)', go(st, 0, 'cast', { card: st.hand[0][0] }) !== null);
+  passAll(st);
+  eq('start: the Value spell resolved: 1 point, main phase', [Turn.ap(st, 0), st.turn.step], [1, 'main']);
+  eq(
+    'start: the old commands are gone',
+    ['combat', 'endCombat', 'endTurn', 'draw'].map(t => go(st, 0, t)),
+    ['step', 'step', 'step', 'step']
+  );
+
+  // ---- the Value spell goes on the stack before another turn-start trigger
+  st = game(['slowpoke', 'slowpoke']);
+  passAll(st);
+  put(st, 'oldstart', 1, 0);
+  go(st, 0, 'activate', { obj: 'player', i: 1 }); // Passing
+  for (let i = 0; i < 10 && st.turn.n === 1; i++) go(st, st.turn.priority, 'pass');
+  eq('order: turn 2 is player 2’s', [st.turn.n, st.turn.player], [2, 1]);
+  eq(
+    'order: the Value spell is the first on the stack (bottom), the other trigger above it',
+    [st.stack.length, roleOf(st, st.stack[st.stack.length - 1])],
+    [2, 'value']
+  );
+
+  // ---- the Passing spell: passingPut ends when it is put on the stack, the turn ends when it resolves, triggers it sets off are
+  // dropped, passingResolved / endOfTurn statuses end
+  st = game(['slowpoke', 'slowpoke']);
+  passAll(st);
+  put(st, 'drawwatch', 0, 0);
+  const t1 = Board.addCard(st, 'timer', 0, 'hand');
+  go(st, 0, 'cast', { card: t1 });
+  passAll(st);
+  const maps = () => st.players[0].statuses.filter(s => s.kind === 'map' && s.name !== 'spellsOf').map(s => s.until);
+  check('passing: both maps are on', maps().includes('passingPut') && maps().includes('passingResolved'));
+  eq(
+    'passing: the Passing spell is a Slow activate of the player',
+    go(st, 0, 'activate', { obj: 'player', i: 1 }),
+    null
+  );
+  eq('passing: put on the stack, the passingPut map ended', maps().includes('passingPut'), false);
+  eq('passing: the foe gets priority (they may answer it)', st.turn.priority, 1);
+  const q = Board.addCard(st, 'quick', 1, 'hand');
+  eq('passing: the foe answers with a Quick card', go(st, 1, 'cast', { card: q }), null);
+  const l0 = life(st, 0),
+    h0 = st.hand[0].length;
+  passAll(st);
+  eq(
+    'passing: it resolved (drew 1) and the turn ended',
+    [st.hand[0].length, st.turn.n, st.turn.player],
+    [h0 + 1, 2, 1]
+  );
+  eq('passing: the draw trigger it set off was dropped (too late)', life(st, 0), l0);
+  check(
+    'passing: ... and logged',
+    st.events.some(e => e.type === 'triggerFailed' && e.why === 'tooLate')
+  );
+  eq('passing: the passingResolved map ended with the turn', maps(), []);
+
+  // ---- attacks: no speed = no attack; slow = own main phase, empty stack; counters from the Combat spell
+  st = game(['pacifist', 'pacifist']);
+  passAll(st);
+  let a = put(st, 'u3', 0, 0);
+  go(st, 0, 'activate', { obj: 'player', i: 0 });
+  passAll(st);
+  eq('attack: a counter from the Combat spell', counters(st, a), 1);
+  eq('attack: no Combat rules, no attack', go(st, 0, 'attack', { obj: a }), 'cannot');
+  st = game(['slowpoke', 'slowpoke']);
+  passAll(st);
+  a = put(st, 'u3', 0, 0);
+  eq('attack: no counter, no attack', go(st, 0, 'attack', { obj: a }), 'counter');
+  go(st, 0, 'activate', { obj: 'player', i: 0 });
+  passAll(st);
+  eq('attack: the Combat spell cost a point', Turn.ap(st, 0), 0);
+  eq('attack: slow: legal in your main phase with an empty stack', go(st, 0, 'attack', { obj: a }), null);
+  passAll(st);
+  eq('attack: it hit the foe', life(st, 1), 17);
+  eq('attack: the counter is spent', counters(st, a), 0);
+  go(st, 0, 'activate', { obj: 'player', i: 1 });
+  passAll(st);
+  eq(
+    'attack: player 2’s Combat spell this turn (their own once per turn)',
+    go(st, 1, 'activate', { obj: 'player', i: 0 }),
+    null
+  );
+  // fast: on the foe's turn too, whenever you hold priority
+  st = game(['fastone', 'fastone']);
+  passAll(st);
+  a = put(st, 'u3', 0, 0);
+  go(st, 0, 'activate', { obj: 'player', i: 0 });
+  passAll(st);
+  const q2 = Board.addCard(st, 'quick', 0, 'hand');
+  go(st, 0, 'cast', { card: q2 });
+  eq(
+    'attack: slow speed would wait, fast attacks over a spell when you hold priority',
+    [go(st, 1, 'pass'), go(st, 0, 'attack', { obj: a })],
+    [null, null]
+  );
+  // the counters given "until the Passing spell resolves" end with the turn
+  st = game(['slowpoke', 'slowpoke']);
+  passAll(st);
+  a = put(st, 'u3', 0, 0);
+  go(st, 0, 'activate', { obj: 'player', i: 0 });
+  passAll(st);
+  go(st, 0, 'activate', { obj: 'player', i: 1 });
+  passAll(st);
+  eq('counters: an until counter ended with the turn', counters(st, a), 0);
+
+  // ---- strike back: on by default, canStrikeBack 0 stops it, debug noStrikeBack turns it off
+  const strike = (cfg, mapIt) => {
+    const s = game(['slowpoke', 'slowpoke'], cfg);
+    passAll(s);
+    const x = put(s, 'u3', 0, 0),
+      y = put(s, 'u2', 1, 0);
+    if (mapIt) {
+      const n = Board.addCard(s, 'nostrike', 0, 'hand');
+      go(s, 0, 'cast', { card: n });
+      passAll(s);
+    }
+    go(s, 0, 'activate', { obj: 'player', i: 0 });
+    passAll(s);
+    go(s, 0, 'attack', { obj: x });
+    passAll(s);
+    return s.objs[x].statuses.filter(z => z.kind === 'damage').reduce((t, z) => t + z.amount, 0);
+  };
+  eq('strike back: on by default (2 power back)', strike({}), 2);
+  eq('strike back: canStrikeBack 0 stops it', strike({}, true), 0);
+  eq('strike back: debug noStrikeBack', strike({ noStrikeBack: true }), 0);
+
+  // ---- debug options: a rule draw at turn start, a Draw action for 0 points
+  st = game(['slowpoke', 'slowpoke'], { drawPhase: 1, drawAction: 2 });
+  eq('debug: drew 1 by rule before the Value spell', st.hand[0].length, 6);
+  passAll(st);
+  eq(
+    'debug: the Draw action draws 2 for 0 points',
+    [go(st, 0, 'draw'), st.hand[0].length, Turn.ap(st, 0)],
+    [null, 8, 1]
+  );
+
+  // ---- endTurn outside a Passing spell does nothing; an old game still plays the old turn
+  st = game(['slowpoke', 'slowpoke']);
+  passAll(st);
+  eq('endTurn: run by hand (no Passing spell resolving) = 0', run(st, ['endTurn', me]), 0);
+  const old = Board.newState(pool.cards, { stops: [none, none] });
+  for (const p of [0, 1]) for (let i = 0; i < 10; i++) Board.addCard(old, 'filler', p, 'deck');
+  Turn.begin(old);
+  eq(
+    'legacy: no avatars, the old turn (draw step, a point)',
+    [old.turn.step, Turn.ap(old, 0), old.hand[0].length],
+    ['main', 1, 6]
+  );
+});

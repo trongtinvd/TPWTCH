@@ -1853,6 +1853,7 @@ const EngineBoard = (function () {
       const r = el('div', 'strow');
       r.appendChild(el('span', 'stt', title));
       for (const k of C.STOPS) {
+        if (!ICONS.stop[KINDS[k] || k]) continue; // (the avatar turn's stops get their buttons with the avatar UI)
         const b = el('button', 'stb');
         Object.assign(b.dataset, { role, kind: k });
         b.innerHTML =

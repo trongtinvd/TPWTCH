@@ -169,8 +169,13 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Add counter',
-      [S('to', 'set'), S('kind', 'str'), S('n', 'num')],
-      'Puts n counters of a kind on each object.'
+      [
+        S('to', 'set'),
+        S('kind', 'str'),
+        S('n', 'num'),
+        E('until', ['never', 'endOfTurn', 'passingPut', 'passingResolved'], { tail: true }),
+      ],
+      'Puts n counters of a kind on each object; with until (optional) they end then (Prisoner’s attack counters, owner 2026-12-18).'
     ),
     N(
       'removeCounter',
@@ -1204,7 +1209,17 @@ const NodeCatalog = (function () {
       },
     },
     gainControl: { t: '{who} [gain|gains] control of {what:each}{until}', words: { until: UNTIL } },
-    addCounter: 'Put {n} {kind} counter{n:s} on {to:each}',
+    addCounter: {
+      t: 'Put {n} {kind} counter{n:s} on {to:each}{until}',
+      words: {
+        until: {
+          never: '',
+          endOfTurn: ' until end of turn',
+          passingPut: ' until the Passing spell is put on the stack',
+          passingResolved: ' until end of turn',
+        },
+      },
+    },
     removeCounter: 'Remove {n} {kind} counter{n:s} from {from:each}',
     sayYes: '{who} [say|says] yes',
     castFree: {

@@ -4,7 +4,18 @@ const EngineClient = (function () {
   const L = EngineTableLogic;
   // the stop kinds a seat can set (setStop), in the order of the stop buttons: part of the requests, the client loads no rules
   // (suite engine-manager checks them against Turn.STOPS)
-  const STOPS = ['turnStart', 'drawn', 'mainStart', 'combatStart', 'combatEnd', 'stackEmpty', 'end'];
+  const STOPS = [
+    'turnStart',
+    'drawn',
+    'mainStart',
+    'combatStart',
+    'combatEnd',
+    'stackEmpty',
+    'end',
+    'value',
+    'combat',
+    'passing',
+  ];
   const TYPE = { spell: 'spell', summonUnit: 'creature', extraDeckUnit: 'creature', summonEnchantment: 'enchantment' };
   // a seen card or summon as the old card face's definition (drawCardFace, cardColor, artURL); null = face down
   function face(o) {
