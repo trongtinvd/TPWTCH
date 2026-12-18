@@ -78,7 +78,10 @@ const EngineTableLogic = (function () {
     once: 'already used this turn',
     back: 'that answer can no longer be taken back',
   };
-  const reason = code => REASONS[code] || code;
+  // an engine error (owner 2026-12-18): the command threw and was refused, the game put back; the message is in the debug log
+  const reason = code =>
+    REASONS[code] ||
+    (/^threw\b/.test(String(code)) ? 'an engine error (the game was put back; export the log to report it)' : code);
   // can the picks be sent as the answer? how many the choice wants, as words
   const ready = (c, k) => k >= c.min && k <= c.n;
   const wants = c => (c.min === c.n ? '' + c.n : c.min + ' to ' + c.n);

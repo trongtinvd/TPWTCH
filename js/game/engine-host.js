@@ -17,23 +17,56 @@ const EngineHost = (function () {
       meta: o.meta || {},
     });
     let loaded = o.loaded || null;
-    const st = Replay.setup(rep, loaded),
-      listeners = [];
-    const host = {
-      state: st, // read-only for tests and dev tools; the screen reads view()
-      rep,
-      // a command from player p: null when done, else the reason (nothing changed, nothing recorded). Stub ids (a seat view's
-      // hidden cards) are turned back into real ids first, so the screen can send what its view shows
-      send(p, cmd) {
+    let st = Replay.setup(rep, loaded);
+    const listeners = [],
+      errorListeners = [];
+    // the game before the command that threw (owner 2026-12-18, R1): the recorded commands played again on a new state (no copy
+    // of the state is kept per command: an error is rare, the replay is deterministic). A new state object, so no cache of the
+    // broken run (kept per state object) is read again. The reason when the replay does not play (the broken state stays)
+    function rebuild() {
+      const fresh = Replay.setup(rep, st.pool);
+      for (let i = 0; i < rep.cmds.length; i++) {
+        const m = rep.cmds[i];
         let why;
+        try {
+          why = Turn.act(fresh, m.p, m.cmd);
+        } catch (e) {
+          why = 'threw: ' + ((e && e.message) || e);
+        }
+        if (why) return 'command ' + i + ' ' + why;
+      }
+      st = fresh;
+      return null;
+    }
+    const host = {
+      // read-only for tests and dev tools; the screen reads view(). Read it again after a command: a rollback replaces it
+      get state() {
+        return st;
+      },
+      rep,
+      // engine errors (commands that threw, the game put back): {n: the command's place, p, cmd, why}
+      errors: [],
+      // a command from player p: null when done, else the reason (nothing changed, nothing recorded). Stub ids (a seat view's
+      // hidden cards) are turned back into real ids first, so the screen can send what its view shows. A command that throws in
+      // the middle is refused 'threw: <message>' and the game is put back as it was (rebuild)
+      send(p, cmd) {
+        let why,
+          threw = false;
         if (cmd && Array.isArray(cmd.ids))
           cmd = Object.assign({}, cmd, { ids: cmd.ids.map(x => EngineView.real(st, p, x)) });
         try {
           why = Turn.act(st, p, cmd);
         } catch (e) {
           why = 'threw: ' + ((e && e.message) || e);
+          threw = true;
         }
-        if (!why) {
+        if (threw) {
+          const failed = rebuild();
+          if (failed) why += ' (the game could not be put back: ' + failed + ')';
+          const err = { n: rep.cmds.length, p, cmd: cmd == null ? null : clone(cmd), why };
+          host.errors.push(err);
+          errorListeners.forEach(f => f(err));
+        } else if (!why) {
           rep.cmds.push({ p, cmd: clone(cmd) });
           listeners.forEach(f => f(p, cmd));
         }
@@ -44,6 +77,8 @@ const EngineHost = (function () {
       // who must act now: the chooser of a pending choice, else the priority holder; null once the game is over
       waitingFor: () => (Turn.over(st) ? null : st.choice ? st.choice.player : st.turn.priority),
       onSend: f => listeners.push(f),
+      // an engine error (a command that threw, the game put back): f({n, p, cmd, why})
+      onError: f => errorListeners.push(f),
       // the game so far as a sealed replay (a copy: the game goes on)
       replay: () => Replay.seal(clone(rep), loaded ? { loaded } : undefined),
       // DEV ONLY (Card Builder "Add to hand", a game with cfg.dev): a builder card (its source JSON) joins the game's cards and goes

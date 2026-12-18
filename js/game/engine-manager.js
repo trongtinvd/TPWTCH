@@ -10,7 +10,8 @@
 //   {t: 'state', for?, error?, full?, seat, rev, waiting, view, actions, log, game}
 //     sent to every attached seat after an accepted command (for = the id of the request that caused it, only to its sender);
 //     a refused request is answered to its sender only, with error and the unchanged state. actions are [] unless the seat
-//     must act; log holds the seat's entries it was not sent yet ({n, p, cmd, ev: [lines of what happened, js/engine/narrate.js]});
+//     must act; log holds the seat's entries it was not sent yet ({n, p, cmd, events: [seat events], turn, step, tp}; an engine
+//     error, a command that threw and was refused with the game put back, is an entry with bug: the message and no events);
 //     game = {names, life, kind}.
 //   {t: 'history', for, log}
 const EngineManager = (function () {
@@ -51,23 +52,7 @@ const EngineManager = (function () {
       at = when();
       for (const s of [0, 1]) {
         if (s !== p && cmd.t === 'setStop') continue;
-        const c = JSON.parse(JSON.stringify(cmd)),
-          id = x => EngineView.idFor(host.state, s, x);
-        // the names a seat may see, kept with the command (a Lesser Summon that is gone later still reads "Cadet", not "s1")
-        const seenName = x => {
-          const o = st.objs[x];
-          return o && id(x) === x ? Board.label(o) || null : null;
-        };
-        if (c.card != null) ((c.cardName = seenName(c.card)), (c.card = id(c.card)));
-        if (c.obj != null) ((c.objName = seenName(c.obj)), (c.obj = id(c.obj)));
-        if (c.cardName == null) delete c.cardName;
-        if (c.objName == null) delete c.objName;
-        if (Array.isArray(c.ids)) c.ids = c.ids.map(id);
-        if (c.t === 'devAdd') {
-          // a hand is private: the owner's log names the card, the other seat only hears that a card was added
-          if (s === p) c.name = (host.state.pool[c.cardId] || {}).name || c.cardId;
-          else delete c.cardId;
-        }
+        const c = seatCmd(cmd, p, s, st);
         // events: what the command made happen, as this seat may know it (js/engine/events.js; owner 2026-12-17, the logging
         // rework: the client words them, js/game/log-words.js LogWords.entry); the first command's entry also holds the game's start
         const entry = {
@@ -82,6 +67,52 @@ const EngineManager = (function () {
         if (start) entry.start = st.events.slice(0, start).map(e => EngineEvents.forSeat(st, e, s));
         logs[s].push(entry);
       }
+    });
+    // a command as seat s may read it (the ids that seat may name now, with the names it may see); p = the seat that sent it
+    function seatCmd(cmd, p, s, st) {
+      const c = JSON.parse(JSON.stringify(cmd)),
+        id = x => EngineView.idFor(st, s, x);
+      // the names a seat may see, kept with the command (a Lesser Summon that is gone later still reads "Cadet", not "s1")
+      const seenName = x => {
+        const o = st.objs[x];
+        return o && id(x) === x ? Board.label(o) || null : null;
+      };
+      if (c.card != null) ((c.cardName = seenName(c.card)), (c.card = id(c.card)));
+      if (c.obj != null) ((c.objName = seenName(c.obj)), (c.obj = id(c.obj)));
+      if (c.cardName == null) delete c.cardName;
+      if (c.objName == null) delete c.objName;
+      if (Array.isArray(c.ids)) c.ids = c.ids.map(id);
+      if (c.t === 'devAdd') {
+        // a hand is private: the owner's log names the card, the other seat only hears that a card was added
+        if (s === p) c.name = (st.pool[c.cardId] || {}).name || c.cardId;
+        else delete c.cardId;
+      }
+      return c;
+    }
+    // an engine error (owner 2026-12-18, R2: a command that threw, the game put back by the host): an entry in both logs with the
+    // command (as each seat may read it), the seat that sent it and the message, so an exported log holds what to report
+    const safeCmd = (cmd, p, s, st) => {
+      if (!cmd || typeof cmd !== 'object') return { t: String(cmd) };
+      try {
+        return seatCmd(cmd, p, s, st);
+      } catch (e) {
+        return { t: String(cmd.t) }; // a command too broken to read: its kind only (no id the seat may not see)
+      }
+    };
+    host.onError(err => {
+      const st = host.state,
+        w = when();
+      for (const s of [0, 1])
+        logs[s].push({
+          n: err.n,
+          p: err.p,
+          cmd: safeCmd(err.cmd, err.p, s, st),
+          bug: err.why,
+          events: [],
+          turn: w.turn,
+          step: w.step,
+          tp: w.tp,
+        });
     });
     function stateOf(s, extra) {
       const msg = Object.assign({ t: 'state' }, extra, {

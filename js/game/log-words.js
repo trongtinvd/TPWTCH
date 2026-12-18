@@ -373,6 +373,14 @@ const LogWords = (function () {
   // {say: the answer in words (an answer command's own line), ev: the player lines, minor: which of them are small, debug: every
   // event at the debug level, indented under its frame, start / startDebug: the game's start (the first entry only)}
   function entry(e, seat) {
+    // an engine error (owner 2026-12-18): the command threw, was refused and the game was put back; the debug line keeps the message
+    if (e.bug)
+      return {
+        say: null,
+        ev: ['Engine error: this action was refused and the game was put back. Export the log to report it.'],
+        minor: [],
+        debug: ['ENGINE ERROR (refused, game put back): ' + e.bug],
+      };
     const depth = new Map(),
       dbg = list =>
         (list || []).map(x => {

@@ -1170,7 +1170,16 @@ const EngineBoard = (function () {
           out.push('══════ Game start ══════');
           lines(w.startDebug);
         }
-        out.push('#' + e.n + (e.step ? ' [' + e.step + ']' : '') + ' ' + cmdText(e, v) + '   ' + JSON.stringify(e.cmd));
+        out.push(
+          '#' +
+            e.n +
+            (e.step ? ' [' + e.step + ']' : '') +
+            (e.bug ? ' REFUSED (engine error)' : '') +
+            ' ' +
+            cmdText(e, v) +
+            '   ' +
+            JSON.stringify(e.cmd)
+        );
         lines(w.debug);
       }
       const a = document.createElement('a');
