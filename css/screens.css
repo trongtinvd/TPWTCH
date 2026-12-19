@@ -196,19 +196,59 @@
   opacity: 0.75;
 }
 .de-grid,
-.de-extra {
+.de-extra,
+.de-avatars {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 3px;
   min-height: 0;
 }
+/* 9 rows; 10 columns, more (up to 20) when the deck needs them: the grid shrinks (owner 2026-12-19) */
 .de-grid {
-  flex: 10 1 0;
-  grid-template-rows: repeat(10, minmax(0, 1fr));
+  flex: 9 1 0;
+  grid-template-columns: repeat(var(--cols, 10), minmax(0, 1fr));
+  grid-template-rows: repeat(9, minmax(0, 1fr));
+}
+.de-grid.wide .de-cell span {
+  font-size: clamp(6px, 0.7vw, 10px);
 }
 .de-extra {
   flex: 2 1 0;
   grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+/* the avatar row (owner 2026-12-19): the deck's avatar first, then every avatar, picked like a radio button */
+.de-avatars {
+  flex: 1.2 1 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.de-avatars[hidden] {
+  display: none;
+}
+.de-av {
+  cursor: pointer;
+  border-left-color: var(--gold, #c9a54a);
+}
+.de-av.first {
+  background: rgba(201, 165, 74, 0.16);
+  margin-right: 8px;
+}
+.de-av.picked {
+  box-shadow: 0 0 0 2px var(--gold, #c9a54a) inset;
+  background: rgba(201, 165, 74, 0.22);
+}
+.de-avph {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  font-size: clamp(14px, 2vw, 28px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.de-av small {
+  font-size: 9px;
+  opacity: 0.7;
+  pointer-events: none;
 }
 .de-xl {
   font-size: 11px;
@@ -397,9 +437,9 @@
   .de-grid {
     flex: none;
     width: 100%;
-    aspect-ratio: 10/8;
+    aspect-ratio: 10/7.2;
     gap: 2px;
-    grid-template-rows: repeat(10, minmax(0, 1fr));
+    grid-template-rows: repeat(9, minmax(0, 1fr));
   }
   .de-cell {
     border-left-width: 2px;
@@ -420,6 +460,16 @@
   }
   .de-extra .de-cell span,
   .de-extra .de-cell b {
+    display: none;
+  }
+  .de-avatars {
+    flex: none;
+    width: 100%;
+    aspect-ratio: 10/1.4;
+    gap: 2px;
+  }
+  .de-av small,
+  .de-av b {
     display: none;
   }
   .de-left {

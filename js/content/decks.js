@@ -1,5 +1,5 @@
 // decks.js - Deck store (localStorage through Store), default decks, deck validation, fuzzy card search (no THREE, no DOM)
-const DECK_MAX = 100, // the editor grid is 10 x 10
+const DECK_MAX = 100, // the editor grid: 9 rows, 10 to 12 columns (owner 2026-12-19)
   EXTRA_MAX = 20; // the extra deck grid is 10 x 2
 // the default decks (the new cards, js/content/engine-decks.js), filled on first use: the engine loads after this file
 const BUILTIN_DECKS = [];

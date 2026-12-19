@@ -1,4 +1,5 @@
-// deck-editor.js - Deck editing scene (HTML): 10x10 deck grid, greyed extra deck, inspector, card list with fuzzy search
+// deck-editor.js - Deck editing scene (HTML): the deck grid (9 rows of 10 to 12 cards), the extra deck, the avatar row, inspector,
+// card list with fuzzy search
 const DeckEditor = (function () {
   const S = {
     name: '',
@@ -28,7 +29,7 @@ const DeckEditor = (function () {
     grid,
     extra,
     nameIn,
-    avSel,
+    avRow,
     saveBtn,
     delBtn,
     msg,
@@ -63,10 +64,51 @@ const DeckEditor = (function () {
     }
     return c;
   }
+  // the deck grid (owner 2026-12-19): 9 rows (the tenth row went to the avatars); a row holds 10 cards, more (up to 20) once the
+  // deck needs them, and the grid shrinks to make space. One empty cell more than the cards (a place to drop), none past the limit
+  const ROWS = 9;
+  const gridCols = n => Math.min(20, Math.max(10, Math.ceil(Math.min(n + 1, DECK_MAX) / ROWS)));
   const renderGrid = () => {
-    grid.replaceChildren(...Array.from({ length: DECK_MAX }, (_, i) => cell(i)));
+    const cols = gridCols(S.cards.length),
+      cells = Math.min(ROWS * cols, DECK_MAX);
+    grid.style.setProperty('--cols', cols);
+    grid.classList.toggle('wide', cols > 10);
+    grid.replaceChildren(...Array.from({ length: cells }, (_, i) => cell(i)));
     extra.replaceChildren(...Array.from({ length: EXTRA_MAX }, (_, i) => cell(i, S.extra)));
+    renderAvatars();
   };
+  // the avatar row (owner 2026-12-19, under the extra deck): the first column is the deck's avatar, then every avatar as a card,
+  // picked like a radio button (the picked one highlighted); the mouse over one shows it in the inspector
+  const AV = 'av:'; // S.sel for an avatar
+  function avCell(a, picked, first) {
+    const c = mkEl('div', 'de-cell de-av' + (picked ? ' picked' : '') + (first ? ' first' : ''));
+    c.dataset.av = a.id;
+    c.title = first ? 'The deck’s avatar' : 'Pick ' + a.name + ' as the deck’s avatar';
+    c.append(
+      mkEl('b', '', first ? 'Avatar' : ''),
+      mkEl('div', 'de-avph', '\u{1F464}'),
+      mkEl('span', '', a.name),
+      mkEl('small', '', 'Life ' + (a.life != null ? a.life : '?'))
+    );
+    return c;
+  }
+  function renderAvatars() {
+    const all = EngineDecks.avatars(),
+      cur = EngineDecks.avatarOf({ avatar: S.avatar }) || '',
+      sel = all.find(a => a.id === cur);
+    avRow.hidden = !all.length;
+    avRow.replaceChildren(
+      sel ? avCell(sel, false, true) : mkEl('div', 'de-cell empty first'),
+      ...all.map(a => avCell(a, a.id === cur, false))
+    );
+  }
+  function pickAvatar(id) {
+    S.avatar = id;
+    S.sel = AV + id;
+    renderAvatars();
+    inspectAvatar(id);
+    updateTop();
+  }
   const typeOk = d =>
     S.fType === 'all' ||
     (S.fType === 'extra'
@@ -139,20 +181,6 @@ const DeckEditor = (function () {
     );
     list.scrollTop = st;
   }
-  // the avatar picker (owner 2026-12-18, C9: the avatar is part of the deck): the deck's avatar, Prisoner when none is picked
-  function drawAvatar() {
-    const all = EngineDecks.avatars();
-    avSel.replaceChildren(
-      ...all.map(a => {
-        const o = mkEl('option');
-        o.value = a.id;
-        o.textContent = 'Avatar: ' + a.name;
-        return o;
-      })
-    );
-    avSel.value = EngineDecks.avatarOf({ avatar: S.avatar }) || '';
-    avSel.hidden = !all.length;
-  }
   // the inspector shows an avatar: its life and its spells
   function inspectAvatar(id) {
     const a = EngineDecks.avatars().find(x => x.id === id);
@@ -165,6 +193,7 @@ const DeckEditor = (function () {
     insp.querySelector('.stats').after(SpellBoxes.draw(a.boxes));
   }
   function renderInspect(id) {
+    if (typeof id === 'string' && id.startsWith(AV)) return inspectAvatar(id.slice(AV.length));
     const d = id && byId[id];
     if (!d) {
       insp.innerHTML = '<div class="pbody"><p>Hover or click a card to inspect it.</p></div>';
@@ -257,7 +286,6 @@ const DeckEditor = (function () {
     S.sel = S.cards[0] || S.extra[0] || null;
     nameIn.value = S.name;
     refreshSelect(key);
-    drawAvatar();
     changed();
   }
   function loadNew() {
@@ -273,7 +301,6 @@ const DeckEditor = (function () {
     S.sel = null;
     nameIn.value = n;
     refreshSelect('new');
-    drawAvatar();
     changed();
   }
   function save() {
@@ -391,12 +418,13 @@ const DeckEditor = (function () {
     root.id = 'deckEditor';
     root.hidden = true;
     root.innerHTML =
-      '<div class="de-left de-panel"></div><div class="de-center"><div class="de-top"></div><div class="de-grid"></div><div class="de-xl">Extra Deck</div><div class="de-extra"></div></div>' +
+      '<div class="de-left de-panel"></div><div class="de-center"><div class="de-top"></div><div class="de-grid"></div><div class="de-xl">Extra Deck</div><div class="de-extra"></div><div class="de-xl">Avatar</div><div class="de-avatars"></div></div>' +
       '<div class="de-right"><input class="dctl de-search" placeholder="Search cards\u2026" spellcheck="false" autocomplete="off"><div class="de-list"></div><div class="de-exit"></div></div>';
     document.body.appendChild(root);
     insp = root.querySelector('.de-left');
     grid = root.querySelector('.de-grid');
     extra = root.querySelector('.de-extra');
+    avRow = root.querySelector('.de-avatars');
     list = root.querySelector('.de-list');
     search = root.querySelector('.de-search');
     const top = root.querySelector('.de-top');
@@ -408,15 +436,20 @@ const DeckEditor = (function () {
     delBtn = mkBtn('Delete', del, 'c-atk');
     msg = mkEl('span', 'de-msg');
     selEl = mkEl('select', 'dctl');
-    avSel = mkEl('select', 'dctl de-avatar');
-    avSel.title = 'The deck’s avatar: its Value, Combat and Passing spells, its life and race';
-    avSel.addEventListener('change', () => {
-      S.avatar = avSel.value;
-      inspectAvatar(S.avatar);
-      updateTop();
+    top.append(nameIn, saveBtn, delBtn, selEl, msg);
+    // the avatar row: a click picks (the first column only shows it), the mouse over one inspects it
+    avRow.addEventListener('click', e => {
+      const c = e.target.closest('.de-av');
+      if (!c) return;
+      if (c.classList.contains('first')) return select(AV + c.dataset.av);
+      pickAvatar(c.dataset.av);
     });
-    avSel.addEventListener('focus', () => inspectAvatar(avSel.value));
-    top.append(nameIn, saveBtn, delBtn, selEl, avSel, msg);
+    avRow.addEventListener('pointerover', e => {
+      if (e.pointerType !== 'mouse' || drag) return;
+      const c = e.target.closest('.de-av');
+      renderInspect(c ? AV + c.dataset.av : S.sel);
+    });
+    avRow.addEventListener('pointerleave', () => renderInspect(S.sel));
     root.querySelector('.de-exit').appendChild(
       mkBtn('Exit', async () => {
         if (!(await discardOk('Leave the deck editor? Unsaved changes will be lost.'))) return;
