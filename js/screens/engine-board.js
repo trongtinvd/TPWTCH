@@ -685,7 +685,9 @@ const EngineBoard = (function () {
     if (rolesG) rolesG.position.y = -0.04 + Math.max(S.lift[0], S.lift[1]) / 2;
   }
   const roleTip = id =>
-    id === 'passing' ? 'Your Passing spell: it ends your turn' : 'Your Combat spell: attack counters for your summoned units';
+    id === 'passing'
+      ? 'Your Passing spell: it ends your turn'
+      : 'Your Combat spell: attack counters for your summoned units';
 
   // =============================================================== marks, arrows, flights
   const NS = 'http://www.w3.org/2000/svg',
