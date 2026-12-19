@@ -105,10 +105,27 @@ const EngineDecks = (function () {
       }
     return (deck.extra || []).slice().concat(main);
   }
-  // the avatars (characters, owner 2026-12-18): picked per deck in the deck editor; {id, name, art}
+  // the avatars (characters, owner 2026-12-18): picked per deck in the deck editor; {id, name, art, life, boxes (its spells)}
   const avatars = () =>
     pool()
       .source.filter(c => c.frame === 'character')
-      .map(c => ({ id: c.id, name: c.name, art: c.art || '' }));
-  return { MIN, MAX, EXTRA, pool, defs, packs, byId, builtins, problem, listFor, avatars };
+      .map(c => {
+        let boxes = [];
+        try {
+          boxes = EngineText.boxes(pool().cards[c.id], { pool: Object.values(pool().cards) });
+        } catch (e) {
+          boxes = [];
+        }
+        return { id: c.id, name: c.name, art: c.art || '', life: c.life, boxes };
+      });
+  // a deck's avatar (owner 2026-12-18): deck.avatar when it names a character, else Prisoner (old decks and decks saved before the
+  // picker), else none (a pool without characters: that game plays the old turn)
+  const DEFAULT_AVATAR = '92_prisoner';
+  function avatarOf(deck) {
+    const cards = pool().cards,
+      ok = id => !!id && !!cards[id] && cards[id].frame === 'character';
+    if (deck && ok(deck.avatar)) return deck.avatar;
+    return ok(DEFAULT_AVATAR) ? DEFAULT_AVATAR : null;
+  }
+  return { MIN, MAX, EXTRA, DEFAULT_AVATAR, pool, defs, packs, byId, builtins, problem, listFor, avatars, avatarOf };
 })();

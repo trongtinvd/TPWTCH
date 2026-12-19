@@ -4,6 +4,7 @@ const DeckEditor = (function () {
     name: '',
     cards: [],
     extra: [], // the extra deck (extra deck creatures only)
+    avatar: '', // the deck's avatar (owner 2026-12-18): '' = none picked yet, it plays Prisoner (EngineDecks.avatarOf)
     loaded: null,
     saved: '',
     query: '',
@@ -27,6 +28,7 @@ const DeckEditor = (function () {
     grid,
     extra,
     nameIn,
+    avSel,
     saveBtn,
     delBtn,
     msg,
@@ -37,7 +39,7 @@ const DeckEditor = (function () {
     drag = null,
     lastPT = 'mouse',
     noClick = false;
-  const snap = () => JSON.stringify([S.name.trim(), S.cards, S.extra]),
+  const snap = () => JSON.stringify([S.name.trim(), S.cards, S.extra, S.avatar]),
     dirty = () => snap() !== S.saved;
   const ownName = () => (S.loaded && !S.loaded.builtin ? S.loaded.name : null); // a default deck can never be overwritten: save under a new name
   const problem = () => (dirty() ? saveProblem(S.name, S.cards, ownName(), S.extra) : 'Nothing to save');
@@ -137,6 +139,31 @@ const DeckEditor = (function () {
     );
     list.scrollTop = st;
   }
+  // the avatar picker (owner 2026-12-18, C9: the avatar is part of the deck): the deck's avatar, Prisoner when none is picked
+  function drawAvatar() {
+    const all = EngineDecks.avatars();
+    avSel.replaceChildren(
+      ...all.map(a => {
+        const o = mkEl('option');
+        o.value = a.id;
+        o.textContent = 'Avatar: ' + a.name;
+        return o;
+      })
+    );
+    avSel.value = EngineDecks.avatarOf({ avatar: S.avatar }) || '';
+    avSel.hidden = !all.length;
+  }
+  // the inspector shows an avatar: its life and its spells
+  function inspectAvatar(id) {
+    const a = EngineDecks.avatars().find(x => x.id === id);
+    if (!a) return renderInspect(null);
+    insp.style.setProperty('--tc', 'var(--gold)');
+    insp.innerHTML = '<div class="pbody"><h3></h3><div class="meta"></div><div class="stats"></div></div>';
+    insp.querySelector('h3').textContent = a.name;
+    insp.querySelector('.meta').textContent = 'Avatar' + (S.avatar ? '' : ' (the default: no avatar picked yet)');
+    insp.querySelector('.stats').innerHTML = '<span class="stat">Life ' + (a.life != null ? a.life : '?') + '</span>';
+    insp.querySelector('.stats').after(SpellBoxes.draw(a.boxes));
+  }
   function renderInspect(id) {
     const d = id && byId[id];
     if (!d) {
@@ -223,12 +250,14 @@ const DeckEditor = (function () {
     S.name = deck.name;
     S.cards = deck.cards.slice();
     S.extra = (deck.extra || []).slice();
+    S.avatar = deck.avatar || '';
     S.loaded = deck;
     S.last = deck.name;
     S.saved = snap();
     S.sel = S.cards[0] || S.extra[0] || null;
     nameIn.value = S.name;
     refreshSelect(key);
+    drawAvatar();
     changed();
   }
   function loadNew() {
@@ -238,17 +267,19 @@ const DeckEditor = (function () {
     S.name = n;
     S.cards = [];
     S.extra = [];
+    S.avatar = '';
     S.loaded = null;
     S.saved = snap();
     S.sel = null;
     nameIn.value = n;
     refreshSelect('new');
+    drawAvatar();
     changed();
   }
   function save() {
     if (problem()) return;
     const n = S.name.trim();
-    DeckStore.save(n, S.cards, S.extra);
+    DeckStore.save(n, S.cards, S.extra, S.avatar);
     S.name = n;
     nameIn.value = n;
     S.loaded = DeckStore.find(n);
@@ -377,7 +408,15 @@ const DeckEditor = (function () {
     delBtn = mkBtn('Delete', del, 'c-atk');
     msg = mkEl('span', 'de-msg');
     selEl = mkEl('select', 'dctl');
-    top.append(nameIn, saveBtn, delBtn, selEl, msg);
+    avSel = mkEl('select', 'dctl de-avatar');
+    avSel.title = 'The deck’s avatar: its Value, Combat and Passing spells, its life and race';
+    avSel.addEventListener('change', () => {
+      S.avatar = avSel.value;
+      inspectAvatar(S.avatar);
+      updateTop();
+    });
+    avSel.addEventListener('focus', () => inspectAvatar(avSel.value));
+    top.append(nameIn, saveBtn, delBtn, selEl, avSel, msg);
     root.querySelector('.de-exit').appendChild(
       mkBtn('Exit', async () => {
         if (!(await discardOk('Leave the deck editor? Unsaved changes will be lost.'))) return;

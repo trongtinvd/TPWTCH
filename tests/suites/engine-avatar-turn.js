@@ -347,6 +347,38 @@ Tests.add('engine-avatar-decks', () => {
     [h.state.avatarTurn, h.rep.cfg.avatars],
     [true, ['92_prisoner', '93_village_maiden']]
   );
-  const old = EngineMatch.create({ mode: 'self', seed: 3, decks: [deck(), deck('92_prisoner')] });
-  eq('decks: a deck without an avatar: the old turn (for now)', !!old.state.avatarTurn, false);
+  const old = EngineMatch.create({ mode: 'self', seed: 3, decks: [deck(), deck('93_village_maiden')] });
+  eq(
+    'decks: a deck without an avatar plays Prisoner (owner 2026-12-18): every menu game plays the avatar turn',
+    [old.state.avatarTurn, old.rep.cfg.avatars],
+    [true, ['92_prisoner', '93_village_maiden']]
+  );
+  eq(
+    'decks: avatarOf: a deck’s own, else Prisoner',
+    [
+      EngineDecks.avatarOf(deck('93_village_maiden')),
+      EngineDecks.avatarOf(deck()),
+      EngineDecks.avatarOf({ avatar: '2_heal' }),
+    ],
+    ['93_village_maiden', '92_prisoner', '92_prisoner']
+  );
+  // the random bot can play an avatar game: its Passing spell ends its turns (Fuzz.candidates offers the player's spells)
+  const bots = EngineMatch.create({ mode: 'botbot', seed: 5, decks: [deck(), deck()] }),
+    run = EngineMatch.runBots(bots, Fuzz.rng(9), 400);
+  check('decks: two random bots play an avatar game past turn 4', !run.stuck && bots.state.turn.n >= 4);
+  eq(
+    'decks: the seat view lists the player’s Combat / Passing spells',
+    bots.view(0).players[0].abilities.map(a => a.role),
+    ['combat', 'passing']
+  );
+  const g = EngineMatch.create({ mode: 'self', seed: 3, decks: [deck(), deck()] });
+  for (let i = 0; i < 10 && (g.state.stack.length || g.waitingFor() !== g.state.turn.player); i++)
+    g.send(g.waitingFor(), { t: 'pass' });
+  eq(
+    'decks: the turn player’s legal commands include their Combat and Passing spells',
+    EngineView.actions(g.state, g.state.turn.player)
+      .filter(c => c.obj === 'player')
+      .map(c => c.i),
+    [0, 1]
+  );
 });

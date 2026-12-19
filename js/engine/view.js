@@ -323,8 +323,9 @@ const EngineView = (function () {
     }
     return Object.assign(v, {
       text,
+      role: o.role || null, // a Value / Combat / Passing spell (the client's stops on them, owner 2026-12-18 T6)
       boxes: shown ? boxesOf(st, o.spell) : [],
-      stackHp: run(st, ['stackHp', ['$v', o.id]]),
+      stackHp: Stack.noHp(o) ? null : run(st, ['stackHp', ['$v', o.id]]), // a Value / Combat / Passing spell has no HP
       targets: targetsOf(st, seat, all, o),
       by: trigBy(st, seat, all, o),
     });
@@ -349,6 +350,12 @@ const EngineView = (function () {
   }
   // its activate spells, in the order the activate command counts them
   const abilitiesOf = (st, o) => Stack.activates(st, o).map(({ sp }) => ({ name: sp.name || '', speed: sp.speed }));
+  const playerSpells = (st, p) =>
+    Stats.spellsOf(st, st.players[p], 'activate').map(({ sp }) => ({
+      name: sp.name || '',
+      speed: sp.speed,
+      role: sp.role || null,
+    }));
   // can summons stand on the zone (Infinity Wall: no)
   const usable = (st, key) => Engine.truthy(Engine.call({ state: st }, 'zoneUsable', [key]));
   // what a question is about, with the text of the triggers it names
@@ -452,6 +459,7 @@ const EngineView = (function () {
         combats: t.combats || 0,
       },
       order: st.turn ? Turn.order(st, 8) : [], // the turns to come, the current one first
+      avatarTurn: Turn.avatarTurn(st), // the avatar update (owner 2026-12-18): Value / Combat / Passing spells, no draw step or combat
       result: clone(st.result),
       players: [0, 1].map(p => ({
         life: Damage.life(st, p),
@@ -466,6 +474,13 @@ const EngineView = (function () {
         stops: all || p === seat ? clone(st.stops ? st.stops[p] : null) : null,
         statuses: statusesOf(st, seat, all, st.players[p]),
         maps: mapsOf(st, seat, all, p),
+        // the avatar (public): its character card id and name; the player's activate spells now ({name, speed, role}: the client's
+        // Combat / Passing buttons, owner 2026-12-18 A4) and every spell it has now as spell boxes (the avatar inspector)
+        avatar: st.cfg.avatars
+          ? { cardId: st.cfg.avatars[p], name: (st.pool[st.cfg.avatars[p]] || {}).name || '' }
+          : null,
+        abilities: st.players[p] ? playerSpells(st, p) : [],
+        boxes: st.cfg.avatars ? spellsNow(st, st.players[p]).flatMap(r => boxesOf(st, r)) : [],
       })),
       piles,
       known,
@@ -628,6 +643,9 @@ const EngineView = (function () {
       for (let i = 0; i < list.length; i++) ok({ t: 'activate', obj: o.id, i });
       if (o.type === 'summon' && o.place.at === 'board') ok({ t: 'attack', obj: o.id });
     }
+    // the player's own activate spells (the avatar update: the Combat / Passing spells)
+    if (st.players[p])
+      Stats.spellsOf(st, st.players[p], 'activate').forEach((_, i) => ok({ t: 'activate', obj: 'player', i }));
     return out;
   }
   // the real id behind an id seat may name (a stub of a hidden card, else the id itself): answers sent from a seat view

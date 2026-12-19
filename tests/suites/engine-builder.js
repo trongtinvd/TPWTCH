@@ -66,6 +66,9 @@ Tests.add('engine-builder', () => {
   eq('view: the owner sees the builder card in hand, the other seat does not', [sees(v0), sees(v1)], [true, false]);
   eq('view: its text comes with the view', !!(v0.cards['4_archer_v2'] && v0.cards['4_archer_v2'].boxes.length), true);
   const fresh = game(true);
+  // a menu game plays the avatar turn (decks without an avatar: Prisoner): the Value spell resolves first
+  for (let i = 0; i < 10 && (fresh.state.stack.length || fresh.waitingFor() !== fresh.state.turn.player); i++)
+    fresh.send(fresh.waitingFor(), { t: 'pass' });
   fresh.addCard(fresh.waitingFor(), Object.assign(src('10_superbolt'), { name: 'Megabolt' }));
   const mb = fresh.state.hand[fresh.waitingFor()].find(x => fresh.state.objs[x].cardId === '10_superbolt_v2');
   check(

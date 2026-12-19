@@ -4,7 +4,7 @@ const Settings = (function () {
     DEFAULTS = {
       spellText: 'written',
     }; // spellText: how the inspectors show card text: 'written' | 'generated' | 'nodes' (js/view/spell-boxes.js). Other keys, set where
-  // they are used (no default here = undefined): engineActions, engineAutoTurn, engineLogEvents, engineStops, stopsPortrait (the board),
+  // they are used (no default here = undefined): engineActions, engineAutoTurn, engineLogEvents, engineStops, engineStopsAvatar (the avatar turn's), stopsPortrait (the board),
   // engineAutoSwitch (Vs Self), lastGame (the start dialog), lastEngineBotMatch (Bot vs Bot)
   let cur = null;
   function load() {

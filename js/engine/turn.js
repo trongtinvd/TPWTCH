@@ -474,6 +474,7 @@ const Turn = (function () {
   return {
     STOPS,
     STOPS_DEFAULT,
+    STOPS_AVATAR,
     begin,
     act,
     why,

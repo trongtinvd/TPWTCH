@@ -674,8 +674,10 @@ const EngineText = (function () {
   const sentences = eff => eff.map((x, i) => (i ? x : low(x))).join('. ') || 'do nothing';
   function heads(s, card) {
     const out = [];
-    if (s.hp != null && s.kind !== 'default') out.push('HP ' + s.hp);
-    if (s.oncePerTurn) out.push('once per turn');
+    // a Value / Combat / Passing spell (owner 2026-12-18): no HP; the Value and Combat spells once per turn by rule
+    if (s.role) out.push('no HP');
+    else if (s.hp != null && s.kind !== 'default') out.push('HP ' + s.hp);
+    if (s.oncePerTurn || s.role === 'value' || s.role === 'combat') out.push('once per turn');
     if (s.oneOrMore) out.push('once for one or more at a time');
     if (s.in && KIND[s.kind]) {
       const def = NodeCatalog.whereFor(card ? card.frame : 'spell');

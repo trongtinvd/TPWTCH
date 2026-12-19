@@ -143,7 +143,7 @@ function startDialog(mode) {
     };
     const s1 = sel('Player 1 deck', MenuUI.last.p1),
       s2 = sel(mode === 'bot' ? 'Bot deck (Player 2)' : 'Player 2 deck', MenuUI.last.p2);
-    // player names and the game options (cards in the opening hand, per draw phase, per Draw action, starting life)
+    // player names and the game options (cards in the opening hand, starting life: blank = each avatar's), then the Debug section
     const txt = (label, def) => {
       const w = mkEl('label', 'mfield');
       w.appendChild(mkEl('span')).textContent = label;
@@ -155,7 +155,7 @@ function startDialog(mode) {
       box.appendChild(w);
       return i;
     };
-    const num = (label, def, min, max) => {
+    const num = (label, def, min, max, into) => {
       const w = mkEl('label', 'mfield'),
         i = mkEl('input', 'dctl');
       w.appendChild(mkEl('span')).textContent = label;
@@ -165,17 +165,17 @@ function startDialog(mode) {
       i.step = 1;
       i.value = def;
       w.appendChild(i);
-      grid.appendChild(w);
+      (into || grid).appendChild(w);
       return i;
     };
     const L = MenuUI.last,
       n1 = txt(mode === 'bot' ? 'Player name' : 'Player 1 name', L.name1 || 'Player'),
       n2 = mode === 'bot' ? null : txt('Player 2 name', L.name2 || 'Player 2'),
-      grid = box.appendChild(mkEl('div', 'mgrid')), // the four numbers, two per row
+      grid = box.appendChild(mkEl('div', 'mgrid')), // the numbers, two per row
       gh = num('Cards at the start', L.startHand != null ? L.startHand : 5, 0, 40),
-      gd = num('Cards per draw phase', L.drawPhase != null ? L.drawPhase : 1, 0, 10),
-      ga = num('Cards per Draw action', L.drawAction != null ? L.drawAction : 2, 0, 10),
-      gl = num('Starting HP', L.life != null ? L.life : 20, 0, 999);
+      gl = num('Starting HP', L.life != null ? L.life : '', 0, 999);
+    gl.placeholder = 'the avatar’s';
+    gl.title = 'Blank: each player starts with their avatar’s life';
     const int = (el, d, min, max) => {
       const v = Math.floor(+el.value);
       return isFinite(v) && el.value !== '' ? Math.max(min, Math.min(max, v)) : d;
@@ -186,15 +186,23 @@ function startDialog(mode) {
     cb.checked = MenuUI.last.shuffle;
     cw.append(cb, document.createTextNode(' Shuffle the decks at the start'));
     box.appendChild(cw);
-    // game option "Defender strike back" (off = the default rules)
+    // the Debug section (owner 2026-12-18 R8, all off by default): a rule draw before the Value spell, a Draw action for 0 AP, no
+    // strike back (strike back is on in the avatar turn)
+    const dbg = box.appendChild(mkEl('details', 'mdebug'));
+    dbg.appendChild(mkEl('summary')).textContent = 'Debug';
+    const dgrid = dbg.appendChild(mkEl('div', 'mgrid')),
+      gd = num('Rule draw before the Value spell', L.dbgDraw || 0, 0, 10, dgrid),
+      ga = num('Cards per Draw action (0 AP)', L.dbgDrawAction || 0, 0, 10, dgrid);
+    gd.title = 'Cards drawn by rule at the start of each turn, before the Value spell (0 = none)';
+    ga.title = 'A Draw action costing 0 action points draws this many cards (0 = no Draw action)';
     const kw = mkEl('label', 'mcheck'),
       kb = mkEl('input');
     kb.type = 'checkbox';
-    kb.checked = !!MenuUI.last.strikeBack;
-    kw.title =
-      'When an attack hits a creature, that creature deals damage equal to its power to the attacking creature (combat damage, it never tramples).';
-    kw.append(kb, document.createTextNode(' Defender strike back'));
-    box.appendChild(kw);
+    kb.checked = !!L.noStrikeBack;
+    kw.title = 'Summons hit by an attack do not deal their power back to the attacker';
+    kw.append(kb, document.createTextNode(' No strike back'));
+    dbg.appendChild(kw);
+    dbg.open = !!(L.dbgDraw || L.dbgDrawAction || L.noStrikeBack);
     // every change is kept at once (localStorage, through Settings), not only when Start is pressed
     const save = () => {
       MenuUI.last = {
@@ -204,10 +212,10 @@ function startDialog(mode) {
         name1: n1.value.trim() || 'Player',
         name2: n2 ? n2.value.trim() || 'Player 2' : MenuUI.last.name2,
         startHand: int(gh, 5, 0, 40),
-        drawPhase: int(gd, 1, 0, 10),
-        drawAction: int(ga, 2, 0, 10),
-        life: int(gl, 20, 0, 999),
-        strikeBack: kb.checked,
+        life: gl.value === '' ? '' : int(gl, 20, 0, 999),
+        dbgDraw: int(gd, 0, 0, 10),
+        dbgDrawAction: int(ga, 0, 0, 10),
+        noStrikeBack: kb.checked,
       };
       Settings.set('lastGame', MenuUI.last);
     };

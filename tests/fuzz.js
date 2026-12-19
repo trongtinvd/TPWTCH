@@ -222,6 +222,10 @@ const Fuzz = (function () {
       Stack.activates(st, o).forEach((_, i) => out.push({ t: 'activate', obj: o.id, i })); // the spells it has now (a summon's too)
       if (o.type === 'summon' && o.place.at === 'board') out.push({ t: 'attack', obj: o.id });
     }
+    // the player's own activate spells (the avatar update, owner 2026-12-18: the Combat / Passing spells; the random bot needs the
+    // Passing spell to end its turn)
+    if (st.players[p])
+      Stats.spellsOf(st, st.players[p], 'activate').forEach((_, i) => out.push({ t: 'activate', obj: 'player', i }));
     return out;
   }
   const W = {
@@ -237,6 +241,13 @@ const Fuzz = (function () {
     cancel: 0.5,
     back: 0.3,
   };
+  // a player's Passing spell ends the turn: weighted like End turn (W.endTurn), not like any other activate
+  const weight = (st, m) => {
+    const c = m.cmd;
+    if (c.t !== 'activate' || c.obj !== 'player') return W[c.t];
+    const a = Stats.spellsOf(st, st.players[m.p], 'activate')[c.i];
+    return a && a.sp.role === 'passing' ? W.endTurn : W.activate;
+  };
   // a random legal command: candidates tried in a weighted random order until one is legal (null = nobody can act)
   function next(st, r) {
     let left = [];
@@ -245,11 +256,11 @@ const Fuzz = (function () {
     if (st.choice && st.choice.answers && st.choice.answers.length)
       left.push({ p: st.choice.player, cmd: { t: 'back' } }); // nor an answer (owner 2026-12-15)
     while (left.length) {
-      const total = left.reduce((s, m) => s + W[m.cmd.t], 0);
+      const total = left.reduce((s, m) => s + weight(st, m), 0);
       let x = r() * total,
         i = left.length - 1;
       for (let k = 0; k < left.length; k++)
-        if ((x -= W[left[k].cmd.t]) < 0) {
+        if ((x -= weight(st, left[k])) < 0) {
           i = k;
           break;
         }

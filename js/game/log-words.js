@@ -120,7 +120,7 @@ const LogWords = (function () {
       case 'cast':
         return W.Player(ev.player) + ' cast' + W.s(ev.player) + ' ' + n(ev.what) + (ev.free ? ' for free' : '');
       case 'activate':
-        return W.Player(ev.player) + ' activate' + W.s(ev.player) + ' ' + n(ev.what);
+        return W.Player(ev.player) + ' activate' + W.s(ev.player) + ' ' + n(ev.what) + (ev.free ? ' for free' : '');
       case 'trigger':
         return 'Trigger: ' + n(ev.what) + ' goes on the stack' + (said(ev.does) ? ' (' + said(ev.does) + ')' : '');
       case 'triggerFailed':
@@ -138,7 +138,15 @@ const LogWords = (function () {
       case 'resolve':
         return n(ev.what) + (ev.fizzled ? ' fizzles' : ' resolves');
       case 'countered':
-        return n(ev.what) + ' is countered' + (ev.hp != null ? ' (stack HP ' + ev.hp + ' when it would resolve)' : '');
+        return (
+          n(ev.what) +
+          ' is countered' +
+          (ev.hp != null
+            ? ' (stack HP ' + ev.hp + ' when it would resolve)'
+            : ev.why === 'rule'
+              ? ' (an effect stops it from resolving)'
+              : '')
+        );
       case 'stackHit':
         return n(ev.what) + ' takes ' + ev.n + ' stack damage' + (ev.source ? ' from ' + n(ev.source) : '');
       case 'attack':

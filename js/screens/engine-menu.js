@@ -4,18 +4,23 @@
 // board (js/screens/engine-board.js in a client page per player, js/screens/engine-vs.js keeps the manager); replays and Bot vs Bot are shown on the plain table (js/screens/engine-table.js).
 const EngineMenu = (function () {
   const deckOf = name => DeckStore.find(name) || builtinDecks()[0];
+  // the start dialog's settings (menu.js). The avatar turn (owner 2026-12-18): life blank = each avatar's; the Debug section's
+  // rule draw before the Value spell (drawPhase), Draw action for 0 AP (drawAction) and no strike back, all off by default
   const cfgOf = c => ({
-    life: c.life,
+    life: c.life === '' || c.life == null ? null : c.life,
     hand: c.startHand,
-    drawPhase: c.drawPhase,
-    drawAction: c.drawAction,
-    strikeBack: !!c.strikeBack,
+    drawPhase: c.dbgDraw || 0,
+    drawAction: c.dbgDrawAction || 0,
+    noStrikeBack: !!c.noStrikeBack,
   });
-  // the stops you last set in a Vs Bot game (engine-board.js, in its client page: same storage); the bot keeps the defaults
-  const stopsOf = mode =>
-    mode === 'bot' && Settings.get('engineStops')
-      ? { stops: [Settings.get('engineStops'), Turn.STOPS_DEFAULT[1]] }
-      : {};
+  // the stops you last set in a Vs Bot game (engine-board.js, in its client page: same storage; one set per kind of turn); the bot
+  // keeps the defaults
+  const avatarGames = () => EngineDecks.avatarOf({}) != null; // every menu game plays the avatar turn (decks default to Prisoner)
+  const stopsOf = mode => {
+    const av = avatarGames(),
+      mine = mode === 'bot' && Settings.get(av ? 'engineStopsAvatar' : 'engineStops');
+    return mine ? { stops: [mine, (av ? Turn.STOPS_AVATAR : Turn.STOPS_DEFAULT)[1]] } : {};
+  };
   const newSeed = () => (Date.now() % 1000000007) + 1;
   // Vs Self / Vs Bot with the start dialog's settings (MenuUI.last)
   function play(mode, c) {
@@ -73,8 +78,8 @@ const EngineMenu = (function () {
         seed: '',
         skip: false,
         shuffle: true,
-        life: 20,
-        strikeBack: false,
+        life: '',
+        noStrikeBack: false,
         max: 3000,
       },
       Settings.get('lastEngineBotMatch') || {}
@@ -86,10 +91,10 @@ const EngineMenu = (function () {
       const s1 = field(box, 'Bot 1 deck', deckSelect(L.p1)),
         s2 = field(box, 'Bot 2 deck', deckSelect(L.p2)),
         sd = field(box, 'Seed (empty = random)', input('number', L.seed)),
-        lf = field(box, 'Starting HP', input('number', L.life)),
+        lf = field(box, 'Starting HP (blank: the avatar’s)', input('number', L.life)),
         mx = field(box, 'Stop after this many commands', input('number', L.max)),
         sh = check(box, 'Shuffle the decks at the start', L.shuffle),
-        sb = check(box, 'Defender strike back', L.strikeBack),
+        sb = check(box, 'No strike back (debug)', L.noStrikeBack),
         sk = check(box, 'Skip presentation (open the replay at the end)', L.skip),
         msg = mkEl('p', 'mmsg'),
         row = mkEl('div', 'mrow');
@@ -101,10 +106,10 @@ const EngineMenu = (function () {
           p1: s1.value,
           p2: s2.value,
           seed: sd.value,
-          life: Math.max(0, Math.floor(+lf.value) || 20),
+          life: lf.value === '' ? '' : Math.max(0, Math.floor(+lf.value) || 0),
           max: Math.max(10, Math.floor(+mx.value) || 3000),
           shuffle: sh.checked,
-          strikeBack: sb.checked,
+          noStrikeBack: sb.checked,
           skip: sk.checked,
         };
         Settings.set('lastEngineBotMatch', c);
@@ -116,7 +121,7 @@ const EngineMenu = (function () {
           decks: [deckOf(c.p1), deckOf(c.p2)],
           names: ['Bot 1', 'Bot 2'],
           shuffle: c.shuffle,
-          cfg: { life: c.life, strikeBack: c.strikeBack },
+          cfg: { life: c.life === '' ? null : c.life, noStrikeBack: c.noStrikeBack },
         });
         const rng = Fuzz.rng(seed * 7919 + 1);
         running = true;

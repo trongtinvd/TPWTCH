@@ -105,6 +105,11 @@ const EngineTableLogic = (function () {
       case 'cast':
         return 'Cast ' + (cmd.cardName || nameOf(v, cmd.card));
       case 'activate':
+        if (cmd.obj === 'player') {
+          // the player's own spell (the avatar update: the Combat / Passing spells), by its name
+          const a = (((v.players || [])[v.seat] || {}).abilities || [])[cmd.i];
+          return a && a.name ? a.name : 'Player spell #' + (cmd.i + 1);
+        }
         return 'Activate ' + (cmd.objName || nameOf(v, cmd.obj)) + ' #' + (cmd.i + 1);
       case 'attack':
         return 'Attack with ' + (cmd.objName || nameOf(v, cmd.obj));

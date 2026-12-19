@@ -16,6 +16,11 @@ const EngineClient = (function () {
     'combat',
     'passing',
   ];
+  // the stop buttons a game shows (owner 2026-12-18 T6): the avatar turn stops on its Value / Combat / Passing spells and when the
+  // stack empties; the old turn on its steps
+  const STOPS_OLD = ['turnStart', 'drawn', 'mainStart', 'combatStart', 'combatEnd', 'stackEmpty', 'end'],
+    STOPS_AV = ['value', 'combat', 'passing', 'stackEmpty'];
+  const stopKinds = v => (v && v.avatarTurn ? STOPS_AV : STOPS_OLD);
   const TYPE = { spell: 'spell', summonUnit: 'creature', extraDeckUnit: 'creature', summonEnchantment: 'enchantment' };
   // a seen card or summon as the old card face's definition (drawCardFace, cardColor, artURL); null = face down
   function face(o) {
@@ -250,10 +255,32 @@ const EngineClient = (function () {
     if (!c || c.waiting) return null;
     return [obj, zone].find(x => x != null && c.options.includes(x) && how(v, x) !== 'list') ?? null;
   }
-  // the action buttons, always in the same places; cmd null = not legal now
-  function buttons(acts) {
+  // the player's own spell of a role as a command: {t: 'activate', obj: 'player', i} when legal now, else null
+  const roleCmd = (v, acts, role) => {
+    const i = ((v.players[v.seat] || {}).abilities || []).findIndex(a => a.role === role);
+    return i < 0 ? null : acts.find(c => c.t === 'activate' && c.obj === 'player' && c.i === i) || null;
+  };
+  // the middle strip's buttons (owner 2026-12-18 A4): the viewing player's Combat and Passing spells, by their names; cmd null =
+  // not legal now; none outside the avatar turn or for a role the avatar lacks
+  function roleButtons(v, acts) {
+    if (!v || !v.avatarTurn) return [];
+    const abs = (v.players[v.seat] || {}).abilities || [];
+    return ['combat', 'passing'].flatMap(role => {
+      const a = abs.find(x => x.role === role);
+      return a
+        ? [{ id: role, text: a.name || (role === 'combat' ? 'Combat' : 'Passing'), cmd: roleCmd(v, acts, role) }]
+        : [];
+    });
+  }
+  // the action buttons, always in the same places; cmd null = not legal now. The avatar turn: Pass, and Draw only while the debug
+  // Draw action is on (its Combat / Passing spells are the middle strip's, roleButtons)
+  function buttons(acts, v) {
     const has = t => acts.find(c => c.t === t) || null,
       fight = has('endCombat');
+    if (v && v.avatarTurn)
+      return (has('draw') ? [{ id: 'draw', text: 'Draw', cls: 'c-go', cmd: has('draw') }] : []).concat([
+        { id: 'pass', text: 'Pass', cls: 'c-pass', cmd: has('pass') },
+      ]);
     return [
       { id: 'draw', text: 'Draw', cls: 'c-go', cmd: has('draw') },
       { id: 'pass', text: 'Pass', cls: 'c-pass', cmd: has('pass') },
@@ -273,15 +300,55 @@ const EngineClient = (function () {
     const has = t => acts.find(c => c.t === t) || null,
       pass = has('pass');
     if (v.choice || v.result || o.actions === 'always') return null;
+    if (pass && roleStop(v)) return null; // a stop on the Value / Combat / Passing spell on top of the stack (owner 2026-12-18 T6)
     if (pass)
       return o.actions === 'off' || !acts.some(c => (c.card || c.obj) && !o.muted.has(c.card || c.obj)) ? pass : null;
     if (!o.autoTurn || v.turn.player !== v.seat) return null;
+    if (v.avatarTurn) {
+      // a turn with nothing left to do ends by itself: the Passing spell is the only command left (or, actions off, no point left)
+      const end = roleCmd(v, acts, 'passing');
+      return end && (o.actions === 'off' ? !v.players[v.seat].ap : acts.length === 1) ? end : null;
+    }
     if (has('endCombat')) return has('attack') ? null : has('endCombat');
     return (o.actions === 'off' ? !v.players[v.seat].ap : acts.length === 1) ? has('endTurn') : null;
   }
+  // the stop the seat set for the spell on top of the stack (a Value / Combat / Passing spell: always the turn player's): own on
+  // your own turn, opp on the other player's
+  function roleStop(v) {
+    const top = v.stack && v.stack.length ? v.objs[v.stack[0]] : null,
+      stops = (v.players[v.seat] || {}).stops;
+    if (!top || !top.role || !stops) return false;
+    return !!(stops[v.turn.player === v.seat ? 'own' : 'opp'] || {})[top.role];
+  }
+  // the Passing spell (owner 2026-12-18): a summon that can still attack whose attack counters end with the turn (counters
+  // "until" the Passing spell is put on the stack or resolves; Village Maiden's stay). The text of the warning, or null
+  function passingWarning(v, acts, cmd) {
+    if (!cmd || cmd.t !== 'activate' || cmd.obj !== 'player') return null;
+    const a = ((v.players[v.seat] || {}).abilities || [])[cmd.i];
+    if (!a || a.role !== 'passing') return null;
+    const n = acts.filter(c => {
+      if (c.t !== 'attack') return false;
+      const o = v.objs[c.obj];
+      return (
+        !!o &&
+        (o.statuses || []).some(
+          s =>
+            s.kind === 'counter' &&
+            s.name === 'attack' &&
+            s.amount > 0 &&
+            (s.until === 'passingPut' || s.until === 'passingResolved')
+        )
+      );
+    }).length;
+    if (!n) return null;
+    return n === 1
+      ? 'A summon of yours can still attack, and its attack counters end with the turn. End your turn?'
+      : n + ' summons of yours can still attack, and their attack counters end with the turn. End your turn?';
+  }
   // a command the player should confirm first (owner 2026-12-12): ending the combat (End combat, or End turn during combat) while
-  // a summon could still attack. The text of the warning, or null
+  // a summon could still attack; the avatar turn's Passing spell (passingWarning). The text of the warning, or null
   function endWarning(v, acts, cmd) {
+    if (v && v.avatarTurn) return passingWarning(v, acts, cmd);
     if (!cmd || (cmd.t !== 'endCombat' && cmd.t !== 'endTurn') || !v.turn || v.turn.step !== 'combat') return null;
     const n = acts.filter(c => c.t === 'attack').length;
     if (!n) return null;
@@ -394,6 +461,10 @@ const EngineClient = (function () {
   }
   return {
     STOPS,
+    stopKinds,
+    roleCmd,
+    roleButtons,
+    roleStop,
     mills,
     face,
     badges,

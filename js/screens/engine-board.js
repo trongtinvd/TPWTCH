@@ -9,7 +9,7 @@ const EngineBoard = (function () {
   const C = EngineClient,
     L = EngineTableLogic,
     P = ['Player', 'Opponent'], // css names of the two owners
-    KINDS = { drawn: 'draw', stackEmpty: 'stack' }, // the stop icons' names in stops-bar.js
+    KINDS = { drawn: 'draw', stackEmpty: 'stack' }, // the stop icons' names in js/view/icons.js
     STOP_TEXT = {
       turnStart: 'turn start',
       drawn: 'cards drawn',
@@ -18,6 +18,9 @@ const EngineBoard = (function () {
       combatEnd: 'combat end',
       stackEmpty: 'stack empty',
       end: 'end step',
+      value: 'the Value spell put on the stack',
+      combat: 'the Combat spell put on the stack',
+      passing: 'the Passing spell put on the stack',
     },
     STEPS = {
       start: 'Start step',
@@ -32,6 +35,15 @@ const EngineBoard = (function () {
     :host { position: fixed; inset: 0; z-index: 39; background: var(--scene-bg); }
     :host([hidden]) { display: none; }
     .wrap.pileOpen #turnStrip { opacity: 0; pointer-events: none; }
+    /* the middle strip (owner 2026-12-18 A4): the viewing player's Combat / Passing spells, between the two front rows */
+    #roleStrip { position: fixed; left: 0; top: 0; transform: translate(-50%, -50%); display: flex; gap: 14px; z-index: 4;
+      pointer-events: none; }
+    #roleStrip[hidden], .wrap.pileOpen #roleStrip { display: none; }
+    #roleStrip .abtn { pointer-events: auto; font-size: 12px; padding: 4px 12px; white-space: nowrap;
+      box-shadow: 0 0 0 1px rgba(201, 165, 74, 0.6), 0 2px 8px rgba(0, 0, 0, 0.45); }
+    #roleStrip .abtn.c-role:not(:disabled) { background: var(--btn-atk); }
+    #roleStrip .abtn.c-end:not(:disabled) { background: var(--btn-pass); }
+    #inspect .avbox { margin-top: 6px; font-size: 12px; }
     .ask { border-color: var(--accent); }
     #pick .note { margin: 0; line-height: 1.4; }
     #pick .tnm small { display: block; font-weight: 400; opacity: 0.8; line-height: 1.35; }
@@ -610,10 +622,19 @@ const EngineBoard = (function () {
     }
     if (orbit.enabled) orbit.update();
     drawMarks();
+    placeStrip();
     if (busy || S.dirty) {
       S.dirty = false;
       R.render(scene3, cam3());
     }
+  }
+
+  // the middle strip's buttons stay on the board's centre line (between the two front rows) wherever the camera is
+  function placeStrip() {
+    if ($.roleStrip.hidden) return;
+    const c = project(0, 0.1 + Math.max(S.lift[0], S.lift[1]) / 2, 0);
+    $.roleStrip.style.left = c.x + 'px';
+    $.roleStrip.style.top = c.y + 'px';
   }
 
   // =============================================================== marks, arrows, flights
@@ -869,6 +890,7 @@ const EngineBoard = (function () {
       hpr('Player', 'me') +
       hpr('Opponent', 'foe') +
       '</div><div id="stack"></div><button id="viewBtn" class="abtn">Side view</button><div id="help"></div><div id="fn"></div><div id="dbg"></div>' +
+      '<div id="roleStrip" hidden></div>' +
       '<div id="turnStrip" aria-label="Turn order"><div class="tshead"><span class="tsorn"></span>Turns<span class="tsorn"></span></div><div class="tslist"></div></div>' +
       '<svg id="tgtArrows"><defs><marker id="ebHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff3b3b"/></marker></defs></svg><div id="tgtMarks"></div><div id="tbyTags"></div>';
     sh.appendChild(w);
@@ -888,6 +910,7 @@ const EngineBoard = (function () {
       'fn',
       'dbg',
       'turnStrip',
+      'roleStrip',
     ])
       $[id] = w.querySelector('#' + id);
     $.arrows = w.querySelector('#tgtArrows');
@@ -1092,9 +1115,23 @@ const EngineBoard = (function () {
   }
   function drawButtons(q) {
     const kids = [];
-    if (mode === 'watch') return $.fn.replaceChildren(); // a replay only views: its controls are the page's (engine-vs.js)
+    if (mode === 'watch') return ($.fn.replaceChildren(), ($.roleStrip.hidden = true)); // a replay only views (engine-vs.js)
     if (q && !q.panel) kids.push(...askButtons(q)); // an open panel holds them (under its search box)
-    if (!q) C.buttons(acts).forEach(b => kids.push(button(b.text, b.cls, b.cmd && (() => sendChecked(b.cmd)))));
+    if (!q) C.buttons(acts, v).forEach(b => kids.push(button(b.text, b.cls, b.cmd && (() => sendChecked(b.cmd)))));
+    // the middle strip (the avatar turn): the viewing player's Combat / Passing spells, greyed when not usable now
+    const rb = !q && !v.result ? C.roleButtons(v, acts) : [];
+    $.roleStrip.replaceChildren(
+      ...rb.map(b => {
+        const x = button(b.text, b.id === 'passing' ? 'c-end' : 'c-role', b.cmd && (() => sendChecked(b.cmd)));
+        x.title =
+          b.id === 'passing'
+            ? 'Your Passing spell: it ends your turn'
+            : 'Your Combat spell: attack counters for your summoned units';
+        return x;
+      })
+    );
+    $.roleStrip.hidden = !rb.length;
+    placeStrip();
     if (!v.result) kids.push(button('Surrender', 'c-atk', surrender));
     else {
       kids.push(button('Rematch', 'c-go', rematch));
@@ -1241,7 +1278,9 @@ const EngineBoard = (function () {
             '',
             o.type === 'attack'
               ? 'Attack (no HP)'
-              : (o.type === 'card' ? 'Spell' : o.type === 'trigger' ? 'Trigger' : 'Ability') +
+              : o.role
+                ? (o.role === 'value' ? 'Value' : o.role === 'combat' ? 'Combat' : 'Passing') + ' spell (no HP)'
+                : (o.type === 'card' ? 'Spell' : o.type === 'trigger' ? 'Trigger' : 'Ability') +
                   ' · HP ' +
                   o.stackHp +
                   (o.stackHp <= -1 ? ' ✖ countered when it would resolve' : '')
@@ -1615,7 +1654,21 @@ const EngineBoard = (function () {
         'Exile ' + x.counts.exile,
       ].forEach(t => stat(t));
       statuses(x.statuses);
-      body.append(el('h3', '', nameOf(p)), el('div', 'meta', 'Player'), stats, st, mapsBlock(x));
+      // the avatar (owner 2026-12-18): its character and every spell the player has now
+      const av = [];
+      if (x.avatar) {
+        const box = el('div', 'avbox');
+        box.appendChild(SpellBoxes.draw(x.boxes || []));
+        av.push(box);
+      }
+      body.append(
+        el('h3', '', nameOf(p)),
+        el('div', 'meta', x.avatar ? 'Player · Avatar: ' + x.avatar.name : 'Player'),
+        stats,
+        st,
+        ...av,
+        mapsBlock(x)
+      );
     } else {
       const def = C.face(o) || C.face(v.objs[o.source]),
         b = C.badges(o),
@@ -1852,8 +1905,8 @@ const EngineBoard = (function () {
     ]) {
       const r = el('div', 'strow');
       r.appendChild(el('span', 'stt', title));
-      for (const k of C.STOPS) {
-        if (!ICONS.stop[KINDS[k] || k]) continue; // (the avatar turn's stops get their buttons with the avatar UI)
+      for (const k of [...new Set(C.stopKinds({ avatarTurn: true }).concat(C.STOPS))]) {
+        if (!ICONS.stop[KINDS[k] || k]) continue; // drawSide shows the game's kinds (C.stopKinds)
         const b = el('button', 'stb');
         Object.assign(b.dataset, { role, kind: k });
         b.innerHTML =
@@ -1871,7 +1924,9 @@ const EngineBoard = (function () {
   }
   function drawSide() {
     const st = v.players[v.seat].stops || {};
+    const kinds = C.stopKinds(v);
     $.stops.querySelectorAll('.stb').forEach(b => {
+      b.hidden = !kinds.includes(b.dataset.kind);
       const on = !!(st[b.dataset.role] || {})[b.dataset.kind];
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on);
@@ -2057,8 +2112,9 @@ const EngineBoard = (function () {
   function sendChecked(cmd) {
     const warn = C.endWarning(v, acts, cmd);
     if (!warn) return send(cmd);
-    confirmBox(warn, cmd.t === 'endTurn' ? 'End turn' : 'End combat', 'Keep attacking').then(
-      ok => ok && open_() && acts.some(c => c.t === cmd.t) && send(cmd)
+    const same = c => c.t === cmd.t && c.obj === cmd.obj && c.i === cmd.i;
+    confirmBox(warn, cmd.t === 'endTurn' || cmd.obj === 'player' ? 'End turn' : 'End combat', 'Keep attacking').then(
+      ok => ok && open_() && acts.some(same) && send(cmd)
     );
     return true;
   }
@@ -2078,7 +2134,8 @@ const EngineBoard = (function () {
         if (!nv.choice || (cmd.t !== 'answer' && cmd.t !== 'cast' && cmd.t !== 'activate' && cmd.t !== 'setStop'))
           asker = null; // asked at resolution: the top of the stack asks
         if (cmd.t !== 'setStop') ((picks = []), (binned = []), (orderRows = null));
-        if (cmd.t === 'setStop' && mode === 'bot') Settings.set('engineStops', nv.players[nv.seat].stops); // the default for the next game
+        if (cmd.t === 'setStop' && mode === 'bot')
+          Settings.set(nv.avatarTurn ? 'engineStopsAvatar' : 'engineStops', nv.players[nv.seat].stops); // the next game's default
       }
     } else if (msg.error === 'botError')
       note = 'Stopped: ' + L.reason(msg.error); // the bot hit an engine error on every action (owner 2026-12-18, R3)
@@ -2309,7 +2366,9 @@ const EngineBoard = (function () {
     const now = performance.now(),
       twice = e.pointerType === 'touch' && now - lastTap < 400;
     lastTap = twice ? 0 : now;
-    const pass = acts.find(c => c.t === 'pass') || (!v.players[v.seat].ap && acts.find(c => c.t === 'endTurn'));
+    const pass =
+      acts.find(c => c.t === 'pass') ||
+      (!v.players[v.seat].ap && (acts.find(c => c.t === 'endTurn') || C.roleCmd(v, acts, 'passing')));
     if ((e.button === 2 || twice) && pass) return void sendChecked(pass);
     if (zone && v.zones[zone] && e.button === 0) return void pin(zoneSel(zone)); // owner 2026-12-16
     escape();

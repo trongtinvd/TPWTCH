@@ -25,12 +25,16 @@ const DeckStore = (function () {
     for (const k of Store.keys(PRE))
       try {
         {
-          const [m, x] = decodeURIComponent(Store.get(k) || '').split('|'); // 'main ids|extra ids' (older decks have no extra part)
-          out.push({
+          // 'main ids|extra ids|avatar id' (older decks have no extra part, decks saved before the avatar picker no avatar part: those
+          // play Prisoner, EngineDecks.avatarOf)
+          const [m, x, a] = decodeURIComponent(Store.get(k) || '').split('|');
+          const d = {
             name: decodeURIComponent(k.slice(PRE.length)),
             cards: clean(parse(m || '')),
             extra: clean(parse(x || ''), true),
-          });
+          };
+          if (a) d.avatar = EngineCards.current(a);
+          out.push(d);
         }
       } catch (e) {}
     return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -41,9 +45,13 @@ const DeckStore = (function () {
     find: name => list().find(d => d.name === name) || null,
     nameUsed: name => list().some(d => d.name === name),
     remove: name => Store.del(skey(name)),
-    save: (name, cards, extra) => {
-      const x = clean(extra || [], true);
-      return Store.set(skey(name), encodeURIComponent(clean(cards).join(',') + (x.length ? '|' + x.join(',') : '')));
+    save: (name, cards, extra, avatar) => {
+      const x = clean(extra || [], true),
+        a = avatar && EngineDecks.avatars().some(c => c.id === avatar) ? avatar : '';
+      return Store.set(
+        skey(name),
+        encodeURIComponent(clean(cards).join(',') + (x.length || a ? '|' + x.join(',') : '') + (a ? '|' + a : ''))
+      );
     },
   };
 })();
