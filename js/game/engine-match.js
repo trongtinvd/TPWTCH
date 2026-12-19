@@ -21,11 +21,28 @@ const EngineMatch = (function () {
     // the avatars (owner 2026-12-18): each deck's (a deck without one: Prisoner, EngineDecks.avatarOf), so every menu game plays the
     // avatar turn; a pool without characters plays the old turn
     const avs = o.decks.map(d => EngineDecks.avatarOf(d));
+    // the Card Builder's "Use as P1's / P2's avatar" (owner 2026-12-19): o.avatarCard = {seat, card}: the draft character joins the
+    // game's cards (an id of its own when the pool has a different card with its id, like Add to hand) and is that seat's avatar.
+    // Throws when it does not load
+    let cards = pl.source,
+      loaded = pl.cards;
+    if (o.avatarCard) {
+      const card = NodeCatalog.importCard(o.avatarCard.card), // the pool's shape (a card file leaves out empty parts)
+        id = EngineHost.idFor(cards, card);
+      if (!cards.some(x => x.id === id)) {
+        cards = cards.concat([Object.assign(card, { id })]);
+        const res = EngineLoader.load(cards, { types: pl.types || [] });
+        if (res.errors.length) throw new Error('the card does not load: ' + res.errors.slice(0, 3).join('; '));
+        loaded = res.cards;
+      }
+      if (!loaded[id] || loaded[id].frame !== 'character') throw new Error('the card is not a character');
+      avs[o.avatarCard.seat] = id;
+    }
     if (avs.every(Boolean)) cfg.avatars = avs;
     return EngineHost.create({
-      cards: pl.source,
+      cards,
       types: pl.types,
-      loaded: pl.cards,
+      loaded,
       decks,
       cfg,
       meta: {

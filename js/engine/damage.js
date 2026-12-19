@@ -32,8 +32,10 @@ const Damage = (function () {
     return !!top && top.kind === 'damage' && top.flags.includes('nonLethal');
   }
   // a player's starting life: their avatar's (st.players[p].life, the avatar update) unless the game gives one (cfg.life)
+  const startLife = (st, p) =>
+    st.players[p].life != null ? st.players[p].life : st.cfg.life != null ? st.cfg.life : 20;
   const life = (st, p) =>
-    (st.players[p].life != null ? st.players[p].life : st.cfg.life) +
+    startLife(st, p) +
     amount(st.players[p].statuses, 'life') -
     amount(st.players[p].statuses, 'damage') -
     amount(st.players[p].statuses, 'paid');
@@ -203,5 +205,5 @@ const Damage = (function () {
     }
     return died;
   }
-  return { damageTo, FLAGS, check, life };
+  return { damageTo, FLAGS, check, life, startLife };
 })();

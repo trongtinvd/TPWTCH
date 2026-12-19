@@ -2,9 +2,11 @@
 // Pool deck unshuffled for both, cfg.dev) runs on the left; the builder panel sits on the right
 // (phone: it slides over the game, the tab on its edge shows / hides it). Shown in the main menu only on a dev host (localhost,
 // 127.0.0.1, a file: page) or with ?dev in the address. Sections, top to bottom: 1 frame (Spell / Summon Enchantment / Summon Unit /
-// Extra Deck Unit), 2 frame panel, 3 spell builder (opens when a spell is selected), 4 nodes (by category), 5 actions. The card data and the node catalog are js/dev/node-catalog.js (pure, tested);
+// Extra Deck Unit / Character), 2 frame panel, 3 spell builder (opens when a spell is selected), 4 nodes (by category), 5 actions. The card data and the node catalog are js/dev/node-catalog.js (pure, tested);
 // this file is only the DOM. "Add to hand" gives the card to the game's manager (EngineManager.dev -> EngineHost.addCard -> the
-// devAdd command, suite engine-builder): it joins the game's cards and that player's hand, the game stays a replay.
+// devAdd command, suite engine-builder): it joins the game's cards and that player's hand, the game stays a replay. A character
+// (owner 2026-12-19) never goes in a hand: "Use as P1's / P2's avatar" starts a new game with the draft as that seat's avatar
+// (EngineMatch.create avatarCard: it joins the game's cards the same way).
 const CardBuilder = (function () {
   const C = NodeCatalog,
     DRAFT = 'tpw_cardBuilderDraft', // the card being edited survives a reload (Store = localStorage)
@@ -65,7 +67,12 @@ const CardBuilder = (function () {
     if (card.frame === 'extraDeckUnit') out.push({ path: ['summonRule'], label: 'Summon rule', rule: true });
     for (const f in C.LISTS)
       card[f].forEach((s, i) =>
-        out.push({ path: [f, i], label: s.name || C.SPELL_KINDS[f].label + ' ' + (i + 1), list: f })
+        out.push({
+          path: [f, i],
+          label: s.name || C.SPELL_KINDS[f].label + ' ' + (i + 1),
+          list: f,
+          role: card.frame === 'character' && s.role ? s.role : null, // a character's fixed Value / Combat / Passing spell
+        })
       );
     return out;
   }
@@ -387,12 +394,33 @@ const CardBuilder = (function () {
       )
     );
     const nums = el('div', 'cb-nums');
-    nums.appendChild(
-      field(
-        'Spell HP',
-        input('number', card.spellHp, v => (card.spellHp = Math.max(0, v)), { min: 0 })
-      )
-    );
+    if (card.frame === 'character') {
+      // a character (owner 2026-12-19): its starting life and its race numbers (the turn order race); no spell HP (never cast)
+      const race = card.race || (card.race = { distance: 0, speed: 1, acceleration: 0 });
+      nums.appendChild(
+        field(
+          'Life',
+          input('number', card.life, v => (card.life = Math.max(0, v)), { min: 0 })
+        )
+      );
+      for (const [k, label] of [
+        ['distance', 'Race distance'],
+        ['speed', 'Race speed'],
+        ['acceleration', 'Race acceleration'],
+      ])
+        nums.appendChild(
+          field(
+            label,
+            input('number', race[k], v => (race[k] = v))
+          )
+        );
+    } else
+      nums.appendChild(
+        field(
+          'Spell HP',
+          input('number', card.spellHp, v => (card.spellHp = Math.max(0, v)), { min: 0 })
+        )
+      );
     if (C.SUMMON_FRAMES.includes(card.frame))
       nums.appendChild(
         field(
@@ -431,9 +459,13 @@ const CardBuilder = (function () {
       const g = el('div', 'cb-spells');
       g.appendChild(el('div', 'cb-spells-h', title));
       items
-        .filter(it => (it.list || null) === list && (list || !!it.rule === title.startsWith('Summon rule')))
+        .filter(it =>
+          list === 'role'
+            ? !!it.role
+            : !it.role && (it.list || null) === list && (list || !!it.rule === title.startsWith('Summon rule'))
+        )
         .forEach(it => g.appendChild(spellItem(it)));
-      if (list)
+      if (list && list !== 'role')
         g.appendChild(
           btn('+ Add ' + C.LISTS[list] + ' spell', () =>
             change(() => {
@@ -445,7 +477,8 @@ const CardBuilder = (function () {
         );
       b.appendChild(g);
     };
-    group(C.LOCKED[card.frame] ? 'Default spell (locked to ' + C.LOCKED[card.frame] + ')' : 'Default spell', null);
+    if (card.frame === 'character') group('Value / Combat / Passing spells (one of each)', 'role');
+    else group(C.LOCKED[card.frame] ? 'Default spell (locked to ' + C.LOCKED[card.frame] + ')' : 'Default spell', null);
     if (card.frame === 'extraDeckUnit') group('Summon rule (condition, materials)', null);
     group('Activate spells', 'activate');
     group('Trigger spells', 'trigger');
@@ -481,7 +514,7 @@ const CardBuilder = (function () {
       slot = sel ? firstSlot() : null;
       render();
     };
-    if (it.list) {
+    if (it.list && !it.role) {
       const i = it.path[1];
       row.appendChild(
         btn(
@@ -1003,8 +1036,20 @@ const CardBuilder = (function () {
         b.disabled = !game || card.token;
         return b;
       });
+    // a character: the avatar buttons instead (owner 2026-12-19), greyed until the draft is a complete character
+    const ready = card.frame === 'character' && !C.notReady(C.exportCard(card)).length,
+      avs = [0, 1].map(seat => {
+        const b = btn(
+          'Use as P' + (seat + 1) + "'s avatar",
+          () => useAsAvatar(seat),
+          'cb-go',
+          'Start a new game with this character as Player ' + (seat + 1) + "'s avatar"
+        );
+        b.disabled = !ready;
+        return b;
+      });
     row.append(
-      ...adds,
+      ...(card.frame === 'character' ? avs : adds),
       btn('Export JSON', exportJson, '', 'Download the draft as JSON (also copied to the clipboard)'),
       btn('Load card', pickCard, '', 'Load an existing card, to change it or as a copy'),
       btn('Save card', saveCard, '', 'Write the card to its file in the cards folder (cards/<id>.json)'),
@@ -1017,7 +1062,17 @@ const CardBuilder = (function () {
       )
     );
     b.appendChild(row);
-    if (card.token) b.appendChild(el('div', 'cb-hint', 'A Lesser Summon (token) card never goes in a hand.'));
+    if (card.frame === 'character')
+      b.appendChild(
+        el(
+          'div',
+          'cb-hint',
+          ready
+            ? 'A character never goes in a hand: the avatar buttons start a new game with it.'
+            : 'The avatar buttons work once the character is complete (see below).'
+        )
+      );
+    else if (card.token) b.appendChild(el('div', 'cb-hint', 'A Lesser Summon (token) card never goes in a hand.'));
     else if (!(typeof EngineVs !== 'undefined' && EngineVs.isOpen()))
       b.appendChild(el('div', 'cb-hint', '"Add to hand" needs the game on the left (it has ended).'));
     // what is still wrong or missing
@@ -1145,6 +1200,28 @@ const CardBuilder = (function () {
     if (r.why) return tell('Not added: ' + r.why);
     if (r.id !== (card.id || r.id))
       tell('Added as ' + r.id + ': the game already has a different card with the id ' + card.id + '.');
+  }
+  // the draft character as a seat's avatar (owner 2026-12-19): a new builder game (the one on the left ends), the draft joins its
+  // cards like Add to hand. It must be a complete character that loads with the game's cards
+  function useAsAvatar(seat) {
+    const c = C.exportCard(card),
+      missing = C.notReady(c);
+    if (c.frame !== 'character') return tell('Only a character can be an avatar.');
+    if (missing.length)
+      return tell(
+        'Not used, the character is not complete: ' +
+          missing
+            .slice(0, 5)
+            .map(e => (e.path.length ? key(e.path) + ': ' : '') + e.msg)
+            .join('; ')
+      );
+    const av = { seat, card: c };
+    try {
+      builderGame(av); // a try first: a card that does not load says why here, before the game on the left ends
+    } catch (e) {
+      return tell('Not used: ' + e.message);
+    }
+    startGame(av);
   }
   async function saveCard() {
     const c = Object.assign(C.exportCard(card), { id: card.id || EngineCards.newId(card.name) }),
@@ -1323,19 +1400,26 @@ const CardBuilder = (function () {
     load();
     sel = null;
     slot = null;
-    // the game on the left: Vs Self, both players the Full Pool deck unshuffled, the dev command on (Add to hand)
+    startGame(null);
+  }
+  // the game on the left: Vs Self, both players the Full Pool deck unshuffled, the dev command on (Add to hand); av = {seat, card}:
+  // the draft character as that seat's avatar (Use as avatar)
+  function builderGame(av) {
     const fp = EngineDecks.builtins()[0];
+    return EngineMatch.create({
+      mode: 'self',
+      decks: [fp, fp],
+      shuffle: false,
+      names: ['Player 1', 'Player 2'],
+      cfg: { dev: true },
+      date: Date.now(),
+      avatarCard: av || undefined,
+    });
+  }
+  function startGame(av) {
     EngineVs.open({
       mode: 'self',
-      make: () =>
-        EngineMatch.create({
-          mode: 'self',
-          decks: [fp, fp],
-          shuffle: false,
-          names: ['Player 1', 'Player 2'],
-          cfg: { dev: true },
-          date: Date.now(),
-        }),
+      make: () => builderGame(av),
       onClose: detach, // Leave, Watch the replay: the panel goes with the game
     });
     shown = true;

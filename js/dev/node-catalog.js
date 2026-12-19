@@ -1696,8 +1696,25 @@ const NodeCatalog = (function () {
     life: 20, // character: starting life
     race: { distance: 0, speed: 1, acceleration: 0 }, // character: the turn order race stats
   });
-  // change the frame: an untouched default spell and untouched spell places follow it; the locked default spell is reset
+  // a character's three fixed spells (owner 2026-12-19, the Card Builder's Character frame): Value = a trigger on onTurnStart(me),
+  // Combat = a Slow activate, Passing = a Slow activate that ends the turn. Their names are the same on every avatar
+  const ROLE_NAMES = { value: 'Value spell', combat: 'Combat spell', passing: 'Passing spell' };
+  function roleSpell(role) {
+    const s = Object.assign(newSpell(ROLES[role], 'character'), { name: ROLE_NAMES[role], hp: 0, role });
+    if (role === 'value') Object.assign(s, { when: ['onTurnStart', ['player', 'me']], may: false });
+    if (role === 'passing') s.effect = [['endTurn', ['player', 'me']]];
+    return s;
+  }
+  // change the frame: an untouched default spell and untouched spell places follow it; the locked default spell is reset. To a
+  // character: its missing Value / Combat / Passing spells are added; away from one: they go (a role is only on a character)
   function setFrame(c, f) {
+    if (f === 'character')
+      for (const role in ROLES) {
+        const l = ROLES[role];
+        c[l] = c[l] || [];
+        if (!c[l].some(x => x && x.role === role)) c[l].push(roleSpell(role));
+      }
+    else for (const l of ['activate', 'trigger']) if (c[l]) c[l] = c[l].filter(x => !x || x.role === undefined);
     const was = c.frame,
       d = c.defaultSpell,
       now = JSON.stringify(d.effect);
@@ -2227,6 +2244,9 @@ const NodeCatalog = (function () {
     COMBINE_MAX,
     FRAMES,
     FRAME_LABELS,
+    ROLES,
+    ROLE_NAMES,
+    roleSpell,
     SUMMON_FRAMES,
     POWER_FRAMES,
     TOKEN_FRAMES,

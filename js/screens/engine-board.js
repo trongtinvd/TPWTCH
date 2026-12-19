@@ -953,7 +953,7 @@ const EngineBoard = (function () {
     [0, 1].forEach(p => {
       const r = $.hpr[p],
         x = v.players[p],
-        max = Math.max(1, link.game.life || 20);
+        max = Math.max(1, x.startLife || link.game.life || 20);
       r.classList.toggle('me', p === v.seat);
       r.classList.toggle('foe', p !== v.seat);
       r.querySelector('span').textContent = nameOf(p);

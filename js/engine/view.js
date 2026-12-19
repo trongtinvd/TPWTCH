@@ -463,6 +463,7 @@ const EngineView = (function () {
       result: clone(st.result),
       players: [0, 1].map(p => ({
         life: Damage.life(st, p),
+        startLife: Damage.startLife(st, p), // the life bar's full length (an avatar's own life, owner 2026-12-19)
         ap: st.ap ? Turn.ap(st, p) : 0,
         counts: {
           hand: st.hand[p].length,

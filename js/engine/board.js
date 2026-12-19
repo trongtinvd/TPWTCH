@@ -35,7 +35,8 @@ const Board = (function () {
       events: [],
       pending: [],
     };
-    st.cfg = Object.assign({ life: 20, seed: 1 }, cfg);
+    // no life default here (owner 2026-12-19 fix): a game that gives none plays its avatars' life (js/engine/turn.js), else 20
+    st.cfg = Object.assign({ seed: 1 }, cfg);
     st.rng = st.cfg.seed >>> 0; // the seeded random generator's state (a plain number, so the state stays JSON)
     st.players = [{ statuses: [] }, { statuses: [] }]; // life, damage and paid statuses (js/engine/damage.js)
     st.result = null; // {winner: 0 / 1 / null (draw), why}, set once

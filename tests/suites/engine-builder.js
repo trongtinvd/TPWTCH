@@ -110,3 +110,68 @@ Tests.add('engine-builder', () => {
     ['Card Builder: added Superbolt to the hand', 'Card Builder: added a card']
   );
 });
+// the Character frame and "Use as P1's / P2's avatar" (owner 2026-12-19): the three fixed spells, the role spells going when the
+// frame changes, and a builder game with the draft character as one seat's avatar (EngineMatch.create avatarCard)
+Tests.add('engine-builder-character', () => {
+  const { check, eq } = Tests.ctx;
+  const C = NodeCatalog;
+  const c = C.setFrame(C.emptyCard(), 'character');
+  eq(
+    'character: the three fixed spells',
+    [c.trigger.map(s => [s.role, s.name, s.when, s.may]), c.activate.map(s => [s.role, s.name, s.speed, s.effect])],
+    [
+      [['value', 'Value spell', ['onTurnStart', ['player', 'me']], false]],
+      [
+        ['combat', 'Combat spell', 'Slow', []],
+        ['passing', 'Passing spell', 'Slow', [['endTurn', ['player', 'me']]]],
+      ],
+    ]
+  );
+  C.setFrame(c, 'character');
+  eq('character: setting it again adds none', [c.trigger.length, c.activate.length], [1, 2]);
+  check(
+    'character: a new one is not ready (empty Value and Combat effects)',
+    C.notReady(C.exportCard(Object.assign(c, { id: 'x_hero', name: 'Hero' }))).length > 0
+  );
+  const away = C.setFrame(JSON.parse(JSON.stringify(c)), 'spell');
+  eq('character: another frame drops the role spells', [away.trigger.length, away.activate.length], [0, 0]);
+  // a complete character: Prisoner's spells under another name
+  const hero = Object.assign(JSON.parse(JSON.stringify(EngineCards.get('92_prisoner'))), {
+    id: 'cb_hero',
+    name: 'Builder Hero',
+    life: 13,
+  });
+  eq('character: a complete one is ready', C.notReady(C.exportCard(C.importCard(JSON.stringify(hero)))), []);
+  const fp = EngineDecks.builtins()[0],
+    make = av =>
+      EngineMatch.create({ mode: 'self', decks: [fp, fp], shuffle: false, cfg: { dev: true }, avatarCard: av });
+  const h = make({ seat: 1, card: hero });
+  eq(
+    'use as avatar: P2 plays the draft, P1 the deck’s avatar; the draft joined the game’s cards',
+    [h.state.cfg.avatars, h.view(0).players[1].life, h.rep.cards.some(x => x.id === 'cb_hero')],
+    [['92_prisoner', 'cb_hero'], 13, true]
+  );
+  eq(
+    'use as avatar: the view names it, its life bar is its own life',
+    [h.view(0).players[1].avatar.name, h.view(0).players[1].startLife],
+    ['Builder Hero', 13]
+  );
+  const same = make({ seat: 0, card: JSON.parse(JSON.stringify(EngineCards.get('93_village_maiden'))) });
+  eq('use as avatar: an unchanged card keeps its id', same.state.cfg.avatars[0], '93_village_maiden');
+  const changed = make({
+    seat: 0,
+    card: Object.assign(JSON.parse(JSON.stringify(EngineCards.get('93_village_maiden'))), { life: 5 }),
+  });
+  eq(
+    'use as avatar: a changed card plays under an id of its own',
+    changed.state.cfg.avatars[0],
+    '93_village_maiden_v2'
+  );
+  let why = null;
+  try {
+    make({ seat: 0, card: JSON.parse(JSON.stringify(EngineCards.get('3_zap'))) });
+  } catch (e) {
+    why = e.message;
+  }
+  eq('use as avatar: not a character: refused', why, 'the card is not a character');
+});
