@@ -219,8 +219,22 @@ const LogWords = (function () {
         return W.Player(ev.player) + ' answer' + W.s(ev.player) + ': ' + W.list(ev.ids);
       case 'back':
         return W.Player(ev.player) + ' take' + W.s(ev.player) + ' the last answer back';
-      case 'cancel':
-        return W.Player(ev.player) + ' cancel' + W.s(ev.player) + ' ' + n(ev.card);
+      case 'cancel': {
+        // the player's own spell by its name; what is still on the stack still resolves (owner 2026-12-19)
+        const what =
+            ev.card && ev.card.player != null
+              ? (seat === ev.player ? 'your ' : 'their ') + (said(ev.name) || 'spell')
+              : n(ev.card),
+          left = (ev.stack || []).map(n);
+        return (
+          W.Player(ev.player) +
+          ' cancel' +
+          W.s(ev.player) +
+          ' ' +
+          what +
+          (ev.stack ? (left.length ? '; still on the stack: ' + left.join(', ') : '; the stack is empty') : '')
+        );
+      }
       case 'pass':
         return W.Player(ev.player) + ' pass' + (seat === ev.player ? '' : 'es');
       case 'window':

@@ -335,18 +335,49 @@ canvas {
   font-weight: 600;
   color: var(--gold, #e8c66a);
 }
-.pbody .maps .mrow {
-  margin-top: 3px;
+.pbody .maps .mblk {
+  margin-top: 6px;
+  padding: 4px 6px;
+  border-left: 2px solid rgba(201, 165, 74, 0.5);
+  background: rgba(255, 255, 255, 0.03);
+}
+.pbody .maps .mtop {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.pbody .maps .mname {
+  font-weight: 600;
+}
+.pbody .maps .mtag {
+  margin-left: auto;
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: rgba(201, 165, 74, 0.18);
+  white-space: nowrap;
+}
+.pbody .maps .msrc {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.pbody .maps .mdesc {
+  margin-top: 2px;
+}
+.pbody .maps .mdet {
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 11px;
+  opacity: 0.7;
+  cursor: pointer;
 }
 .pbody .maps .mtext {
-  padding-left: 10px;
-  opacity: 0.9;
-  overflow-wrap: anywhere;
-}
-.pbody .maps .mnote {
-  padding-left: 10px;
   font-size: 11px;
-  opacity: 0.6;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
 }
 /* a summon's zone under its own panel */
 .pbody .zsep {

@@ -133,13 +133,25 @@ Tests.add('engine-maps', () => {
   // ---- the client: the Maps section's words (EngineClient.mapLines / statSteps); map statuses are not repeated under Statuses
   const C = EngineClient;
   eq('client: a map status has no Statuses line', C.status(s0, { kind: 'map', name: 'power' }), null);
-  eq('client: an object’s maps as lines, newest first', C.mapLines(s0, s0.objs[a].maps), [
-    { head: 'Power: drum · Beat', text: 'Main summons you control get +1 power', note: 'passive' },
-    { head: 'Power: a hidden source', text: null, note: 'passive' },
-  ]);
-  eq('client: a status says how long it lasts and what the function becomes', C.mapLines(s0, s0.players[1].maps), [
-    { head: 'canActivate: an effect', text: 'becomes: 0', note: 'until end of turn' },
-  ]);
+  // one block per map (owner 2026-12-19): what it changes, how long, where from, the written description, the generated text
+  eq(
+    'client: an object’s maps as blocks, newest first',
+    C.mapLines(s0, s0.objs[a].maps).map(m => [m.name, m.tag, m.source, m.desc, m.text]),
+    [
+      ['Power', 'passive', 'drum · Beat', null, 'Main summons you control get +1 power'],
+      ['Power', 'passive', 'a hidden source', null, null],
+    ]
+  );
+  eq(
+    'client: a status says how long it lasts and what the function becomes',
+    C.mapLines(s0, s0.players[1].maps).map(m => [m.name, m.tag, m.source, m.text]),
+    [['Activate spells usable', 'until end of turn', 'an effect', 'becomes: 0']]
+  );
+  eq(
+    'client: "permanent", not "for good"; an unknown map by its words',
+    C.mapLines(s0, [{ seq: 1, kind: 'status', map: 'someNewMap', until: 'never' }]).map(m => [m.name, m.tag]),
+    [['Some new map', 'permanent']]
+  );
   eq('client: power / max HP step by step, oldest first', C.statSteps(s0, s0.objs[a]), [
     'Power 3 → 8 (a hidden source) → 9 (drum)',
   ]);

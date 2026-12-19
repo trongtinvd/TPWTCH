@@ -271,6 +271,15 @@ Tests.add('engine-avatar-chars', () => {
   };
   // Prisoner (player 1) vs Village Maiden (player 2)
   const st = game(['92_prisoner', '93_village_maiden']);
+  // the inspector's map blocks (owner 2026-12-19): the foe's canActivate from Prisoner's Combat rules, with its written text
+  const mb = EngineClient.mapLines(EngineView.see(st, 1), EngineView.see(st, 1).players[1].maps).find(
+    m => m.name === 'Activate spells usable'
+  );
+  eq(
+    'Prisoner: map block: source, how long, written description',
+    mb && [mb.source, mb.tag, /^Summoned units you control/.test(mb.desc || ''), !!mb.text],
+    ['Prisoner · Combat rules', 'passive', true, true]
+  );
   const h0 = st.hand[0].length;
   settle(st);
   eq('Prisoner: Value spell: drew 1, gained 1 AP', [st.hand[0].length - h0, Turn.ap(st, 0)], [1, 1]);

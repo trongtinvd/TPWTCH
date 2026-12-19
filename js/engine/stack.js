@@ -837,6 +837,18 @@ const Stack = (function () {
   });
   // the caster takes a cast / activation back while it still asks them (the state is already as before it: nothing was paid)
   const canCancel = st => !!st.choice && undoable(st.choice.step) && !st.choice.fixed;
+  // what a cancel takes back, in words (owner 2026-12-19: the button read "Cancel" and the player thought the whole chain went):
+  // the cast card's name, a summon's name, or the player's spell ("Passing spell"); null when nothing can be cancelled
+  function cancelName(st) {
+    if (!canCancel(st)) return null;
+    const cmd = st.choice.step.cmd || {};
+    if (cmd.obj === 'player') {
+      const a = Stats.spellsOf(st, st.players[st.choice.player], 'activate')[cmd.i];
+      return (a && a.sp.name) || 'spell';
+    }
+    const o = st.objs[cmd.card || cmd.obj];
+    return o ? Board.label(o) || null : null;
+  }
   // back (owner 2026-12-15, the fusion panel): take the last answer of this step back and be asked that question again. Only while
   // this question shows nothing its chooser could not know before the step (no new card seen, no random result) and the question
   // before it was the same player's (checked on a copy). The step runs again with one answer fewer: exact, as every rerun
@@ -865,10 +877,33 @@ const Stack = (function () {
   Turn.command('cancel', {
     why: (st, p) => (!st.choice || st.choice.player !== p ? 'choice' : canCancel(st) ? null : 'cancel'),
     run(st, p) {
-      const s = st.choice.step;
+      const s = st.choice.step,
+        name = cancelName(st);
       st.choice = null;
-      log(st, { type: 'cancel', player: p, kind: s.kind, card: s.cmd.card || s.cmd.obj });
+      // what is still on the stack (owner 2026-12-19: a trigger waiting under the cancelled cast still resolves)
+      log(st, {
+        type: 'cancel',
+        player: p,
+        kind: s.kind,
+        card: s.cmd.obj === 'player' ? p : s.cmd.card || s.cmd.obj,
+        name,
+        stack: st.stack.slice(),
+      });
     },
   });
-  return { canCancel, canBack, resolve, check, spellOf, activates, baseHp, triggers, copy, preview, hpNow, noHp };
+  return {
+    canCancel,
+    cancelName,
+    canBack,
+    resolve,
+    check,
+    spellOf,
+    activates,
+    baseHp,
+    triggers,
+    copy,
+    preview,
+    hpNow,
+    noHp,
+  };
 })();

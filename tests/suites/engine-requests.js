@@ -157,10 +157,22 @@ Tests.add('engine-requests', () => {
     [true, { player: 0, waiting: true }]
   );
   eq('cancel: not by the foe', go(st, 1, 'cancel'), 'choice');
+  const cv = EngineView.see(st, 0);
+  eq(
+    'cancel: the button names what it takes back (owner 2026-12-19)',
+    [cv.choice.cancelName, EngineClient.cancelLabel(cv.choice)],
+    [Board.label(st.objs[ids[0][0]]), 'Cancel ' + Board.label(st.objs[ids[0][0]])]
+  );
   eq(
     'cancel: as before the cast',
     [go(st, 0, 'cancel'), st.choice, st.stack, st.hand[0], JSON.stringify(st.turn)],
     [null, null, [], ids[0], turn0]
+  );
+  const cl = LogWords.line(EngineEvents.forSeat(st, st.events[st.events.length - 1], 0), 0);
+  eq(
+    'cancel: the log says what is still on the stack',
+    cl,
+    'You cancel ' + Board.label(st.objs[ids[0][0]]) + '; the stack is empty'
   );
   eq('cancel: it can be cast again', [go(st, 0, 'cast', { card: ids[0][0] }), !!st.choice], [null, true]);
   // not once the cast showed something hidden (a free look) or the foe answered for it

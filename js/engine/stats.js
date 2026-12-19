@@ -197,6 +197,10 @@ const Stats = (function () {
         source: ctx.self == null ? null : ctx.self, // what put it there (the inspector's Maps section, owner 2026-12-16)
         until,
       };
+      // the spell that put it there and its written description (the inspector's map blocks, owner 2026-12-19)
+      const sp = spellOfObj(st, ctx.resolving);
+      if (sp && sp.name) s.spell = sp.name;
+      if (sp && sp.desc && sp.desc.text) s.desc = sp.desc.text;
       if (until === 'never') s.keep = true;
       if (Board.isZone(st, x)) Board.addZoneStatus(st, x, s);
       else if ((x === 0 || x === 1) && st.players) {
@@ -218,6 +222,14 @@ const Stats = (function () {
     }
     return n ? 1 : 0;
   });
+  // the spell a stack object runs (an ability / trigger: its spell; a card: its default spell), or null
+  function spellOfObj(st, id) {
+    const o = id == null ? null : st.objs[id];
+    if (!o) return null;
+    if (o.spell) return spellAt(st, o.spell) || null;
+    const c = o.cardId && st.pool[o.cardId];
+    return (c && c.defaultSpell) || null;
+  }
   // the name of the spell a stack object runs (an ability / trigger: its spell; a card: its default spell or the card)
   function spellNameOf(st, id) {
     const o = id == null ? null : st.objs[id];
@@ -363,7 +375,8 @@ const Stats = (function () {
             kind: L.s ? 'status' : 'passive',
             map: e.map,
             source: L.s ? (L.s.source == null ? null : L.s.source) : L.o ? L.o.id : L.p,
-            spell: L.sp ? L.sp.name || null : null,
+            spell: L.sp ? L.sp.name || null : L.s.spell || null,
+            desc: L.sp ? (L.sp.desc && L.sp.desc.text) || null : L.s.desc || null, // owner 2026-12-19
             until: L.s ? L.s.until || null : null,
             tree: L.s ? L.s.to : (L.sp.effect || [])[i],
             held: e.held || (() => []),
@@ -406,6 +419,7 @@ const Stats = (function () {
               map: r.map,
               source: r.source,
               spell: r.spell,
+              desc: r.desc,
               until: r.until,
               tree: r.tree,
               after,

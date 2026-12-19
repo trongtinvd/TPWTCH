@@ -92,6 +92,9 @@ const EngineEvents = (function () {
         out.prompt = s == null || s === ev.player ? ev.prompt : ev.prompt1;
         delete out.prompt1;
         break;
+      case 'cancel':
+        if (Array.isArray(ev.stack)) out.stack = ev.stack.map(x => ref(x));
+        break;
       case 'arrivalRefused':
         out.cardName = (st.pool[ev.cardId] || {}).name || null;
         break;

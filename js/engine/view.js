@@ -204,6 +204,7 @@ const EngineView = (function () {
             source: r.source == null ? null : ref(st, seat, all, r.source),
             sourceName: sourceName(st, r.source),
             spell: r.spell,
+            desc: r.desc || null, // the source spell's written description (owner 2026-12-19)
             until: r.until,
             text: treeText(st, r.tree),
             after: r.after,
@@ -519,6 +520,7 @@ const EngineView = (function () {
         min: c.min,
         n: c.n,
         cancel: Stack.canCancel(st),
+        cancelName: Stack.cancelName(st), // what Cancel takes back (owner 2026-12-19)
         back: Stack.canBack(st), // the last answer of this step can be taken back (owner 2026-12-15)
         options: c.options.map(peek),
         about: scrub(st, seat, all, aboutOf(st, c, seat)),

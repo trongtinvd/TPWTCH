@@ -30,6 +30,7 @@ const EngineBoard = (function () {
       box-shadow: 0 0 0 1px rgba(201, 165, 74, 0.6), 0 2px 8px rgba(0, 0, 0, 0.45); }
     #roleStrip .abtn.c-role:not(:disabled) { background: var(--btn-atk); }
     #roleStrip .abtn.c-end:not(:disabled) { background: var(--btn-pass); }
+    #roleStrip .abtn:disabled { opacity: 1; background: #4a4a4a; color: #b8b8b8; } /* grey, not see-through (owner 2026-12-19) */
     #inspect .avbox { margin-top: 6px; font-size: 12px; }
     .ask { border-color: var(--accent); }
     #pick .note { margin: 0; line-height: 1.4; }
@@ -1083,10 +1084,12 @@ const EngineBoard = (function () {
     const r = el('div', 'pbtns');
     if (c.back) r.appendChild(button('Back', 'c-pass', () => send({ t: 'back' })));
     if (f.step === 'material' && c.min === 0) r.appendChild(button('Cancel fusion', 'c-pass', () => answer([])));
-    else if (c.cancel) r.appendChild(button('Cancel', 'c-pass', () => send({ t: 'cancel' })));
+    else if (c.cancel) r.appendChild(button(cancelLabel(), 'c-pass', () => send({ t: 'cancel' })));
     r.appendChild(go);
     $.pick.appendChild(r);
   }
+  // Cancel names what it takes back (owner 2026-12-19: "Cancel" read as cancelling the whole stack)
+  const cancelLabel = () => C.cancelLabel(v.choice);
   // the buttons of a question: Confirm (with the picks made) and Cancel
   function askButtons(q) {
     const out = [];
@@ -1103,7 +1106,7 @@ const EngineBoard = (function () {
       b.disabled = !L.ready(v.choice, picks.length);
       out.push(b);
     }
-    if (q.cancel) out.push(button('Cancel', 'c-pass', () => send({ t: 'cancel' })));
+    if (q.cancel) out.push(button(cancelLabel(), 'c-pass', () => send({ t: 'cancel' })));
     return out;
   }
   function drawButtons(q) {
@@ -1622,16 +1625,29 @@ const EngineBoard = (function () {
   }
   // ---- the inspector's Maps section (owner 2026-12-16, always shown): what maps the function of x, newest first, and power / max HP
   // step by step (EngineClient.mapLines / statSteps)
+  const mapsOpen = new Set(); // the map blocks whose Details are open
   function mapsBlock(x) {
     const lines = C.mapLines(v, x && x.maps),
       steps = C.statSteps(v, x || {});
     if (!lines.length) return '';
     const d = el('div', 'dmg maps');
     d.append(el('b', '', 'Maps'), ...steps.map(t => el('div', 'msteps', t)));
+    // one block per map (owner 2026-12-19): what it changes + how long, where from, the source spell's written description; the
+    // generated text behind Details (kept open across redraws)
     for (const m of lines) {
-      const row = el('div', 'mrow');
-      row.append(el('div', '', '• ' + m.head), m.text ? el('div', 'mtext', m.text) : '', el('div', 'mnote', m.note));
-      d.appendChild(row);
+      const blk = el('div', 'mblk'),
+        top = el('div', 'mtop');
+      top.append(el('span', 'mname', m.name), el('span', 'mtag', m.tag));
+      blk.append(top, el('div', 'msrc', m.source));
+      if (m.desc) blk.appendChild(el('div', 'mdesc', m.desc));
+      if (m.text) {
+        const open = mapsOpen.has(m.key),
+          t = el('button', 'mdet', (open ? '▾ ' : '▸ ') + 'Details');
+        t.onclick = e => (e.stopPropagation(), mapsOpen[open ? 'delete' : 'add'](m.key), drawInspect());
+        blk.appendChild(t);
+        if (open) blk.appendChild(el('div', 'mtext', m.text));
+      }
+      d.appendChild(blk);
     }
     return d;
   }

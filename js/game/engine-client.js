@@ -163,6 +163,8 @@ const EngineClient = (function () {
       panel: list.length > 0 || !quick,
     };
   }
+  // the Cancel button's words: what it takes back (owner 2026-12-19)
+  const cancelLabel = c => (c && c.cancelName ? 'Cancel ' + c.cancelName : 'Cancel');
   // the picks after a click on option x: again = undone, one pick = replaced, full = unchanged
   // the order question: a once per turn sibling of a picked trigger (same `once` number) is greyed out, it cannot be picked: only
   // one of them can go on the stack (owner 2026-12-15)
@@ -368,27 +370,68 @@ const EngineClient = (function () {
         return null;
     }
   }
-  // ---- the inspector's Maps section (owner 2026-12-16, for debugging): a view's maps (newest first) as lines {head, text, note}
+  // ---- the inspector's Maps section (owner 2026-12-16; one block per map since 2026-12-19): a view's maps, newest first, as
+  // {key, name (what it changes, in words), tag (how long), source ("Prisoner · Combat rules"), desc (the source spell's written
+  // description), text (the generated text, behind Details)}
   const MAP_FN = { power: 'Power', maxHp: 'Max HP' };
+  const MAP_NAMES = {
+    power: 'Power',
+    maxHp: 'Max HP',
+    affects: 'Affected by effects',
+    attackSpeed: 'Attack speed',
+    canActivate: 'Activate spells usable',
+    canArrive: 'Can arrive on the board',
+    canMove: 'Can move',
+    canStrikeBack: 'Can strike back',
+    cardDest: 'Where cards go',
+    damageTo: 'Damage taken',
+    dealtDamage: 'Damage dealt',
+    diesAtLethal: 'Dies at lethal damage',
+    gainLife: 'Life gain',
+    gainedLife: 'Life gained',
+    legalTarget: 'Can be targeted',
+    mainLeft: 'Main summon left',
+    materialFits: 'Fits as material',
+    resolves: 'Resolves',
+    spellsOf: 'Spells',
+    spellsUsable: 'Spells usable',
+    stackHp: 'HP on the stack',
+    summonAs: 'Summoned as',
+    typesOf: 'Types',
+    visibleTo: 'Seen by',
+    zoneUsable: 'Zone usable',
+  };
+  // a map without a name of its own: its words split ("someMap" -> "Some map")
+  const mapName = m =>
+    MAP_NAMES[m] ||
+    String(m)
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .toLowerCase()
+      .replace(/^./, c => c.toUpperCase());
   const UNTIL = {
     passingResolved: 'until end of turn',
     passingPut: 'until the Passing spell is put on the stack',
     leaves: 'until it leaves',
-    never: 'for good',
+    never: 'permanent', // owner 2026-12-19: "for good" read as nothing
   };
   const mapSource = (v, r) =>
     r.hidden
       ? 'a hidden source'
       : r.source === 0 || r.source === 1
-        ? r.source === v.seat
-          ? 'you'
-          : 'your foe'
+        ? avatarName(v, r.source) || (r.source === v.seat ? 'you' : 'your foe') // a player's spell: their avatar (owner 2026-12-19)
         : r.sourceName || 'an effect';
+  function avatarName(v, p) {
+    const a = ((v.players || [])[p] || {}).avatar;
+    return a && a.name ? a.name : null;
+  }
   function mapLines(v, maps) {
     return (maps || []).map(r => ({
-      head: (MAP_FN[r.map] || r.map) + ': ' + mapSource(v, r) + (r.spell ? ' · ' + r.spell : ''),
+      key: r.seq + ':' + r.map,
+      name: mapName(r.map),
+      tag: r.kind === 'status' ? UNTIL[r.until] || 'status' : 'passive',
+      source: mapSource(v, r) + (r.spell && !r.hidden ? ' · ' + r.spell : ''),
+      desc: r.hidden ? null : r.desc || null,
       text: r.hidden || !r.text ? null : r.kind === 'status' ? 'becomes: ' + r.text : r.text,
-      note: r.kind === 'status' ? UNTIL[r.until] || 'status' : 'passive',
     }));
   }
   // power / max HP step by step, oldest first: "Power 3 → 4 (War Drum) → 8 (a hidden source)"; only stats some map changes
@@ -462,6 +505,7 @@ const EngineClient = (function () {
     typeLine,
     boxes,
     diff,
+    cancelLabel,
     orderStart,
     orderMove,
     arrangeMove,
