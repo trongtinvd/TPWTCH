@@ -526,7 +526,7 @@ function makeSword() {
 }
 let swordProto = null;
 function setSword(m, on, opp) {
-  // a sword on top of every creature that can attack right now (combat phase, empty stack, not yet attacked); the tip points at the foe
+  // a sword on top of every summon holding an attack counter (either side, EngineClient.swordIds); the tip points at its controller's foe
   const u = m.userData,
     cur = u.sword;
   if (on && !cur) {

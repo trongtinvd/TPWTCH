@@ -169,6 +169,19 @@ Tests.add('engine-avatar-client', () => {
   const kept = JSON.parse(JSON.stringify(v));
   for (const s of kept.objs[unit].statuses) if (s.kind === 'counter') delete s.until;
   eq('passing warning: counters that stay (Village Maiden): none', C.endWarning(kept, a, passingCmd), null);
+
+  // ---- the attack sword (owner 2026-12-19): on every unit holding an attack counter, on both sides, whether or not it can
+  // attack right now (not only while its controller holds priority)
+  eq('sword: the unit holds 1 attack counter', C.attackCounters(v.objs[unit]), 1);
+  check('sword: its controller sees the sword', C.swordIds(v).has(unit));
+  const fv2 = view(h, 1 - p);
+  check('sword: the foe sees it too', C.swordIds(fv2).has(unit));
+  h.send(p, { t: 'activate', obj: 'player', i: 1 }); // the Passing spell on the stack: the foe holds priority, the counters stay
+  check('sword: kept while the foe holds priority', h.waitingFor() !== p && C.swordIds(view(h, p)).has(unit));
+  const none = JSON.parse(JSON.stringify(v));
+  none.objs[unit].statuses = none.objs[unit].statuses.filter(s => s.kind !== 'counter');
+  eq('sword: no counter, no sword', [C.attackCounters(none.objs[unit]), C.swordIds(none).has(unit)], [0, false]);
+  eq('sword: nothing for a missing object', C.attackCounters(null), 0);
 });
 
 // the deck's avatar in the deck store (owner 2026-12-18, C9): saved as a third part ('main|extra|avatar'); a deck saved without one,

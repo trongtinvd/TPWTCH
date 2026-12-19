@@ -299,6 +299,24 @@ const EngineClient = (function () {
     if (!top || !top.role || !stops) return false;
     return !!(stops[v.turn.player === v.seat ? 'own' : 'opp'] || {})[top.role];
   }
+  // the attack counters an object holds (public: its statuses), 0 for none or a missing object
+  function attackCounters(o) {
+    return ((o && o.statuses) || []).reduce(
+      (n, s) => n + (s.kind === 'counter' && s.name === 'attack' && s.amount > 0 ? s.amount : 0),
+      0
+    );
+  }
+  // the summons that carry an attack sword (owner 2026-12-19): every main summon on the table holding an attack counter, either
+  // side, whether or not it can attack right now; and an attacker whose attack is on the stack (its counter is spent)
+  function swordIds(v) {
+    const out = new Set();
+    for (const z of Object.values(v.zones || {})) if (z.main && attackCounters(v.objs[z.main]) > 0) out.add(z.main);
+    for (const id of v.stack || []) {
+      const o = v.objs[id];
+      if (o && o.type === 'attack' && o.source) out.add(o.source);
+    }
+    return out;
+  }
   // the Passing spell (owner 2026-12-18): a summon that can still attack whose attack counters end with the turn (counters
   // "until" the Passing spell is put on the stack or resolves; Village Maiden's stay). The text of the warning, or null
   function passingWarning(v, acts, cmd) {
@@ -480,6 +498,8 @@ const EngineClient = (function () {
     roleCmd,
     roleButtons,
     roleStop,
+    attackCounters,
+    swordIds,
     mills,
     face,
     badges,

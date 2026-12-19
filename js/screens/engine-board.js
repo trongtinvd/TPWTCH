@@ -308,6 +308,7 @@ const EngineBoard = (function () {
   function syncScene() {
     deaths = 0;
     const want = new Map(),
+      swords = C.swordIds(v), // every unit holding an attack counter, both sides (owner 2026-12-19), not only while you can act
       canAct = new Set(acts.map(c => c.card || c.obj).filter(Boolean)),
       attackers = new Set(
         acts
@@ -371,7 +372,7 @@ const EngineBoard = (function () {
       const b = C.badges(o);
       setBadges(m, b ? Object.assign(b, { opp: v.seat === 1 }) : null);
       setGlow(m, canAct.has(id));
-      setSword(m, attackers.has(id), !!w.rot);
+      setSword(m, swords.has(id), !!w.rot); // the tip points at the controller's foe
       setMute(m, muted.has(id));
     }
     for (const [id, m] of S.cards)
