@@ -22,15 +22,6 @@ const EngineBoard = (function () {
     :host { position: fixed; inset: 0; z-index: 39; background: var(--scene-bg); }
     :host([hidden]) { display: none; }
     .wrap.pileOpen #turnStrip { opacity: 0; pointer-events: none; }
-    /* the middle strip (owner 2026-12-18 A4): the viewing player's Combat / Passing spells, between the two front rows */
-    #roleStrip { position: fixed; left: 0; top: 0; transform: translate(-50%, -50%); display: flex; gap: 14px; z-index: 4;
-      pointer-events: none; }
-    #roleStrip[hidden], .wrap.pileOpen #roleStrip { display: none; }
-    #roleStrip .abtn { pointer-events: auto; font-size: 12px; padding: 4px 12px; white-space: nowrap;
-      box-shadow: 0 0 0 1px rgba(201, 165, 74, 0.6), 0 2px 8px rgba(0, 0, 0, 0.45); }
-    #roleStrip .abtn.c-role:not(:disabled) { background: var(--btn-atk); }
-    #roleStrip .abtn.c-end:not(:disabled) { background: var(--btn-pass); }
-    #roleStrip .abtn:disabled { opacity: 1; background: #4a4a4a; color: #b8b8b8; } /* grey, not see-through (owner 2026-12-19) */
     #inspect .avbox { margin-top: 6px; font-size: 12px; }
     .ask { border-color: var(--accent); }
     #pick .note { margin: 0; line-height: 1.4; }
@@ -612,20 +603,89 @@ const EngineBoard = (function () {
     }
     if (orbit.enabled) orbit.update();
     drawMarks();
-    placeStrip();
+    placeRoles();
     if (busy || S.dirty) {
       S.dirty = false;
       R.render(scene3, cam3());
     }
   }
 
-  // the middle strip's buttons stay on the board's centre line (between the two front rows) wherever the camera is
-  function placeStrip() {
-    if ($.roleStrip.hidden) return;
-    const c = project(0, 0.1 + Math.max(S.lift[0], S.lift[1]) / 2, 0);
-    $.roleStrip.style.left = c.x + 'px';
-    $.roleStrip.style.top = c.y + 'px';
+  // the middle strip (owner 2026-12-18 A4; owner 2026-12-19: part of the board): the viewing seat's Combat / Passing spells as
+  // plaques lying flat on the board's centre line, between the two front rows. They zoom and tilt with the camera like the zones,
+  // are clicked through the raycast (userData.role), stay while a pile panel or a question is open (greyed when not usable now)
+  // and are never drawn for the other seat (each client draws its own). S.roleBtns: [{id, text, cmd}] as last drawn
+  const PLAQUE_W = 2.4,
+    PLAQUE_D = 0.8,
+    PLAQUE_GAP = 0.5;
+  let rolesG = null;
+  function plaqueTexture(text, on, kind) {
+    const c = document.createElement('canvas'),
+      k = 128; // pixels per world unit, like the zone labels
+    c.width = Math.round(PLAQUE_W * k);
+    c.height = Math.round(PLAQUE_D * k);
+    const g = c.getContext('2d');
+    g.fillStyle = on ? cssStr(kind === 'passing' ? '--btn-pass' : '--btn-atk', '#6a2a30') : '#4a4a4a';
+    g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = on ? 'rgba(201,165,74,0.9)' : 'rgba(201,165,74,0.35)'; // the gold frame of the cards
+    g.lineWidth = 6;
+    g.strokeRect(5, 5, c.width - 10, c.height - 10);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    let size = 46;
+    for (; size > 10; size--) {
+      g.font = 'bold ' + size + 'px sans-serif';
+      if (g.measureText(text).width <= c.width * 0.86) break;
+    }
+    g.fillStyle = on ? '#ffffff' : '#b8b8b8';
+    g.fillText(text, c.width / 2, c.height / 2 + 2);
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 8;
+    return tex;
   }
+  function syncRoles(rb) {
+    S.roleBtns = rb;
+    if (!rolesG) {
+      rolesG = new THREE.Group();
+      scene3.add(rolesG);
+    }
+    while (rolesG.children.length < rb.length) {
+      const m = new THREE.Mesh(
+          new THREE.BoxGeometry(PLAQUE_W, 0.08, PLAQUE_D),
+          new THREE.MeshStandardMaterial({ color: 0x2a2f3d, roughness: 0.8 })
+        ),
+        top = new THREE.Mesh(new THREE.PlaneGeometry(PLAQUE_W, PLAQUE_D), new THREE.MeshBasicMaterial());
+      top.rotation.x = -Math.PI / 2;
+      top.position.y = 0.041;
+      top.raycast = () => {};
+      m.add(top);
+      m.userData.top = top;
+      rolesG.add(m);
+    }
+    rolesG.children.forEach((m, i) => {
+      const b = rb[i];
+      m.visible = !!b;
+      if (!b) return;
+      m.position.set((i - (rb.length - 1) / 2) * (PLAQUE_W + PLAQUE_GAP), 0, 0);
+      m.userData.role = b.id;
+      const key = b.id + '|' + b.text + '|' + !!b.cmd;
+      if (m.userData.key !== key) {
+        m.userData.key = key;
+        const mat = m.userData.top.material;
+        if (mat.map) mat.map.dispose();
+        mat.map = plaqueTexture(b.text, !!b.cmd, b.id);
+        mat.needsUpdate = true;
+      }
+    });
+    rolesG.rotation.y = v.seat ? Math.PI : 0; // read from the viewing seat's side, the Combat spell on its left
+    placeRoles();
+    S.dirty = true;
+  }
+  // between the two halves: half the higher lift (the half of the player who must act rises)
+  function placeRoles() {
+    if (rolesG) rolesG.position.y = -0.04 + Math.max(S.lift[0], S.lift[1]) / 2;
+  }
+  const roleTip = id =>
+    id === 'passing' ? 'Your Passing spell: it ends your turn' : 'Your Combat spell: attack counters for your summoned units';
 
   // =============================================================== marks, arrows, flights
   const NS = 'http://www.w3.org/2000/svg',
@@ -880,7 +940,6 @@ const EngineBoard = (function () {
       hpr('Player', 'me') +
       hpr('Opponent', 'foe') +
       '</div><div id="stack"></div><button id="viewBtn" class="abtn">Side view</button><div id="help"></div><div id="fn"></div><div id="dbg"></div>' +
-      '<div id="roleStrip" hidden></div>' +
       '<div id="turnStrip" aria-label="Turn order"><div class="tshead"><span class="tsorn"></span>Turns<span class="tsorn"></span></div><div class="tslist"></div></div>' +
       '<svg id="tgtArrows"><defs><marker id="ebHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff3b3b"/></marker></defs></svg><div id="tgtMarks"></div><div id="tbyTags"></div>';
     sh.appendChild(w);
@@ -900,7 +959,6 @@ const EngineBoard = (function () {
       'fn',
       'dbg',
       'turnStrip',
-      'roleStrip',
     ])
       $[id] = w.querySelector('#' + id);
     $.arrows = w.querySelector('#tgtArrows');
@@ -1112,23 +1170,11 @@ const EngineBoard = (function () {
   }
   function drawButtons(q) {
     const kids = [];
-    if (mode === 'watch') return ($.fn.replaceChildren(), ($.roleStrip.hidden = true)); // a replay only views (engine-vs.js)
+    // the plaques (the avatar turn): kept during questions, pile panels, replays and after the game, greyed when not usable now
+    syncRoles(C.roleButtons(v, q || v.result || mode === 'watch' ? [] : acts));
+    if (mode === 'watch') return $.fn.replaceChildren(); // a replay only views (engine-vs.js)
     if (q && !q.panel) kids.push(...askButtons(q)); // an open panel holds them (under its search box)
     if (!q) C.buttons(acts, v).forEach(b => kids.push(button(b.text, b.cls, b.cmd && (() => sendChecked(b.cmd)))));
-    // the middle strip (the avatar turn): the viewing player's Combat / Passing spells, greyed when not usable now
-    const rb = !q && !v.result ? C.roleButtons(v, acts) : [];
-    $.roleStrip.replaceChildren(
-      ...rb.map(b => {
-        const x = button(b.text, b.id === 'passing' ? 'c-end' : 'c-role', b.cmd && (() => sendChecked(b.cmd)));
-        x.title =
-          b.id === 'passing'
-            ? 'Your Passing spell: it ends your turn'
-            : 'Your Combat spell: attack counters for your summoned units';
-        return x;
-      })
-    );
-    $.roleStrip.hidden = !rb.length;
-    placeStrip();
     if (!v.result) kids.push(button('Surrender', 'c-atk', surrender));
     else {
       kids.push(button('Rematch', 'c-go', rematch));
@@ -2275,7 +2321,8 @@ const EngineBoard = (function () {
     const list = Object.values(S.zones)
       .concat(
         Object.values(S.piles).map(p => p.zm),
-        S.hands
+        S.hands,
+        rolesG ? rolesG.children : []
       )
       .filter(m => m.visible);
     const cards = zonesOnly ? [] : [...S.cards.values()].filter(m => !m.userData.dying);
@@ -2390,8 +2437,11 @@ const EngineBoard = (function () {
         ? L.zoneName(v, z.key) + (z.cloud ? ' (under a cloud)' : '')
         : u.pile
           ? nameOf(u.pile.p) + ' ' + u.pile.k
-          : 'Hover a zone';
-    R.domElement.style.cursor = (o && !o.hidden) || z || u.pile || u.base ? 'pointer' : '';
+          : u.role
+            ? roleTip(u.role)
+            : 'Hover a zone';
+    const plaqueOn = u.role && ((S.roleBtns || []).find(x => x.id === u.role) || {}).cmd;
+    R.domElement.style.cursor = (o && !o.hidden) || z || u.pile || u.base || plaqueOn ? 'pointer' : '';
     paintZones();
     setHover(o && !o.hidden ? { obj: u.id } : z ? zoneSel(z.key) : null);
   }
@@ -2407,6 +2457,12 @@ const EngineBoard = (function () {
   function click(e) {
     const m = hitAt(e.clientX, e.clientY),
       u = m ? m.userData : {};
+    if (u.role) {
+      // a Combat / Passing plaque: its command when usable now, else nothing (greyed)
+      const b = (S.roleBtns || []).find(x => x.id === u.role);
+      if (b && b.cmd && e.button === 0) sendChecked(b.cmd);
+      return;
+    }
     const zone = u.zone || u.zoneKey;
     if (v.choice && e.button === 0) {
       const main = !u.id && zone ? v.zones[zone].main : null; // a click on the rim of a zone counts for the summon on it
