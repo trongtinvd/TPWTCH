@@ -146,8 +146,22 @@ const EngineNarrate = (function () {
         );
       case 'target':
         return who + ' target' + es + ' ' + list + forWhat;
-      case 'reorder':
-        return who + ' put' + es + ' them back in this order: ' + list;
+      case 'arrange': {
+        // the cards above "deck" back on top, the ones below it to the bottom (owner 2026-12-19)
+        const cut = ids.indexOf('deck'),
+          top = (cut < 0 ? ids : ids.slice(0, cut)).filter(x => x !== 'deck'),
+          under = cut < 0 ? [] : ids.slice(cut + 1);
+        const deck = ab.whose === seat ? 'your deck' : W.poss(ab.whose) + ' deck';
+        return (
+          who +
+          ' put' +
+          es +
+          (top.length ? ' ' + top.map(pick).join(', ') + ' on top of ' + deck : '') +
+          (top.length && under.length ? ' and' : '') +
+          (under.length ? ' ' + under.map(pick).join(', ') + ' at the bottom of ' + deck : '') +
+          (!top.length && !under.length ? ' nothing back' : '')
+        );
+      }
       default:
         if (ids.length && ids.every(id => st.zones[id])) return who + ' choose' + es + ' ' + list + forWhat;
         return who + ' pick' + es + ' ' + list + forWhat;

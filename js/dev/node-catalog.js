@@ -248,8 +248,8 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Look and reorder',
-      [S('who', 'player'), S('whose', 'player'), S('n', 'num')],
-      'The player looks at the top n cards of a deck and puts them back on top in any order. They stay revealed to that player.'
+      [S('who', 'player'), S('whose', 'player'), S('n', 'num'), E('where', ['top', 'topOrBottom'], { tail: true })],
+      'The player looks at the top n cards of a deck and puts them back in any order: on top (top), or each on top or at the bottom (topOrBottom). One question: the cards and the deck, dragged into order (owner 2026-12-19). They stay revealed to that player.'
     ),
     N(
       'declareName',
@@ -1280,8 +1280,10 @@ const NodeCatalog = (function () {
       },
     },
     revealTo: '{who} [look|looks] at {what:each}',
-    lookReorder:
-      '{who} [look|looks] at the top {n} card{n:s} of {whose:poss} deck and [put|puts] them back on top in any order',
+    lookReorder: {
+      t: '{who} [look|looks] at the top {n} card{n:s} of {whose:poss} deck and [put|puts] them back {where} in any order',
+      words: { where: { top: 'on top', topOrBottom: 'on top or at the bottom' } },
+    },
     declareName: { t: '{who} [declare|declares] {kind}', words: { kind: { name: 'a card name', type: 'a type' } } },
     declaredName: 'the declared name',
     lastDeclared: 'the card name {what} declared this turn',

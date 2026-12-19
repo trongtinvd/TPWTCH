@@ -197,3 +197,38 @@ Tests.add('engine-avatar-deckstore', () => {
   DeckStore.remove(n);
   eq('deck store: removed', DeckStore.find(n), null);
 });
+// the arrange question's panel (owner 2026-12-19: one panel for every manual deck reorder): rows top to bottom as the cards will
+// lie, the deck among them; with on-top-only (L4) the deck stays the last row
+Tests.add('engine-arrange-client', () => {
+  const { eq } = Tests.ctx;
+  const C = EngineClient;
+  const both = { options: ['a', 'b', 'deck'], about: { kind: 'arrange', bottom: true } },
+    top = { options: ['a', 'b', 'c', 'deck'], about: { kind: 'arrange', bottom: false } };
+  eq('arrange: the rows start as the engine sent them (no reverse)', C.orderStart(both), ['a', 'b', 'deck']);
+  eq('arrange: a card dragged under the deck', C.arrangeMove(both, ['a', 'b', 'deck'], 'a', 2, true), [
+    'b',
+    'deck',
+    'a',
+  ]);
+  eq('arrange: the answer = the rows as they are', C.orderAnswer(['b', 'deck', 'a'], [], 'arrange'), [
+    'b',
+    'deck',
+    'a',
+  ]);
+  eq('arrange: on top only: the deck stays last', C.arrangeMove(top, ['a', 'b', 'c'], 'c', -2), [
+    'c',
+    'a',
+    'b',
+    'deck',
+  ]);
+  eq('arrange: the order question still reverses', C.orderAnswer(['t0', 't1'], []), ['t1', 't0']);
+  const v = {
+    seat: 0,
+    objs: {},
+    zones: {},
+    stack: [],
+    piles: { hand: [[], []] },
+    choice: { about: { kind: 'arrange', whose: 0 } },
+  };
+  eq('arrange: the deck row', [C.option(v, 'deck').text, C.option(v, 'deck').deck], ['Your deck', true]);
+});

@@ -31,7 +31,7 @@ const EngineClient = (function () {
   // hand), 'stack' (a stack row), 'list' (the panel). Orders are always made in the panel
   function how(v, x) {
     const k = ((v.choice || {}).about || {}).kind;
-    if (k === 'order' || k === 'reorder') return 'list';
+    if (k === 'order' || k === 'arrange') return 'list';
     if (typeof x === 'number') return 'player';
     if (v.zones[x]) return 'zone';
     if (v.stack.includes(x)) return 'stack';
@@ -58,6 +58,9 @@ const EngineClient = (function () {
         obj: v.objs[t.self] || null,
       };
     if (x === 'yes' || x === 'no') return { text: x === 'yes' ? 'Yes' : 'No', sub: '', obj: null };
+    // the deck in an arrange question (owner 2026-12-19): cards above it go on top, cards below it to the bottom
+    if (a.kind === 'arrange' && x === 'deck')
+      return { text: a.whose === v.seat ? 'Your deck' : "Your foe's deck", sub: '', obj: null, deck: true };
     // a mode by the words the engine sent (owner 2026-12-12: "Mode 1" told nothing, and was the 0+ mode)
     if (mode) return { text: (a.labels && a.labels[x]) || 'Mode ' + mode[1], sub: '', obj: null };
     // a card off the board says whose pile it is in, in the log's words (owner 2026-12-16: Keldo's targets mixed both GYs and two
@@ -65,7 +68,7 @@ const EngineClient = (function () {
     const pile =
         o &&
         o.place &&
-        a.kind !== 'reorder' &&
+        a.kind !== 'arrange' &&
         { gy: 'GY', exile: 'exile', deck: 'deck', extra: 'extra deck', hand: 'hand' }[o.place.at],
       at = pile ? ' (' + (o.owner === v.seat ? 'your ' : "your foe's ") + pile + ')' : '';
     return { text: L.optionLabel(v, x) + at, sub: '', obj: o || null };
@@ -172,7 +175,9 @@ const EngineClient = (function () {
   // ---- the order question as the stack reads (owner 2026-12-16): the rows top to bottom are the triggers as they go on the stack
   // (top = first on = resolves last, like the stack panel, oldest on top); the bottom row resolves first. The engine's answer lists
   // the first to resolve first, so it is the rows read bottom up. orderStart: the engine's order as rows (no change if untouched)
-  const orderStart = c => (c.options || []).slice().reverse();
+  // the arrange question (owner 2026-12-19): rows top to bottom as the cards will lie: the engine's order as it is (no reverse)
+  const orderStart = c =>
+    c.about && c.about.kind === 'arrange' ? (c.options || []).slice() : (c.options || []).slice().reverse();
   // a row moved by one (d = -1 up, 1 down), or to the row index d when at (a drag); the list unchanged when it cannot move
   function orderMove(list, x, d, at) {
     const i = list.indexOf(x),
@@ -183,7 +188,13 @@ const EngineClient = (function () {
     out.splice(j, 0, x);
     return out;
   }
-  const orderAnswer = (list, binned) => list.filter(x => !binned.includes(x)).reverse();
+  const orderAnswer = (list, binned, kind) =>
+    kind === 'arrange' ? list.slice() : list.filter(x => !binned.includes(x)).reverse();
+  // the arrange question: a row of the list moved (orderMove); when the cards may not go to the bottom (L4) the deck stays last
+  function arrangeMove(c, list, x, d, at) {
+    const out = orderMove(list, x, d, at);
+    return c && c.about && !c.about.bottom ? out.filter(y => y !== 'deck').concat(['deck']) : out;
+  }
   // the once per turn siblings that will not go on the stack: of each group only the bottom row (not binned) counts
   function orderGreyed(c, list, binned) {
     const tr = ((c && c.about) || {}).triggers || [],
@@ -218,7 +229,7 @@ const EngineClient = (function () {
   const AUTO_KINDS = ['target', 'pick', 'material', 'zone', 'mode', 'other'];
   const autoKind = c => {
     const k = (c && c.about && c.about.kind) || 'other';
-    if (['order', 'reorder', 'may', 'sayYes'].includes(k)) return null;
+    if (['order', 'arrange', 'may', 'sayYes'].includes(k)) return null;
     return AUTO_KINDS.includes(k) ? k : 'other';
   };
   // the answer to give by itself, or null
@@ -453,6 +464,7 @@ const EngineClient = (function () {
     diff,
     orderStart,
     orderMove,
+    arrangeMove,
     orderAnswer,
     orderGreyed,
     targetedBy,

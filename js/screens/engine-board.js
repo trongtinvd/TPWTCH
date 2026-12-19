@@ -55,6 +55,7 @@ const EngineBoard = (function () {
     #pick .octl .xbtn { width: 26px; height: 22px; font-size: 11px; }
     #pick .ostk { opacity: 0.45; cursor: default; }
     #pick .otag { margin-left: auto; font-size: 10px; opacity: 0.8; white-space: nowrap; }
+    #pick .odeck { background: #1d2733; border-style: dashed; font-weight: 600; } #pick .ostk.odeck { opacity: 0.7; }
     @media (pointer: fine) { #pick.order { max-height: min(78vh, 900px); width: min(420px, 60vw); } }
     #pick .sboxes { margin: 0 0 4px; font-size: 12px; font-weight: 400; }
     #stack .ll { font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
@@ -1089,7 +1090,12 @@ const EngineBoard = (function () {
   // the buttons of a question: Confirm (with the picks made) and Cancel
   function askButtons(q) {
     const out = [];
-    if (q.confirm && (v.choice.about || {}).kind === 'order') {
+    if (q.confirm && (v.choice.about || {}).kind === 'arrange') {
+      // the arrange question: the rows top to bottom, the deck among them (EngineClient.orderAnswer)
+      out.push(
+        button('Confirm', 'c-go', () => answer(C.orderAnswer(orderRows || C.orderStart(v.choice), [], 'arrange')))
+      );
+    } else if (q.confirm && (v.choice.about || {}).kind === 'order') {
       // the order: the rows bottom up (the bottom one resolves first); the binned ones are left out (declined)
       out.push(button('Confirm', 'c-go', () => answer(C.orderAnswer(orderRows || C.orderStart(v.choice), binned))));
     } else if (q.confirm) {
@@ -1287,10 +1293,11 @@ const EngineBoard = (function () {
   function drawPick(q) {
     $.pick.hidden = !q || !q.panel;
     $.pick.classList.toggle('fusion', !!(q && q.fusion));
-    $.pick.classList.toggle('order', !!(q && ((v.choice || {}).about || {}).kind === 'order'));
+    $.pick.classList.toggle('order', !!(q && ['order', 'arrange'].includes(((v.choice || {}).about || {}).kind)));
     if ($.pick.hidden) return;
     if (q.fusion) return drawFusion(q);
     if ((v.choice.about || {}).kind === 'order') return drawOrder(q);
+    if ((v.choice.about || {}).kind === 'arrange') return drawArrange(q);
     const c = v.choice,
       box = el('div', 'tlist'),
       rows = [],
@@ -1453,8 +1460,75 @@ const EngineBoard = (function () {
     if (bin) $.pick.appendChild(bin);
     box.scrollTop = keep;
   }
+  // ---- the arrange question (owner 2026-12-19: one panel for every manual deck reorder): the cards looked at and the deck, top to
+  // bottom; ▲ / ▼ or a drag moves a row. The cards above the deck go back on top in that order, the cards below it go to the bottom
+  // in that order. When the cards may only go back on top (L4) the deck stays the last row
+  function drawArrange(q) {
+    const c = v.choice,
+      key = 'arrange:' + c.options.join(',');
+    if (key !== orderKey || !orderRows || orderRows.length !== c.options.length) {
+      orderKey = key;
+      orderRows = C.orderStart(c);
+    }
+    const keep = ($.pick.querySelector('.tlist') || {}).scrollTop || 0,
+      box = el('div', 'tlist olist'),
+      fixed = !c.about.bottom;
+    $.pick.replaceChildren(
+      el('div', 'mt', q.title),
+      el(
+        'div',
+        'ohint',
+        fixed
+          ? 'Top to bottom: the first row goes back as the top card.'
+          : 'Top to bottom: cards above the deck go back on top, cards below it go to the bottom, in this order.'
+      )
+    );
+    const rows = fixed ? orderRows.filter(x => x !== 'deck') : orderRows;
+    rows.forEach((x, i) => {
+      const op = C.option(v, x),
+        b = el('div', 'abtn trow orow' + (op.deck ? ' odeck' : '')),
+        def = op.obj && C.face(op.obj),
+        ctl = el('span', 'octl'),
+        up = el('button', 'xbtn', '▲'),
+        dn = el('button', 'xbtn', '▼');
+      b.dataset.x = x;
+      if (def) {
+        b.style.setProperty('--tc', cardColor(def));
+        b.appendChild(artImg(def));
+      }
+      b.appendChild(el('span', 'tnm', (op.deck ? '▤ ' : '') + op.text));
+      up.title = up.ariaLabel = 'Move up';
+      dn.title = dn.ariaLabel = 'Move down';
+      up.onclick = e => (e.stopPropagation(), moveRow(x, -1));
+      dn.onclick = e => (e.stopPropagation(), moveRow(x, 1));
+      if (i > 0) ctl.appendChild(up);
+      if (i < rows.length - 1) ctl.appendChild(dn);
+      b.appendChild(ctl);
+      if (op.obj) {
+        b.onpointerenter = e => e.pointerType === 'mouse' && setHover({ obj: x });
+        b.onpointerleave = () => setHover(null);
+      }
+      dragRow(b, x, box, null, op.obj ? { obj: x } : null);
+      box.appendChild(b);
+    });
+    if (fixed) {
+      const d = el('div', 'abtn trow ostk odeck');
+      d.appendChild(el('span', 'tnm', '▤ ' + C.option(v, 'deck').text));
+      box.appendChild(d);
+    }
+    const r = el('div', 'pbtns');
+    r.append(...askButtons(q));
+    $.pick.append(r, box);
+    box.scrollTop = keep;
+  }
   // a row of the order moved among the rows shown (binned ones keep their place in orderRows)
   function moveRow(x, d, at) {
+    if (((v.choice || {}).about || {}).kind === 'arrange') {
+      const fixed = !v.choice.about.bottom,
+        shown = fixed ? orderRows.filter(y => y !== 'deck') : orderRows;
+      orderRows = C.arrangeMove(v.choice, shown, x, d, at);
+      return render();
+    }
     const shown = orderRows.filter(y => !binned.includes(y)),
       moved = C.orderMove(shown, x, d, at);
     let k = 0;
@@ -1463,7 +1537,7 @@ const EngineBoard = (function () {
   }
   // a row of the order question: a short press shows the trigger in the inspector; a drag (mouse or touch) moves it among the rows,
   // or, let go over the bin (optional triggers only), skips it
-  function dragRow(b, x, box, bin) {
+  function dragRow(b, x, box, bin, inspect) {
     b.onpointerdown = e => {
       if (e.button !== 0 || e.target.closest('button')) return;
       e.stopPropagation(); // not a drag of the whole panel
@@ -1505,7 +1579,7 @@ const EngineBoard = (function () {
           removeEventListener('pointerup', up);
           removeEventListener('pointercancel', up);
           if (!ghost) {
-            if (ev.type === 'pointerup') pin({ trig: x }); // a short press: the trigger in the inspector
+            if (ev.type === 'pointerup') pin(inspect === undefined ? { trig: x } : inspect); // a short press: it in the inspector
             return;
           }
           ghost.remove();

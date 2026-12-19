@@ -961,15 +961,21 @@ Tests.add('engine-pool2', () => {
   eq('L4: the foe’s Zap hits the foe', [life(q.g, 1), life(q.g, 0)], [foeLife - 1, 20]);
   // with Heaven and Sun: look at 3 and put them back in any order, then name them
   q = library(['2_heal', '3_zap', '4_archer', '14_scout'], '20_heaven_and_sun');
-  check('L4: with Heaven and Sun: the reorder is asked', until(q.g, 'reorder'));
+  check('L4: with Heaven and Sun: the arrange question is asked', until(q.g, 'arrange'));
   const rv = EngineView.see(q.g, 0);
   eq(
-    'L4: you see the top 3',
-    [q.g.choice.player, rv.choice.options.map(x => rv.objs[x].name)],
-    [0, ['Heal', 'Zap', 'Archer']]
+    'L4: you see the top 3, then the deck; on top only',
+    [q.g.choice.player, rv.choice.options.map(x => (rv.objs[x] ? rv.objs[x].name : x)), rv.choice.about.bottom],
+    [0, ['Heal', 'Zap', 'Archer', 'deck'], false]
+  );
+  eq(
+    'L4: the table words',
+    [EngineTableLogic.choiceTitle(rv, rv.choice, 4), EngineTableLogic.optionLabel(rv, 'deck')],
+    ["Put them back on top of your foe's deck in any order:", 'the deck']
   );
   eq('L4: the whole order, nothing left out', go(q.g, 0, 'answer', { ids: [q.ids[2], q.ids[0]] }), 'answerCount');
-  go(q.g, 0, 'answer', { ids: [q.ids[2], q.ids[0], q.ids[1]] });
+  // on top only: a card put under the deck still goes back on top (after the others)
+  go(q.g, 0, 'answer', { ids: [q.ids[2], q.ids[0], 'deck', q.ids[1]] });
   const order = [q.ids[2], q.ids[0], q.ids[1], q.ids[3]];
   eq('L4: the order given (first = the top)', q.g.deck[1].slice(0, 4), order);
   eq(

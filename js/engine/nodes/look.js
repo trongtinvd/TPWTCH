@@ -20,21 +20,31 @@
   };
   R('reveal', (ctx, a) => show(ctx, hidden(ctx, a[0]), [0, 1]));
   R('revealTo', (ctx, a) => show(ctx, hidden(ctx, a[1]), players(ctx, a[0])));
-  // lookReorder(who, whose, n): who sees the top n cards of the deck and puts them back in an order they pick (first = the top;
-  // an answer names all of them). 1 if there was a card
+  // lookReorder(who, whose, n, where): who sees the top n cards of the deck and arranges them (owner 2026-12-19: one question for
+  // every manual deck reorder). The question (kind arrange) lists the cards, top first, and "deck"; the answer is their order: the
+  // cards above "deck" go back on top in that order, the cards below it go to the bottom in that order (the last one is the very
+  // bottom). where: top (default: everything back on top, "deck" stays last: L4) or topOrBottom (Prisoner's Passing spell). A
+  // missing card goes back on top. 1 if there was a card
   R('lookReorder', (ctx, a) => {
     const st = ctx.state,
       p = players(ctx, a[0])[0],
       q = players(ctx, a[1])[0],
-      n = Math.floor(Engine.num(ctx.ev(a[2])));
+      n = Math.floor(Engine.num(ctx.ev(a[2]))),
+      bottom = a[3] != null && ctx.ev(a[3]) === 'topOrBottom';
     if (p == null || q == null || n < 1) return 0;
     const ids = st.deck[q].slice(0, n);
     if (!show(ctx, ids, [p])) return 0;
-    const about = { kind: 'reorder', whose: q },
-      ans = ids.length > 1 && ctx.choose ? ctx.choose(p, ids, ids.length, about) || [] : [],
-      first = [...new Set(ans)].filter(x => ids.includes(x));
-    st.deck[q].splice(0, ids.length, ...first, ...ids.filter(x => !first.includes(x)));
-    Triggers.emit(st, { type: 'reorder', player: p, whose: q, n: ids.length });
+    const opts = ids.concat(['deck']),
+      about = { kind: 'arrange', whose: q, bottom },
+      ask = ctx.choose && (ids.length > 1 || bottom),
+      ans = [...new Set(ask ? ctx.choose(p, opts, opts.length, about) || [] : [])].filter(x => opts.includes(x)),
+      cut = bottom && ans.includes('deck') ? ans.indexOf('deck') : ans.length,
+      top = ans.slice(0, cut).filter(x => x !== 'deck'),
+      under = ans.slice(cut + 1).filter(x => x !== 'deck'),
+      rest = ids.filter(x => !top.includes(x) && !under.includes(x));
+    st.deck[q].splice(0, ids.length, ...top, ...rest);
+    st.deck[q].push(...under);
+    Triggers.emit(st, { type: 'reorder', player: p, whose: q, n: ids.length, bottom: under.length });
     st.ver++;
     return 1;
   });

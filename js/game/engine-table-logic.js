@@ -17,6 +17,7 @@ const EngineTableLogic = (function () {
     if (typeof x === 'number') return x === v.seat ? 'you' : 'foe';
     if (String(x).startsWith('name:')) return x.slice(5); // a declared card name
     if (String(x).startsWith('type:')) return x.slice(5); // a declared type (owner 2026-12-17)
+    if (x === 'deck' && ((v.choice || {}).about || {}).kind === 'arrange') return 'the deck'; // owner 2026-12-19
     const labels = ((v.choice || {}).about || {}).labels;
     if (labels && labels[x]) return labels[x]; // a mode, by the words the engine sent
     if (v.objs[x]) return nameOf(v, x);
@@ -42,10 +43,10 @@ const EngineTableLogic = (function () {
         return 'Declare a card name:';
       case 'type':
         return 'Declare a type:';
-      case 'reorder':
-        return (
-          'Put them back on top of ' + (a.whose === v.seat ? 'your' : "the foe's") + ' deck (first picked = the top):'
-        );
+      case 'arrange':
+        return a.bottom
+          ? 'Put each card on top of ' + (a.whose === v.seat ? 'your' : "your foe's") + ' deck or at its bottom:'
+          : 'Put them back on top of ' + (a.whose === v.seat ? 'your' : "your foe's") + ' deck in any order:';
       case 'material':
         return 'Material ' + a.i + ' of ' + a.of + ' for ' + nameOf(v, a.card) + ':';
       default:

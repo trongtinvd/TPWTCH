@@ -43,26 +43,13 @@
       "cost": [],
       "params": [],
       "effect": [
-        ["lookReorder", ["player", "me"], ["player", "me"], ["value", 2]],
-        [
-          "all",
-          [
-            "union",
-            ["nth", ["cards", ["player", "me"], "deck"], ["count", ["cards", ["player", "me"], "deck"]]],
-            [
-              "nth",
-              ["cards", ["player", "me"], "deck"],
-              ["subtract", ["count", ["cards", ["player", "me"], "deck"]], ["value", 1]]
-            ]
-          ],
-          ["if", ["sayYes", ["player", "me"]], ["move", ["it"], "deckBottom"], null]
-        ],
+        ["lookReorder", ["player", "me"], ["player", "me"], ["value", 2], "topOrBottom"],
         ["endTurn", ["player", "me"]]
       ],
       "role": "passing",
       "desc": {
         "text": "Look at the top 2 cards of your deck, return them to the top or bottom of your deck, end your turn.",
-        "of": "bb51999f"
+        "of": "f598b535"
       }
     }
   ],

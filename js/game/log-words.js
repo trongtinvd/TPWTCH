@@ -249,7 +249,15 @@ const LogWords = (function () {
         return W.Player(ev.player) + ' declare' + W.s(ev.player) + (ev.kind === 'type' ? ' the type ' : ' ') + ev.name;
       case 'reorder':
         return (
-          W.Player(ev.player) + ' reorder' + W.s(ev.player) + ' the top ' + ev.n + ' of ' + W.poss(ev.whose) + ' deck'
+          W.Player(ev.player) +
+          ' reorder' +
+          W.s(ev.player) +
+          ' the top ' +
+          ev.n +
+          ' of ' +
+          W.poss(ev.whose) +
+          ' deck' +
+          (ev.bottom ? ' (' + ev.bottom + ' to the bottom)' : '')
         );
       case 'shuffle':
         return W.poss(ev.who != null ? ev.who : ev.player != null ? ev.player : ev.whose) + ' deck is shuffled';

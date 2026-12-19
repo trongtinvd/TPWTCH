@@ -299,6 +299,26 @@ Tests.add('engine-avatar-chars', () => {
   );
   const deck0 = st.deck[0].length;
   eq('Prisoner: Passing spell', go(st, 0, 'activate', { obj: 'player', i: 1 }), null);
+  // the arrange question (owner 2026-12-19): the top 2 and the deck; cards above the deck go on top, below it to the bottom
+  for (let i = 0; i < 20 && !st.choice && st.stack.length; i++) go(st, st.turn.priority, 'pass');
+  const top2 = st.deck[0].slice(0, 2),
+    third = st.deck[0][2];
+  eq(
+    'Prisoner: Passing: asks to arrange the top 2 and the deck, top or bottom',
+    st.choice && [st.choice.player, st.choice.about.kind, st.choice.about.bottom, st.choice.options, st.choice.n],
+    [0, 'arrange', true, top2.concat(['deck']), 3]
+  );
+  check('Prisoner: Passing: no yes / no question any more', !st.choice.options.includes('yes'));
+  go(st, 0, 'answer', { ids: [top2[1], 'deck', top2[0]] });
+  eq(
+    'Prisoner: Passing: the second card on top, the first one at the very bottom',
+    [st.deck[0][0], st.deck[0][1], st.deck[0][st.deck[0].length - 1]],
+    [top2[1], third, top2[0]]
+  );
+  check(
+    'Prisoner: Passing: the log says it in words',
+    EngineNarrate.events(st, 0, 0).some(l => /on top of your deck and .* at the bottom of your deck/.test(l))
+  );
   settle(st, 1);
   eq('Prisoner: the turn ended, Maiden’s turn', [st.turn.n, st.turn.player], [2, 1]);
   eq(
