@@ -1,8 +1,9 @@
-// engine-combat.js - engine, stage 10d: attacks and combat (Docs/RULES.md "Combat", "Attack counters").
-// Owner 2026-12-05: an attack goes down the attacker's column (the foe's front zone, back zone, then the foe); only main summons take
-// damage (the summons beneath are suspended: no HP); Q20 trample: a main summon absorbs its remaining HP, takes HP + 1 and dies,
-// the rest goes on; attacks are stack objects with no HP (the defender gets priority first); attack counters; strike back is a
-// game option (cfg.strikeBack), dealt at once.
+// engine-combat.js - engine (Combat): attacks (Docs/RULES.md "Combat", "Attack counters"), in the avatar turn (owner 2026-12-18:
+// no combat phase; the Combat spell gives attack counters, the player's attackSpeed times the attacks). Played with the test hero
+// (tests/avatar-kit.js: Combat spell = 1 AP, a counter on each summoned unit until end of turn; Slow attacks; no strike back unless
+// asked). Owner 2026-12-05: an attack goes down the attacker's column (the foe's front zone, back zone, then the foe); only main
+// summons take damage (the summons beneath are suspended: no HP); Q20 trample: a main summon absorbs its remaining HP, takes HP + 1
+// and dies, the rest goes on; attacks are stack objects with no HP (the defender gets priority first); strike back dealt at once.
 Tests.add('engine-combat', () => {
   const { eq, check } = Tests.ctx;
   const card = (id, frame, more) => {
@@ -39,13 +40,14 @@ Tests.add('engine-combat', () => {
     unit('sore', 1, 5, [trig(['onDamaged', self, 'combat'], [['gainLife', me, num(1)]])]),
     card('totem', 'summonEnchantment', { summonHp: 2 }),
   ];
-  const pool = EngineLoader.load(cards);
+  const pool = EngineLoader.load(Kit.pool(cards));
   eq('combat fixture: loads', pool.errors, []);
   const none = { opp: {}, own: {} };
   const game = (hand0, hand1, cfg) => {
-    const st = Board.newState(pool.cards, Object.assign({ stops: [none, none] }, cfg));
+    const st = Board.newState(pool.cards, Kit.cfg(Object.assign({ stops: [none, none] }, cfg)));
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st); // the Value spell: 1 point (the Combat spell's)
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
     return [st, ids];
@@ -69,38 +71,41 @@ Tests.add('engine-combat', () => {
   const attacks = st => run(st, ['stackObjects', 'attack']);
   const dmg = (st, id) => st.objs[id].statuses.filter(s => s.kind === 'damage');
   const at = (st, id) => st.objs[id].place.at;
+  const combat = (st, p) => Kit.combat(st, p || 0); // the test hero's Combat spell, resolved
 
-  // ---- attack counters (RULES "Attack counters"): one per main summon the turn player controls when combat starts
+  // ---- attack counters (RULES "Attack counters"): the Combat spell puts one on each summoned unit the player controls
   let [st] = game();
   const a = put(st, 'u3', 0, 'z0f1'),
     b = put(st, 'u1', 0, 'z0b2'),
     s = put(st, 'u1', 0, 'z0f1', 'support'),
     f = put(st, 'u1', 1, 'z1f3');
-  eq('attack: illegal outside combat', go(st, 0, 'attack', { obj: a }), 'step');
-  eq('combat: entering is legal', go(st, 0, 'combat'), null);
+  eq('attack: no attack counter = illegal', go(st, 0, 'attack', { obj: a }), 'counter');
+  eq('combat: the Combat spell (1 point)', [combat(st), Turn.ap(st, 0)], [null, 0]);
   eq(
-    'combat: one counter on each main summon the turn player controls (back row too)',
+    'combat: one counter on each main unit the player controls (back row too)',
     [counters(st, a), counters(st, b)],
     [1, 1]
   );
   eq("combat: none on a support or on the foe's summons", [counters(st, s), counters(st, f)], [0, 0]);
   const late = put(st, 'u1', 0, 'z0f4');
   eq(
-    'combat: a summon entering after combat started gets none and cannot attack',
+    'combat: a summon entering after the Combat spell resolved gets none and cannot attack',
     [counters(st, late), go(st, 0, 'attack', { obj: late })],
     [0, 'counter']
   );
+  eq('combat: the Combat spell once per turn', go(st, 0, 'activate', { obj: 'player', i: 0 }), 'once');
   eq('attack: a support cannot attack', go(st, 0, 'attack', { obj: s }), 'attacker');
   eq("attack: not the foe's summon", go(st, 0, 'attack', { obj: f }), 'attacker');
-  eq('attack: not by the non-turn player', go(st, 1, 'attack', { obj: f }), 'turn');
+  eq('attack: Slow attacks: not by the non-turn player', go(st, 1, 'attack', { obj: f }), 'turn');
   {
-    // owner 2026-12-12: an enchantment gets its counter but has no power, so it cannot attack (refused, not offered); 0 power can
+    // owner 2026-12-12: an enchantment has no power, so it cannot attack even with a counter (refused, not offered); 0 power can
     const [s2] = game(),
       tot = Board.summon(Engine.ctx({ state: s2, controller: 0 }), 'totem', 0, 0, 'z0b4', 'main'),
       zero = put(s2, 'w0', 0, 'z0f0');
-    go(s2, 0, 'combat');
+    combat(s2);
+    run(s2, ['addCounter', v([tot]), ['string', 'attack'], num(1)]); // the test hero's Combat spell gives units only
     eq(
-      'attack: an enchantment (no power) has a counter but cannot attack',
+      'attack: an enchantment (no power) with a counter cannot attack',
       [counters(s2, tot), go(s2, 0, 'attack', { obj: tot })],
       [1, 'cannot']
     );
@@ -151,11 +156,16 @@ Tests.add('engine-combat', () => {
     [go(st, 0, 'attack', { obj: b }), pass2(st), life(st, 1)],
     [null, [null, null], 16]
   );
-  eq('combat: ending combat ends the counters', [go(st, 0, 'endCombat'), counters(st, late)], [null, 0]);
-  st.ap[0].push({ id: 'apx', turn: st.turn.n, spent: null }); // an extra action point for a second combat
+  run(st, ['addCounter', v([late]), ['string', 'attack'], num(1), 'passingResolved']);
   eq(
-    'combat: a second combat gives new counters, so a summon can attack again',
-    [go(st, 0, 'combat'), counters(st, a), go(st, 0, 'attack', { obj: a })],
+    'combat: the counters last until the turn ends (the Passing spell resolves)',
+    [Kit.endTurn(st, 0), counters(st, late)],
+    [null, 0]
+  );
+  Kit.endTurn(st, 1);
+  eq(
+    'combat: the next Combat spell gives new counters, so a summon can attack again',
+    [combat(st), counters(st, a), go(st, 0, 'attack', { obj: a })],
     [null, 1, null]
   );
 
@@ -165,7 +175,7 @@ Tests.add('engine-combat', () => {
     const x = put(g, atk, 0, 'z0f2'),
       fr = front && put(g, front, 1, 'z1f2'),
       bk = back && put(g, back, 1, 'z1b2');
-    go(g, 0, 'combat');
+    combat(g);
     go(g, 0, 'attack', { obj: x });
     pass2(g);
     return [g, x, fr, bk];
@@ -204,7 +214,7 @@ Tests.add('engine-combat', () => {
   const atk = put(st, 'u3', 0, 'z0f0'),
     top = put(st, 'wall', 1, 'z1f0'),
     under = put(st, 'u1', 1, 'z1f0', 'support');
-  go(st, 0, 'combat');
+  combat(st);
   go(st, 0, 'attack', { obj: atk });
   eq('beneath: before resolving, the support has no HP', hp(st, under), 0);
   const underDmg = () => st.objs[under].statuses.filter(z => z.kind === 'damage').length;
@@ -219,7 +229,7 @@ Tests.add('engine-combat', () => {
   [st] = game();
   const zAtk = put(st, 'u3', 0, 'z0f3');
   run(st, ['addMap', v(['z1f3']), 'hp', ['add', ['prev'], num(4)], 'never']);
-  go(st, 0, 'combat');
+  combat(st);
   go(st, 0, 'attack', { obj: zAtk });
   pass2(st);
   eq('zone HP: an empty zone with a bar is passed over; the foe takes it all', [hp(st, 'z1f3'), life(st, 1)], [4, 17]);
@@ -229,7 +239,7 @@ Tests.add('engine-combat', () => {
   const thief = put(st, 'u3', 1, 'z1f1'),
     beyond = put(st, 'w0', 1, 'z1b1');
   run(st, ['gainControl', v(thief), me, 'leaves'], 0);
-  go(st, 0, 'combat');
+  combat(st);
   eq("foe side: a stolen summon in the foe's zone gets a counter", counters(st, thief), 1);
   go(st, 0, 'attack', { obj: thief });
   pass2(st);
@@ -243,7 +253,7 @@ Tests.add('engine-combat', () => {
   let ids;
   [st, ids] = game([], ['blast']);
   const tough = put(st, 'u3', 0, 'z0f2');
-  go(st, 0, 'combat');
+  combat(st);
   go(st, 0, 'attack', { obj: tough });
   const k2 = st.stack[0];
   eq('hitStack: an attack is not hit (Blast cast in response)', go(st, 1, 'cast', { card: ids[1][0] }), null);
@@ -261,7 +271,7 @@ Tests.add('engine-combat', () => {
   [st] = game();
   const leaver = put(st, 'u3', 0, 'z0f4'),
     hit = put(st, 'wall', 1, 'z1f4');
-  go(st, 0, 'combat');
+  combat(st);
   go(st, 0, 'attack', { obj: leaver });
   const k3 = st.stack[0];
   Board.addStatus(st, k3, { kind: 'bonus', amount: 2 });
@@ -270,7 +280,7 @@ Tests.add('engine-combat', () => {
   eq('left: only the bonus (2) lands, in the column it stood in', [hp(st, hit), life(st, 1)], [1, 20]);
   [st] = game();
   const bon = put(st, 'u1', 0, 'z0f4');
-  go(st, 0, 'combat');
+  combat(st);
   go(st, 0, 'attack', { obj: bon });
   Board.addStatus(st, st.stack[0], { kind: 'bonus', amount: 2 });
   pass2(st);
@@ -279,7 +289,7 @@ Tests.add('engine-combat', () => {
   // ---- onAttack: the trigger goes above the attack and resolves first
   [st] = game();
   const crier = put(st, 'crier', 0, 'z0f0');
-  go(st, 0, 'combat');
+  combat(st);
   go(st, 0, 'attack', { obj: crier });
   eq(
     'onAttack: its trigger is on top of the attack',
@@ -294,7 +304,7 @@ Tests.add('engine-combat', () => {
   // ---- cancelAttack: removes the attack (no damage); its triggers stay
   [st, ids] = game([], ['cancel']);
   const c1 = put(st, 'crier', 0, 'z0f0');
-  go(st, 0, 'combat');
+  combat(st);
   go(st, 0, 'attack', { obj: c1 });
   const k4 = st.stack[1];
   eq('cancelAttack: cast in response', go(st, 1, 'cast', { card: ids[1][0] }), null);
@@ -314,11 +324,11 @@ Tests.add('engine-combat', () => {
   // ---- attack(attacker): an extra attack made by an effect, no counter needed
   [st, ids] = game(['again']);
   const ex = put(st, 'u3', 0, 'z0f1');
-  go(st, 0, 'combat');
+  combat(st);
   go(st, 0, 'attack', { obj: ex });
   pass2(st);
   eq('extra attack: no counter left', counters(st, ex), 0);
-  eq('extra attack: Again (Quick) cast in combat', go(st, 0, 'cast', { card: ids[0][0] }), null);
+  eq('extra attack: Again (Quick) cast', go(st, 0, 'cast', { card: ids[0][0] }), null);
   pass2(st);
   eq(
     'extra attack: an attack object is on the stack, no counter spent',
@@ -332,23 +342,25 @@ Tests.add('engine-combat', () => {
   // ---- canAttack: a dictionary check (a map can forbid it)
   [st] = game();
   const tame = put(st, 'u3', 0, 'z0f1');
-  go(st, 0, 'combat');
-  run(st, ['addMap', v(tame), 'canAttack', num(0), 'endOfTurn']);
+  combat(st);
+  run(st, ['addMap', v(tame), 'canAttack', num(0), 'passingResolved']);
   eq('canAttack: a map to 0 forbids the attack', go(st, 0, 'attack', { obj: tame }), 'cannot');
 
-  // ---- strike back (game option, off by default): the hit main summon deals its power back at once
+  // ---- strike back (on by default in a game, owner 2026-12-18; the kit turns it off with the debug option noStrikeBack): the
+  // hit main unit deals its power back at once
   [g, x, fr] = column('u1', 'wall');
-  eq('strike back: off by default', hp(g, x), 3);
-  [g, x, fr] = column('u1', 'wall', null, { strikeBack: true });
+  eq('strike back: debug noStrikeBack: none', hp(g, x), 3);
+  const sb = { noStrikeBack: false };
+  [g, x, fr] = column('u1', 'wall', null, sb);
   eq(
     'strike back: the defender deals its power (2) to the attacker at once, combat flag, source = the defender',
     [hp(g, x), dmg(g, x).map(d => [d.flags, d.source])],
     [1, [[['combat', 'strikeBack'], fr]]]
   );
-  [g, x, fr] = column('u4', 'wall', null, { strikeBack: true });
+  [g, x, fr] = column('u4', 'wall', null, sb);
   eq('strike back: power read before it dies (it dies and still strikes back)', [at(g, fr), hp(g, x)], ['gy', 1]);
-  [g, x] = column('u3', null, null, { strikeBack: true });
+  [g, x] = column('u3', null, null, sb);
   eq('strike back: an attack reaching the player is not struck back', [hp(g, x), life(g, 1)], [3, 17]);
-  [g, x, fr, bk] = column('u5', 'w0', 'wall', { strikeBack: true });
+  [g, x, fr, bk] = column('u5', 'w0', 'wall', sb);
   eq('strike back: every main summon it damages strikes back (0 + 2)', hp(g, x), 1);
 });

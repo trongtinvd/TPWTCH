@@ -101,6 +101,7 @@ const EngineMatch = (function () {
         seed: m.seed,
         cmds: rep.cmds.length,
         result: rep.end ? rep.end.result : null,
+        version: rep.version, // an entry without it (or 1) is a replay of the old rules (Replay.VERSION, owner 2026-12-19)
       };
       if (!Store.set(PD + id, JSON.stringify(rep))) return null;
       Store.set(PM + id, JSON.stringify(entry));

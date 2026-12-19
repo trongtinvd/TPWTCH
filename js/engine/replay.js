@@ -4,8 +4,10 @@
 // at the end checks that the same commands still give the same game (an engine change that alters it shows as a mismatch).
 // Plain JSON: write it to a file, read it back, play it in Node (node tests/run.js --replay=file.json) or, later, the replay viewer.
 const Replay = (function () {
+  // version 2 (owner 2026-12-19): the avatar turn. A version 1 replay was played with the old turn (draw step, combat phase, End
+  // turn), which is deleted: it cannot be played any more (the replay list marks it and refuses it)
   const FORMAT = 'tpwtch-replay',
-    VERSION = 1;
+    VERSION = 2;
   // FNV-1a 32-bit over the state as JSON (without the pool: the frozen card data), as 8 hex digits
   const SKIP = new Set(['cmdN', 'parent', 'frames', 'cmds', 'cmdAt']);
   function hash(st) {
@@ -38,6 +40,8 @@ const Replay = (function () {
   });
   function bad(rep) {
     if (!rep || rep.format !== FORMAT) return 'not a replay (format ' + (rep && rep.format) + ')';
+    if (rep.version === 1)
+      return 'made with the old rules (before the avatar update of 2026-12-19): it cannot be played any more';
     if (rep.version !== VERSION) return 'replay version ' + rep.version + ', this engine reads ' + VERSION;
     if (!Array.isArray(rep.cards) || !Array.isArray(rep.decks) || !Array.isArray(rep.cmds))
       return 'replay without cards, decks or cmds';
@@ -146,6 +150,8 @@ const Replay = (function () {
   }
   // play it again and compare with rep.end: null when it matches, else the reason
   function check(rep) {
+    const why = bad(rep);
+    if (why) return why;
     if (!rep.end) return 'replay has no end to compare';
     const r = play(rep),
       was = rep.end.problem;

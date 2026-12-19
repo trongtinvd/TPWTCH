@@ -74,17 +74,18 @@ Tests.add('engine-match', () => {
   );
   eq('match: meta keeps mode and names', [g.rep.meta.kind, g.rep.meta.names], ['bot', ['Ann', 'Bob']]);
   eq('match: life', g.view(0).players[0].life, 15);
-  eq('match: strike back off by default', !!g.state.cfg.strikeBack, false);
+  eq('match: strike back on by default (no debug noStrikeBack)', !!g.state.cfg.noStrikeBack, false);
   // ---- bots play a whole game; the replay plays again to the same end
-  const bb = M.create({ mode: 'botbot', seed: 7, decks: [full, full], shuffle: true }); // seed 7: a game of usual length (owner 2026-12-16: with the Gravekeeper cards seed 1 ran 1100+ steps; 2026-12-17: with phase 6 seed 5 ran 1600+)
-  const run = M.runBots(bb, Fuzz.rng(7), 4000);
+  // seed 29: a short game (2026-12-19, the avatar turn: bot games run about 18 ms a command and most take 250+ commands)
+  const bb = M.create({ mode: 'botbot', seed: 29, decks: [full, full], shuffle: true });
+  const run = M.runBots(bb, Fuzz.rng(29), 600);
   check('match: bot vs bot ends or hits the cap, never stuck', !run.stuck);
   eq('match: commands recorded', bb.rep.cmds.length, run.steps);
   const rep = bb.replay();
   eq('match: bot game replays to the same end', Replay.check(JSON.parse(JSON.stringify(rep))), null);
   eq(
     'match: same seed, same bot game',
-    M.runBots(M.create({ mode: 'botbot', seed: 7, decks: [full, full], shuffle: true }), Fuzz.rng(7), 4000).steps,
+    M.runBots(M.create({ mode: 'botbot', seed: 29, decks: [full, full], shuffle: true }), Fuzz.rng(29), 600).steps,
     run.steps
   );
   // ---- replay viewer: a host at any step of a replay
@@ -105,8 +106,13 @@ Tests.add('engine-match', () => {
   eq('store: keeps the newest MAX', list.length, M.store.MAX);
   eq('store: newest first', list[0].date, 1000 + M.store.MAX + 1);
   eq('store: reads a replay back', Replay.check(M.store.load(list[0].id)), null);
+  eq('store: the entry keeps the replay version (2: the avatar turn)', [list[0].version, Replay.VERSION], [2, 2]);
   M.store.remove(list[0].id);
   eq('store: remove', M.store.list().length, M.store.MAX - 1);
+  // a replay of the old rules (version 1, owner 2026-12-19: the old turn is deleted) is refused with the reason
+  const oldRep = Object.assign({}, rep, { version: 1 });
+  check('replay: a version 1 replay is refused (made with the old rules)', /old rules/.test(Replay.bad(oldRep) || ''));
+  check('replay: ... and does not play', /old rules/.test(Replay.check(oldRep) || ''));
   M.store.clear();
   eq(
     'store: an empty game is not saved',

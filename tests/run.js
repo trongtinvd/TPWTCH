@@ -39,7 +39,7 @@ vm.createContext(sandbox);
 // The engine and the test files load in the order index.html lists them (single source of truth).
 const listed = re => [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(re)].map(m => m[1]);
 const testFiles = testFile
-  ? ['tests/harness.js', 'tests/fuzz.js', testFile, 'tests/selftest.js']
+  ? ['tests/harness.js', 'tests/avatar-kit.js', 'tests/fuzz.js', testFile, 'tests/selftest.js']
   : listed(/<script src="(tests\/[^"]+)">/g);
 if (!testFiles.length) throw new Error('no tests/*.js scripts found in index.html');
 const scripts = [

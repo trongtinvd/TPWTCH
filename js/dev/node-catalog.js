@@ -161,7 +161,7 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Gain control',
-      [S('what', 'set'), S('who', 'player'), E('until', ['leaves', 'endOfTurn', 'never'])],
+      [S('what', 'set'), S('who', 'player'), E('until', ['leaves', 'passingResolved', 'never'])],
       'A `controller` map on each summon on the board (newest wins; older maps still read the old controller). It stays in its zone; ends when it leaves the board or at "until".'
     ),
     N(
@@ -173,7 +173,7 @@ const NodeCatalog = (function () {
         S('to', 'set'),
         S('kind', 'str'),
         S('n', 'num'),
-        E('until', ['never', 'endOfTurn', 'passingPut', 'passingResolved'], { tail: true }),
+        E('until', ['never', 'passingPut', 'passingResolved'], { tail: true }),
       ],
       'Puts n counters of a kind on each object; with until (optional) they end then (Prisoner’s attack counters, owner 2026-12-18).'
     ),
@@ -218,15 +218,6 @@ const NodeCatalog = (function () {
       [S('who', 'player'), S('n', 'num')],
       'The player spends n action points (a cost).'
     ),
-    N(
-      'enterCombat',
-      'effect',
-      'action',
-      'Enter combat',
-      [S('who', 'player')],
-      'The player enters a combat now, no action point (only in their own turn, from main or right after a combat).'
-    ),
-    // the avatar update (owner 2026-12-18): a Passing spell ends its player's turn; only allowed in a spell with role passing
     N(
       'endTurn',
       'effect',
@@ -279,7 +270,7 @@ const NodeCatalog = (function () {
         S('what', 'set'),
         L('name', 'str', 'power'),
         S('to', 'any'),
-        E('until', ['endOfTurn', 'leaves', 'never', 'passingPut', 'passingResolved']),
+        E('until', ['passingResolved', 'leaves', 'never', 'passingPut']),
       ],
       'A status on each object or zone: the function "name" gives "to" for it ("previous value" = the value before). Newest wins.'
     ),
@@ -403,8 +394,14 @@ const NodeCatalog = (function () {
       [S('who', 'player')],
       'When the player gains life (event amount = how much).'
     ),
-    N('onTurnStart', 'event', 'event', 'turn starts', [S('whose', 'player')], 'At the start of the player’s turn.'),
-    N('onTurnEnd', 'event', 'event', 'turn ends', [S('whose', 'player')], 'At the end of the player’s turn.'),
+    N(
+      'onTurnStart',
+      'event',
+      'event',
+      'turn starts',
+      [S('whose', 'player')],
+      'At the start of the player’s turn: only in a Value spell (other cards use onRoleSpell(whose, value, resolved)).'
+    ),
     // the avatar update (owner 2026-12-18): a player's Value / Combat / Passing spell put on the stack or resolved
     N(
       'onRoleSpell',
@@ -414,15 +411,6 @@ const NodeCatalog = (function () {
       [S('whose', 'player'), E('role', ['value', 'combat', 'passing']), E('when', ['put', 'resolved'])],
       'When the player’s Value / Combat / Passing spell is put on the stack (put) or resolves (resolved).'
     ),
-    N(
-      'onCombatStart',
-      'event',
-      'event',
-      'combat starts',
-      [S('whose', 'player')],
-      'When the player’s combat phase starts.'
-    ),
-    N('onCombatEnd', 'event', 'event', 'combat ends', [S('whose', 'player')], 'When the player’s combat phase ends.'),
     N('onDraw', 'event', 'event', 'draws', [S('who', 'player')], 'When the player draws a card.'),
     N('onCast', 'event', 'event', 'casts a spell', [S('who', 'player')], 'When the player puts a spell on the stack.'),
     N(
@@ -779,7 +767,7 @@ const NodeCatalog = (function () {
       'set',
       'types of',
       [S('what', 'set')],
-      'The printed types of the objects, each once. Map it to give types: addMap(x, typesOf, union(prev(), "Aqua"), endOfTurn); has type and shares type read the gained ones.'
+      'The printed types of the objects, each once. Map it to give types: addMap(x, typesOf, union(prev(), "Aqua"), passingResolved); has type and shares type read the gained ones.'
     ),
     N(
       'sharesType',
@@ -955,7 +943,6 @@ const NodeCatalog = (function () {
       [S('what', 'set')],
       'The card name the spells of the object declared last this turn, read from the history; none this turn = "". Gravekeeper’s Trap: one trigger declares, another reads it.'
     ),
-    N('combats', 'value', 'num', 'combats', [S('who', 'player')], 'How many combats the player entered this turn.'),
     // owner 2026-12-19 (the cards changed by the avatar update)
     N(
       'roleOf',
@@ -972,14 +959,6 @@ const NodeCatalog = (function () {
       'role spells this turn',
       [S('who', 'player'), E('role', ['value', 'combat', 'passing']), E('when', ['put', 'resolved'])],
       'How many times this turn the player’s spell of that role was put on the stack (put) or resolved (resolved), read from the history. Deep Sea Shark: "for the first time this turn".'
-    ),
-    N(
-      'turnStep',
-      'value',
-      'str',
-      'turn step',
-      [],
-      'The step the turn is in now: "start", "draw", "main", "combat", "combatEnded" or "end". Compare with sameText (Gravekeeper’s Trap: a draw in the draw step = the normal draw).'
     ),
     N(
       'slowTiming',
@@ -1166,7 +1145,12 @@ const NodeCatalog = (function () {
       combat: 'combat ',
     },
     STAT = { power: 'power', hp: 'HP' },
-    UNTIL = { leaves: '', endOfTurn: ' until end of turn', never: '' },
+    UNTIL = {
+      leaves: '',
+      passingResolved: ' until end of turn',
+      passingPut: ' until the Passing spell is put on the stack',
+      never: '',
+    },
     PLACE = {
       board: 'on the board',
       hand: 'in a hand',
@@ -1266,7 +1250,6 @@ const NodeCatalog = (function () {
       words: {
         until: {
           never: '',
-          endOfTurn: ' until end of turn',
           passingPut: ' until the Passing spell is put on the stack',
           passingResolved: ' until end of turn',
         },
@@ -1322,7 +1305,6 @@ const NodeCatalog = (function () {
     cancelAttack: 'Cancel {what:each}',
     gainAP: '{who} [gain|gains] {n} action point{n:s}',
     spendAP: '{who} [spend|spends] {n} action point{n:s}',
-    enterCombat: '{who} [enter|enters] a combat',
     endTurn: '{who} [end|ends] [your|their] turn',
     reveal: 'Reveal {what:each}',
     shuffle: '{who} [shuffle your|shuffles their] deck',
@@ -1330,13 +1312,12 @@ const NodeCatalog = (function () {
       t: '{until}the {name} of {what:each} becomes {to:bare}',
       words: {
         until: {
-          endOfTurn: 'Until end of turn, ',
           leaves: '',
           never: '',
           passingPut: 'Until the Passing spell is put on the stack, ',
           passingResolved: 'Until end of turn, ',
         },
-        name: { enterCombat: 'combat entry', combatCost: 'combat cost (in action points)', visibleTo: 'visibility' },
+        name: { visibleTo: 'visibility' },
       },
     },
     win: '{who} [win|wins] the game',
@@ -1345,8 +1326,6 @@ const NodeCatalog = (function () {
       words: {
         name: {
           visibleTo: 'who can see it',
-          enterCombat: 'entering a combat',
-          combatCost: 'the combat cost',
           spellsUsable: 'whether its activate and trigger spells can be used',
           canArrive: 'whether a main summon can arrive on the board for them',
           canActivate: 'whether their activate spells can be used',
@@ -1390,9 +1369,6 @@ const NodeCatalog = (function () {
         when: { put: 'is put on the stack', resolved: 'resolves' },
       },
     },
-    onTurnEnd: { lead: 'At', t: 'the end of {whose:poss} turn' },
-    onCombatStart: { lead: 'At', t: 'the start of {whose:poss} combat' },
-    onCombatEnd: { lead: 'At', t: 'the end of {whose:poss} combat' },
     onDraw: { lead: 'When', t: '{who} [draw|draws] a card' },
     onCast: { lead: 'When', t: '{who} [cast|casts] a spell' },
     onMove: { lead: 'When', t: '{what:one} [move|moves]{from}{to}', words: { from: FROM, to: TO } },
@@ -1433,7 +1409,6 @@ const NodeCatalog = (function () {
     life: '{who:poss} life',
     stackPos: '{what:poss} stack position',
     counters: 'the number of {kind} counters on {what}',
-    combats: 'the number of combats {who} entered this turn',
     roleOf: 'the role of {what}',
     roleSpells: {
       t: 'the number of times {who:poss} {role} spell {when} this turn',
@@ -1446,7 +1421,6 @@ const NodeCatalog = (function () {
       t: '{who} [activate|activates] {who:poss} {role} spell for free',
       words: { role: { combat: 'Combat', passing: 'Passing' } },
     },
-    turnStep: 'the step of the turn',
     slowTiming: '{who} could cast a Slow spell now',
     mentions: '{what} [mention|mentions] "{name}"',
     count: 'the number of {set:pl}',
@@ -1520,7 +1494,6 @@ const NodeCatalog = (function () {
     'rowFor',
     'mainLeft',
     'damageTo',
-    'combatCost',
     'visibleTo',
     'resolveTarget',
     'dealtDamage',
@@ -1941,14 +1914,13 @@ const NodeCatalog = (function () {
           msg: 'role: the value spell is a trigger, the combat and passing spells are activates',
         });
     }
-    // the turn starts only for the Value spell (owner 2026-12-18 / 2026-12-19): other cards react to the Value spell instead (a
-    // warning while the old turn's tests still use turn start)
+    // the turn starts only for the Value spell (owner 2026-12-18 / 2026-12-19): other cards react to the Value spell instead
     if (Array.isArray(s.when) && s.role !== 'value')
       walk(s.when, path.concat('when'), (x, xp) => {
         if (x[0] === 'onTurnStart')
           out.push({
             path: xp,
-            level: 'warn', // an error once the old turn is deleted (its tests still use turn start)
+            level: 'error',
             msg: 'onTurnStart is only in a Value spell: use onRoleSpell(whose, value, resolved)',
           });
       });

@@ -10,7 +10,7 @@ Tests.add('engine-ygo-cards', () => {
   filler.defaultSpell.effect = [['draw', me, num(1)]];
   const seek = Object.assign(C.setFrame(C.emptyCard(), 'spell'), { id: 'seek', name: 'Seek', spellHp: 1 });
   seek.defaultSpell.effect = [['move', ['cards', me, 'deck'], 'hand']];
-  const pool = EngineLoader.load(EngineCards.all().concat([filler, seek]));
+  const pool = EngineLoader.load(Kit.pool(EngineCards.all().concat([filler, seek])));
   eq('ygo cards: every card loads', pool.errors, []);
   const ID = {
     fusion: '49_tearlaments_fusion',
@@ -24,9 +24,10 @@ Tests.add('engine-ygo-cards', () => {
   };
   const none = { opp: {}, own: {} };
   const game = () => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] }));
     for (const p of [0, 1]) for (let i = 0; i < 15; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st); // the test hero's Value spell (1 point)
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     return st;
   };
@@ -74,7 +75,7 @@ Tests.add('engine-ygo-cards', () => {
       i++
     ) {
       if (st.choice || st.stack.length) settle(st);
-      else go(st, st.turn.player, 'endTurn');
+      else go(st, st.turn.player, 'activate', { obj: 'player', i: 1 }); // the Passing spell
       settle(st);
     }
   };

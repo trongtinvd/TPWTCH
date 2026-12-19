@@ -13,13 +13,11 @@ const EngineMenu = (function () {
     drawAction: c.dbgDrawAction || 0,
     noStrikeBack: !!c.noStrikeBack,
   });
-  // the stops you last set in a Vs Bot game (engine-board.js, in its client page: same storage; one set per kind of turn); the bot
-  // keeps the defaults
-  const avatarGames = () => EngineDecks.avatarOf({}) != null; // every menu game plays the avatar turn (decks default to Prisoner)
+  // the stops you last set in a Vs Bot game (engine-board.js, in its client page: same storage); the bot keeps the defaults. Stops
+  // saved before the avatar turn (engineStops: the old steps) are not read
   const stopsOf = mode => {
-    const av = avatarGames(),
-      mine = mode === 'bot' && Settings.get(av ? 'engineStopsAvatar' : 'engineStops');
-    return mine ? { stops: [mine, (av ? Turn.STOPS_AVATAR : Turn.STOPS_DEFAULT)[1]] } : {};
+    const mine = mode === 'bot' && Settings.get('engineStopsAvatar');
+    return mine ? { stops: [mine, Turn.STOPS_DEFAULT[1]] } : {};
   };
   const newSeed = () => (Date.now() % 1000000007) + 1;
   // Vs Self / Vs Bot with the start dialog's settings (MenuUI.last)
@@ -188,18 +186,31 @@ const EngineMenu = (function () {
           t.appendChild(mkEl('b')).textContent =
             (KINDS[e.kind] || e.kind || 'Replay') +
             ((e.names || []).filter(Boolean).length ? ' · ' + e.names.join(' vs ') : '');
+          // a replay of the old rules (owner 2026-12-19, before the avatar update): marked, it cannot be played (Export / Delete
+          // still work)
+          const old = (e.version || 1) !== Replay.VERSION;
           t.appendChild(mkEl('span')).textContent =
-            resultText(e) + ' · ' + e.cmds + ' commands' + (e.date ? ' · ' + new Date(e.date).toLocaleString() : '');
+            resultText(e) +
+            ' · ' +
+            e.cmds +
+            ' commands' +
+            (e.date ? ' · ' + new Date(e.date).toLocaleString() : '') +
+            (old ? ' · made with the old rules' : '');
           r.appendChild(acts);
+          const play = mkBtn(
+            'Play',
+            () => {
+              const rep = EngineMatch.store.load(e.id);
+              msg.textContent = rep ? watch(rep, close) || '' : 'This replay could not be read.';
+            },
+            'c-go'
+          );
+          if (old) {
+            play.disabled = true;
+            play.title = 'Made with the old rules (before the avatar update): it cannot be played any more';
+          }
           acts.append(
-            mkBtn(
-              'Play',
-              () => {
-                const rep = EngineMatch.store.load(e.id);
-                msg.textContent = rep ? watch(rep, close) || '' : 'This replay could not be read.';
-              },
-              'c-go'
-            ),
+            play,
             mkBtn('Export', () => {
               const rep = EngineMatch.store.load(e.id);
               if (rep)

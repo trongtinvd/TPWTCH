@@ -180,7 +180,7 @@ const Stats = (function () {
   const holderOf = (st, x) =>
     x === 0 || x === 1 ? st.players && st.players[x] : Board.isZone(st, x) ? st.zones[x] : Board.obj(st, x);
   // ---- addMap(what, name, to, until): a map status on each object / zone. "to" is an expression; prev = the value before it
-  const UNTIL = ['endOfTurn', 'leaves', 'never', 'passingPut', 'passingResolved']; // the avatar update (owner 2026-12-18)
+  const UNTIL = ['leaves', 'never', 'passingPut', 'passingResolved']; // the avatar update (owner 2026-12-18)
   R('addMap', (ctx, a) => {
     const st = ctx.state,
       name = ctx.ev(a[1]),
@@ -200,7 +200,7 @@ const Stats = (function () {
       if (until === 'never') s.keep = true;
       if (Board.isZone(st, x)) Board.addZoneStatus(st, x, s);
       else if ((x === 0 || x === 1) && st.players) {
-        st.players[x].statuses.push(Object.assign({ seq: ++st.seq }, s)); // a map on a player (Deep Sea Shark: enterCombat)
+        st.players[x].statuses.push(Object.assign({ seq: ++st.seq }, s)); // a map on a player (Deep Sea Shark: resolves)
         st.ver++;
       } else if (Board.obj(st, x) && Board.obj(st, x).place.at !== 'none') Board.addStatus(st, x, s);
       else continue;

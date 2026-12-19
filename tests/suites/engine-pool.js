@@ -1,5 +1,6 @@
 // engine-pool.js - the cards ported from the old system (cards/*.json): each card played
-// through real commands (cast, activate, attack, answer) in a begun game.
+// through real commands (cast, activate, attack, answer) in a begun game: both players the test hero (tests/avatar-kit.js: Value
+// spell 1 point, Combat spell 1 point for attack counters that last the turn, Passing spell ends the turn), or Village Maidens.
 Tests.add('engine-pool', () => {
   const { eq, check } = Tests.ctx;
   const num = x => ['value', x];
@@ -9,7 +10,7 @@ Tests.add('engine-pool', () => {
     spellHp: 1,
   });
   filler.defaultSpell.effect = [['draw', ['player', 'me'], num(1)]];
-  const pool = EngineLoader.load(EngineCards.all().concat([filler]));
+  const pool = EngineLoader.load(Kit.pool(EngineCards.all().concat([filler])));
   eq('pool: every card loads', pool.errors, []);
   eq('pool: ids are unique', new Set(EngineCards.ids()).size, EngineCards.ids().length);
   const all = Object.values(pool.cards);
@@ -58,9 +59,10 @@ Tests.add('engine-pool', () => {
   const none = { opp: {}, own: {} };
   // a begun game: decks of fillers, no stops; hands hold only the cards given (the opening hand goes to the GY)
   const game = (hand0, hand1) => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] }));
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st); // the test hero's Value spell (1 point)
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
     // Slow cards cost 1 action point (owner 2026-12-12: the port had left it out): 4 more each, so a test can cast and fight
@@ -232,7 +234,7 @@ Tests.add('engine-pool', () => {
   const [bird] = mains(st, 0);
   eq('Hummingbird: enters, draws 1 (trigger)', st.hand[0].length - hand, 0); // -1 cast, +1 drawn
   const from = st.objs[bird].place.zone;
-  go(st, 0, 'combat');
+  Kit.combat(st, 0);
   go(st, 0, 'attack', { obj: bird });
   settle(st, o => (o.includes('yes') ? ['yes'] : o));
   check('Hummingbird: when it attacks you may shift it to an adjacent zone', st.objs[bird].place.zone !== from);
@@ -241,10 +243,9 @@ Tests.add('engine-pool', () => {
   settle(st);
   const foeUnit = put(st, '9_shield_army', 1, 'z1f0');
   settle(st);
-  go(st, 0, 'endTurn');
-  settle(st);
+  Kit.endTurn(st, 0);
   const before = st.objs[bird2].place.zone;
-  go(st, 1, 'combat');
+  Kit.combat(st, 1);
   go(st, 1, 'attack', { obj: foeUnit });
   settle(st, o => (o.includes('yes') ? ['yes'] : o));
   check('Hummingbird: also when a foe summon attacks', st.objs[bird2].place.zone !== before);
@@ -333,17 +334,15 @@ Tests.add('engine-pool', () => {
   eq('Quick Intuition: draws up to 7 in hand', [cast(st, 0, ids[0][0]), settle(st).hand[0].length], [null, 7]);
   run(st, ['dealDamage', ['$v', [guard]], num(5), 'normal']);
   eq('Quick Intuition: the target takes no damage this turn', hp(st, guard), 10);
-  go(st, 0, 'endTurn');
-  settle(st);
+  Kit.endTurn(st, 0);
   run(st, ['dealDamage', ['$v', [guard]], num(5), 'normal']);
   eq('Quick Intuition: damage again after the turn', hp(st, guard), 5);
   // GY ability: cancel a foe attack
   [st, ids] = game([], ['filler']);
   const qi = Board.addCard(st, '12_quick_intuition', 0, 'gy');
-  go(st, 0, 'endTurn');
-  settle(st);
+  Kit.endTurn(st, 0);
   const raider = put(st, '4_archer', 1, 'z1f2');
-  go(st, 1, 'combat');
+  Kit.combat(st, 1);
   go(st, 1, 'attack', { obj: raider });
   const l1 = life(st, 0);
   eq(
@@ -628,24 +627,21 @@ Tests.add('engine-pool', () => {
     [st.deck[1].length, atkOn(st, ids[0][0])],
     [deck1b, 1]
   );
-  // ---- maps on players; a map that never reads prev replaces the call (lazy prev); combatCost (owner 2026-12-06)
+  // ---- maps on players; a map that never reads prev replaces the call (lazy prev)
   [st, ids] = game([]);
-  run(st, ['addMap', ['player', 'foe'], 'gainLife', num(0), 'endOfTurn'], 0);
+  run(st, ['addMap', ['player', 'foe'], 'gainLife', num(0), 'passingResolved'], 0);
   run(st, ['gainLife', ['player', 'foe'], num(3)], 0);
   eq('maps: on a player; "to" without prev replaces the call (no life gained)', life(st, 1), 20);
-  run(st, ['addMap', ['player', 'me'], 'gainLife', ['prev'], 'endOfTurn'], 0);
+  run(st, ['addMap', ['player', 'me'], 'gainLife', ['prev'], 'passingResolved'], 0);
   run(st, ['gainLife', ['player', 'me'], num(3)], 0);
   eq('maps: "to" = prev runs the older meaning', life(st, 0), 23);
-  run(st, ['spendAP', ['player', 'me'], num(Turn.ap(st, 0))], 0);
-  eq('combatCost: no point, no combat', go(st, 0, 'combat'), 'ap');
-  run(st, ['addMap', ['player', 'me'], 'combatCost', num(0), 'endOfTurn'], 0);
-  eq('combatCost: mapped to 0: combat with no point', [go(st, 0, 'combat'), st.turn.step], [null, 'combat']);
   eq(
-    'combats: 1 on your turn, 0 for the foe',
-    [run(st, ['combats', ['player', 'me']], 0), run(st, ['combats', ['player', 'me']], 1)],
-    [1, 0]
+    'the old combat nodes are gone (owner 2026-12-19: the Combat spells give attack counters)',
+    ['combatCost', 'enterCombat', 'combats', 'turnStep', 'onCombatStart', 'onCombatEnd', 'onTurnEnd'].filter(n =>
+      NodeCatalog.NODES.some(x => x.id === n)
+    ),
+    []
   );
-  eq('enterCombat: not in the foe turn', run(st, ['enterCombat', ['player', 'me']], 1), 0);
   // ---- Vanguard 2/3: Fast: spend an attack counter on this: 3 temporary non-lethal damage to target main summon
   [st, ids] = game([]);
   const van = put(st, '25_vanguard', 0, 'z0f0'),
@@ -653,26 +649,21 @@ Tests.add('engine-pool', () => {
   const atk = (st, id) => run(st, ['counters', ['$v', [id]], ['string', 'attack']]);
   go(st, 0, 'activate', { obj: van, i: 0 });
   settle(st, o => (o.includes(arch) ? [arch] : o));
-  eq(
-    'Vanguard: no attack counter outside combat: the cost fails, nothing happens',
-    [st.stack.length, hp(st, arch)],
-    [0, 2]
-  );
-  go(st, 0, 'combat');
-  eq('Vanguard: combat start: the game adds an attack counter', atk(st, van), 1);
+  eq('Vanguard: no attack counter: the cost fails, nothing happens', [st.stack.length, hp(st, arch)], [0, 2]);
+  Kit.combat(st, 0);
+  eq('Vanguard: the Combat spell adds an attack counter', atk(st, van), 1);
   go(st, 0, 'activate', { obj: van, i: 0 });
   go(st, 0, 'answer', { ids: [arch] });
   eq('Vanguard: activate: the counter is spent', atk(st, van), 0);
   settle(st);
   eq('Vanguard: the Archer (HP 2) takes 3 and lives (non-lethal)', [at(st, arch), hp(st, arch)], ['z1f2 main', -1]);
   eq('Vanguard: no counter left: cannot attack', go(st, 0, 'attack', { obj: van }), 'counter');
-  go(st, 0, 'endTurn');
-  settle(st);
+  Kit.endTurn(st, 0);
   eq('Vanguard: the damage was temporary', hp(st, arch), 2);
-  go(st, 1, 'combat');
-  go(st, 1, 'endCombat');
-  settle(st);
-  eq('attack counters: the game removes them when the combat ends', atk(st, arch), 0);
+  Kit.combat(st, 1);
+  eq('attack counters: the foe’s Combat spell gives the Archer one', atk(st, arch), 1);
+  Kit.endTurn(st, 1);
+  eq('attack counters: the test hero’s end when the turn ends (until the Passing spell resolves)', atk(st, arch), 0);
   // ---- The Vine 1/1: enters / your Value spell resolves: 4 times the closest zone without it or a Vine: its main to the GY, a
   // Vine there
   [st, ids] = agame([]);
@@ -723,8 +714,7 @@ Tests.add('engine-pool', () => {
     'King Eye'
   );
   settle(st);
-  go(st, 0, 'endTurn');
-  settle(st);
+  Kit.endTurn(st, 0);
   go(st, 1, 'cast', { card: ids[1][0] });
   const opts = st.choice.options;
   eq(
@@ -750,12 +740,12 @@ Tests.add('engine-pool', () => {
   put(st, '4_archer', 1, 'z1f2');
   const spear = () => EngineView.actions(st, 0).filter(a => a.t === 'activate' && a.obj === vg).length;
   eq(
-    'Vanguard: no counter outside combat: refused when sent',
+    'Vanguard: no attack counter: refused when sent',
     [go(st, 0, 'activate', { obj: vg, i: 0 }), spear()],
     ['cost', 0]
   );
-  go(st, 0, 'combat');
-  eq('Vanguard: in combat with its counter: offered', spear(), 1);
+  Kit.combat(st, 0);
+  eq('Vanguard: with its counter (the Combat spell): offered', spear(), 1);
   // a cloud could hide anything: what the foe of King Eye may try never depends on what is under the clouds
   const probe = Object.assign(NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'spell'), { id: 'probe', name: 'probe' });
   Object.assign(probe.defaultSpell, {

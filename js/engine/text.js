@@ -364,7 +364,6 @@ const EngineText = (function () {
       if (n[2] !== 'spellsOf') return viaTemplate(n, ctx);
       const until =
         {
-          endOfTurn: ' until end of turn',
           passingResolved: ' until end of turn',
           passingPut: ' until the Passing spell is put on the stack',
           leaves: ' until it leaves the board',

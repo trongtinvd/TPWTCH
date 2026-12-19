@@ -96,26 +96,26 @@ Tests.add('engine-stats', () => {
   // ---- addMap / prev (statuses that map a function, newest wins with the passives)
   st = fresh();
   const m = cast(st, 'wolf', 0);
-  const dbl = ['addMap', v([m]), 'power', ['multiply', ['prev'], ['value', 2]], 'endOfTurn'];
+  const dbl = ['addMap', v([m]), 'power', ['multiply', ['prev'], ['value', 2]], 'passingResolved'];
   eq('addMap: returns 1', run(st, dbl), 1);
   eq('addMap: power x2', pw(st, m), 6);
   eq(
     'addMap: the status',
     [st.objs[m].statuses[0].kind, st.objs[m].statuses[0].name, st.objs[m].statuses[0].until],
-    ['map', 'power', 'endOfTurn']
+    ['map', 'power', 'passingResolved']
   );
   ench(st, 'drum', 0);
   eq('order: x2 then +1 = 3 x 2 + 1', pw(st, m), 7);
   st = fresh();
   const m2 = cast(st, 'wolf', 0);
   ench(st, 'drum', 0);
-  run(st, ['addMap', v([m2]), 'power', ['multiply', ['prev'], ['value', 2]], 'endOfTurn']);
+  run(st, ['addMap', v([m2]), 'power', ['multiply', ['prev'], ['value', 2]], 'passingResolved']);
   eq('order: +1 then x2 = (3 + 1) x 2', pw(st, m2), 8);
   const other = cast(st, 'wolf', 0);
   eq('addMap: only the objects it was put on', pw(st, other), 4);
-  eq('expire: endOfTurn statuses end', Board.expire(st, 'endOfTurn'), 1);
+  eq('expire: passingResolved statuses end', Board.expire(st, 'passingResolved'), 1);
   eq('expire: back to the passive alone', pw(st, m2), 4);
-  eq('expire: nothing left', Board.expire(st, 'endOfTurn'), 0);
+  eq('expire: nothing left', Board.expire(st, 'passingResolved'), 0);
 
   st = fresh();
   const r = cast(st, 'wolf', 0);
@@ -177,7 +177,7 @@ Tests.add('engine-stats', () => {
   // ---- validation (builder): what an outside map may remap
   const bad = (name, to) => {
     const c2 = card('t', 'spell');
-    c2.defaultSpell.effect = [['addMap', ['summons', 'me', 'board', 'main'], name, to || ['prev'], 'endOfTurn']];
+    c2.defaultSpell.effect = [['addMap', ['summons', 'me', 'board', 'main'], name, to || ['prev'], 'passingResolved']];
     return NodeCatalog.validateCard(c2)
       .filter(p => p.level === 'error')
       .map(p => p.msg);

@@ -63,7 +63,7 @@ Tests.add('engine-ygo-phase6-cards', () => {
   const heal = card('heal', 'spell', { name: 'Heal' });
   heal.defaultSpell.effect = [['gainLife', me, num(3)]];
   const pool = EngineLoader.load(
-    EngineCards.all().concat([filler, pup, wyrmling, buzzer, bell, raiser, zap, snipe, free, heal])
+    Kit.pool(EngineCards.all().concat([filler, pup, wyrmling, buzzer, bell, raiser, zap, snipe, free, heal]))
   );
   eq('ygo phase 6: every card loads', pool.errors, []);
   const ID = {
@@ -100,12 +100,12 @@ Tests.add('engine-ygo-phase6-cards', () => {
       pool.cards,
       Object.assign(
         { stops: [none, none] },
-        avatars ? { avatars: ['93_village_maiden', '93_village_maiden'], noRace: true, first: 0 } : null
+        avatars ? { avatars: ['93_village_maiden', '93_village_maiden'], noRace: true, first: 0 } : Kit.cfg()
       )
     );
     for (const p of [0, 1]) for (let i = 0; i < n; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
-    if (avatars) settle(st); // the Value spell
+    settle(st); // the Value spell
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     return st;
   };
@@ -175,7 +175,7 @@ Tests.add('engine-ygo-phase6-cards', () => {
       pu,
     ]);
     eq('Mudragon: Mud Shift once per turn', go(st, 0, 'activate', { obj: md, i: 0 }) !== null, true);
-    go(st, 0, 'endTurn');
+    Kit.endTurn(st, 0);
     settle(st);
     eq('Mudragon: the type lasts until the end of the turn', run(st, ['hasType', v([md]), 'Fairy']), 0);
     // its materials: two units that share no type (each with a type)
@@ -225,9 +225,9 @@ Tests.add('engine-ygo-phase6-cards', () => {
     eq('Baronne: Buzz countered (3 damage), Buzzer took 3', [life(st, 1), hp(st, bz)], [lifeFoe, 2]);
     eq('Baronne: it lost Fleur Guard (two activates left)', acts(st, b), 2);
     // Fleur Return: 1 AP, back to the extra deck, a unit card from the GY onto the board
-    go(st, 0, 'endTurn');
+    Kit.endTurn(st, 0);
     settle(st);
-    go(st, 1, 'endTurn');
+    Kit.endTurn(st, 1);
     settle(st);
     eq('Baronne: Fleur Guard is back? no: maps stay while it stays on the board', acts(st, b), 2);
     eq('Baronne: Fleur Return', go(st, 0, 'activate', { obj: b, i: 1 }), null);
@@ -498,7 +498,7 @@ Tests.add('engine-ygo-phase6-cards', () => {
     Board.summon(Engine.ctx({ state: st, controller: 0 }), 'bell', 0, 0, 'z0b3', 'main');
     settle(st);
     eq('Impermanence: another column: nothing', acts(st, st.zones.z0b3.main), 1);
-    go(st, 0, 'endTurn');
+    Kit.endTurn(st, 0);
     settle(st);
     eq('Impermanence: all back at the end of the turn', [acts(st, bz), acts(st, be), acts(st, lateBell)], [1, 1, 1]);
   }

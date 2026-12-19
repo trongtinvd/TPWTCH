@@ -4,23 +4,7 @@ const EngineClient = (function () {
   const L = EngineTableLogic;
   // the stop kinds a seat can set (setStop), in the order of the stop buttons: part of the requests, the client loads no rules
   // (suite engine-manager checks them against Turn.STOPS)
-  const STOPS = [
-    'turnStart',
-    'drawn',
-    'mainStart',
-    'combatStart',
-    'combatEnd',
-    'stackEmpty',
-    'end',
-    'value',
-    'combat',
-    'passing',
-  ];
-  // the stop buttons a game shows (owner 2026-12-18 T6): the avatar turn stops on its Value / Combat / Passing spells and when the
-  // stack empties; the old turn on its steps
-  const STOPS_OLD = ['turnStart', 'drawn', 'mainStart', 'combatStart', 'combatEnd', 'stackEmpty', 'end'],
-    STOPS_AV = ['value', 'combat', 'passing', 'stackEmpty'];
-  const stopKinds = v => (v && v.avatarTurn ? STOPS_AV : STOPS_OLD);
+  const STOPS = ['value', 'combat', 'passing', 'stackEmpty'];
   const TYPE = { spell: 'spell', summonUnit: 'creature', extraDeckUnit: 'creature', summonEnchantment: 'enchantment' };
   // a seen card or summon as the old card face's definition (drawCardFace, cardColor, artURL); null = face down
   function face(o) {
@@ -263,7 +247,7 @@ const EngineClient = (function () {
   // the middle strip's buttons (owner 2026-12-18 A4): the viewing player's Combat and Passing spells, by their names; cmd null =
   // not legal now; none outside the avatar turn or for a role the avatar lacks
   function roleButtons(v, acts) {
-    if (!v || !v.avatarTurn) return [];
+    if (!v || !v.players || !v.players[v.seat]) return [];
     const abs = (v.players[v.seat] || {}).abilities || [];
     return ['combat', 'passing'].flatMap(role => {
       const a = abs.find(x => x.role === role);
@@ -272,45 +256,27 @@ const EngineClient = (function () {
         : [];
     });
   }
-  // the action buttons, always in the same places; cmd null = not legal now. The avatar turn: Pass, and Draw only while the debug
-  // Draw action is on (its Combat / Passing spells are the middle strip's, roleButtons)
-  function buttons(acts, v) {
-    const has = t => acts.find(c => c.t === t) || null,
-      fight = has('endCombat');
-    if (v && v.avatarTurn)
-      return (has('draw') ? [{ id: 'draw', text: 'Draw', cls: 'c-go', cmd: has('draw') }] : []).concat([
-        { id: 'pass', text: 'Pass', cls: 'c-pass', cmd: has('pass') },
-      ]);
-    return [
-      { id: 'draw', text: 'Draw', cls: 'c-go', cmd: has('draw') },
+  // the action buttons; cmd null = not legal now: Pass, and Draw only while the debug Draw action is on (the Combat / Passing
+  // spells are the middle strip's, roleButtons)
+  function buttons(acts) {
+    const has = t => acts.find(c => c.t === t) || null;
+    return (has('draw') ? [{ id: 'draw', text: 'Draw', cls: 'c-go', cmd: has('draw') }] : []).concat([
       { id: 'pass', text: 'Pass', cls: 'c-pass', cmd: has('pass') },
-      {
-        id: 'combat',
-        text: fight ? 'End combat' : 'Attack',
-        cls: 'c-atk' + (fight ? ' on' : ''),
-        cmd: fight || has('combat'),
-      },
-      { id: 'end', text: 'End turn', cls: '', cmd: has('endTurn') },
-    ];
+    ]);
   }
-  // what the client does by itself, as on the old board; null = wait for the player. o.actions: 'off' passes everything, 'normal'
-  // stops when a card (not a muted one) could be used, 'always' never passes. o.autoTurn: a combat without attackers and a turn
-  // with nothing left to do end by themselves. o.muted: a Set of object ids (a marker of the client, no rule)
+  // what the client does by itself; null = wait for the player. o.actions: 'off' passes everything, 'normal' stops when a card (not
+  // a muted one) could be used, 'always' never passes; a stop on the Value / Combat / Passing spell on top of the stack waits
+  // (owner 2026-12-18 T6). o.autoTurn: a turn with nothing left to do ends by itself with the Passing spell (the only command left,
+  // or with actions off no point left). o.muted: a Set of object ids (a marker of the client, no rule)
   function auto(v, acts, o) {
-    const has = t => acts.find(c => c.t === t) || null,
-      pass = has('pass');
+    const pass = acts.find(c => c.t === 'pass') || null;
     if (v.choice || v.result || o.actions === 'always') return null;
-    if (pass && roleStop(v)) return null; // a stop on the Value / Combat / Passing spell on top of the stack (owner 2026-12-18 T6)
+    if (pass && roleStop(v)) return null;
     if (pass)
       return o.actions === 'off' || !acts.some(c => (c.card || c.obj) && !o.muted.has(c.card || c.obj)) ? pass : null;
     if (!o.autoTurn || v.turn.player !== v.seat) return null;
-    if (v.avatarTurn) {
-      // a turn with nothing left to do ends by itself: the Passing spell is the only command left (or, actions off, no point left)
-      const end = roleCmd(v, acts, 'passing');
-      return end && (o.actions === 'off' ? !v.players[v.seat].ap : acts.length === 1) ? end : null;
-    }
-    if (has('endCombat')) return has('attack') ? null : has('endCombat');
-    return (o.actions === 'off' ? !v.players[v.seat].ap : acts.length === 1) ? has('endTurn') : null;
+    const end = roleCmd(v, acts, 'passing');
+    return end && (o.actions === 'off' ? !v.players[v.seat].ap : acts.length === 1) ? end : null;
   }
   // the stop the seat set for the spell on top of the stack (a Value / Combat / Passing spell: always the turn player's): own on
   // your own turn, opp on the other player's
@@ -345,18 +311,9 @@ const EngineClient = (function () {
       ? 'A summon of yours can still attack, and its attack counters end with the turn. End your turn?'
       : n + ' summons of yours can still attack, and their attack counters end with the turn. End your turn?';
   }
-  // a command the player should confirm first (owner 2026-12-12): ending the combat (End combat, or End turn during combat) while
-  // a summon could still attack; the avatar turn's Passing spell (passingWarning). The text of the warning, or null
-  function endWarning(v, acts, cmd) {
-    if (v && v.avatarTurn) return passingWarning(v, acts, cmd);
-    if (!cmd || (cmd.t !== 'endCombat' && cmd.t !== 'endTurn') || !v.turn || v.turn.step !== 'combat') return null;
-    const n = acts.filter(c => c.t === 'attack').length;
-    if (!n) return null;
-    return (
-      (n === 1 ? 'A summon of yours can still attack.' : n + ' summons of yours can still attack.') +
-      (cmd.t === 'endTurn' ? ' End the combat and your turn?' : ' End the combat?')
-    );
-  }
+  // a command the player should confirm first: the Passing spell while a summon could still attack with counters that end with the
+  // turn (passingWarning; owner 2026-12-12, then the avatar update). The text of the warning, or null
+  const endWarning = (v, acts, cmd) => passingWarning(v, acts, cmd);
   // an object's own commands as menu entries
   function menu(v, acts, id) {
     const o = v.objs[id] || {};
@@ -378,7 +335,7 @@ const EngineClient = (function () {
   // a status as words; null = nothing a player needs to read
   function status(v, s) {
     const until =
-        s.until === 'endOfTurn' || s.until === 'passingResolved'
+        s.until === 'passingResolved'
           ? ' (until end of turn)'
           : s.until === 'passingPut'
             ? ' (until the Passing spell is put on the stack)'
@@ -402,7 +359,12 @@ const EngineClient = (function () {
   }
   // ---- the inspector's Maps section (owner 2026-12-16, for debugging): a view's maps (newest first) as lines {head, text, note}
   const MAP_FN = { power: 'Power', maxHp: 'Max HP' };
-  const UNTIL = { endOfTurn: 'until end of turn', leaves: 'until it leaves', never: 'for good' };
+  const UNTIL = {
+    passingResolved: 'until end of turn',
+    passingPut: 'until the Passing spell is put on the stack',
+    leaves: 'until it leaves',
+    never: 'for good',
+  };
   const mapSource = (v, r) =>
     r.hidden
       ? 'a hidden source'
@@ -461,7 +423,6 @@ const EngineClient = (function () {
   }
   return {
     STOPS,
-    stopKinds,
     roleCmd,
     roleButtons,
     roleStop,

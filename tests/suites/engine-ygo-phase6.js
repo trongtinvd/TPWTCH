@@ -113,7 +113,7 @@ Tests.add('engine-ygo-phase6', () => {
       ['zones', 'foe', 'front', 'any'],
       'spellsOf',
       ['union', ['prev'], ['printedSpells', 'ward']],
-      'endOfTurn',
+      'passingResolved',
     ],
   ];
   // owner 2026-12-17 (playtest, Baronne de Fleur): a spell never targets itself. mirror (Quick spell) and glass's Fast activate
@@ -130,25 +130,27 @@ Tests.add('engine-ygo-phase6', () => {
       effect: [['hitStack', anyStack, num(1)]],
     }),
   ];
-  const pool = EngineLoader.load([
-    mirror,
-    glass,
-    filler,
-    pup,
-    titan,
-    old,
-    free,
-    asker,
-    freeAsker,
-    shell,
-    ghost,
-    rock,
-    zap,
-    snipe,
-    gate,
-    ward,
-    bless,
-  ]);
+  const pool = EngineLoader.load(
+    Kit.pool([
+      mirror,
+      glass,
+      filler,
+      pup,
+      titan,
+      old,
+      free,
+      asker,
+      freeAsker,
+      shell,
+      ghost,
+      rock,
+      zap,
+      snipe,
+      gate,
+      ward,
+      bless,
+    ])
+  );
   eq('ygo phase 6 engine: fixture cards load', pool.errors, []);
   eq(
     'validator: the fixture cards are valid',
@@ -160,9 +162,10 @@ Tests.add('engine-ygo-phase6', () => {
 
   const none = { opp: {}, own: {} };
   const game = () => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] }));
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st); // the test hero's Value spell (1 point)
     return st;
   };
   const go = (st, p, t, more) => Turn.act(st, p, Object.assign({ t }, more));
@@ -540,7 +543,7 @@ Tests.add('engine-ygo-phase6', () => {
     eq('zone trigger: it resolves (its granter gains 1 life)', life(st), was + 1);
     put(st, 'pup', 1, 'z1b2');
     eq('zone trigger: another zone: nothing', life(st), was + 1);
-    go(st, 0, 'endTurn');
+    Kit.endTurn(st, 0);
     passAll(st);
     eq('zone trigger: gone at the end of the turn', Stats.spellsOf(st, st.zones.z1f2, 'trigger').length, 0);
   }
@@ -562,7 +565,7 @@ Tests.add('engine-ygo-phase6', () => {
     );
     eq(
       'typesOf map: gains a type',
-      runAs(st, ['addMap', v([sh]), 'typesOf', ['union', ['prev'], ['string', 'Spirit']], 'endOfTurn'], 0),
+      runAs(st, ['addMap', v([sh]), 'typesOf', ['union', ['prev'], ['string', 'Spirit']], 'passingResolved'], 0),
       1
     );
     eq(
@@ -575,7 +578,7 @@ Tests.add('engine-ygo-phase6', () => {
       [1, 1, 1]
     );
     eq('sharesType: "summoned" never counts', runAs(st, ['sharesType', v([pu]), v([sh])], 0), 0);
-    Board.expire(st, 'endOfTurn');
+    Board.expire(st, 'passingResolved');
     eq('typesOf map: gone at the end of the turn', runAs(st, ['sharesType', v([sh]), v([gh])], 0), 0);
   }
 });

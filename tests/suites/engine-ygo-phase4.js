@@ -1,5 +1,5 @@
 // engine-ygo-phase4.js - the engine work for phase 4 of the "YGO: Tearlaments Ishizu" pack (owner 2026-12-16): a default spell
-// cast as a trigger (Kelbek, Agido); "one or more" triggers; turnStep; slowTiming; mentions.
+// cast as a trigger (Kelbek, Agido); "one or more" triggers; slowTiming; mentions (turnStep went with the old turn, 2026-12-19).
 Tests.add('engine-ygo-phase4', () => {
   const { eq } = Tests.ctx;
   const num = x => ['value', x],
@@ -83,20 +83,9 @@ Tests.add('engine-ygo-phase4', () => {
       effect: [['gainLife', me, num(1)]],
     }),
   ];
-  const pool = EngineLoader.load([
-    warden,
-    ghost,
-    filler,
-    pup,
-    lurker,
-    stalker,
-    counter,
-    lampCap,
-    lampUser,
-    lampCheck,
-    lamp,
-    pricey,
-  ]);
+  const pool = EngineLoader.load(
+    Kit.pool([warden, ghost, filler, pup, lurker, stalker, counter, lampCap, lampUser, lampCheck, lamp, pricey])
+  );
   eq('ygo phase 4 engine: fixture cards load', pool.errors, []);
   eq(
     'validator: a default spell cast as a trigger and "one or more" are valid',
@@ -113,9 +102,10 @@ Tests.add('engine-ygo-phase4', () => {
 
   const none = { opp: {}, own: {} };
   const game = () => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] }));
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st); // the test hero's Value spell (1 point)
     return st;
   };
   const go = (st, p, t, more) => Turn.act(st, p, Object.assign({ t }, more));
@@ -216,10 +206,9 @@ Tests.add('engine-ygo-phase4', () => {
     passAll(st);
     eq('one or more (board trigger): eventObj counts the four cards', life(st, 0) - lifeBefore, 4);
   }
-  // ======== turnStep, slowTiming, mentions ========
+  // ======== slowTiming, mentions ========
   {
     const st = game();
-    eq('turnStep: the main step after the game begins', run(st, ['turnStep']), 'main');
     eq('slowTiming: the turn player in the main step, empty stack', run(st, ['slowTiming', me], 0), 1);
     eq('slowTiming: not the foe (not their turn)', run(st, ['slowTiming', foe], 0), 0);
     const p1 = add(st, 'pricey', 0, 'hand'),
@@ -252,7 +241,7 @@ Tests.add('engine-ygo-phase4', () => {
     Engine.run(['declareName', me], { state: st, controller: 0, self: a, choose: pick('Lurker') });
     eq('lastDeclared: the latest name this source declared', run(st, ['lastDeclared', ['$v', [a]]]), 'Lurker');
     eq('lastDeclared: another source declared nothing', run(st, ['lastDeclared', ['$v', [b]]]), '');
-    go(st, 0, 'endTurn');
+    Kit.endTurn(st, 0);
     passAll(st);
     eq('lastDeclared: a new turn forgets it', run(st, ['lastDeclared', ['$v', [a]]]), '');
   }

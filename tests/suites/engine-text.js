@@ -141,7 +141,7 @@ Tests.add('engine-text', () => {
   eq('text: a note prints nothing', ex(['Then', ['note', 'designer only'], ['draw', me, v(1)]]), 'Draw 1 card');
   eq(
     'text: addMap with prev',
-    ex(['addMap', foeS, 'power', ['multiply', ['prev'], v(2)], 'endOfTurn']),
+    ex(['addMap', foeS, 'power', ['multiply', ['prev'], v(2)], 'passingResolved']),
     'Until end of turn, the power of each foe summon becomes the previous value × 2'
   );
   eq('text: map', ex(['map', 'add', 'subtract', ['gainLife', me, v(3)]]), 'Gain 3 life (with add read as subtract)');

@@ -114,7 +114,7 @@ const Triggers = (function () {
   }
   // a move that happened: the look after
   const after = (st, ev) => match(st, ev, now);
-  // any other event (damage, healed, life, paid, turnStart, combatStart, attack ...): pushed with the next seq, matched now
+  // any other event (damage, healed, life, paid, turnStart, attack ...): pushed with the next seq, matched now
   function emit(st, ev) {
     ev.seq = ++st.seq;
     st.events.push(Board.stamp(st, ev));
@@ -184,7 +184,6 @@ const Triggers = (function () {
   E('onTurnStart', 1, playerEvent('turnStart'));
   // anyEvent(events ..): any one of them (owner 2026-12-12: "when this enters or dies" is one trigger, Aerid Konstrari)
   R('anyEvent', (ctx, a) => (a.some(x => Engine.truthy(ctx.ev(x))) ? 1 : 0));
-  E('onTurnEnd', 1, playerEvent('turnEnd'));
   // a player's Value / Combat / Passing spell put on the stack or resolved (the avatar update, owner 2026-12-18)
   E('onRoleSpell', 3, (ctx, a) => {
     const e = evt(ctx);
@@ -195,8 +194,6 @@ const Triggers = (function () {
       ? 1
       : 0;
   });
-  E('onCombatStart', 1, playerEvent('combatStart'));
-  E('onCombatEnd', 1, playerEvent('combatEnd'));
   // a draw: a card moved as "draw"; the drawer = the card's owner
   E('onDraw', 1, (ctx, a) => {
     const e = evt(ctx),

@@ -32,7 +32,12 @@ Tests.add('engine-triggers', () => {
       token: true,
       trigger: U(['onMove', ['self'], 'board', 'vanish']),
     }),
-    card('dawn', 'summonUnit', { summonPower: 1, summonHp: 1, trigger: U(['onTurnStart', ['player', 'me']]) }),
+    // the avatar update: a summon reacts to its player's Value spell (turn start is only for the Value spell itself)
+    card('dawn', 'summonUnit', {
+      summonPower: 1,
+      summonHp: 1,
+      trigger: U(['onRoleSpell', ['player', 'me'], 'value', 'resolved']),
+    }),
     card('scroll', 'spell', { defaultSpell: play(), trigger: [trig('spell', ['onDraw', ['player', 'me']])] }),
     card('echo', 'spell', { defaultSpell: play(), trigger: [trig('spell', ['onCast', ['player', 'foe']])] }),
   ]);
@@ -132,9 +137,13 @@ Tests.add('engine-triggers', () => {
   st = fresh();
   const dn = unit(st, 'dawn');
   take(st);
-  Triggers.emit(st, { type: 'turnStart', player: 1 });
-  Triggers.emit(st, { type: 'turnStart', player: 0 });
-  eq('onTurnStart(me): only its controller s turn', take(st), [[dn, 0, 'turnStart', undefined]]);
+  Triggers.emit(st, { type: 'roleSpell', player: 1, role: 'value', when: 'resolved' });
+  Triggers.emit(st, { type: 'roleSpell', player: 0, role: 'combat', when: 'resolved' });
+  Triggers.emit(st, { type: 'roleSpell', player: 0, role: 'value', when: 'put' });
+  Triggers.emit(st, { type: 'roleSpell', player: 0, role: 'value', when: 'resolved' });
+  eq('onRoleSpell(me, value, resolved): only its controller’s Value spell, only when it resolves', take(st), [
+    [dn, 0, 'roleSpell', undefined],
+  ]);
   eq('emit: the event gets the next game clock seq', st.events[st.events.length - 1].seq, st.seq);
 
   // ---- eventObj / eventAmount: read the event the trigger matched

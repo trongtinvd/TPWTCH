@@ -62,9 +62,9 @@ Tests.add('engine-maps', () => {
   check('maps: a passive record keeps its statement', Array.isArray(Stats.maps(st, w)[0].tree));
 
   // ---- statuses join in time order, newest first; "after" = the value once that layer is folded in
-  run(st, ['addMap', v([w]), 'power', ['multiply', ['prev'], ['value', 2]], 'endOfTurn'], 0, { self: foe });
+  run(st, ['addMap', v([w]), 'power', ['multiply', ['prev'], ['value', 2]], 'passingResolved'], 0, { self: foe });
   eq('maps: newest first, each with the value after it', brief(Stats.maps(st, w)), [
-    ['status', 'power', foe, null, 'endOfTurn', 8],
+    ['status', 'power', foe, null, 'passingResolved', 8],
     ['passive', 'power', drum, 'Beat', null, 4],
   ]);
   eq('maps: the base value', Stats.baseValue(st, w, 'power'), 3);
@@ -87,8 +87,8 @@ Tests.add('engine-maps', () => {
   eq('maps: passiveMap on another function', brief(Stats.maps(st, u)), [
     ['passive', 'diesAtLethal', ch, 'Bind', null, null],
   ]);
-  run(st, ['addMap', v([1]), 'enterCombat', ['value', 0], 'endOfTurn']);
-  eq('maps: on a player', brief(Stats.maps(st, 1)), [['status', 'enterCombat', null, null, 'endOfTurn', null]]);
+  run(st, ['addMap', v([1]), 'canActivate', ['value', 0], 'passingResolved']);
+  eq('maps: on a player', brief(Stats.maps(st, 1)), [['status', 'canActivate', null, null, 'passingResolved', null]]);
   eq('maps: the other player has none', Stats.maps(st, 0), []);
   run(st, ['addMap', v(['z0b4']), 'maxHp', ['value', 3], 'never']);
   eq('maps: on a zone (its HP)', brief(Stats.maps(st, 'z0b4')), [['status', 'maxHp', null, null, 'never', 3]]);
@@ -98,7 +98,7 @@ Tests.add('engine-maps', () => {
   const a = summon(st, 'wolf', 0),
     dr = ench(st, 'drum', 0);
   run(st, ['addMap', v(['z0b4']), 'maxHp', ['value', 3], 'never']);
-  run(st, ['addMap', v([1]), 'enterCombat', ['value', 0], 'endOfTurn']);
+  run(st, ['addMap', v([1]), 'canActivate', ['value', 0], 'passingResolved']);
   Board.addCard(st, 'ghost', 1, 'hand');
   const s0 = EngineView.see(st, 0),
     s1 = EngineView.see(st, 1),
@@ -118,7 +118,7 @@ Tests.add('engine-maps', () => {
   eq(
     'view: a player’s maps',
     s0.players[1].maps.map(r => [r.map, r.until]),
-    [['enterCombat', 'endOfTurn']]
+    [['canActivate', 'passingResolved']]
   );
   eq(
     'view: a zone’s maps',
@@ -138,7 +138,7 @@ Tests.add('engine-maps', () => {
     { head: 'Power: a hidden source', text: null, note: 'passive' },
   ]);
   eq('client: a status says how long it lasts and what the function becomes', C.mapLines(s0, s0.players[1].maps), [
-    { head: 'enterCombat: an effect', text: 'becomes: 0', note: 'until end of turn' },
+    { head: 'canActivate: an effect', text: 'becomes: 0', note: 'until end of turn' },
   ]);
   eq('client: power / max HP step by step, oldest first', C.statSteps(s0, s0.objs[a]), [
     'Power 3 → 8 (a hidden source) → 9 (drum)',

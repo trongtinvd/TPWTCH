@@ -47,15 +47,18 @@ Tests.add('engine-stack-triggers', () => {
     ]),
     unitCard('payer', [trig(['onEnter', self], [['draw', me, num(1)]], { cost: [['payLife', me, num(2)]] })]),
     unitCard('broke', [trig(['onEnter', self], [['draw', me, num(1)]], { cost: [num(0)] })]),
-    unitCard('dawn', [trig(['onTurnStart', me], [['gainLife', me, num(1)]])]),
+    // the avatar update: summons react to their player's Value spell (turn start is only for the Value spell itself)
+    unitCard('dawn', [trig(['onRoleSpell', me, 'value', 'resolved'], [['gainLife', me, num(1)]])]),
+    unitCard('herald2', [trig(['onRoleSpell', me, 'value', 'put'], [['gainLife', me, num(2)]])]),
   ];
-  const pool = EngineLoader.load(cards);
+  const pool = EngineLoader.load(Kit.pool(cards));
   eq('stack triggers fixture: loads', pool.errors, []);
   const none = { opp: {}, own: {} };
   const game = (hand0, hand1, cfg) => {
-    const st = Board.newState(pool.cards, Object.assign({ stops: [none, none] }, cfg));
+    const st = Board.newState(pool.cards, Kit.cfg(Object.assign({ stops: [none, none] }, cfg)));
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st); // the test hero's Value spell resolved
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
     return [st, ids];
@@ -102,7 +105,11 @@ Tests.add('engine-stack-triggers', () => {
     'trigger: a trigger event is logged',
     st.events.some(e => e.type === 'trigger' && e.what === t1)
   );
-  eq('trigger: the turn player cannot take free actions while it waits', go(st, 0, 'endTurn'), 'priority');
+  eq(
+    'trigger: the turn player cannot take Slow actions while it waits (the Passing spell)',
+    go(st, 0, 'activate', { obj: 'player', i: 1 }),
+    'priority'
+  );
   pass2(st);
   eq(
     'trigger: resolves after two passes; the object vanishes',
@@ -153,7 +160,7 @@ Tests.add('engine-stack-triggers', () => {
     [!!st.choice, st.choice && st.choice.player, st.choice && st.choice.n],
     [true, 0, 2]
   );
-  eq('reorder: nothing else is legal meanwhile', go(st, 0, 'endTurn'), 'choice');
+  eq('reorder: nothing else is legal meanwhile', go(st, 0, 'activate', { obj: 'player', i: 1 }), 'choice');
   const opts = st.choice.options,
     about = st.choice.about;
   eq(
@@ -306,17 +313,28 @@ Tests.add('engine-stack-triggers', () => {
     [[], 'none', 20]
   );
 
-  // ---- turn start: a trigger goes on the stack before the draw step
+  // ---- the Value spell (the avatar update): it goes on the stack first at turn start; a trigger on it being put goes above it and
+  // resolves first, a trigger on it resolving goes on the stack after it
   [st] = game();
   put(st, 'dawn', 0, 'z0f1');
-  go(st, 0, 'endTurn');
-  eq('turn start: not mine, no trigger', [st.turn.player, st.stack], [1, []]);
-  go(st, 1, 'endTurn');
+  put(st, 'herald2', 0, 'z0f2');
+  Kit.endTurn(st, 0);
+  eq('Value spell: the foe’s turn: no trigger of mine', [st.turn.player, life(st, 0)], [1, 20]);
+  go(st, 1, 'activate', { obj: 'player', i: 1 });
+  pass2(st); // the foe's Passing spell resolves: my turn starts
   eq(
-    'turn start: my trigger waits on the stack in the start step',
-    [st.turn.player, st.turn.step, kinds(st).length],
-    [0, 'start', 1]
+    'Value spell: on the stack in the start step, my put-trigger above it',
+    [st.turn.player, st.turn.step, st.stack.map(x => st.objs[x].role || st.objs[x].type)],
+    [0, 'start', ['trigger', 'value']]
   );
   pass2(st);
-  eq('turn start: resolved, then the draw step runs', [life(st, 0), st.turn.step], [21, 'main']);
+  eq('Value spell: the put-trigger resolved first', [life(st, 0), st.stack.map(x => st.objs[x].role)], [22, ['value']]);
+  pass2(st);
+  eq(
+    'Value spell: it resolved (1 point); my resolved-trigger on the stack, still the start step',
+    [Turn.ap(st, 0), kinds(st).length, st.turn.step],
+    [2, 1, 'start']
+  );
+  pass2(st);
+  eq('Value spell: then the main phase', [life(st, 0), st.turn.step], [23, 'main']);
 });

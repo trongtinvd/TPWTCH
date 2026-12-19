@@ -215,7 +215,7 @@ Tests.add('engine-requests', () => {
   go(st, 0, 'pass');
   eq(
     'life: the end by life says so too',
-    [st.result, st.events.filter(e => e.type === 'gameOver').length, go(st, 0, 'endTurn')],
+    [st.result, st.events.filter(e => e.type === 'gameOver').length, go(st, 0, 'activate', { obj: 'player', i: 1 })],
     [{ winner: 1, why: 'life' }, 1, 'over']
   );
 });

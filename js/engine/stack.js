@@ -555,9 +555,11 @@ const Stack = (function () {
     return null;
   }
   // called by Turn.flow before a player gets priority: true when it waits for a choice
+  // putting triggers can set off more (the Value spell put on the stack sets off triggers on it, 2026-12-19): those go on too,
+  // before anyone gets priority
   function triggers(st) {
-    if (!st.pending || !st.pending.length || st.choice) return !!st.choice;
-    run(st, { kind: 'triggers', p: st.turn.player }, []);
+    for (let i = 0; i < 100 && st.pending && st.pending.length && !st.choice; i++)
+      run(st, { kind: 'triggers', p: st.turn.player }, []);
     return !!st.choice;
   }
   // ---- activate: an activate spell of a summon (main, on the board) or a card (in its "in" places), by its controller

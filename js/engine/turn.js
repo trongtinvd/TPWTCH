@@ -1,27 +1,15 @@
-// turn.js - engine, stage 10a (Turn): turn steps, action points, priority and passes, stops (windows) and the turn order race
-// (Docs/RULES.md "Turn and action points", owner rulings 2026-12-05). The only writer of st.turn, st.ap, st.stops and st.race.
-// Steps: start -> draw -> main, then combat (optional, 1 action point, back to main) and end. A step that needs nobody runs on by
-// itself (flow). A window (stop) is due when a step begins and opens once the stack is empty, non-turn player first. No deferred
-// commands (owner 2026-12-05: the "main phase ended" stop is gone; combatStart and end cover it).
+// turn.js - engine (Turn): the avatar turn (Docs/RULES.md "Turn and action points" [avatar update]), action points, priority and
+// passes, stops (windows) and the turn order race. The only writer of st.turn, st.ap, st.stops and st.race.
+// Steps: start -> main. The turn starts with the turn player's Value spell (a trigger on turnStart, put on the stack first), the main
+// phase is the only phase, the Passing spell ends the turn (endTurn while it resolves). Action points come from spells; attacks are
+// timed by attackSpeed (combat.js). A window (the stack-emptied stop) opens once the stack is empty, non-turn player first.
 const Turn = (function () {
-  const STOPS = [
-    'turnStart',
-    'drawn',
-    'mainStart',
-    'combatStart',
-    'combatEnd',
-    'stackEmpty',
-    'end',
-    'value',
-    'combat',
-    'passing',
-  ];
-  const STOPS_DEFAULT = [0, 1].map(() => ({ opp: { stackEmpty: true, end: true }, own: {} }));
-  // the avatar update (owner 2026-12-18): stops on the Value / Combat / Passing spell (the client stops when that spell is on the
-  // stack) and stack emptied; default as the non-turn player: stack emptied and the Passing spell
-  const STOPS_AVATAR = [0, 1].map(() => ({ opp: { stackEmpty: true, passing: true }, own: {} }));
-  // a game whose players both have avatars plays the new turn (st.avatarTurn); others play the old turn until they are moved over
-  const avatarTurn = st => !!st.avatarTurn;
+  // the stops (owner 2026-12-18 T6): the stack emptied (a window the engine opens) and the Value / Combat / Passing spell put on
+  // the stack (the client stops when that spell is on the stack); default as the non-turn player: stack emptied and the Passing spell
+  const STOPS = ['stackEmpty', 'value', 'combat', 'passing'];
+  const STOPS_DEFAULT = [0, 1].map(() => ({ opp: { stackEmpty: true, passing: true }, own: {} }));
+  // every game plays the avatar turn (owner 2026-12-19: the old turn with its draw step, combat phase and End turn is deleted). A
+  // game whose cfg names no avatars (bare engine tests) gives its players no Value / Combat / Passing spell
   const RACE = ['distance', 'speed', 'acceleration'];
   const other = p => 1 - p;
   const clone = x => JSON.parse(JSON.stringify(x));
@@ -31,9 +19,9 @@ const Turn = (function () {
     st.ver++;
     return ev;
   }
-  const emit = (st, ev) => Triggers.emit(st, ev); // events a trigger can see (turnStart, turnEnd, combatStart, combatEnd)
+  const emit = (st, ev) => Triggers.emit(st, ev); // events a trigger can see (turnStart: the Value spell's)
 
-  // ---- action points: {id, turn, spent: null | {why, turn}}; one at the start of your own turn, no cap, unspent ones stay
+  // ---- action points: {id, turn, spent: null | {why, turn}}; spells give them (the Value spells), no cap, unspent ones stay
   const ap = (st, p) => st.ap[p].filter(x => !x.spent).length;
   function gainAP(st, p) {
     const x = { id: 'ap' + (st.ap[0].length + st.ap[1].length + 1), turn: st.turn.n, spent: null };
@@ -132,18 +120,12 @@ const Turn = (function () {
   }
   function startTurn(st, p) {
     const t = st.turn;
-    Object.assign(t, { n: t.n + 1, player: p, combats: 0, ending: false, priority: p, passes: 0 });
+    Object.assign(t, { n: t.n + 1, player: p, priority: p, passes: 0 });
     step(st, 'start');
-    if (avatarTurn(st)) {
-      // no point by rule: points come from spells; a debug rule draw first (cfg.drawPhase), then the turn start event (the Value
-      // spell triggers on it and goes on the stack first: Stack.triggers)
-      if (st.cfg.drawPhase > 0) draw(st, p, st.cfg.drawPhase, 'draw', 'step');
-      emit(st, { type: 'turnStart', player: p });
-      return;
-    }
-    gainAP(st, p);
+    // no point by rule: points come from spells; a debug rule draw first (cfg.drawPhase), then the turn start event (the Value
+    // spell triggers on it and goes on the stack first: Stack.triggers)
+    if (st.cfg.drawPhase > 0) draw(st, p, st.cfg.drawPhase, 'draw', 'step');
     emit(st, { type: 'turnStart', player: p });
-    due(st, 'turnStart');
   }
   // the avatar update: the Passing spell resolved with endTurn: the turn ends at once. Triggers it set off are dropped (too late),
   // statuses that end with the turn end, the next turn starts
@@ -154,7 +136,6 @@ const Turn = (function () {
       log(st, { type: 'triggerFailed', why: 'tooLate', self: x.self, index: x.index, spell: x.spell });
     st.pending = [];
     Board.expire(st, 'passingResolved');
-    Board.expire(st, 'endOfTurn');
     log(st, { type: 'turnEnded', player: t.player });
     t.window = null;
     startTurn(st, nextPlayer(st, t.player));
@@ -166,23 +147,10 @@ const Turn = (function () {
       v = ctx.ev(a[0]),
       p = Array.isArray(v) ? v[0] : v,
       o = st && ctx.resolving != null ? st.objs[ctx.resolving] : null;
-    if (!t || !avatarTurn(st) || !o || o.role !== 'passing' || o.controller !== p || t.player !== p) return 0;
+    if (!t || !o || o.role !== 'passing' || o.controller !== p || t.player !== p) return 0;
     t.endNow = true;
     return 1;
   });
-  function enterEnd(st) {
-    step(st, 'end');
-    emit(st, { type: 'turnEnd', player: st.turn.player });
-    due(st, 'end');
-  }
-  function endCombat(st, ending) {
-    st.turn.ending = ending;
-    if (typeof Combat !== 'undefined') Combat.end(st); // attack counters (combat.js)
-    Board.expire(st, 'combatEnd');
-    step(st, 'combatEnded');
-    emit(st, { type: 'combatEnd', player: st.turn.player });
-    due(st, 'combatEnd');
-  }
   // runs steps that need nobody until a player must act. Waits while the stack has objects or a window is open. Pending triggers
   // go on the stack first, every time (a player would get priority, owner 2026-12-05; Stack.triggers may wait for a choice)
   const putTriggers = st => typeof Stack !== 'undefined' && Stack.triggers(st);
@@ -192,29 +160,10 @@ const Turn = (function () {
       const t = st.turn; // (read after the triggers: a choice step restores the state object by object)
       if (t.window || st.stack.length) return;
       if (openDue(st)) return;
-      if (t.step === 'start' && avatarTurn(st)) {
-        step(st, 'main'); // no draw step: the main phase is the only phase
-      } else if (t.step === 'start') {
-        step(st, 'draw');
-        draw(st, t.player, st.cfg.drawPhase, 'draw', 'step');
-        due(st, 'drawn');
-      } else if (t.step === 'draw') {
-        step(st, 'main');
-        due(st, 'mainStart');
-      } else if (t.step === 'combatEnded') {
-        if (t.ending) enterEnd(st);
-        else {
-          step(st, 'main');
-          due(st, 'mainStart');
-        }
-      } else if (t.step === 'end') {
-        // the old turn (games without avatars, until it is deleted) ends the avatar turn's until values here too (owner 2026-12-19)
-        Board.expire(st, 'passingPut');
-        Board.expire(st, 'passingResolved');
-        Board.expire(st, 'endOfTurn');
-        startTurn(st, nextPlayer(st, t.player));
-      } else {
-        t.priority = t.player; // main or combat: the turn player acts
+      if (t.step === 'start')
+        step(st, 'main'); // the main phase is the only phase (the Value spell resolved or none)
+      else {
+        t.priority = t.player; // main: the turn player acts
         return;
       }
     }
@@ -223,8 +172,8 @@ const Turn = (function () {
 
   // ---- begin: the defaults, opening hands (moved as deal: not drawn), the first player, turn 1
   function begin(st) {
-    const raw = Object.assign({}, st.cfg), // what the game itself set (the avatar turn has other defaults)
-      c = (st.cfg = Object.assign({ hand: 5, drawPhase: 1, drawAction: 2, first: 0, race: null }, st.cfg));
+    // the debug options (a rule draw per turn, the Draw action, owner 2026-12-18 R8) are off unless the game sets them
+    const c = (st.cfg = Object.assign({ hand: 5, drawPhase: 0, drawAction: 0, first: 0, race: null }, st.cfg));
     st.stops = clone(c.stops || STOPS_DEFAULT);
     st.race = c.race ? clone(c.race) : null;
     // the avatars (owner 2026-12-18, cfg.avatars = [character id, character id]): each character's spells become its player's
@@ -242,24 +191,9 @@ const Turn = (function () {
         if (c.life == null) st.players[p].life = ch.life;
       });
       if (!c.race && !c.noRace) st.race = av.map(ch => clone(ch.race));
-      st.avatarTurn = true;
-      if (!c.stops) st.stops = clone(STOPS_AVATAR);
-      // the debug options (a rule draw per turn, the Draw action) are off unless the game sets them (real games do not use them)
-      c.drawPhase = raw.drawPhase != null ? raw.drawPhase : 0;
-      c.drawAction = raw.drawAction != null ? raw.drawAction : 0;
     }
     st.ap = [[], []];
-    st.turn = {
-      n: 0,
-      player: null,
-      step: null,
-      combats: 0,
-      ending: false,
-      window: null,
-      due: null,
-      priority: null,
-      passes: 0,
-    };
+    st.turn = { n: 0, player: null, step: null, window: null, due: null, priority: null, passes: 0 };
     for (const p of [0, 1]) draw(st, p, c.hand, 'deal');
     startTurn(st, nextPlayer(st, null));
     flow(st);
@@ -289,29 +223,6 @@ const Turn = (function () {
     if (st.stack.length || t.priority !== p) return 'priority';
     return null;
   }
-  // ---- combat rules (owner 2026-12-06): combatCost(player) = the action points the combat button costs (default 1);
-  // enterCombat(player) = the player's turn enters a combat now, no cost (the button after paying, or an effect: Deep Sea Shark).
-  // Only in that player's own turn, from main or right after a combat ended; 1 if a combat started
-  const combatCost = (st, p) =>
-    Math.max(0, Math.floor(Engine.num(Engine.call({ state: st, controller: p }, 'combatCost', [p]))));
-  Dict.register('combatCost', () => 1);
-  Dict.register('enterCombat', (ctx, a) => {
-    const st = ctx.state,
-      v = ctx.ev(a[0]),
-      p = Array.isArray(v) ? v[0] : v,
-      t = st && st.turn;
-    if (!t || t.player !== p || (t.step !== 'main' && t.step !== 'combatEnded')) return 0;
-    t.ending = false;
-    t.combats++;
-    step(st, 'combat');
-    if (typeof Combat !== 'undefined') Combat.start(st, p); // attack counters (combat.js)
-    emit(st, { type: 'combatStart', player: p });
-    due(st, 'combatStart');
-    return 1;
-  });
-  // combats(player): how many combats the player entered this turn (0 when it is not their turn)
-  // turnStep(): the step the turn is in now (owner 2026-12-16, Gravekeeper's Trap: the normal draw = a draw in the draw step)
-  Dict.register('turnStep', ctx => (ctx.state && ctx.state.turn && ctx.state.turn.step) || '');
   // slowTiming(player): could the player cast a Slow spell now (owner 2026-12-16, Gravekeeper's Trap: Fast for 1 AP, else 0 AP)?
   // Their main step, no window, their priority, an empty stack; the spell being cast (self, already on the stack) is not counted
   Dict.register('slowTiming', (ctx, a) => {
@@ -321,12 +232,6 @@ const Turn = (function () {
       p = Array.isArray(v) ? v[0] : v;
     if (!t || p !== t.player || t.step !== 'main' || t.window || t.priority !== p) return 0;
     return st.stack.every(id => id === ctx.self) ? 1 : 0;
-  });
-  Dict.register('combats', (ctx, a) => {
-    const t = ctx.state && ctx.state.turn,
-      v = ctx.ev(a[0]),
-      p = Array.isArray(v) ? v[0] : v;
-    return t && t.player === p ? t.combats : 0;
   });
   const CMD = {
     pass: {
@@ -350,40 +255,10 @@ const Turn = (function () {
         } else closeWindow(st);
       },
     },
-    // the avatar update: only a debug option (cfg.drawAction > 0), for 0 points
+    // the Draw action: only a debug option (cfg.drawAction > 0), for 0 points (owner 2026-12-18 R8)
     draw: {
-      why: (st, p) =>
-        avatarTurn(st) && !(st.cfg.drawAction > 0)
-          ? 'step'
-          : openFor(st, p) || (st.turn.step !== 'main' ? 'step' : avatarTurn(st) || ap(st, p) ? null : 'ap'),
-      run(st, p) {
-        if (!avatarTurn(st)) spendAP(st, p, 'draw');
-        draw(st, p, st.cfg.drawAction, 'draw', 'action');
-      },
-    },
-    // the combat button: pay combatCost action points, then enterCombat (both rules a map can change; Deep Sea Shark maps the
-    // foe's enterCombat to end the map itself: the points are spent, no combat, owner 2026-12-06)
-    combat: {
-      why: (st, p) =>
-        avatarTurn(st)
-          ? 'step'
-          : openFor(st, p) || (st.turn.step !== 'main' ? 'step' : ap(st, p) >= combatCost(st, p) ? null : 'ap'),
-      run(st, p) {
-        for (let i = combatCost(st, p); i > 0; i--) spendAP(st, p, 'combat');
-        const ctx = Engine.ctx({ state: st, controller: p });
-        Dict.need(ctx.dict, 'enterCombat')(ctx, [['$v', p]]);
-      },
-    },
-    endCombat: {
-      why: (st, p) => (avatarTurn(st) ? 'step' : openFor(st, p) || (st.turn.step === 'combat' ? null : 'step')),
-      run: st => endCombat(st, false),
-    },
-    endTurn: {
-      why: (st, p) =>
-        avatarTurn(st)
-          ? 'step' // the Passing spell ends the turn (owner 2026-12-18)
-          : openFor(st, p) || (st.turn.step === 'main' || st.turn.step === 'combat' ? null : 'step'),
-      run: st => (st.turn.step === 'combat' ? endCombat(st, true) : enterEnd(st)),
+      why: (st, p) => (!(st.cfg.drawAction > 0) ? 'step' : openFor(st, p) || (st.turn.step !== 'main' ? 'step' : null)),
+      run: (st, p) => draw(st, p, st.cfg.drawAction, 'draw', 'action'),
     },
     // a player's own stop, any time: role opp (as the non-turn player) / own (as the turn player)
     setStop: {
@@ -474,7 +349,6 @@ const Turn = (function () {
   return {
     STOPS,
     STOPS_DEFAULT,
-    STOPS_AVATAR,
     begin,
     act,
     why,
@@ -490,6 +364,5 @@ const Turn = (function () {
     afterResolve,
     command,
     resolver: null,
-    avatarTurn,
   };
 })();

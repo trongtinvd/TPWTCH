@@ -34,15 +34,17 @@ Tests.add('engine-pool2', () => {
       ],
     },
   });
-  const pool = EngineLoader.load(EngineCards.all().concat([filler, brute, hydra]));
+  const pool = EngineLoader.load(Kit.pool(EngineCards.all().concat([filler, brute, hydra])));
   eq('pool 2: every card loads', pool.errors, []);
 
   const none = { opp: {}, own: {} };
   // a begun game: decks of fillers, no stops; hands hold only the cards given (the opening hand goes to the GY)
   const game = (hand0, hand1) => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    // both players the test hero (tests/avatar-kit.js): its Value spell gives the turn's point
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] }));
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st);
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
     return [st, ids];
@@ -83,10 +85,10 @@ Tests.add('engine-pool2', () => {
     const [g, h] = game(hand || ['33_shieldguard']);
     const mine = put(g, '4_archer', 0, 'z0f2'),
       other = put(g, '4_archer', 0, 'z0f0');
-    go(g, 0, 'endTurn');
+    Kit.endTurn(g, 0);
     const a = put(g, atkId || 'brute', 1, 'z1f2');
     settle(g, no);
-    go(g, 1, 'combat');
+    Kit.combat(g, 1); // the foe's Combat spell: the Brute gets its attack counter
     return { g, h: h[0], mine, other, a, hit: () => go(g, 1, 'attack', { obj: a }) };
   };
   let w = attacked();
@@ -218,8 +220,8 @@ Tests.add('engine-pool2', () => {
     e6 = put(st, 'brute', 1, 'z1f1');
   run(st, ['dealDamage', ['$v', [g6]], num(2), 'normal'], 1);
   eq('Shieldguard: effect damage: no Retaliate', st.pending.length, 0);
-  st.cfg.strikeBack = true;
-  go(st, 0, 'combat');
+  st.cfg.noStrikeBack = false; // strike back on (the kit turns it off)
+  Kit.combat(st, 0);
   go(st, 0, 'attack', { obj: g6 });
   pass2(st);
   eq(
@@ -247,7 +249,7 @@ Tests.add('engine-pool2', () => {
     const a = put(g, atkId, 0, 'z0f2'),
       d = put(g, defId, 1, 'z1f2');
     settle(g, no);
-    go(g, 0, 'combat');
+    Kit.combat(g, 0);
     settle(g, no);
     return { g, a, d, hit: pick => (go(g, 0, 'attack', { obj: a }), settle(g, pick || no)) };
   };
@@ -288,18 +290,18 @@ Tests.add('engine-pool2', () => {
   f.hit();
   eq('Avatar: an attack of 0 infects', [spellNames(f.g, f.d), hp(f.g, f.d)], [AVATAR, 20]);
   f = fight('32_avatar_of_rabies', 'brute');
-  run(f.g, ['addMap', ['$v', [f.d]], 'damageTo', num(0), 'endOfTurn']);
+  run(f.g, ['addMap', ['$v', [f.d]], 'damageTo', num(0), 'passingResolved']);
   f.hit();
   eq('Avatar: denied damage (0 dealt) infects', [spellNames(f.g, f.d), hp(f.g, f.d)], [AVATAR, 20]);
   [st] = game();
   const solo = put(st, '32_avatar_of_rabies', 0, 'z0f0');
-  go(st, 0, 'combat');
+  Kit.combat(st, 0);
   go(st, 0, 'attack', { obj: solo });
   settle(st, no);
   eq(
-    'Avatar: a player is hit, never infected',
-    [life(st, 1), st.players[1].statuses.filter(x => x.kind === 'map').length],
-    [17, 0]
+    'Avatar: a player is hit, never infected (its only map: its avatar’s spells)',
+    [life(st, 1), st.players[1].statuses.filter(x => x.kind === 'map').map(x => x.name)],
+    [17, ['spellsOf']]
   );
   // a passive is lost at once: War Drum's -1/-1
   f = fight('32_avatar_of_rabies', 'brute');
@@ -677,9 +679,9 @@ Tests.add('engine-pool2', () => {
   [st] = game();
   const hist = (g, w, kind, scope) => run(g, ['history', ['players', w], kind, scope || 'game'], 0);
   eq(
-    'history: nothing lost; the opening hand is not drawn, the draw phase is',
+    'history: nothing lost; the opening hand is not drawn (no draw step)',
     [hist(st, 'any', 'lifeLost'), hist(st, 'me', 'draws'), hist(st, 'foe', 'draws')],
-    [0, 1, 0]
+    [0, 0, 0]
   );
   run(st, ['payLife', ['player', 'me'], num(2)], 0);
   run(st, ['dealDamage', ['player', 'foe'], num(3), 'normal'], 0);
@@ -700,7 +702,7 @@ Tests.add('engine-pool2', () => {
     [3, 3, 2, 0]
   );
   const hA = put(st, '4_archer', 0, 'z0f0');
-  go(st, 0, 'combat');
+  Kit.combat(st, 0);
   go(st, 0, 'attack', { obj: hA });
   settle(st);
   run(st, ['mill', ['player', 'me'], num(2)], 0);
@@ -710,8 +712,8 @@ Tests.add('engine-pool2', () => {
     ['summons', 'attacks', 'deaths', 'mills'].map(k => hist(st, 'me', k)),
     [1, 1, 1, 2]
   );
-  go(st, 0, 'endTurn');
-  settle(st);
+  Kit.endTurn(st, 0);
+  run(st, ['draw', ['player', 'me'], num(1)], 1);
   eq(
     'history: turn scope starts again each turn',
     [hist(st, 'me', 'lifeLost', 'turn'), hist(st, 'me', 'lifeLost'), hist(st, 'foe', 'draws', 'turn')],
@@ -770,7 +772,7 @@ Tests.add('engine-pool2', () => {
     ['z1f1 main', 'z1f2 main', 'gy', 'z1f4 main']
   );
   // attacks: the same
-  go(k.g, 0, 'combat');
+  Kit.combat(k.g, 0);
   go(k.g, 0, 'attack', { obj: k.w });
   eq('Widow Maker: attacks: the only pair: first target asked', k.g.choice.options, [k.f[0], k.f[1]]);
   settle(k.g);
@@ -835,7 +837,7 @@ Tests.add('engine-pool2', () => {
     lm = ['4_archer', '6_charm', '2_heal'].map(id => Board.addCard(st, id, 0, 'hand')),
     l4rule = () => ruleMet(st, l4c, ['$v', lm]);
   for (const p of [0, 1]) for (let i = 0; i < 6; i++) Board.addCard(st, 'filler', p, 'deck');
-  run(st, ['draw', ['player', 'me'], num(7)], 0); // 1 drawn in the draw phase
+  run(st, ['draw', ['player', 'me'], num(8)], 0); // (no draw step: every draw is a spell's)
   run(st, ['draw', ['player', 'foe'], num(7)], 0);
   eq('L4: 8 and 7 cards drawn: no', [hist(st, 'me', 'draws'), hist(st, 'foe', 'draws'), l4rule()], [8, 7, 0]);
   run(st, ['draw', ['player', 'foe'], num(1)], 0);
@@ -1021,7 +1023,8 @@ Tests.add('engine-pool2', () => {
   // ---- loop, reveal, lookReorder on their own
   [st] = game();
   eq('loop: at most 100 runs', run(st, ['loop', ['note', '']]), 100);
-  eq('loop: ends at the first falsy run', run(st, ['loop', ['mill', ['player', 'me'], num(3)]], 0), 2); // 6 cards left
+  // 7 cards left (12 - the opening 5): 3, 3, 1, then nothing
+  eq('loop: ends at the first falsy run', run(st, ['loop', ['mill', ['player', 'me'], num(3)]], 0), 3);
   eq(
     'lookReorder: an empty deck = nothing',
     run(st, ['lookReorder', ['player', 'foe'], ['player', 'me'], num(3)], 0),

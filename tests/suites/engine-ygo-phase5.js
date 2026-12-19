@@ -51,7 +51,7 @@ Tests.add('engine-ygo-phase5', () => {
   buzzer.activate = [
     spell('activate', { name: 'Buzz', speed: 'Fast', hp: 1, in: ['board'], effect: [['gainLife', me, num(1)]] }),
   ];
-  const pool = EngineLoader.load([filler, pup, gate, hunter, buzzer]);
+  const pool = EngineLoader.load(Kit.pool([filler, pup, gate, hunter, buzzer]));
   eq('ygo phase 5 engine: fixture cards load', pool.errors, []);
   eq(
     'validator: a passiveMap on canArrive and on stackHp is valid',
@@ -61,9 +61,10 @@ Tests.add('engine-ygo-phase5', () => {
 
   const none = { opp: {}, own: {} };
   const game = () => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] }));
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st); // the test hero's Value spell (1 point)
     return st;
   };
   const go = (st, p, t, more) => Turn.act(st, p, Object.assign({ t }, more));
@@ -124,7 +125,7 @@ Tests.add('engine-ygo-phase5', () => {
     passAll(st);
     eq('canArrive: the refused summoning cast ends in the GY', st.objs[c].place.at, 'gy');
     // a new turn: counted again from 0
-    go(st, 0, 'endTurn');
+    Kit.endTurn(st, 0);
     passAll(st);
     eq('canArrive: a new turn starts the count again', run(st, ['canArrive', ['$v', [0]], ['$v', []]]), 1);
     eq('canArrive: so a summon arrives', !!run(st, ['SummonLesserUnit', 'pup', ['$v', []]], 0), true);

@@ -73,7 +73,7 @@ Tests.add('engine-manager', () => {
   // stops are a seat's own
   const sp = [a, b][g.waiting()];
   heard[0].length = heard[1].length = 0;
-  sp.send({ t: 'setStop', role: 'own', kind: 'end', on: true });
+  sp.send({ t: 'setStop', role: 'own', kind: 'passing', on: true });
   eq(
     'manager: a stop is logged for its seat only',
     [heard[sp.seat][0].msg.log.length, heard[1 - sp.seat][0].msg.log.length],
@@ -131,7 +131,11 @@ Tests.add('engine-manager', () => {
   const human = make(2, [1]);
   if (human.waiting() === 0) eq('manager: no bot step while a human must act', human.botStep(), false);
   check('manager: a replay of the game so far', Array.isArray(bg.replay().cmds));
-  eq('client: the stop kinds are the engine\u2019s (the client page loads no rules)', EngineClient.STOPS, Turn.STOPS);
+  eq(
+    'client: the stop kinds are the engine\u2019s (the client page loads no rules; its buttons in their own order)',
+    EngineClient.STOPS.slice().sort(),
+    Turn.STOPS.slice().sort()
+  );
   // ---- each log entry carries what happened, per seat (owner 2026-12-12): the drawing seat names its cards, the other does not
   {
     const d = make(12, []),

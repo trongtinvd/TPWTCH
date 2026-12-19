@@ -38,7 +38,10 @@ Tests.add('engine-avatar-turn', () => {
     card(id, 'summonUnit', Object.assign({ summonPower: power, summonHp: hp }, more));
   const trig = (when, effect) => Object.assign(C.newSpell('trigger', 'summonUnit'), { when, effect, may: false });
   const drawWatch = unit('drawwatch', 1, 5, { trigger: [trig(['onDraw', me], [['gainLife', me, num(5)]])] });
-  const oldStart = unit('oldstart', 1, 5, { trigger: [trig(['onTurnStart', me], [['gainLife', me, num(2)]])] });
+  // a trigger on its player's Value spell being put on the stack (turn start itself is only for the Value spell)
+  const oldStart = unit('oldstart', 1, 5, {
+    trigger: [trig(['onRoleSpell', me, 'value', 'put'], [['gainLife', me, num(2)]])],
+  });
   const timer = card('timer', 'spell', { spellHp: 0 });
   Object.assign(timer.defaultSpell, {
     speed: 'Quick',
@@ -100,12 +103,12 @@ Tests.add('engine-avatar-turn', () => {
   passAll(st);
   eq('start: the Value spell resolved: 1 point, main phase', [Turn.ap(st, 0), st.turn.step], [1, 'main']);
   eq(
-    'start: the old commands are gone',
+    'start: the old commands are gone (no combat, endCombat, endTurn; draw only with the debug Draw action)',
     ['combat', 'endCombat', 'endTurn', 'draw'].map(t => go(st, 0, t)),
-    ['step', 'step', 'step', 'step']
+    ['command', 'command', 'command', 'step']
   );
 
-  // ---- the Value spell goes on the stack before another turn-start trigger
+  // ---- the Value spell goes on the stack first, a trigger on it being put goes above it (before anyone gets priority)
   st = game(['slowpoke', 'slowpoke']);
   passAll(st);
   put(st, 'oldstart', 1, 0);
@@ -119,7 +122,7 @@ Tests.add('engine-avatar-turn', () => {
   );
 
   // ---- the Passing spell: passingPut ends when it is put on the stack, the turn ends when it resolves, triggers it sets off are
-  // dropped, passingResolved / endOfTurn statuses end
+  // dropped, passingResolved statuses end
   st = game(['slowpoke', 'slowpoke']);
   passAll(st);
   put(st, 'drawwatch', 0, 0);
@@ -232,18 +235,10 @@ Tests.add('engine-avatar-turn', () => {
     [null, 8, 1]
   );
 
-  // ---- endTurn outside a Passing spell does nothing; an old game still plays the old turn
+  // ---- endTurn outside a Passing spell does nothing
   st = game(['slowpoke', 'slowpoke']);
   passAll(st);
   eq('endTurn: run by hand (no Passing spell resolving) = 0', run(st, ['endTurn', me]), 0);
-  const old = Board.newState(pool.cards, { stops: [none, none] });
-  for (const p of [0, 1]) for (let i = 0; i < 10; i++) Board.addCard(old, 'filler', p, 'deck');
-  Turn.begin(old);
-  eq(
-    'legacy: no avatars, the old turn (draw step, a point)',
-    [old.turn.step, Turn.ap(old, 0), old.hand[0].length],
-    ['main', 1, 6]
-  );
 });
 // the real test avatars (cards/92_prisoner.json, 93_village_maiden.json; owner 2026-12-18, RULES "Avatars")
 Tests.add('engine-avatar-chars', () => {
@@ -343,16 +338,15 @@ Tests.add('engine-avatar-decks', () => {
   const deck = av => Object.assign({ cards: ['2_heal', '3_zap'], extra: [] }, av ? { avatar: av } : {});
   const h = EngineMatch.create({ mode: 'self', seed: 3, decks: [deck('92_prisoner'), deck('93_village_maiden')] });
   eq(
-    'decks: a game from two decks with avatars plays the avatar turn',
-    [h.state.avatarTurn, h.rep.cfg.avatars],
-    [true, ['92_prisoner', '93_village_maiden']]
+    'decks: a game from two decks gets their avatars (their Value spells start the turn)',
+    [h.rep.cfg.avatars, h.state.objs[h.state.stack[0]].role],
+    [['92_prisoner', '93_village_maiden'], 'value']
   );
   const old = EngineMatch.create({ mode: 'self', seed: 3, decks: [deck(), deck('93_village_maiden')] });
-  eq(
-    'decks: a deck without an avatar plays Prisoner (owner 2026-12-18): every menu game plays the avatar turn',
-    [old.state.avatarTurn, old.rep.cfg.avatars],
-    [true, ['92_prisoner', '93_village_maiden']]
-  );
+  eq('decks: a deck without an avatar plays Prisoner (owner 2026-12-18)', old.rep.cfg.avatars, [
+    '92_prisoner',
+    '93_village_maiden',
+  ]);
   eq(
     'decks: avatarOf: a deck’s own, else Prisoner',
     [

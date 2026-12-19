@@ -9,27 +9,14 @@ const EngineBoard = (function () {
   const C = EngineClient,
     L = EngineTableLogic,
     P = ['Player', 'Opponent'], // css names of the two owners
-    KINDS = { drawn: 'draw', stackEmpty: 'stack' }, // the stop icons' names in js/view/icons.js
+    KINDS = { stackEmpty: 'stack' }, // the stop icons' names in js/view/icons.js
     STOP_TEXT = {
-      turnStart: 'turn start',
-      drawn: 'cards drawn',
-      mainStart: 'main phase start',
-      combatStart: 'combat start',
-      combatEnd: 'combat end',
       stackEmpty: 'stack empty',
-      end: 'end step',
       value: 'the Value spell put on the stack',
       combat: 'the Combat spell put on the stack',
       passing: 'the Passing spell put on the stack',
     },
-    STEPS = {
-      start: 'Start step',
-      draw: 'Draw step',
-      main: 'Main phase',
-      combat: 'Combat',
-      combatEnded: 'Combat ended',
-      end: 'End step',
-    },
+    STEPS = { start: 'Start step', main: 'Main phase' }, // the avatar turn's steps
     FLY_MS = 1100;
   const CSS = `
     :host { position: fixed; inset: 0; z-index: 39; background: var(--scene-bg); }
@@ -1905,8 +1892,7 @@ const EngineBoard = (function () {
     ]) {
       const r = el('div', 'strow');
       r.appendChild(el('span', 'stt', title));
-      for (const k of [...new Set(C.stopKinds({ avatarTurn: true }).concat(C.STOPS))]) {
-        if (!ICONS.stop[KINDS[k] || k]) continue; // drawSide shows the game's kinds (C.stopKinds)
+      for (const k of C.STOPS) {
         const b = el('button', 'stb');
         Object.assign(b.dataset, { role, kind: k });
         b.innerHTML =
@@ -1924,9 +1910,7 @@ const EngineBoard = (function () {
   }
   function drawSide() {
     const st = v.players[v.seat].stops || {};
-    const kinds = C.stopKinds(v);
     $.stops.querySelectorAll('.stb').forEach(b => {
-      b.hidden = !kinds.includes(b.dataset.kind);
       const on = !!(st[b.dataset.role] || {})[b.dataset.kind];
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on);
@@ -2113,9 +2097,7 @@ const EngineBoard = (function () {
     const warn = C.endWarning(v, acts, cmd);
     if (!warn) return send(cmd);
     const same = c => c.t === cmd.t && c.obj === cmd.obj && c.i === cmd.i;
-    confirmBox(warn, cmd.t === 'endTurn' || cmd.obj === 'player' ? 'End turn' : 'End combat', 'Keep attacking').then(
-      ok => ok && open_() && acts.some(same) && send(cmd)
-    );
+    confirmBox(warn, 'End turn', 'Keep attacking').then(ok => ok && open_() && acts.some(same) && send(cmd));
     return true;
   }
   // every state the manager sends: mine = {cmd} when it answers this client's command
@@ -2134,8 +2116,7 @@ const EngineBoard = (function () {
         if (!nv.choice || (cmd.t !== 'answer' && cmd.t !== 'cast' && cmd.t !== 'activate' && cmd.t !== 'setStop'))
           asker = null; // asked at resolution: the top of the stack asks
         if (cmd.t !== 'setStop') ((picks = []), (binned = []), (orderRows = null));
-        if (cmd.t === 'setStop' && mode === 'bot')
-          Settings.set(nv.avatarTurn ? 'engineStopsAvatar' : 'engineStops', nv.players[nv.seat].stops); // the next game's default
+        if (cmd.t === 'setStop' && mode === 'bot') Settings.set('engineStopsAvatar', nv.players[nv.seat].stops); // the next game's default
       }
     } else if (msg.error === 'botError')
       note = 'Stopped: ' + L.reason(msg.error); // the bot hit an engine error on every action (owner 2026-12-18, R3)
@@ -2366,9 +2347,7 @@ const EngineBoard = (function () {
     const now = performance.now(),
       twice = e.pointerType === 'touch' && now - lastTap < 400;
     lastTap = twice ? 0 : now;
-    const pass =
-      acts.find(c => c.t === 'pass') ||
-      (!v.players[v.seat].ap && (acts.find(c => c.t === 'endTurn') || C.roleCmd(v, acts, 'passing')));
+    const pass = acts.find(c => c.t === 'pass') || (!v.players[v.seat].ap && C.roleCmd(v, acts, 'passing'));
     if ((e.button === 2 || twice) && pass) return void sendChecked(pass);
     if (zone && v.zones[zone] && e.button === 0) return void pin(zoneSel(zone)); // owner 2026-12-16
     escape();

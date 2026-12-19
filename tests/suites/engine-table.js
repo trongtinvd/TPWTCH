@@ -47,8 +47,8 @@ Tests.add('engine-table', () => {
   );
   eq(
     'table: command labels',
-    ['pass', 'endTurn', 'combat'].map(t => L.label(v, { t })),
-    ['Pass', 'End turn', 'Combat']
+    ['pass', 'draw', 'surrender'].map(t => L.label(v, { t })),
+    ['Pass', 'Draw', 'Surrender']
   );
   eq(
     'table: cast / activate / attack labels',

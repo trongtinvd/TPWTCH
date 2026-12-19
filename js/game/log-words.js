@@ -5,14 +5,7 @@
 // seat 0 / 1: that seat's words ("you", "your foe"); seat null: a debug trace (players P1 / P2).
 const LogWords = (function () {
   const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
-  const STEPS = {
-    start: 'start',
-    draw: 'draw',
-    main: 'main',
-    combat: 'combat',
-    combatEnded: 'combat ended',
-    end: 'end',
-  };
+  const STEPS = { start: 'start', main: 'main' }; // the avatar turn's steps (owner 2026-12-18)
   const REASONS = {
     cost: 'its cost cannot be paid',
     cond: 'its condition is not met',
@@ -22,7 +15,12 @@ const LogWords = (function () {
     once: 'already used this turn',
   };
   const PILES = { gy: 'GY', deck: 'deck', hand: 'hand', exile: 'exile', extra: 'extra deck' };
-  const UNTIL = { endOfTurn: ' until the end of the turn', leaves: ' until it leaves the board', never: '' };
+  const UNTIL = {
+    passingResolved: ' until the end of the turn',
+    passingPut: ' until the Passing spell is put on the stack',
+    leaves: ' until it leaves the board',
+    never: '',
+  };
   // words a player should never read in a log line (owner 2026-12-17, L6): engine ids (c17, a20, t0, s3), zone keys (z1f2), stub ids
   // (h5d7286b2), mode ids, card ids (83_impermanences_watch), node words (parameter), missing values, an unworded event (JSON)
   const NODE_WORDS =
@@ -79,12 +77,23 @@ const LogWords = (function () {
         return '· ' + W.poss(ev.player) + ' ' + (STEPS[ev.step] || ev.step) + ' step';
       case 'turnStart':
         return '— ' + W.poss(ev.player) + ' turn starts —';
-      case 'turnEnd':
+      case 'turnEnded':
         return W.poss(ev.player) + ' turn ends';
-      case 'combatStart':
-        return W.Player(ev.player) + ' enter' + W.s(ev.player) + ' combat';
-      case 'combatEnd':
-        return 'Combat ends';
+      case 'raceAdvanced':
+        return (
+          W.Player(ev.player) +
+          ' advance' +
+          W.s(ev.player) +
+          ' ' +
+          ev.by +
+          ' in the turn race (distance ' +
+          ev.distance +
+          ', speed ' +
+          ev.speed +
+          ')'
+        );
+      case 'roleSpell':
+        return null; // the activate / trigger and resolve lines say it (the debug level shows the event)
       case 'apGained':
         return W.Player(ev.player) + ' gain' + W.s(ev.player) + ' an action point';
       case 'apSpent':

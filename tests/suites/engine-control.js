@@ -24,7 +24,7 @@ Tests.add('engine-control', () => {
     card('dawn', 'summonUnit', {
       summonPower: 1,
       summonHp: 1,
-      trigger: [trig('summonUnit', ['onTurnStart', ['player', 'me']])],
+      trigger: [trig('summonUnit', ['onRoleSpell', ['player', 'me'], 'value', 'resolved'])], // its player's Value spell
     }),
     card('hare', 'summonUnit', {
       summonPower: 1,
@@ -82,18 +82,18 @@ Tests.add('engine-control', () => {
   {
     const st = fresh(),
       w = unit(st, 'wolf', 0, 'z0f2');
-    steal(st, w, 1, 'endOfTurn');
+    steal(st, w, 1, 'passingResolved');
     eq('control until end of turn: taken', ctl(st, w), 1);
-    Board.expire(st, 'endOfTurn');
+    Board.expire(st, 'passingResolved');
     eq('control until end of turn: back to the owner', ctl(st, w), 0);
   }
   {
     const st = fresh(),
       w = unit(st, 'wolf', 0, 'z0f2');
     steal(st, w, 1);
-    steal(st, w, 0, 'endOfTurn');
+    steal(st, w, 0, 'passingResolved');
     eq('control: newest wins', ctl(st, w), 0);
-    Board.expire(st, 'endOfTurn');
+    Board.expire(st, 'passingResolved');
     eq('control: the newer one ends, the older one is back', ctl(st, w), 1);
   }
   // pure map (owner 2026-12-05): the stolen drum's passive is older than the control map, so it still reads the old controller
@@ -112,10 +112,10 @@ Tests.add('engine-control', () => {
       s = unit(st, 'dawn', 0, 'z0f2');
     steal(st, s, 1);
     Triggers.take(st);
-    Triggers.emit(st, { type: 'turnStart', player: 0 });
-    eq('control: onTurnStart(me) no longer fires on the owner turn', take(st), []);
-    Triggers.emit(st, { type: 'turnStart', player: 1 });
-    eq('control: it fires on the new controller turn, pending for them', take(st), [[s, 0, 1]]);
+    Triggers.emit(st, { type: 'roleSpell', player: 0, role: 'value', when: 'resolved' });
+    eq('control: onRoleSpell(me, value) no longer fires on the owner’s Value spell', take(st), []);
+    Triggers.emit(st, { type: 'roleSpell', player: 1, role: 'value', when: 'resolved' });
+    eq('control: it fires on the new controller’s Value spell, pending for them', take(st), [[s, 0, 1]]);
   }
   {
     const st = fresh(),

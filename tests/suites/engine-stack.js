@@ -1,5 +1,6 @@
 // engine-stack.js - engine, stage 10b (Stack): cast and activate, stack objects, stack HP (hitStack), resolve, choices
-// mid-spell (replay with answers) (Docs/RULES.md "Stack", owner rulings 2026-12-05).
+// mid-spell (replay with answers) (Docs/RULES.md "Stack", owner rulings 2026-12-05). Played with the test hero (tests/avatar-kit.js:
+// its Value spell gives 1 point, its Passing spell ends the turn).
 Tests.add('engine-stack', () => {
   const { eq, check } = Tests.ctx;
   const card = (id, frame, more) => {
@@ -68,14 +69,15 @@ Tests.add('engine-stack', () => {
     }),
     grunt,
   ];
-  const pool = EngineLoader.load(cards);
+  const pool = EngineLoader.load(Kit.pool(cards));
   eq('stack fixture: loads', pool.errors, []);
   const none = { opp: {}, own: {} };
   // a begun game (decks of fillers, no stops unless given); hands hold only the cards given (the opening hand goes to the GY)
   const game = (hand0, hand1, cfg) => {
-    const st = Board.newState(pool.cards, Object.assign({ stops: [none, none] }, cfg));
+    const st = Board.newState(pool.cards, Kit.cfg(Object.assign({ stops: [none, none] }, cfg)));
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st); // the Value spell resolved: 1 point, the main phase
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
     return [st, ids];
@@ -88,6 +90,7 @@ Tests.add('engine-stack', () => {
   const at = (st, id) => Board.placeName(st.objs[id].place);
   const unit = (st, p, zone) => Board.summon(Engine.ctx({ state: st, controller: p }), 'grunt', p, p, zone, 'main');
   const types = (st, from) => st.events.slice(from).map(e => e.type);
+  const passing = (st, p) => go(st, p, 'activate', { obj: 'player', i: 1 }); // the player's Passing spell (Slow)
 
   // ---- cast a Slow spell
   let [st, [[slow, zap], [zap1, zap2]]] = game(['slow', 'zap'], ['zap', 'zap']);
@@ -108,7 +111,7 @@ Tests.add('engine-stack', () => {
     'cast: moved as cast, then a cast event',
     st.events.slice(from).some(e => e.type === 'move' && e.as === 'cast') && types(st, from).includes('cast')
   );
-  eq('cast: a Slow spell needs an empty stack', go(st, 0, 'endTurn'), 'priority');
+  eq('cast: a Slow spell (here the Passing spell) needs an empty stack', passing(st, 0), 'priority');
   eq('cast: a Quick spell by the player holding priority', cast(st, 1, zap1), null);
   eq(
     "cast: the newest object is on top; priority to its controller's opponent",
@@ -137,9 +140,21 @@ Tests.add('engine-stack', () => {
   [st, [[slow, zap], [zap1]]] = game(['slow', 'zap'], ['slow']);
   eq('Slow: not your turn = illegal', cast(st, 1, zap1), 'turn');
   eq('Slow: a card not in your hand = illegal', [cast(st, 0, zap1), cast(st, 0, 'c999')], ['card', 'card']);
-  st.ap[0].push({ id: 'x', turn: 1, spent: null });
-  go(st, 0, 'combat');
-  eq('Slow: illegal in combat; Quick is fine', [cast(st, 0, slow), cast(st, 0, zap)], ['step', null]);
+  go(st, 0, 'activate', { obj: 'player', i: 0 }); // the Combat spell on the stack
+  eq(
+    'Slow: illegal while the stack holds something; Quick is fine',
+    [cast(st, 0, slow), go(st, 1, 'pass'), cast(st, 0, zap)],
+    ['priority', null, null]
+  );
+  Kit.settle(st);
+  st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] }));
+  for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
+  Turn.begin(st);
+  eq(
+    'Slow: illegal in the start step (the Value spell on the stack)',
+    [st.turn.step, cast(st, 0, st.hand[0][0])],
+    ['start', 'priority']
+  );
 
   // ---- condition: checked once, on cast, with the spell already on the stack (it does not count itself in hand)
   [st, [[last, slow]]] = game(['last', 'slow']);
@@ -262,7 +277,7 @@ Tests.add('engine-stack', () => {
   eq('choice: two options, no answer = the cast waits for a choice', cast(st, 0, aim), null);
   eq('choice: the state is back as before the cast', [st.stack, st.hand[0], at(st, aim)], [[], [aim], 'hand']);
   eq('choice: recorded for the caster', [st.choice.player, st.choice.options, st.choice.n], [0, [u1, u2], 1]);
-  eq('choice: other commands wait', [go(st, 0, 'endTurn'), go(st, 1, 'pass')], ['choice', 'choice']);
+  eq('choice: other commands wait', [passing(st, 0), go(st, 1, 'pass')], ['choice', 'choice']);
   eq('choice: only the chooser answers', go(st, 1, 'answer', { ids: [u2] }), 'choice');
   check('choice: JSON-clonable state', JSON.stringify(Object.assign({}, st, { pool: null })).length > 0);
   eq(
@@ -354,17 +369,19 @@ Tests.add('engine-stack', () => {
     ['none', [slow], 20]
   );
   pass2(st);
-  go(st, 0, 'endTurn');
-  go(st, 1, 'endTurn');
+  Kit.endTurn(st, 0);
+  Kit.endTurn(st, 1);
   eq('activate: once per turn resets next turn', go(st, 0, 'activate', { obj: g, i: 0 }), null);
 
   // ---- a window stays open when a spell is cast in it (owner 2026-12-05)
-  [st, [[slow], [zap1]]] = game(['slow'], ['zap'], { stops: [none, { opp: { end: true }, own: {} }] });
-  go(st, 0, 'endTurn');
+  // (the stack-emptied window: opened after the hero's Combat spell resolves and the stack empties)
+  [st, [[slow], [zap1]]] = game(['slow'], ['zap'], { stops: [none, { opp: { stackEmpty: true }, own: {} }] });
+  go(st, 0, 'activate', { obj: 'player', i: 0 });
+  pass2(st);
   eq(
-    'window: the end window, the non-turn player first',
+    'window: the stack-emptied window, the non-turn player first',
     [st.turn.window, st.turn.priority],
-    [{ kind: 'end', stage: 'foe' }, 1]
+    [{ kind: 'stackEmpty', stage: 'foe' }, 1]
   );
   eq('window: Slow cards stay illegal in a window', cast(st, 0, slow), 'open');
   eq('window: a Quick spell in it', [cast(st, 1, zap1), st.turn.priority], [null, 0]);
@@ -372,12 +389,12 @@ Tests.add('engine-stack', () => {
   eq(
     'window: still open after the resolve; priority back to the stage player',
     [st.turn.window, st.turn.priority, st.turn.passes, life(st, 0)],
-    [{ kind: 'end', stage: 'foe' }, 1, 0, 19]
+    [{ kind: 'stackEmpty', stage: 'foe' }, 1, 0, 19]
   );
   eq(
-    'window: passing closes it, the turn goes on',
-    [go(st, 1, 'pass'), st.turn.window, st.turn.player],
-    [null, null, 1]
+    'window: passing closes it, the turn player acts again',
+    [go(st, 1, 'pass'), st.turn.window, st.turn.player, st.turn.priority],
+    [null, null, 0, 0]
   );
 
   // ---- a cast that fails after its choice is undone (owner 2026-12-05, fuzz seed 7: every answer was refused, the game was stuck)
@@ -419,7 +436,7 @@ Tests.add('engine-stack', () => {
       .map(e => [e.player, e.why]),
     [[0, 'cost']]
   );
-  eq('failed cast: the game goes on', [st.turn.priority, go(st, 0, 'endTurn')], [0, null]);
+  eq('failed cast: the game goes on', [st.turn.priority, passing(st, 0)], [0, null]);
 
   // ---- an ability on the stack has no card (fuzz seed 120: move threw); moved off the stack it vanishes and counts as moved
   // (owner 2026-12-14, replaces "not moved (0)")

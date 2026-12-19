@@ -7,8 +7,10 @@ Tests.add('engine-view', () => {
   const rep = g.replay,
     st = Replay.setup(rep);
   const STUB = ['hidden', 'id', 'owner', 'place', 'type'];
+  // hidden = not visible to the seat in the board the view shows: at a question mid-resolution that is the preview (the spell's
+  // steps so far, Stack.preview), where a look (Prisoner's Passing spell: its owner's top 2) has revealed cards to the seat
   const hiddenIds = (st, seat) =>
-    Object.values(st.objs)
+    Object.values(((st.choice && Stack.preview(st)) || st).objs)
       .filter(o => o.type === 'card' && !EngineView.visible(o, seat))
       .map(o => o.id);
   let leaks = [],

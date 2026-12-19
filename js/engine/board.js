@@ -617,7 +617,7 @@ const Board = (function () {
     st.zones[key].statuses.push(Object.assign({ seq: ++st.seq }, s));
     touch(st);
   }
-  // statuses with until = when (endOfTurn) end on every object, zone and player; the number ended (the turn step calls it later)
+  // statuses with until = when (passingResolved) end on every object, zone and player; the number ended (the turn step calls it later)
   function expire(st, when) {
     let n = 0;
     const ended = [];

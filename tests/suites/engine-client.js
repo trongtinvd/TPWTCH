@@ -4,12 +4,13 @@ Tests.add('engine-client', () => {
   const { check, eq } = Tests.ctx;
   const C = EngineClient,
     none = { opp: {}, own: {} };
-  const pool = EngineLoader.load(EngineCards.all());
+  const pool = EngineLoader.load(Kit.pool(EngineCards.all()));
+  // the test hero (tests/avatar-kit.js): its Value spell resolved, 1 point, the main phase
   const game = () => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] }));
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, '2_heal', p, 'deck');
     Turn.begin(st);
-    return st;
+    return Kit.toMain(st);
   };
   const put = (st, id, p, zone) => Board.summon(Engine.ctx({ state: st, controller: p }), id, p, p, zone, 'main');
   const see = (st, p) => EngineView.see(st, p);
@@ -67,48 +68,46 @@ Tests.add('engine-client', () => {
   );
   eq("client: nothing on a foe's summon", C.menu(v, acts(), foe), []);
   eq(
-    'client: buttons keep their places',
+    'client: the action buttons: Pass (not legal in your open main phase); Draw only with the debug Draw action',
     C.buttons(acts()).map(b => [b.id, !!b.cmd]),
+    [['pass', false]]
+  );
+  eq(
+    'client: the middle strip: your Combat and Passing spells, both usable',
+    C.roleButtons(v, acts()).map(b => [b.id, !!b.cmd]),
     [
-      ['draw', true],
-      ['pass', false],
       ['combat', true],
-      ['end', true],
+      ['passing', true],
     ]
   );
-  // ---- ending a combat with attacks left asks first (owner 2026-12-12: replay seed 42601183, a pass on empty space ended the turn)
-  {
-    const inCombat = { turn: { step: 'combat' } },
-      atk = { t: 'attack', obj: 's1' },
-      endC = { t: 'endCombat' },
-      endT = { t: 'endTurn' };
-    eq(
-      'client: endWarning: End combat / End turn in combat with an attack left = a warning',
-      [!!C.endWarning(inCombat, [atk, endC, endT], endC), !!C.endWarning(inCombat, [atk, endC, endT], endT)],
-      [true, true]
-    );
-    eq(
-      'client: endWarning: none when no attack is left, in main, or for another command',
-      [
-        C.endWarning(inCombat, [endC, endT], endT),
-        C.endWarning({ turn: { step: 'main' } }, [atk, endT], endT),
-        C.endWarning(inCombat, [atk, endC], atk),
-      ],
-      [null, null, null]
-    );
-  }
+  // (the Passing warning with attack counters that end with the turn: engine-avatar-client)
   // ---- what it does by itself (the old board's Actions, Auto turn and mute counters)
+  const ROLES = [{ role: 'combat' }, { role: 'passing' }];
   const auto = (list, o, w) => {
     const r = C.auto(
-      Object.assign({ choice: null, result: null, seat: 0, turn: { player: 0 }, players: [{ ap: 1 }, { ap: 0 }] }, w),
+      Object.assign(
+        {
+          choice: null,
+          result: null,
+          seat: 0,
+          turn: { player: 0 },
+          stack: [],
+          players: [
+            { ap: 1, abilities: ROLES },
+            { ap: 0, abilities: ROLES },
+          ],
+        },
+        w
+      ),
       list,
       Object.assign({ actions: 'normal', autoTurn: true, muted: new Set() }, o)
     );
-    return r && r.t;
+    return r && (r.obj === 'player' ? 'passing' : r.t);
   };
   const pass = { t: 'pass' },
     quick = { t: 'cast', card: 'c1' },
-    end = { t: 'endTurn' };
+    end = { t: 'activate', obj: 'player', i: 1 },
+    fight = { t: 'activate', obj: 'player', i: 0 };
   eq(
     'client: auto: passes when that is all, waits when a card could be used',
     [auto([pass]), auto([pass, quick])],
@@ -121,14 +120,17 @@ Tests.add('engine-client', () => {
   );
   eq('client: auto: a muted card does not stop it', auto([pass, quick], { muted: new Set(['c1']) }), 'pass');
   eq(
-    'client: auto: a combat ends without attackers',
-    [auto([{ t: 'endCombat' }]), auto([{ t: 'endCombat' }, { t: 'attack', obj: 's1' }])],
-    ['endCombat', null]
+    'client: auto: the turn ends with the Passing spell when nothing else is left, or never by itself',
+    [auto([end]), auto([end, fight]), auto([end], { autoTurn: false })],
+    ['passing', null, null]
   );
   eq(
-    'client: auto: the turn ends with nothing left, or never by itself',
-    [auto([end]), auto([end, { t: 'draw' }]), auto([end], { autoTurn: false })],
-    ['endTurn', null, null]
+    'client: auto: actions off: the turn ends once no point is left',
+    [
+      auto([end, fight], { actions: 'off' }),
+      auto([end, fight], { actions: 'off' }, { players: [{ ap: 0, abilities: ROLES }, { ap: 0 }] }),
+    ],
+    [null, 'passing']
   );
   eq(
     'client: auto: never while a question waits or after the end',

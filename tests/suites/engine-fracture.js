@@ -32,14 +32,16 @@ Tests.add('engine-fracture', () => {
   // amass X Y with any name (owner 2026-12-12): a spell that amasses Goblin 3
   const goblins = card('goblins', 'spell', { name: 'Goblins' });
   goblins.defaultSpell.effect = [['capsule', '47_amass', ['arg', 'name', ['string', 'Goblin']], ['arg', 'n', num(3)]]];
-  const pool = EngineLoader.load(EngineCards.all().concat([filler, brute, pup, wisp, boon, goblins]));
+  const pool = EngineLoader.load(Kit.pool(EngineCards.all().concat([filler, brute, pup, wisp, boon, goblins])));
   eq('fracture: every card loads', pool.errors, []);
 
   const none = { opp: {}, own: {} };
+  // both players the test hero (tests/avatar-kit.js: Value spell 1 point, Combat spell attack counters, Passing spell ends the turn)
   const game = (hand0, hand1) => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] }));
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st);
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
     return [st, ids];
@@ -97,9 +99,7 @@ Tests.add('engine-fracture', () => {
       i++
     ) {
       if (st.choice || st.stack.length) settle(st, pick);
-      else if (st.avatarTurn)
-        go(st, st.turn.player, 'activate', { obj: 'player', i: 1 }); // the Passing spell
-      else go(st, st.turn.player, 'endTurn');
+      else go(st, st.turn.player, 'activate', { obj: 'player', i: 1 }); // the Passing spell
       settle(st, pick);
     }
   };
@@ -109,22 +109,25 @@ Tests.add('engine-fracture', () => {
   const grant = (st, p, id) =>
     run(st, ['addMap', ['$v', p], 'spellsOf', ['union', ['prev'], ['printedSpells', id]], 'never'], p);
   const u0 = put(st, 'pup', 0, 'z0f0');
-  eq('player spells: none at first', Stats.spellsOf(st, st.players[0], 'trigger'), []);
+  // (every player starts with its avatar's spells: the test hero's Value spell and Combat rules)
+  const names = (p, k) => Stats.spellsOf(st, st.players[p], k).map(e => e.sp.name);
+  eq(
+    'player spells: at first only its avatar’s',
+    [names(0, 'trigger'), names(0, 'passive')],
+    [['Value spell'], ['Combat rules']]
+  );
   grant(st, 0, 'boon');
   eq(
-    'player spells: a spellsOf map gives the player the trigger and the passive',
-    [
-      Stats.spellsOf(st, st.players[0], 'trigger').map(e => e.sp.name),
-      Stats.spellsOf(st, st.players[0], 'passive').map(e => e.sp.name),
-      Stats.spellsOf(st, st.players[1], 'trigger').length,
-    ],
-    [['Boon Draw'], ['Boon Might'], 0]
+    'player spells: a spellsOf map gives the player the trigger and the passive, after its avatar’s',
+    [names(0, 'trigger'), names(0, 'passive'), names(1, 'trigger')],
+    [['Value spell', 'Boon Draw'], ['Combat rules', 'Boon Might'], ['Value spell']]
   );
   eq('player spells: the passive works (Pup 1 -> 2 power)', power(st, u0), 2);
   grant(st, 0, 'boon');
-  eq('player spells: granted twice is still one spell', Stats.spellsOf(st, st.players[0], 'trigger').length, 1);
+  eq('player spells: granted twice is still one spell', names(0, 'trigger'), ['Value spell', 'Boon Draw']);
   const l0 = life(st, 0);
-  go(st, 0, 'draw'); // two cards: two triggers, the player orders them
+  run(st, ['draw', me, num(2)]); // two cards drawn: two triggers, the player orders them
+  Turn.flow(st);
   eq('player spells: two triggers to order', st.choice && (st.choice.about || st.choice).kind, 'order');
   go(st, 0, 'answer', { ids: st.choice.options });
   eq(
@@ -193,7 +196,7 @@ Tests.add('engine-fracture', () => {
   const tough = put(st, 'pup', 0, 'z0f2');
   run(st, ['addCounter', ['$v', [tough]], ['string', '+1/+1'], num(2)]);
   eq('+1/+1 counters: each adds 1 power and 1 HP', [power(st, tough), hp(st, tough)], [3, 3]);
-  run(st, ['addMap', ['$v', [tough]], 'power', num(7), 'endOfTurn']);
+  run(st, ['addMap', ['$v', [tough]], 'power', num(7), 'passingResolved']);
   eq('+1/+1 counters: they are base stats, a later map still wins', power(st, tough), 7);
 
   // ======== the cards ========
@@ -218,7 +221,7 @@ Tests.add('engine-fracture', () => {
     )
   );
   put(st, 'pup', 0, 'z0f4');
-  go(st, 0, 'combat');
+  Kit.combat(st, 0);
   go(st, 0, 'attack', { obj: aerid });
   eq('Aerid: Rally goes on the stack above the attack', st.objs[st.stack[0]].type, 'trigger');
   go(st, 1, 'pass');
@@ -397,8 +400,6 @@ Tests.add('engine-fracture', () => {
   eq('Lightning Bolt: 3 damage to a summon (dies)', at(st, target), 'gy');
   const lb = ids[0][0];
   eq('Lightning Bolt: in the GY', at(st, lb), 'gy');
-  go(st, 0, 'endTurn');
-  settle(st);
   toTurn(st, 1);
   const heal = ids[1][0];
   cast(st, 1, heal);
@@ -430,7 +431,7 @@ Tests.add('engine-fracture', () => {
   // stand it in front of the Brute's column, then attack: it skips the Brute
   run(st, ['shift', ['$v', [dragon]], ['$v', ['z0f1']]]);
   eq('Draconic Visitor fixture: the Dragon faces the Brute', st.objs[dragon].place.zone, 'z0f1');
-  go(st, 0, 'combat');
+  Kit.combat(st, 0);
   const lD = life(st, 1),
     bruteId = st.zones.z1f1.main,
     bHp = hp(st, bruteId);

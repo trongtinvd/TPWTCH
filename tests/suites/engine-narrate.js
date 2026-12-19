@@ -2,12 +2,13 @@
 // choice event says what it is about (owner 2026-12-12: the log was inadequate for debugging)
 Tests.add('engine-narrate', () => {
   const { eq, check } = Tests.ctx;
-  const pool = EngineLoader.load(EngineCards.all());
+  const pool = EngineLoader.load(Kit.pool(EngineCards.all()));
   const none = { opp: {}, own: {} };
   const game = (hand0, hand1) => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] })); // the test hero (tests/avatar-kit.js)
     for (const p of [0, 1]) for (let i = 0; i < 8; i++) Board.addCard(st, '2_heal', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st);
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     for (const p of [0, 1]) Engine.run(['gainAP', ['player', 'me'], ['value', 4]], { state: st, controller: p });
     const ids = [hand0 || [], hand1 || []].map((h, p) => h.map(id => Board.addCard(st, id, p, 'hand')));
@@ -63,10 +64,11 @@ Tests.add('engine-narrate', () => {
     JSON.stringify(rev)
   );
 
-  // a draw: the owner sees the card, the foe a hidden card
+  // a draw (a spell's: there is no draw step or Draw action any more): the owner sees the card, the foe a hidden card
   [st, ids] = game();
   from = st.events.length;
-  go(st, 0, 'draw');
+  Engine.run(['draw', ['player', 'me'], ['value', 1]], { state: st, controller: 0 });
+  Engine.run(['spendAP', ['player', 'me'], ['value', 1]], { state: st, controller: 0 });
   const mine = N.events(st, from, 0),
     theirs = N.events(st, from, 1);
   check(
@@ -79,7 +81,12 @@ Tests.add('engine-narrate', () => {
     theirs.some(l => /^a hidden card: your foe's deck → your foe's hand/.test(l)),
     JSON.stringify(theirs)
   );
-  check('narrate: the action point spent', mine.includes('You spend an action point (draw)'), JSON.stringify(mine));
+  const spent = N.events(st, from, 0);
+  check(
+    'narrate: the action point spent',
+    spent.some(l => /^You spend an action point/.test(l)),
+    JSON.stringify(spent)
+  );
   // a card both seats saw (in a GY) going into a deck is named for the foe too (owner 2026-12-14)
   const seenId = st.hand[0][0];
   Engine.run(['move', ['$v', [seenId]], 'gy'], { state: st, controller: 0 });

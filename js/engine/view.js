@@ -456,10 +456,9 @@ const EngineView = (function () {
         step: t.step,
         priority: t.priority,
         window: clone(t.window || null),
-        combats: t.combats || 0,
       },
       order: st.turn ? Turn.order(st, 8) : [], // the turns to come, the current one first
-      avatarTurn: Turn.avatarTurn(st), // the avatar update (owner 2026-12-18): Value / Combat / Passing spells, no draw step or combat
+      avatarTurn: true, // (every game plays the avatar turn since 2026-12-19; kept for older clients)
       result: clone(st.result),
       players: [0, 1].map(p => ({
         life: Damage.life(st, p),
@@ -627,7 +626,7 @@ const EngineView = (function () {
     const out = [],
       ok = cmd => !Turn.why(st, p, cmd) && out.push(cmd);
     if (Turn.over(st) || st.choice) return out;
-    for (const t of ['pass', 'draw', 'combat', 'endCombat', 'endTurn']) ok({ t });
+    for (const t of ['pass', 'draw']) ok({ t }); // (draw: only the debug Draw action)
     for (const id of st.hand[p]) ok({ t: 'cast', card: id });
     // casts from another place the default spell's "in" lists (owner 2026-12-17: an extra deck unit from the extra deck)
     for (const o of Object.values(st.objs)) {

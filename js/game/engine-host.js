@@ -154,14 +154,19 @@ const EngineHost = (function () {
       r = Fuzz.rng(seed),
       pl = Fuzz.pool(r, o.cards);
     if (pl.errors.length) throw new Error('random cards did not load: ' + pl.errors.slice(0, 3).join('; '));
-    const ids = Object.keys(pl.cards).filter(id => !pl.cards[id].token);
+    const ids = Object.keys(pl.cards).filter(
+      id => !pl.cards[id].token && !pl.cards[id].capsule && pl.cards[id].frame !== 'character'
+    );
     const decks = [0, 1].map(p => Array.from({ length: o.deck }, (_, i) => ids[(i * 7 + p * 3 + seed) % ids.length]));
+    // the premade avatars (owner 2026-12-19), one per seat by the seed
+    const av = Fuzz.AVATARS,
+      avatars = [av[seed % av.length], av[Math.floor(seed / av.length) % av.length]];
     return create({
       cards: pl.source,
       loaded: pl.cards,
       limits: pl.limits,
       decks,
-      cfg: Object.assign({ seed, askForced: true }, o.cfg), // asks questions with no real choice too (owner 2026-12-15)
+      cfg: Object.assign({ seed, askForced: true, avatars }, o.cfg), // asks questions with no real choice too (owner 2026-12-15)
       meta: { kind: 'random', seed },
     });
   }

@@ -21,7 +21,7 @@ Tests.add('engine-ygo-phase3', () => {
     ttrap = card('ttrap', 'spell', { name: 'Tear Trap', types: ['Tearlaments', 'Trap'] });
   ttrap.defaultSpell.effect = [['draw', me, num(1)]];
   const pool = EngineLoader.load(
-    EngineCards.all().concat([filler, tear, tear4, pup, brute, ench, meadow, marsh, ttrap])
+    Kit.pool(EngineCards.all().concat([filler, tear, tear4, pup, brute, ench, meadow, marsh, ttrap]))
   );
   eq('ygo phase 3: every card loads', pool.errors, []);
   // the checks (owner 2026-12-15): "sent to the GY by a spell" and "its spell summons something" are check cards, read by reference
@@ -61,12 +61,12 @@ Tests.add('engine-ygo-phase3', () => {
       pool.cards,
       Object.assign(
         { stops: [none, none] },
-        avatars ? { avatars: ['93_village_maiden', '93_village_maiden'], noRace: true, first: 0 } : null
+        avatars ? { avatars: ['93_village_maiden', '93_village_maiden'], noRace: true, first: 0 } : Kit.cfg()
       )
     );
     for (const p of [0, 1]) for (let i = 0; i < 15; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
-    if (avatars) settle(st); // the Value spell
+    settle(st); // the Value spell
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     return st;
   };
@@ -122,7 +122,7 @@ Tests.add('engine-ygo-phase3', () => {
       i++
     ) {
       if (st.choice || st.stack.length) settle(st);
-      else go(st, st.turn.player, 'endTurn');
+      else go(st, st.turn.player, 'activate', { obj: 'player', i: 1 }); // the Passing spell
       settle(st);
     }
   };

@@ -81,7 +81,7 @@ Tests.add('engine-more-nodes', () => {
   eq('name: compared with sameText', run(st, ['sameText', ['name', ['$v', [w]]], ['string', 'Wolf']]), 1);
 
   // ---- damageTo: an engine function; a map to 0 denies damage (dealDamage, combat, hitStack)
-  run(st, ['addMap', ['$v', [w]], 'damageTo', num(0), 'endOfTurn']);
+  run(st, ['addMap', ['$v', [w]], 'damageTo', num(0), 'passingResolved']);
   eq(
     'damageTo: mapped to 0, the summon takes no damage (and no damage event)',
     [
@@ -92,7 +92,7 @@ Tests.add('engine-more-nodes', () => {
     [1, 2, 3]
   );
   eq('damageTo: unmapped = the damage as dealt', run(st, ['damageTo', ['$v', [b]], num(4)]), 4);
-  run(st, ['addMap', ['$v', [b2]], 'damageTo', ['subtract', ['prev'], num(1)], 'endOfTurn']);
+  run(st, ['addMap', ['$v', [b2]], 'damageTo', ['subtract', ['prev'], num(1)], 'passingResolved']);
   eq(
     'damageTo: a map can lower it (prev - 1)',
     [run(st, ['dealDamage', ['$v', [b2]], num(3), 'normal']), run(st, ['hp', ['$v', [b2]]])],
@@ -274,23 +274,25 @@ Tests.add('engine-more-nodes', () => {
       )
     );
   const all2 = ['summons', 'any', 'board', 'main'],
-    P = EngineLoader.load([
-      card('beast', 'summonUnit', { name: 'Beast', types: ['Beast', 'Cat'], summonPower: 2, summonHp: 2 }),
-      card('rock', 'summonUnit', { name: 'Rock', summonPower: 2, summonHp: 2 }),
-      card('filler', 'spell', {
-        spellHp: 1,
-        defaultSpell: Object.assign(NodeCatalog.newSpell('default'), { effect: [['draw', me, num(1)]] }),
-      }),
-      pas('namer', [['rename', foes, 'Nobody']]),
-      pas('namer2', [['rename', ['filter', all2, ['sameText', ['name', ['it']], ['string', 'Nobody']]], 'Somebody']]),
-      pas('calm', [['cantAttack', foes]]),
-    ]);
+    P = EngineLoader.load(
+      Kit.pool([
+        card('beast', 'summonUnit', { name: 'Beast', types: ['Beast', 'Cat'], summonPower: 2, summonHp: 2 }),
+        card('rock', 'summonUnit', { name: 'Rock', summonPower: 2, summonHp: 2 }),
+        card('filler', 'spell', {
+          spellHp: 1,
+          defaultSpell: Object.assign(NodeCatalog.newSpell('default'), { effect: [['draw', me, num(1)]] }),
+        }),
+        pas('namer', [['rename', foes, 'Nobody']]),
+        pas('namer2', [['rename', ['filter', all2, ['sameText', ['name', ['it']], ['string', 'Nobody']]], 'Somebody']]),
+        pas('calm', [['cantAttack', foes]]),
+      ])
+    );
   eq('missing nodes fixture: loads', P.errors, []);
   const fresh = () => {
-    const gm = Board.newState(P.cards, { stops: [none, none] });
+    const gm = Board.newState(P.cards, Kit.cfg({ stops: [none, none] })); // the test hero (tests/avatar-kit.js)
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(gm, 'filler', p, 'deck');
     Turn.begin(gm);
-    return gm;
+    return Kit.toMain(gm);
   };
   let gm = fresh();
   const cat = unit(gm, 'beast', 0, 'z0f0'),
@@ -422,14 +424,14 @@ Tests.add('engine-more-nodes', () => {
   gm = fresh();
   const a1 = unit(gm, 'rock', 0, 'z0f1'),
     calm = unit(gm, 'calm', 1, 'z1f4');
-  Turn.act(gm, 0, { t: 'combat' });
+  Kit.combat(gm, 0); // the Combat spell: attack counters
   eq('cantAttack: the attack command is refused', Turn.act(gm, 0, { t: 'attack', obj: a1 }), 'cannot');
   eq('cantAttack: an effect cannot make it attack', [run(gm, ['attack', ['$v', [a1]]]), gm.stack], [0, []]);
   eq('cantAttack: others can', run(gm, ['attack', ['$v', [calm]]], 1), 1);
   gm = fresh();
   const a2 = unit(gm, 'rock', 0, 'z0f1'),
     calm2 = unit(gm, 'calm', 1, 'z1f4');
-  Turn.act(gm, 0, { t: 'combat' });
+  Kit.combat(gm, 0); // the Combat spell: attack counters
   run(gm, ['move', ['$v', [calm2]], 'gy']);
   eq('cantAttack: ends with its source', Turn.act(gm, 0, { t: 'attack', obj: a2 }), null);
 
@@ -437,7 +439,7 @@ Tests.add('engine-more-nodes', () => {
   gm = fresh();
   eq('win: the player wins', [run(gm, ['win', me], 1), gm.result], [1, { winner: 1, why: 'effect' }]);
   eq('win: a decided game stays decided', [run(gm, ['win', me], 0), gm.result.winner], [0, 1]);
-  eq('win: no more commands', Turn.act(gm, 0, { t: 'endTurn' }), 'over');
+  eq('win: no more commands', Turn.act(gm, 0, { t: 'activate', obj: 'player', i: 1 }), 'over');
   gm = fresh();
   run(gm, ['win', ['players', 'any']]);
   eq('win: both at once = a draw', gm.result, { winner: null, why: 'effect' });

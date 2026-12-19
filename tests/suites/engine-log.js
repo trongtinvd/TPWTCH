@@ -23,7 +23,7 @@ Tests.add('engine-log', () => {
       ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'],
       'spellsOf',
       ['noObjects'],
-      'endOfTurn',
+      'passingResolved',
     ],
   ];
   // grab: target a card in your foe's hand, put it into their GY
@@ -46,13 +46,14 @@ Tests.add('engine-log', () => {
     ['mill', me, num(2)],
     ['move', ['pick', 'me', ['cards', me, 'gy'], num(1)], 'hand'],
   ];
-  const pool = EngineLoader.load(EngineCards.all().concat([fetch, hush, grab, toss, pickOne, dig]));
+  const pool = EngineLoader.load(Kit.pool(EngineCards.all().concat([fetch, hush, grab, toss, pickOne, dig])));
   eq('log: fixture cards load', pool.errors, []);
   const none = { opp: {}, own: {} };
   const game = () => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] })); // the test hero (tests/avatar-kit.js)
     for (const p of [0, 1]) for (let i = 0; i < 8; i++) Board.addCard(st, '2_heal', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st);
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     return st;
   };
@@ -70,15 +71,18 @@ Tests.add('engine-log', () => {
     const st = game();
     const f = Board.addCard(st, 'fetch', 0, 'hand'),
       h = Board.addCard(st, '2_heal', 0, 'hand');
-    const n0 = st.events.length;
+    const n0 = st.events.length,
+      k = st.cmds; // the commands so far (the two passes that resolved the Value spell)
+    const setup = st.events.filter(e => e.type === 'move' && e.as === 'deal');
     eq(
-      'log: setup events have no step',
-      st.events.slice(0, n0).some(e => e.cmdN != null),
+      'log: setup events (the opening hands) have no step',
+      setup.length > 0 && setup.some(e => e.cmdN != null),
       false
     );
+    eq('log: the Value spell took two commands (passes)', k, 2);
     go(st, 0, 'cast', { card: f });
     const cast = since(st, n0);
-    eq('log: every event of the first command is step 0', [...new Set(cast.map(e => e.cmdN))], [0]);
+    eq('log: every event of the next command is its step', [...new Set(cast.map(e => e.cmdN))], [k]);
     const putting = cast.find(e => e.type === 'putting');
     eq('log: a putting frame for the card', [putting && putting.what, putting && putting.kind], [f, 'cast']);
     const cost = cast.find(e => e.type === 'move' && e.what === h);
@@ -87,7 +91,7 @@ Tests.add('engine-log', () => {
     const n1 = st.events.length;
     passAll(st);
     const res = since(st, n1);
-    eq('log: later commands have later steps', Math.min(...res.map(e => e.cmdN)), 1);
+    eq('log: later commands have later steps', Math.min(...res.map(e => e.cmdN)), k + 1);
     const frame = res.find(e => e.type === 'resolving');
     eq('log: a resolving frame for the card', frame && frame.what, f);
     const draw = res.find(e => e.type === 'move' && e.from.at === 'deck');
@@ -132,7 +136,7 @@ Tests.add('engine-log', () => {
     eq(
       'log: a map added: on what, which map, until, from what, the spell, its words',
       map && [map.on, map.map, map.until, map.source, map.spell, !!map.text],
-      [w, 'spellsOf', 'endOfTurn', h, 'Hush', true]
+      [w, 'spellsOf', 'passingResolved', h, 'Hush', true]
     );
     eq(
       'log: the map line names what did it',
@@ -140,13 +144,12 @@ Tests.add('engine-log', () => {
       'El Shaddoll Winda is affected by Hush until the end of the turn'
     );
     const n2 = st.events.length;
-    go(st, 0, 'endTurn');
-    passAll(st);
+    Kit.endTurn(st, 0);
     const ended = since(st, n2).filter(e => e.type === 'mapEnded');
     eq(
       'log: the map ends at the end of the turn',
       ended.map(e => [e.on, e.map, e.why]),
-      [[w, 'spellsOf', 'endOfTurn']]
+      [[w, 'spellsOf', 'passingResolved']]
     );
     eq(
       'log: the map-ended line',

@@ -159,6 +159,7 @@ const Fuzz = (function () {
     !NodeCatalog.validateCard(c).some(e => e.level === 'error' || (e.level === 'empty' && !e.path.includes('params')));
   // a pool: 2 token cards, then deck cards (spells, units, enchantments); a card the validator or loader refuses is made again
   // (the refusal count is kept: a generator that mostly makes broken cards is itself a finding)
+  const AVATARS = ['92_prisoner', '93_village_maiden'];
   function pool(r, n) {
     const ctx = { tokens: { unit: [], ench: [] }, spellIds: [], checkIds: [] },
       cards = [],
@@ -190,6 +191,8 @@ const Fuzz = (function () {
         c = add('f' + i, frame);
       if (c && frame === 'spell') ctx.spellIds.push(c.id);
     }
+    // the avatars (owner 2026-12-19: the premade ones, Prisoner and Village Maiden): every game has two; never deck cards
+    for (const id of AVATARS) cards.push(JSON.parse(JSON.stringify(EngineCards.get(id))));
     // the loader inlines capsules (a cycle or the limit refuses the card): drop refused cards until it loads clean
     const limits = { bytes: 1 << 20, ms: 500 };
     let source = cards,
@@ -215,7 +218,7 @@ const Fuzz = (function () {
         out.push({ t: 'answer', ids: r.shuffle(c.options).slice(0, r.int(c.min, c.n - 1)) });
       return out;
     }
-    for (const t of ['pass', 'draw', 'combat', 'endCombat', 'endTurn']) out.push({ t });
+    for (const t of ['pass', 'draw']) out.push({ t }); // (draw: only the debug Draw action)
     for (const id of st.hand[p]) out.push({ t: 'cast', card: id });
     for (const o of Object.values(st.objs)) {
       if (o.type !== 'card' && o.type !== 'summon') continue;
@@ -230,9 +233,7 @@ const Fuzz = (function () {
   }
   const W = {
     pass: 4,
-    endTurn: 1,
-    endCombat: 2,
-    combat: 2,
+    passing: 1, // the Passing spell ends the turn (weight)
     draw: 1,
     cast: 3,
     activate: 2,
@@ -241,12 +242,12 @@ const Fuzz = (function () {
     cancel: 0.5,
     back: 0.3,
   };
-  // a player's Passing spell ends the turn: weighted like End turn (W.endTurn), not like any other activate
+  // a player's Passing spell ends the turn: weighted W.passing, not like any other activate
   const weight = (st, m) => {
     const c = m.cmd;
     if (c.t !== 'activate' || c.obj !== 'player') return W[c.t];
     const a = Stats.spellsOf(st, st.players[m.p], 'activate')[c.i];
-    return a && a.sp.role === 'passing' ? W.endTurn : W.activate;
+    return a && a.sp.role === 'passing' ? W.passing : W.activate;
   };
   // a random legal command: candidates tried in a weighted random order until one is legal (null = nobody can act)
   function next(st, r) {
@@ -273,7 +274,7 @@ const Fuzz = (function () {
 
   // ---- invariants: a list of problems (empty = fine)
   const PILES = ['hand', 'deck', 'extra', 'gy', 'exile'];
-  const STEPS = ['start', 'draw', 'main', 'combat', 'combatEnded', 'end'];
+  const STEPS = ['start', 'main'];
   function problems(st, cards0) {
     const bad = [],
       seen = {};
@@ -391,15 +392,19 @@ const Fuzz = (function () {
       return Object.assign(res, { ok: false, problem: why + (detail ? ': ' + detail : '') });
     };
     if (pl.errors.length) return fail('pool did not load', pl.errors.slice(0, 3).join('; '));
-    const deckIds = Object.keys(pl.cards).filter(id => !pl.cards[id].token && !pl.cards[id].capsule);
+    const deckIds = Object.keys(pl.cards).filter(
+      id => !pl.cards[id].token && !pl.cards[id].capsule && pl.cards[id].frame !== 'character'
+    );
+    if (AVATARS.some(id => !pl.cards[id])) return fail('the avatars did not load');
     if (!deckIds.length) return fail('no deck cards');
     const none = { opp: {}, own: {} },
       cfg = {
         seed,
         stops: r.chance(0.5) ? [none, none] : undefined,
-        strikeBack: r.chance(0.3),
-        askForced: r.chance(0.7),
-      }; // both ways (owner 2026-12-15)
+        noStrikeBack: r.chance(0.3),
+        askForced: r.chance(0.7), // both ways (owner 2026-12-15)
+        avatars: [r.pick(AVATARS), r.pick(AVATARS)], // a premade avatar per seat, at random (owner 2026-12-19)
+      };
     const decks = [0, 1].map(p =>
       Array.from({ length: o.deck }, (_, i) => deckIds[(i * 7 + p * 3 + seed) % deckIds.length])
     );
@@ -483,5 +488,5 @@ const Fuzz = (function () {
     }
     return out;
   }
-  return { rng, gen, card, pool, candidates, next, problems, game, run };
+  return { AVATARS, rng, gen, card, pool, candidates, next, problems, game, run };
 })();

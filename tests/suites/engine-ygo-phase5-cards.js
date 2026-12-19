@@ -23,7 +23,7 @@ Tests.add('engine-ygo-phase5-cards', () => {
   ];
   const shade = card('shade', 'spell', { name: 'Shade', types: ['Shaddoll'] });
   shade.defaultSpell.effect = [['draw', me, num(1)]];
-  const pool = EngineLoader.load(EngineCards.all().concat([filler, pup, buzzer, shade]));
+  const pool = EngineLoader.load(Kit.pool(EngineCards.all().concat([filler, pup, buzzer, shade])));
   eq('ygo phase 5: every card loads', pool.errors, []);
   const ID = {
     diviner: '76_diviner_of_the_herald',
@@ -46,9 +46,10 @@ Tests.add('engine-ygo-phase5-cards', () => {
   );
   const none = { opp: {}, own: {} };
   const game = (n = 15) => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] }));
     for (const p of [0, 1]) for (let i = 0; i < n; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st); // the test hero's Value spell (1 point)
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     return st;
   };
@@ -149,7 +150,7 @@ Tests.add('engine-ygo-phase5-cards', () => {
     const s = game(),
       h = add(s, 'herald', 0, 'hand');
     add(s, 'agido', 0, 'hand');
-    go(s, 0, 'endTurn');
+    Kit.endTurn(s, 0);
     settle(s);
     const p1 = add(s, 'pup', 1, 'hand');
     eq(

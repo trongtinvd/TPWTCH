@@ -2,14 +2,7 @@
 // grouped by the object they belong to, the layout of a seat's board. The screen (js/screens/engine-table.js) only draws these.
 const EngineTableLogic = (function () {
   const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
-  const STEPS = {
-    start: 'Start',
-    draw: 'Draw',
-    main: 'Main',
-    combat: 'Combat',
-    combatEnded: 'Combat ended',
-    end: 'End',
-  };
+  const STEPS = { start: 'Start', main: 'Main' }; // the avatar turn's steps (owner 2026-12-18)
   // a name for an id: a hidden card (a stub, or a real id this seat cannot see: the log of the other seat's answers) says so
   const nameOf = (v, id) =>
     v.objs[id] ? v.objs[id].name || 'a hidden card' : /^c\d+$/.test(id) ? 'a hidden card' : id;
@@ -96,12 +89,6 @@ const EngineTableLogic = (function () {
         return 'Pass';
       case 'draw':
         return 'Draw';
-      case 'combat':
-        return 'Combat';
-      case 'endCombat':
-        return 'End combat';
-      case 'endTurn':
-        return 'End turn';
       case 'cast':
         return 'Cast ' + (cmd.cardName || nameOf(v, cmd.card));
       case 'activate':

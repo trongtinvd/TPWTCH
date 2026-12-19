@@ -158,39 +158,42 @@ Tests.add('engine-ygo-engine', () => {
       effect: [['gainLife', me, num(10)]],
     }),
   ];
-  const pool = EngineLoader.load([
-    isBig,
-    bigCount,
-    bigWatch,
-    homing,
-    watchMay,
-    watchMust,
-    filler,
-    pup,
-    brute,
-    payer,
-    echo,
-    twice,
-    millcap,
-    wrap,
-    duo,
-    king,
-    aloof,
-    shy,
-    grave,
-    toHand,
-    toBoard,
-    offBoard,
-    freeSpells,
-    freeUnits,
-  ]);
+  const pool = EngineLoader.load(
+    Kit.pool([
+      isBig,
+      bigCount,
+      bigWatch,
+      homing,
+      watchMay,
+      watchMust,
+      filler,
+      pup,
+      brute,
+      payer,
+      echo,
+      twice,
+      millcap,
+      wrap,
+      duo,
+      king,
+      aloof,
+      shy,
+      grave,
+      toHand,
+      toBoard,
+      offBoard,
+      freeSpells,
+      freeUnits,
+    ])
+  );
   eq('ygo engine: fixture cards load', pool.errors, []);
 
   const none = { opp: {}, own: {} };
   const game = () => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] }));
     for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st); // the test hero's Value spell (1 point)
     return st;
   };
   const go = (st, p, t, more) => Turn.act(st, p, Object.assign({ t }, more));
@@ -354,9 +357,9 @@ Tests.add('engine-ygo-engine', () => {
     st.events.some(e => e.type === 'triggerFailed' && e.why === 'once'),
     true
   );
-  go(st, 0, 'endTurn');
+  Kit.endTurn(st, 0);
   settle(st);
-  go(st, 1, 'endTurn');
+  Kit.endTurn(st, 1);
   settle(st);
   run(st, ['move', v([e1]), 'hand']);
   run(st, ['move', v([e1]), 'gy']);
@@ -568,7 +571,7 @@ Tests.add('engine-ygo-engine', () => {
         v([x]),
         'diesAtLethal',
         ['lessThan', ['add', ['hp', ['callArg', 1]], ['damageOn', ['callArg', 1], 'combat', 'any']], num(0)],
-        'endOfTurn',
+        'passingResolved',
       ],
       1
     );

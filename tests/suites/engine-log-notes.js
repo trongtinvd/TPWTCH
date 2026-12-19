@@ -45,14 +45,18 @@ Tests.add('engine-log-notes', () => {
   const act = spell('act', 'Act', [['Then', ['move', ['cards', me, 'exile'], 'gy'], ['draw', me, num(1)]]]);
   const pup = card('pup', 'summonUnit', { name: 'Pup', summonPower: 1, summonHp: 1 });
   const pool = EngineLoader.load(
-    EngineCards.all().concat([filler, seeker, plain, aimer, miller, shuffler, gate, bar, act, dump, looper, pup])
+    Kit.pool(
+      EngineCards.all().concat([filler, seeker, plain, aimer, miller, shuffler, gate, bar, act, dump, looper, pup])
+    )
   );
   eq('log notes: the fixture loads', pool.errors, []);
   const none = { opp: {}, own: {} };
-  const game = (n = 10) => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+  // the test hero (tests/avatar-kit.js); cfg: the debug draw options (a rule draw at turn start, the Draw action)
+  const game = (n = 10, cfg) => {
+    const st = Board.newState(pool.cards, Kit.cfg(Object.assign({ stops: [none, none] }, cfg)));
     for (const p of [0, 1]) for (let i = 0; i < n; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
+    Kit.toMain(st);
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     return st;
   };
@@ -72,14 +76,15 @@ Tests.add('engine-log-notes', () => {
   const has = (ls, re) => ls.some(l => re.test(l));
   let st, from;
 
-  // ---- how the cards were drawn: the draw step, then the Draw action (owner: the bot drew 3 times in one turn, a draw step and two
-  // Draw actions with its saved action points)
-  st = game();
-  go(st, 0, 'endTurn');
+  // ---- how the cards were drawn (owner: the bot drew 3 times in one turn): the debug rule draw at turn start and the debug Draw
+  // action (owner 2026-12-18 R8: no draw step or Draw action in a real game), and a spell's draw
+  const DEBUG = { drawPhase: 1, drawAction: 2 };
+  st = game(10, DEBUG);
+  Kit.endTurn(st, 0);
   from = st.events.length;
-  go(st, 1, 'endTurn'); // P1's turn 3: the draw step draws 1
+  Kit.endTurn(st, 1); // P1's turn 3: the rule draw draws 1
   let l = lines(st, from, 0);
-  check('draw: the draw step says so', l.includes('You draw 1 card (draw step)'), JSON.stringify(l));
+  check('draw: the rule draw says so', l.includes('You draw 1 card (draw step)'), JSON.stringify(l));
   check('draw: the foe sees it too', lines(st, from, 1).includes('Your foe draws 1 card (draw step)'));
   from = st.events.length;
   eq('draw: the Draw action', go(st, 0, 'draw'), null);
@@ -95,11 +100,10 @@ Tests.add('engine-log-notes', () => {
     JSON.stringify(lines(st, from, 0))
   );
 
-  // ---- an empty deck: the Draw action and the draw step say nothing came; a mill says it ran short
-  st = game(1);
-  go(st, 0, 'endTurn');
-  go(st, 1, 'endTurn'); // P1 draws its last card in the draw step
-  Engine.run(['gainAP', me, num(1)], { state: st, controller: 0 });
+  // ---- an empty deck: the Draw action and the rule draw say nothing came; a mill says it ran short
+  st = game(1, DEBUG);
+  Kit.endTurn(st, 0);
+  Kit.endTurn(st, 1); // P1 draws its last card by the rule draw
   from = st.events.length;
   go(st, 0, 'draw');
   check(

@@ -31,7 +31,7 @@ Tests.add('engine-ygo-phase4-cards', () => {
       effect: [['gainLife', me, num(2)]],
     }),
   ];
-  const pool = EngineLoader.load(EngineCards.all().concat([filler, pup, fairy, ghost]));
+  const pool = EngineLoader.load(Kit.pool(EngineCards.all().concat([filler, pup, fairy, ghost])));
   eq('ygo phase 4: every card loads', pool.errors, []);
   const ID = {
     ret: '69_gravekeepers_return',
@@ -47,11 +47,11 @@ Tests.add('engine-ygo-phase4-cards', () => {
   const game = (n = 15, avatars) => {
     const st = Board.newState(
       pool.cards,
-      Object.assign({ stops: [none, none] }, avatars ? { avatars, noRace: true, first: 0 } : null)
+      Object.assign({ stops: [none, none] }, avatars ? { avatars, noRace: true, first: 0 } : Kit.cfg())
     );
     for (const p of [0, 1]) for (let i = 0; i < n; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
-    if (avatars) settle(st); // the Value spell
+    settle(st); // the Value spell
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
     return st;
   };

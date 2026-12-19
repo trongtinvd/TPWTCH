@@ -12,15 +12,15 @@ Tests.add('engine-track', () => {
     spellHp: 1,
   });
   Object.assign(filler.defaultSpell, { speed: 'Quick', effect: [['draw', me, n(1)]] });
-  const pool = EngineLoader.load(EngineCards.all().concat([filler]));
+  const pool = EngineLoader.load(Kit.pool(EngineCards.all().concat([filler])));
   eq('track: the cards load', pool.errors, []);
   const none = { opp: {}, own: {} };
   const ID = Object.fromEntries(EngineCards.all().map(c => [c.name, c.id]));
   const game = () => {
-    const st = Board.newState(pool.cards, { stops: [none, none] });
+    const st = Board.newState(pool.cards, Kit.cfg({ stops: [none, none] })); // the test hero: 1 point from its Value spell
     for (const p of [0, 1]) for (let i = 0; i < 20; i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
-    return st;
+    return Kit.toMain(st);
   };
   const card = (st, name, p, where) => Board.addCard(st, ID[name] || name, p, where);
   const put = (st, name, p, zone) => {

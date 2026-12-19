@@ -39,25 +39,24 @@ Tests.add('engine-avatar-client', () => {
   );
   eq('view: the Value spell on the stack carries its role', v.objs[v.stack[0]].role, 'value');
   eq(
-    'view: an old-turn game has no avatar',
+    'view: a game without avatars (bare engine tests): no avatar, no player spells',
     (() => {
       const o = EngineHost.create({ cards: EngineDecks.pool().source, decks: [[], []], cfg: { seed: 1 } }).view(0);
-      return [o.avatarTurn, o.players[0].avatar, o.players[0].abilities];
+      return [o.players[0].avatar, o.players[0].abilities];
     })(),
-    [false, null, []]
+    [null, []]
   );
 
   // ---- stop buttons
-  eq('stops: the avatar turn shows the Value / Combat / Passing / stack-empty stops', C.stopKinds(v), [
+  eq('stops: the buttons: Value / Combat / Passing spell and stack emptied', C.STOPS, [
     'value',
     'combat',
     'passing',
     'stackEmpty',
   ]);
-  eq('stops: the old turn its steps', C.stopKinds({ avatarTurn: false }).length, 7);
   check(
     'stops: every stop button is a kind the engine knows',
-    C.stopKinds(v).every(k => Turn.STOPS.includes(k))
+    C.STOPS.every(k => Turn.STOPS.includes(k))
   );
 
   // ---- the buttons
@@ -95,16 +94,16 @@ Tests.add('engine-avatar-client', () => {
     frb.map(b => !!b.cmd),
     [false, false]
   );
-  eq('middle strip: none in the old turn', C.roleButtons({ avatarTurn: false, players: [] }, []), []);
+  eq('middle strip: none without a seat view', C.roleButtons({ players: [] }, []), []);
   eq(
-    'buttons: the avatar turn: only Pass (the debug Draw action off)',
+    'buttons: only Pass (the debug Draw action off)',
     C.buttons(a, v).map(b => b.id),
     ['pass']
   );
   eq(
-    'buttons: the old turn keeps its four',
-    C.buttons([], { avatarTurn: false }).map(b => b.id),
-    ['draw', 'pass', 'combat', 'end']
+    'buttons: Draw too with the debug Draw action',
+    C.buttons([{ t: 'draw' }, { t: 'pass' }]).map(b => b.id),
+    ['draw', 'pass']
   );
 
   // ---- the turn ends by itself with the Passing spell when nothing else is left (auto turn)
