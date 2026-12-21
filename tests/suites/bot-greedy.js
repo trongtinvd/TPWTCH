@@ -1,0 +1,307 @@
+// bot-greedy.js - B1, the greedy bot (owner 2026-12-22, project doc claude/BOT_B1_DESIGN.md, G1-G12, N1, N2, K1): set positions
+// with the test hero (tests/avatar-kit.js) where one move is clearly best, what the bot may know (the foe's hidden cards and the
+// game's random numbers never change a decision), determinism, answer sets, the weights file, the deadline, and a capped
+// greedy-vs-random game that never gets stuck. The full greedy-vs-greedy game is its own command (node tests/run.js --bot-game).
+Tests.add('bot-greedy', () => {
+  const { eq, check } = Tests.ctx;
+  const C = NodeCatalog;
+  const me = ['player', 'me'],
+    num = x => ['value', x];
+  const card = (id, frame, more) => Object.assign(C.setFrame(C.emptyCard(), frame), { id, name: id }, more);
+  const spell = (id, effect, cost) => {
+    const c = card(id, 'spell', { spellHp: 0 });
+    Object.assign(c.defaultSpell, { speed: 'Slow', effect, cost: cost || [] });
+    return c;
+  };
+  const unit = (id, power, hp) => card(id, 'summonUnit', { summonPower: power, summonHp: hp });
+  const pool = EngineLoader.load(
+    Kit.pool([
+      spell('filler', [['gainLife', me, num(0)]]),
+      spell('heal', [['gainLife', me, num(6)]]),
+      spell('finish', [['dealDamage', ['players', 'foe'], num(5), 'normal']], [['spendAP', me, num(1)]]),
+      spell('zap', [
+        ['dealDamage', ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'], num(3), 'normal'],
+      ]),
+      spell('shock', [['dealDamage', ['players', 'foe'], num(2), 'normal']]),
+      unit('big', 4, 2),
+      unit('small', 1, 2),
+      unit('u3', 3, 3),
+    ])
+  );
+  eq('fixture: loads', pool.errors, []);
+  const none = { opp: {}, own: {} };
+  // a game in player 1's main phase (the Value spell resolved: 1 action point), empty hands unless given
+  function game(o) {
+    o = o || {};
+    const st = Board.newState(pool.cards, Kit.cfg(Object.assign({ stops: [none, none], hand: 0, seed: 3 }, o.cfg)));
+    for (const p of [0, 1])
+      for (const id of (o.decks && o.decks[p]) || Array(8).fill('filler')) Board.addCard(st, id, p, 'deck');
+    Turn.begin(st);
+    Kit.toMain(st);
+    for (const p of [0, 1]) for (const id of (o.hands && o.hands[p]) || []) Board.addCard(st, id, p, 'hand');
+    const ids = {};
+    for (const [p, id, col] of o.board || []) {
+      ids[id] = Board.summon(
+        Engine.ctx({ state: st, controller: p }),
+        id,
+        p,
+        p,
+        Board.zoneKey(p, 'front', col),
+        'main'
+      );
+      Kit.settle(st);
+    }
+    return { st, ids };
+  }
+  const bot = seed => GreedyBot.create({ seed: seed == null ? 5 : seed });
+  const name = (st, id) => st.objs[id] && st.objs[id].cardId;
+  const J = x => JSON.stringify(x);
+  // the card count Fuzz.problems checks against (cards + summons that are cards)
+  const count = st =>
+    Object.values(st.objs).filter(o => o.type === 'card' || (o.type === 'summon' && !o.lesser)).length;
+  // commands by card name (another deck or hand gives other object ids)
+  const named = (st, list) => list.map(c => Object.assign({}, c, c.card ? { card: name(st, c.card) } : null));
+  const decide = (seed, gm) => J(named(gm.st, bot(seed).choose(gm.st, 0).ranked));
+
+  // ---- takes lethal (G4: a win beats everything)
+  let g = game({ cfg: { life: 4 }, hands: [['heal', 'finish']] });
+  let r = bot().choose(g.st, 0);
+  eq('lethal: casts the finishing spell, not the heal', [r.cmd.t, name(g.st, r.cmd.card)], ['cast', 'finish']);
+  eq('lethal: legal', Turn.why(g.st, 0, r.cmd), null);
+
+  // ---- picks the better target, and answers its own target question from the plan
+  g = game({
+    hands: [['zap']],
+    board: [
+      [1, 'small', 0],
+      [1, 'big', 1],
+    ],
+  });
+  let b = bot();
+  r = b.choose(g.st, 0);
+  eq('target: casts the damage spell', [r.cmd.t, name(g.st, r.cmd.card)], ['cast', 'zap']);
+  eq('target: sent', Turn.act(g.st, 0, r.cmd), null);
+  check('target: the target question is the bot’s', !!g.st.choice && g.st.choice.player === 0);
+  r = b.choose(g.st, 0);
+  eq(
+    'target: the bigger unit, from the plan (no new search)',
+    [r.cmd.t, r.cmd.ids, !!r.planned],
+    ['answer', [g.ids.big], true]
+  );
+
+  // ---- the Combat spell, then the attack (attack potential, G4)
+  g = game({ board: [[0, 'u3', 2]] });
+  b = bot();
+  r = b.choose(g.st, 0);
+  eq('combat: casts its Combat spell first', r.cmd, { t: 'activate', obj: 'player', i: 0 });
+  Turn.act(g.st, 0, r.cmd);
+  Kit.settle(g.st);
+  r = b.choose(g.st, 0);
+  eq('combat: then attacks with the unit', r.cmd, { t: 'attack', obj: g.ids.u3 });
+  const before = Damage.life(g.st, 1);
+  Turn.act(g.st, 0, r.cmd);
+  Kit.settle(g.st);
+  eq('combat: the foe lost 3 life', before - Damage.life(g.st, 1), 3);
+  r = b.choose(g.st, 0);
+  eq('combat: nothing left that helps: the Passing spell', r.cmd, { t: 'activate', obj: 'player', i: 1 });
+
+  // ---- nothing helps: the Passing spell (a move is taken only if it beats doing nothing, G10)
+  g = game({ hands: [['filler']] });
+  r = bot().choose(g.st, 0);
+  eq('passing: ends its turn when nothing beats doing nothing', r.cmd, { t: 'activate', obj: 'player', i: 1 });
+  check('passing: legal', Turn.why(g.st, 0, r.cmd) === null);
+  // with something on the stack it passes (doing nothing = a pass played out)
+  g = game({ hands: [[], ['shock']] });
+  Kit.endTurn(g.st, 0);
+  const sh = g.st.hand[1][0];
+  eq('respond: the foe casts a spell', Turn.act(g.st, 1, { t: 'cast', card: sh }), null);
+  eq('respond: the bot holds priority with nothing to answer: it passes', bot().choose(g.st, 0).cmd, { t: 'pass' });
+
+  // ---- what the bot may know (G1, K1): the foe's hidden cards, its own deck order and the game's random numbers change nothing
+  const pos = o =>
+    game(
+      Object.assign(
+        {
+          hands: [
+            ['zap', 'heal'],
+            ['heal', 'shock', 'filler'],
+          ],
+          board: [
+            [1, 'small', 0],
+            [1, 'big', 1],
+          ],
+        },
+        o
+      )
+    );
+  const ref = decide(9, pos());
+  eq(
+    'hidden: other cards in the foe’s hand',
+    decide(
+      9,
+      pos({
+        hands: [
+          ['zap', 'heal'],
+          ['finish', 'filler', 'zap'],
+        ],
+      })
+    ),
+    ref
+  );
+  eq(
+    'hidden: another foe deck and another own deck',
+    decide(
+      9,
+      pos({
+        decks: [
+          ['shock', 'zap', 'filler', 'finish', 'heal'],
+          ['zap', 'zap', 'finish', 'u3'],
+        ],
+      })
+    ),
+    ref
+  );
+  const other = pos();
+  other.st.rng = (other.st.rng + 12345) >>> 0;
+  eq('hidden: another random number state', decide(9, other), ref);
+  g = pos();
+  const eye = GreedyBot.eyeCopy(g.st, 0, Fuzz.rng(4));
+  eq(
+    'eye copy: same hand sizes, the bot’s own hand kept, every object in one place',
+    [eye.hand[1].length, eye.hand[0], Fuzz.problems(eye, count(g.st))],
+    [g.st.hand[1].length, g.st.hand[0], []]
+  );
+  eq('eye copy: the real game is untouched', Fuzz.problems(g.st, count(g.st)), []);
+
+  // ---- deterministic (G10): same game, same seed, same choices
+  const keep = r => J([r.ranked, r.score, r.base, r.tried]);
+  eq('determinism: two bots of one seed', keep(bot(2).choose(pos().st, 0)), keep(bot(2).choose(pos().st, 0)));
+
+  // ---- answer sets (G6)
+  const R = Fuzz.rng(1);
+  eq('answers: 2 of 4 = 6 sets', GreedyBot.answerSets({ options: ['a', 'b', 'c', 'd'], n: 2, min: 2 }, R).length, 6);
+  eq('answers: 0 to 1 of 2 = 3 sets (none, a, b)', GreedyBot.answerSets({ options: ['a', 'b'], n: 1, min: 0 }, R), [
+    [],
+    ['a'],
+    ['b'],
+  ]);
+  eq(
+    'answers: arranging 3 = 6 orders',
+    GreedyBot.answerSets({ options: ['x', 'y', 'deck'], n: 3, min: 3, about: { kind: 'arrange' } }, R).length,
+    6
+  );
+  const many = GreedyBot.answerSets({ options: 'abcdefghij'.split(''), n: 3, min: 3 }, R);
+  eq('answers: 3 of 10 = 24 distinct random sets', [many.length, new Set(many.map(J)).size], [24, 24]);
+
+  // ---- the weights file (G9): every weight, numbers only
+  const file = JSON.parse(readRepoFile('config/bots/greedy.json'));
+  eq(
+    'weights: the file holds the default weights',
+    Object.keys(GreedyBot.WEIGHTS).map(k => file[k]),
+    Object.values(GreedyBot.WEIGHTS)
+  );
+  eq('weights: setWeights keeps known numbers only', GreedyBot.setWeights({ win: 7, x: 1, hp: 'a' }).win, 7);
+  eq('weights: back to the defaults', GreedyBot.setWeights(GreedyBot.WEIGHTS), Object.assign({}, GreedyBot.WEIGHTS));
+
+  // ---- the deadline (N1): past it the best move so far, marked cut
+  let clock = 0;
+  const hasty = GreedyBot.create({ seed: 1, now: () => (clock += 4000) });
+  g = pos();
+  r = hasty.choose(g.st, 0);
+  check('deadline: the decision was cut', r.cut === true);
+  eq('deadline: still a legal command', r.cmd && Turn.why(g.st, 0, r.cmd), null);
+  // thinking in slices gives the same decision as thinking at once
+  const job = bot(2).think(pos().st, 0);
+  let slices = 0;
+  while (!job.step(0) && slices < 10000) slices++;
+  eq('slices: same decision as at once', J(job.result.ranked), J(bot(2).choose(pos().st, 0).ranked));
+  check('slices: it took several', slices > 1);
+
+  // ---- a capped greedy-vs-random game never gets stuck
+  const deck = ['u3', 'big', 'small', 'zap', 'shock', 'heal', 'finish', 'filler', 'u3', 'zap', 'big', 'shock'];
+  const st = Board.newState(pool.cards, Kit.cfg({ hand: 3, seed: 11 }));
+  for (const p of [0, 1]) for (const id of deck) Board.addCard(st, id, p, 'deck');
+  Turn.begin(st);
+  Turn.flow(st);
+  const cards0 = count(st);
+  const greedy = bot(3),
+    rr = Fuzz.rng(8);
+  let n = 0,
+    stuck = null;
+  for (; n < 150 && !st.result; n++) {
+    const p = st.choice ? st.choice.player : st.turn.priority;
+    if (p === 0) {
+      const res = greedy.choose(st, 0);
+      if (!res.ranked.some(cmd => !Turn.act(st, 0, cmd))) {
+        stuck = 'greedy at ' + n;
+        break;
+      }
+    } else {
+      const list = rr.shuffle(Fuzz.candidates(st, 1, rr));
+      if (!list.some(cmd => !Turn.act(st, 1, cmd))) {
+        stuck = 'random at ' + n;
+        break;
+      }
+    }
+  }
+  eq('game: greedy vs random never stuck (150 commands or the end)', stuck, null);
+  eq('game: the state is sound', Fuzz.problems(st, cards0), []);
+});
+
+// ---- the full greedy-vs-greedy game (G12): only with node tests/run.js --bot-game[=seed] (minutes, not in the normal run)
+if (typeof BOT_GAME !== 'undefined')
+  Tests.add('bot-game', () => {
+    const { eq } = Tests.ctx;
+    const d = EngineDecks.builtins()[0]; // Full Pool (the Bot vs Bot default)
+    const seed = BOT_GAME.seed || 29;
+    const host = EngineMatch.create({ mode: 'botbot', seed, decks: [d, d], shuffle: true });
+    const bots = [GreedyBot.create({ seed: seed * 2 + 1 }), GreedyBot.create({ seed: seed * 2 + 2 })];
+    const t0 = Date.now(),
+      stats = { decisions: 0, cut: 0, slowest: 0, planned: 0 };
+    let stuck = null;
+    while (host.waitingFor() != null && host.rep.cmds.length < (BOT_GAME.max || 1500)) {
+      const p = host.waitingFor(),
+        res = bots[p].choose(host.state, p);
+      stats.decisions++;
+      if (res.cut) stats.cut++;
+      if (res.planned) stats.planned++;
+      stats.slowest = Math.max(stats.slowest, res.ms);
+      if (!res.ranked.some(cmd => !host.send(p, cmd))) {
+        stuck = 'seat ' + p + ' at command ' + host.rep.cmds.length;
+        break;
+      }
+    }
+    const st = host.state,
+      ms = Date.now() - t0;
+    console.error(
+      'bot-game seed ' +
+        seed +
+        ': ' +
+        host.rep.cmds.length +
+        ' commands, turn ' +
+        st.turn.n +
+        ', result ' +
+        JSON.stringify(st.result) +
+        ', life ' +
+        [0, 1].map(p => Damage.life(st, p)).join('/') +
+        ', ' +
+        Math.round(ms / 1000) +
+        ' s (' +
+        Math.round(ms / Math.max(1, stats.decisions)) +
+        ' ms a decision, slowest ' +
+        stats.slowest +
+        ' ms, ' +
+        stats.cut +
+        ' cut by the deadline, ' +
+        stats.planned +
+        ' from plans), engine errors ' +
+        host.errors.length
+    );
+    if (BOT_GAME.save) BOT_GAME.save(host.replay());
+    eq('bot-game: never stuck', stuck, null);
+    eq(
+      'bot-game: no engine errors',
+      host.errors.map(e => e.why),
+      []
+    );
+  });

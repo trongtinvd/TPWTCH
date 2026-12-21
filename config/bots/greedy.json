@@ -1,0 +1,13 @@
+{
+  "_doc": "The greedy bot's score weights (js/game/bot-greedy.js, owner 2026-12-22, G4/G9). Each decision tries every legal move on a copy, plays it until the stack is empty and scores the result: win (+win, a loss -win), foeLifeLost per point the foe lost, ownLife per point of the bot's life, per main summon: summon + power x its power + hp x its HP (the foe's count against), hand per card in the bot's hand, ap per action point held (the foe's against), attack per point of power of units holding an attack counter that could attack (the foe's against), lasting per map a player put or working passive of a main summon (the foe's against). A personality later = another file like this one.",
+  "win": 1000,
+  "foeLifeLost": 3,
+  "ownLife": 2,
+  "summon": 1,
+  "power": 1,
+  "hp": 0.5,
+  "hand": 1,
+  "ap": 0.5,
+  "attack": 0.8,
+  "lasting": 1
+}

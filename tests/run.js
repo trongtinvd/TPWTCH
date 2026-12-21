@@ -7,6 +7,8 @@
 //   --replay=FILE  play a replay file again (js/engine/replay.js) and check it ends the same; no suites run
 //   --trace=FILE  print a replay as a debug trace: each command with turn, step, priority, AP and stack, then every event it made
 //                 ([#step seq<frame] line {ids}, indented under the frame it happened in: a spell being put on the stack / resolving)
+//   --bot-game[=seed] [--max=N] [--export=DIR]  one full greedy-vs-greedy game (the bot-game suite, minutes; owner 2026-12-22 G12),
+//                 its replay written to DIR/bot-game-seed<S>.json with --export
 //   a file path: load that file (after the harness) instead of the suites listed in index.html
 const vm = require('vm');
 const fs = require('fs');
@@ -22,7 +24,7 @@ const opt = a => {
 };
 const only = opt('--only');
 const skip = new Set(); // the value of --only / --fuzz / --seed is not a file
-for (const a of ['--only', '--fuzz', '--seed', '--export', '--replay', '--trace'])
+for (const a of ['--only', '--fuzz', '--seed', '--export', '--replay', '--trace', '--max'])
   if (flag(a) && !args.find(x => x.startsWith(a + '='))) skip.add(args[args.indexOf(a) + 1]);
 const testFile = args.find(a => !a.startsWith('--') && !skip.has(a));
 
@@ -54,11 +56,23 @@ const scripts = [
   'js/game/engine-host.js', // the game host (no DOM)
   'js/game/engine-table-logic.js', // the dev table's pure part
   'js/game/engine-client.js', // the 3D board's pure part
+  'js/game/bot-greedy.js', // the greedy bot (B1)
   'js/game/engine-match.js', // the menu's games
   'js/game/engine-manager.js', // the game manager (JSON to and from the clients)
   'js/game/engine-link.js', // a client's end of the line to the manager
   ...testFiles,
 ].map(f => (path.isAbsolute(f) ? f : path.join(root, f)));
+// the greedy-vs-greedy game (set before the scripts load: its suite is only added then)
+if (flag('--bot-game')) {
+  const seed = args.find(x => x.startsWith('--bot-game='));
+  sandbox.BOT_GAME = { seed: seed ? +seed.slice(11) || 29 : 29, max: +opt('--max') || 1500 };
+  if (flag('--export')) {
+    const dir = opt('--export');
+    fs.mkdirSync(dir, { recursive: true });
+    sandbox.BOT_GAME.save = rep =>
+      fs.writeFileSync(path.join(dir, 'bot-game-seed' + sandbox.BOT_GAME.seed + '.json'), JSON.stringify(rep) + '\n');
+  }
+}
 for (const f of scripts) vm.runInContext(fs.readFileSync(f, 'utf8'), sandbox, { filename: f });
 // the card files, as the page loads them (cards/index.json lists them)
 const cardDir = path.join(root, 'cards');
@@ -106,7 +120,7 @@ if (flag('--replay')) {
   process.exit(r.why ? 1 : 0);
 }
 if (flag('--fuzz')) sandbox.FUZZ = { games: +opt('--fuzz') || 100, seed: +opt('--seed') || 1 };
-if (flag('--export')) {
+if (flag('--export') && !flag('--bot-game')) {
   if (!sandbox.FUZZ) throw new Error('--export needs --fuzz=N');
   const dir = opt('--export');
   fs.mkdirSync(dir, { recursive: true });
@@ -115,7 +129,7 @@ if (flag('--export')) {
     if (g.replay) fs.writeFileSync(path.join(dir, 'fuzz-seed' + g.seed + '.json'), JSON.stringify(g.replay) + '\n');
   };
 }
-sandbox.TEST_FILTER = only || (flag('--fuzz') ? 'engine-fuzz' : '');
+sandbox.TEST_FILTER = only || (flag('--bot-game') ? 'bot-game' : flag('--fuzz') ? 'engine-fuzz' : '');
 const out = JSON.parse(vm.runInContext('JSON.stringify(selfTest(TEST_FILTER))', sandbox));
 console.log(flag('--json') ? JSON.stringify(out) : out.filter(str => !str.startsWith('PASS')).join('\n'));
 // descriptions whose nodes changed after they were written: a warning only (owner 2026-12-11), the cards work

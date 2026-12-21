@@ -1,0 +1,427 @@
+// bot-greedy.js - B1, the greedy bot (owner 2026-12-22, project doc claude/BOT_B1_DESIGN.md). One step deep: every legal move is
+// tried on a copy of the game, played until the stack is empty again (a play-out), and the result scored with a weight vector
+// (config/bots/greedy.json); the best move wins only when it scores more than doing nothing. No engine changes: it reads the state
+// like the host does and plays commands on copies (Stack.copy).
+//   What the bot knows (G1): public information of both players and its own private information (its hand, its extra deck, deck
+//   cards revealed to it). Every decision starts from a bot's-eye copy: its own deck order shuffled (cards it may see keep their
+//   places), the foe's hidden hand and deck cards dealt again (same hand size), the seeded random generator replaced by the bot's
+//   own (a play-out must not foresee a random result). Known leak, accepted (K1): the redeal reuses the foe's real cards, so the bot
+//   knows which cards the foe has left, not where. Guessing hidden cards waits for later bots.
+//   One step (G2): the bot's move plus its own answers to that move's questions (each answer set its own sequence, G6: all of them
+//   up to 24, else 24 seeded random ones), then both players pass until the stack is empty, the turn ends or the game ends. In a
+//   play-out the foe never responds and takes the first option of its questions (G3); the bot's own questions there take the first
+//   option too (N2).
+//   Thinking time (N1): a 10 s deadline per decision, then the best move found so far; thinking runs in slices (think() gives a job
+//   the page steps) so the page stays responsive. Ties: the bot's seeded random generator (G10). Never cancel / back (G11).
+const GreedyBot = (function () {
+  // the score's weights (G4, owner 2026-12-22); config/bots/greedy.json holds the same numbers (the page loads it, setWeights)
+  const WEIGHTS = Object.freeze({
+    win: 1000, // the bot won (a loss counts -win)
+    foeLifeLost: 3, // per point of life the foe has lost
+    ownLife: 2, // per point of the bot's life
+    summon: 1, // each main summon on the board (the foe's count against)
+    power: 1, // per point of a main unit's power
+    hp: 0.5, // per point of a main summon's HP
+    hand: 1, // per card in the bot's hand
+    ap: 0.5, // per action point held (the foe's count against)
+    attack: 0.8, // per point of power of units holding an attack counter that could attack (the foe's count against)
+    lasting: 1, // each lasting thing (G5 option c): a map a player put, a working passive of a main summon (the foe's count against)
+  });
+  const LIMITS = Object.freeze({
+    deadlineMs: 10000, // a decision stops trying moves after this (N1)
+    answerSets: 24, // answer sets tried per question and sequences per move (G6)
+    playout: 200, // commands per play-out (a loop guard: loops are card bugs)
+    depth: 6, // questions of one cast / activation expanded into sequences
+    sliceMs: 40, // one slice of thinking (think().step)
+  });
+  let weights = Object.assign({}, WEIGHTS);
+  // the weights from the config file (page start): unknown keys and non-numbers are left out; the defaults fill the rest
+  function setWeights(w) {
+    const out = Object.assign({}, WEIGHTS);
+    for (const k of Object.keys(WEIGHTS)) if (w && typeof w[k] === 'number' && isFinite(w[k])) out[k] = w[k];
+    weights = out;
+    return out;
+  }
+  const load = url =>
+    typeof fetch === 'function'
+      ? fetch(url || 'config/bots/greedy.json', { cache: 'no-cache' })
+          .then(r => (r.ok ? r.json() : null))
+          .then(j => j && setWeights(j))
+          .catch(() => null)
+      : Promise.resolve(null);
+
+  // ---- running commands on copies: an engine error is a refusal (the move is left out), and one command may run cmdMs
+  function act(s, p, cmd) {
+    try {
+      return Engine.timed(Engine.LIMITS.cmdMs, () => Turn.act(s, p, cmd));
+    } catch (e) {
+      return 'threw: ' + ((e && e.message) || e);
+    }
+  }
+
+  // ---- the bot's-eye copy (G1, K1)
+  function eyeCopy(st, p, rng) {
+    const s = Stack.copy(st),
+      q = 1 - p;
+    const hiddenSlots = (pile, who) =>
+      s[pile][who].map((id, i) => [i, id]).filter(([, id]) => !EngineView.visible(s.objs[id], p, false));
+    // own deck: the cards the bot may not see change places among themselves
+    const mine = hiddenSlots('deck', p),
+      mixed = rng.shuffle(mine.map(([, id]) => id));
+    mine.forEach(([i], k) => (s.deck[p][i] = mixed[k]));
+    // the foe's hidden hand and deck cards: pooled and dealt again into the same slots
+    const slots = hiddenSlots('hand', q)
+        .map(x => ['hand', x[0], x[1]])
+        .concat(hiddenSlots('deck', q).map(x => ['deck', x[0], x[1]])),
+      dealt = rng.shuffle(slots.map(x => x[2]));
+    slots.forEach(([pile, i], k) => {
+      s[pile][q][i] = dealt[k];
+      s.objs[dealt[k]].place = { at: pile };
+    });
+    s.rng = Math.floor(rng() * 4294967296) >>> 0; // the bot's own random numbers, not the game's future ones
+    return s;
+  }
+
+  // ---- the score (G4): public facts of both players and the bot's own hand
+  const run = (s, node) => {
+    try {
+      return Engine.num(Engine.run(node, { state: s }));
+    } catch (e) {
+      return 0;
+    }
+  };
+  const canAttack = (s, id) => {
+    try {
+      return (
+        Stats.hasStat(s, id, 'power') &&
+        Engine.truthy(Dict.need(Stats.live(s), 'canAttack')(Engine.ctx({ state: s }), [['$v', id]]))
+      );
+    } catch (e) {
+      return false;
+    }
+  };
+  // the features, each "bot minus foe" unless the name says whose: {result, ownLife, foeLife, summons, hand, ap, attack, lasting}
+  function features(s, p) {
+    const q = 1 - p,
+      f = { result: 0, ownLife: 0, foeLife: 0, summons: 0, hand: s.hand[p].length, ap: 0, attack: 0, lasting: 0 };
+    const w = weights;
+    if (s.result) f.result = s.result.winner === p ? 1 : s.result.winner === q ? -1 : 0;
+    f.ownLife = Damage.life(s, p);
+    f.foeLife = Damage.life(s, q);
+    f.ap = Turn.ap(s, p) - Turn.ap(s, q);
+    const sign = id => {
+      let c;
+      try {
+        c = Board.ctl(s, id);
+      } catch (e) {
+        c = s.objs[id].owner;
+      }
+      return c === p ? 1 : -1;
+    };
+    for (const z of Object.values(s.zones)) {
+      const id = z.main,
+        o = id && s.objs[id];
+      if (!o) continue;
+      const k = sign(id);
+      let v = w.summon;
+      if (k > 0 || Targets.sees(s, id, p)) {
+        const unit = Stats.hasStat(s, id, 'power'),
+          power = unit ? run(s, ['power', ['$v', id]]) : 0;
+        v += w.power * power + w.hp * Math.max(0, run(s, ['hp', ['$v', id]]));
+        if (unit && power > 0 && run(s, ['counters', ['$v', [id]], ['string', 'attack']]) > 0 && canAttack(s, id))
+          f.attack += k * power;
+        f.lasting += k * Stats.workingPassives(s, o).length;
+      }
+      f.summons += k * v;
+    }
+    // maps a player put (on players, zones, and things the bot can see), counted for that player
+    const maps = list => {
+      for (const x of list || [])
+        if (x.kind === 'map' && (x.controller === 0 || x.controller === 1)) f.lasting += x.controller === p ? 1 : -1;
+    };
+    s.players.forEach(pl => maps(pl.statuses));
+    Object.values(s.zones).forEach(z => maps(z.statuses));
+    for (const o of Object.values(s.objs))
+      if (o.place.at === 'board' || o.place.at === 'stack' || (o.statuses && EngineView.visible(o, p, false)))
+        if (o.place.at !== 'none') maps(o.statuses);
+    return f;
+  }
+  function score(s, p) {
+    const w = weights,
+      f = features(s, p);
+    return (
+      w.win * f.result +
+      w.ownLife * f.ownLife -
+      w.foeLifeLost * f.foeLife +
+      f.summons +
+      w.hand * f.hand +
+      w.ap * f.ap +
+      w.attack * f.attack +
+      w.lasting * f.lasting
+    );
+  }
+
+  // ---- answer sets for a question (G6): every one up to cap, else cap distinct random ones. Ordered questions (the order of
+  // triggers, arranging cards on the deck) answer with a sequence, the others with a set
+  const ORDERED = ['order', 'arrange'];
+  const ordered = c => !!(c.about && ORDERED.includes(c.about.kind));
+  const choose = (m, k) => {
+    let r = 1;
+    for (let i = 0; i < k; i++) r = (r * (m - i)) / (i + 1);
+    return r;
+  };
+  function answerSets(c, rng, cap) {
+    cap = cap || LIMITS.answerSets;
+    const opts = c.options || [],
+      m = opts.length,
+      hi = Math.min(c.n == null ? m : c.n, m),
+      lo = Math.max(0, Math.min(c.min == null ? hi : c.min, hi)),
+      ord = ordered(c);
+    let total = 0;
+    for (let k = lo; k <= hi; k++) total += ord ? choose(m, k) * fact(k) : choose(m, k);
+    const out = [];
+    if (total <= cap) {
+      const walk = (start, used, acc, k) => {
+        if (acc.length === k) return void out.push(acc.slice());
+        for (let i = ord ? 0 : start; i < m; i++) {
+          if (used[i]) continue;
+          used[i] = true;
+          acc.push(opts[i]);
+          walk(i + 1, used, acc, k);
+          acc.pop();
+          used[i] = false;
+        }
+      };
+      for (let k = lo; k <= hi; k++) walk(0, [], [], k);
+      return out;
+    }
+    const seen = new Set();
+    for (let tries = 0; out.length < cap && tries < cap * 20; tries++) {
+      const k = rng.int(lo, hi);
+      let pick = rng.shuffle(opts).slice(0, k);
+      if (!ord) pick = pick.sort((a, b) => opts.indexOf(a) - opts.indexOf(b));
+      const key = JSON.stringify(pick);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(pick);
+    }
+    return out;
+  }
+  function fact(k) {
+    let r = 1;
+    for (let i = 2; i <= k; i++) r *= i;
+    return r;
+  }
+  // the first option (G3, N2): an ordered question keeps the given order with everything in it, the others take the fewest picks
+  // (at least one). Then single options, then none, for a first one the engine refuses
+  function defaults(c) {
+    const opts = c.options || [],
+      hi = Math.min(c.n == null ? opts.length : c.n, opts.length),
+      lo = Math.max(0, Math.min(c.min == null ? hi : c.min, hi));
+    const out = [ordered(c) ? opts.slice(0, hi) : opts.slice(0, Math.min(hi, Math.max(lo, 1)))];
+    if (lo <= 1) opts.forEach(x => out.push([x]));
+    if (lo === 0) out.push([]);
+    return out;
+  }
+
+  // ---- a play-out: both players pass until the stack is empty again, the turn ends or the game ends. Questions take the first
+  // option (whoever is asked). Changes s
+  function playout(s, turn) {
+    for (let i = 0; i < LIMITS.playout; i++) {
+      if (s.result || s.turn.n !== turn) return s;
+      if (s.choice) {
+        const c = s.choice;
+        if (!defaults(c).some(ids => !act(s, c.player, { t: 'answer', ids }))) return s; // nothing answers: leave it
+      } else if (s.stack.length || s.turn.window) {
+        if (act(s, s.turn.priority, { t: 'pass' })) return s;
+      } else return s;
+    }
+    return s;
+  }
+  // a question about the bot's own move (a cast / activation still being put on the stack: its targets, costs, modes)
+  const ownStep = (s, p) => !!s.choice && s.choice.player === p && Stack.canCancel(s);
+  // what a question looks like (the plan matches the real game's question against the one it expected)
+  const sig = c =>
+    JSON.stringify([c.player, (c.options || []).slice().sort(), c.n, c.min, (c.about && c.about.kind) || null]);
+
+  // ---- the moves at priority (the random bot's list, Fuzz.candidates; the commands an engine refuses are left out later), in the
+  // order they are tried when the deadline cuts a decision: pass, the Passing spell, attacks, casts, activates
+  function moves(s, p, rng) {
+    const role = cmd => {
+      if (cmd.t !== 'activate' || cmd.obj !== 'player') return null;
+      const a = Stats.spellsOf(s, s.players[p], 'activate')[cmd.i];
+      return (a && a.sp.role) || null;
+    };
+    const rank = cmd =>
+      cmd.t === 'pass' ? 0 : role(cmd) === 'passing' ? 1 : cmd.t === 'attack' ? 2 : cmd.t === 'activate' ? 4 : 3;
+    return Fuzz.candidates(s, p, rng)
+      .map((cmd, i) => ({ cmd, i, r: rank(cmd), role: role(cmd) }))
+      .sort((a, b) => a.r - b.r || a.i - b.i);
+  }
+
+  // ---- one decision as a generator: it yields after each command tried on a copy (the job steps it in slices and may stop it at
+  // the deadline). out = {best, ranked, tried, cut} is filled as it goes
+  function* search(st, p, rng, out) {
+    const eye = eyeCopy(st, p, rng),
+      turn = eye.turn.n;
+    const tie = { n: 0 };
+    // a scored sequence: kept when better than the best so far; equal scores share the place (the seeded generator picks)
+    const consider = (seq, s, kind) => {
+      const v = score(s, p);
+      out.tried++;
+      out.ranked.push({ seq, v, kind });
+      if (!out.best || v > out.best.v) {
+        out.best = { seq, v, kind };
+        tie.n = 1;
+      } else if (v === out.best.v && rng() * ++tie.n < 1) out.best = { seq, v, kind };
+    };
+    // a question asked of the bot now (case B): each answer set, played out
+    if (eye.choice) {
+      if (eye.choice.player !== p) return;
+      for (const ids of answerSets(eye.choice, rng)) {
+        const s = Stack.copy(eye),
+          cmd = { t: 'answer', ids };
+        if (act(s, p, cmd)) continue;
+        yield;
+        consider([{ cmd }], playout(s, turn), 'answer');
+        yield;
+      }
+      return;
+    }
+    // doing nothing: a pass played out when the bot may pass (below), else the game as it is (its own main phase, empty stack)
+    out.base = score(eye, p);
+    for (const m of moves(eye, p, rng)) {
+      // the move and its own questions: one sequence per answer set (at most answerSets per move), each step tried on a copy
+      let front = [{ s: eye, seq: [] }],
+        first = true;
+      for (let d = 0; d <= LIMITS.depth && front.length; d++) {
+        const next = [],
+          done = [];
+        for (const f of front) {
+          if (!first && !ownStep(f.s, p)) {
+            done.push(f);
+            continue;
+          }
+          const steps = first ? [m.cmd] : answerSets(f.s.choice, rng).map(ids => ({ t: 'answer', ids }));
+          for (const cmd of steps) {
+            const s = Stack.copy(f.s),
+              asked = first ? null : sig(f.s.choice);
+            const why = act(s, p, cmd);
+            yield;
+            if (!why) next.push({ s, seq: f.seq.concat([{ cmd, asked }]) });
+          }
+        }
+        first = false;
+        front = done.concat(next.length > LIMITS.answerSets ? rng.shuffle(next).slice(0, LIMITS.answerSets) : next);
+        if (!next.length) break;
+      }
+      for (const f of front) {
+        if (!f.seq.length) continue;
+        const s = playout(f.s, turn);
+        if (m.cmd.t === 'pass') {
+          out.base = score(s, p);
+          out.pass = f.seq;
+        } else consider(f.seq, s, m.role || m.cmd.t);
+        if (m.role === 'passing' && !out.passing) out.passing = f.seq;
+        yield;
+      }
+    }
+  }
+
+  // ---- a bot: think(st, p) gives a job ({step(ms), done, result}); choose(st, p) thinks to the end (tests, headless games).
+  // result = {cmd, ranked: commands best first (the host tries the next one when the engine refuses), ms, tried, cut}
+  // o: {seed, weights?, now?: the clock (tests), deadlineMs?}
+  function create(o) {
+    o = o || {};
+    const rng = Fuzz.rng(Math.imul((o.seed == null ? 1 : o.seed) | 0, 2654435761 | 0) >>> 0),
+      now = o.now || (() => Date.now()),
+      deadline = o.deadlineMs == null ? LIMITS.deadlineMs : o.deadlineMs;
+    let plan = null; // {at: the command count, rest: [{cmd, asked}]} the answers still to give for the move being made
+    function fromPlan(st, p) {
+      if (!plan || !st.choice || st.choice.player !== p || plan.at !== (st.cmds || 0) || !plan.rest.length) return null;
+      const next = plan.rest[0];
+      if (next.asked !== sig(st.choice)) return (plan = null);
+      plan = { at: (st.cmds || 0) + 1, rest: plan.rest.slice(1) };
+      return next.cmd;
+    }
+    function finish(st, p, out, t0) {
+      const ms = now() - t0;
+      let seq = null;
+      if (st.choice) seq = out.best && out.best.seq;
+      else if (out.best && out.best.v > out.base) seq = out.best.seq;
+      else seq = out.pass || out.passing || (out.best && out.best.seq);
+      // the fallbacks after the chosen one: the other sequences by score (their first command), then pass / the Passing spell
+      const ranked = [];
+      const add = c => c && !ranked.some(x => JSON.stringify(x) === JSON.stringify(c)) && ranked.push(c);
+      if (seq) add(seq[0].cmd);
+      out.ranked
+        .slice()
+        .sort((a, b) => b.v - a.v)
+        .forEach(r => add(r.seq[0].cmd));
+      if (out.pass) add(out.pass[0].cmd);
+      if (out.passing) add(out.passing[0].cmd);
+      plan = seq && seq.length > 1 ? { at: (st.cmds || 0) + 1, rest: seq.slice(1) } : null;
+      return {
+        cmd: ranked[0] || null,
+        ranked,
+        ms,
+        tried: out.tried,
+        cut: out.cut,
+        score: out.best && out.best.v,
+        base: out.base,
+      };
+    }
+    function think(st, p) {
+      const t0 = now(),
+        planned = fromPlan(st, p);
+      const job = { done: false, result: null };
+      if (planned) {
+        job.done = true;
+        job.result = { cmd: planned, ranked: [planned], ms: 0, tried: 0, cut: false, planned: true };
+        job.step = () => true;
+        return job;
+      }
+      plan = null;
+      const out = { best: null, ranked: [], tried: 0, cut: false, base: null, pass: null, passing: null },
+        gen = search(st, p, rng, out);
+      // runs up to ms of thinking; true when the decision is made (the deadline ends it with the best found so far)
+      job.step = ms => {
+        if (job.done) return true;
+        const t = now();
+        for (;;) {
+          // the deadline cuts only once there is something to play (pass and the Passing spell are tried first)
+          if ((out.best || out.pass || out.passing) && now() - t0 >= deadline) {
+            out.cut = true;
+            gen.return();
+            break;
+          }
+          if (gen.next().done) break;
+          if (ms != null && now() - t >= ms) return false;
+        }
+        job.done = true;
+        job.result = finish(st, p, out, t0);
+        return true;
+      };
+      return job;
+    }
+    function choose(st, p) {
+      const job = think(st, p);
+      job.step(null);
+      return job.result;
+    }
+    return { kind: 'greedy', think, choose, forget: () => (plan = null) };
+  }
+
+  return {
+    WEIGHTS,
+    LIMITS,
+    create,
+    setWeights,
+    load,
+    weights: () => Object.assign({}, weights),
+    score,
+    features,
+    answerSets,
+    eyeCopy,
+  };
+})();
