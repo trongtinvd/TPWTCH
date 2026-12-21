@@ -6,9 +6,9 @@ window.cardGame = {
     return typeof EngineVs !== 'undefined' && EngineVs.manager ? EngineVs.manager.host.state : null; // the running game's state
   },
 };
-// the cards are files (cards/*.json): the menu opens once they and the type vocabularies (config/types/, the type tree hasType
-// reads) are read
-Promise.all([EngineCards.load(), TypeVocab.load()])
+// the cards are files (cards/*.json): the menu opens once they, the type vocabularies (config/types/, the type tree hasType
+// reads) and the greedy bot's weights (config/bots/greedy.json; its built-in defaults if the file cannot be read) are read
+Promise.all([EngineCards.load(), TypeVocab.load(), GreedyBot.load()])
   // the art files (card-view.js): loading, not waited for (owner 2026-12-15): a card shows its placeholder until its file is there
   .then(() => void CardArt.preload(EngineCards.all().map(c => c.art)))
   .then(() => {

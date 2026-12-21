@@ -22,6 +22,7 @@ const EngineMenu = (function () {
   const newSeed = () => (Date.now() % 1000000007) + 1;
   // Vs Self / Vs Bot with the start dialog's settings (MenuUI.last)
   function play(mode, c) {
+    const bot = EngineMatch.BOT_KINDS.includes(c.bot) ? c.bot : 'greedy'; // owner 2026-12-22, G8: Greedy by default
     const make = () =>
       EngineMatch.create({
         mode,
@@ -31,8 +32,9 @@ const EngineMenu = (function () {
         names: [c.name1 || 'Player', mode === 'bot' ? 'Bot' : c.name2 || 'Player 2'],
         shuffle: c.shuffle !== false,
         cfg: Object.assign(cfgOf(c), stopsOf(mode)),
+        bots: mode === 'bot' ? [null, bot] : null,
       });
-    EngineVs.open({ mode, make }); // the manager here, a client page per player
+    EngineVs.open({ mode, make, bot }); // the manager here, a client page per player
   }
   const field = (box, label, el) => {
     const w = mkEl('label', 'mfield');
@@ -67,12 +69,27 @@ const EngineMenu = (function () {
     s.value = DeckStore.find(v) ? v : builtinDecks()[0].name;
     return s;
   }
-  // ---- Bot vs Bot: random bots on both seats
+  // the bot kinds (EngineMatch.BOT_KINDS): Greedy (B1, js/game/bot-greedy.js) or Random
+  const BOT_NAMES = { greedy: 'Greedy', random: 'Random' };
+  function botSelect(v) {
+    const s = mkEl('select', 'dctl');
+    EngineMatch.BOT_KINDS.forEach(k => {
+      const o = mkEl('option');
+      o.value = k;
+      o.textContent = BOT_NAMES[k] || k;
+      s.appendChild(o);
+    });
+    s.value = EngineMatch.BOT_KINDS.includes(v) ? v : 'greedy';
+    return s;
+  }
+  // ---- Bot vs Bot: a bot on each seat (owner 2026-12-22, G8: Greedy or Random per seat)
   function botDialog() {
     const L = Object.assign(
       {
         p1: 'Full Pool',
         p2: 'Full Pool',
+        b1: 'greedy',
+        b2: 'greedy',
         seed: '',
         skip: false,
         shuffle: true,
@@ -84,10 +101,11 @@ const EngineMenu = (function () {
     );
     modal((box, close, cancel) => {
       box.appendChild(mkEl('h2')).textContent = 'Bot vs Bot';
-      box.appendChild(mkEl('p', 'mmsg')).textContent =
-        'Two random bots play, then the game opens in the replay viewer.';
+      box.appendChild(mkEl('p', 'mmsg')).textContent = 'Two bots play, then the game opens in the replay viewer.';
       const s1 = field(box, 'Bot 1 deck', deckSelect(L.p1)),
+        k1 = field(box, 'Bot 1', botSelect(L.b1)),
         s2 = field(box, 'Bot 2 deck', deckSelect(L.p2)),
+        k2 = field(box, 'Bot 2', botSelect(L.b2)),
         sd = field(box, 'Seed (empty = random)', input('number', L.seed)),
         lf = field(box, 'Starting HP (blank: the avatar’s)', input('number', L.life)),
         mx = field(box, 'Stop after this many commands', input('number', L.max)),
@@ -103,6 +121,8 @@ const EngineMenu = (function () {
         const c = {
           p1: s1.value,
           p2: s2.value,
+          b1: k1.value,
+          b2: k2.value,
           seed: sd.value,
           life: lf.value === '' ? '' : Math.max(0, Math.floor(+lf.value) || 0),
           max: Math.max(10, Math.floor(+mx.value) || 3000),
@@ -120,18 +140,23 @@ const EngineMenu = (function () {
           names: ['Bot 1', 'Bot 2'],
           shuffle: c.shuffle,
           cfg: { life: c.life === '' ? null : c.life, noStrikeBack: c.noStrikeBack },
+          bots: [c.b1, c.b2],
         });
-        const rng = Fuzz.rng(seed * 7919 + 1);
+        const seats = [c.b1, c.b2].map((k, s) => EngineMatch.bot(k, seed * 2 + s + 1));
         running = true;
         // played in slices so the page stays responsive; the progress shows in the dialog
         const slice = () => {
           const t = Date.now();
           let stuck = false;
-          while (host.waitingFor() != null && host.rep.cmds.length < c.max && Date.now() - t < 40)
-            if (!EngineMatch.step(host, rng)) {
+          // a greedy bot thinks in slices too (its decision goes on in the next slice)
+          while (host.waitingFor() != null && host.rep.cmds.length < c.max && Date.now() - t < 40) {
+            const b = seats[host.waitingFor()];
+            if (!b.think(host, 40 - (Date.now() - t))) break;
+            if (!b.send(host)) {
               stuck = true;
               break;
             }
+          }
           msg.textContent = 'Playing… ' + host.rep.cmds.length + ' commands, turn ' + host.state.turn.n;
           if (!stuck && host.waitingFor() != null && host.rep.cmds.length < c.max) return void setTimeout(slice, 0);
           const rep = host.replay();
@@ -183,8 +208,11 @@ const EngineMenu = (function () {
           const r = mkEl('div', 'erp-row'),
             t = r.appendChild(mkEl('div', 'erp-txt')),
             acts = mkEl('div', 'erp-acts');
+          // which bots played (owner 2026-12-22, G8): "Vs Bot (Greedy)", "Bot vs Bot (Greedy vs Random)"
+          const bots = (e.bots || []).filter(Boolean).map(k => BOT_NAMES[k] || k);
           t.appendChild(mkEl('b')).textContent =
             (KINDS[e.kind] || e.kind || 'Replay') +
+            (bots.length ? ' (' + bots.join(' vs ') + ')' : '') +
             ((e.names || []).filter(Boolean).length ? ' · ' + e.names.join(' vs ') : '');
           // a replay of the old rules (owner 2026-12-19, before the avatar update): marked, it cannot be played (Export / Delete
           // still work)

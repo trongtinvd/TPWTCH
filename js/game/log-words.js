@@ -437,6 +437,20 @@ const LogWords = (function () {
       if (minor(x)) out.minor.push(out.ev.length);
       out.ev.push(t);
     }
+    // the greedy bot's decision (owner 2026-12-22, N1: the deadline cutting a decision is written in the debug log)
+    if (e.bot)
+      out.debug.unshift(
+        'BOT (' +
+          e.bot.kind +
+          '): ' +
+          (e.bot.planned
+            ? 'answered from its plan'
+            : e.bot.ms +
+              ' ms, ' +
+              e.bot.tried +
+              ' moves tried' +
+              (e.bot.cut ? ', STOPPED AT THE DEADLINE (best found so far)' : ''))
+      );
     if (e.start) {
       out.start = e.start.map(x => line(x, seat)).filter(Boolean);
       out.startDebug = dbg(e.start);

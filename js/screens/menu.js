@@ -143,6 +143,25 @@ function startDialog(mode) {
     };
     const s1 = sel('Player 1 deck', MenuUI.last.p1),
       s2 = sel(mode === 'bot' ? 'Bot deck (Player 2)' : 'Player 2 deck', MenuUI.last.p2);
+    // Vs Bot: which bot plays (owner 2026-12-22, G8: Greedy by default, Random kept)
+    let sb = null;
+    if (mode === 'bot') {
+      const w = mkEl('label', 'mfield');
+      w.appendChild(mkEl('span')).textContent = 'Bot';
+      sb = mkEl('select', 'dctl');
+      for (const [k, label] of [
+        ['greedy', 'Greedy'],
+        ['random', 'Random'],
+      ]) {
+        const o = mkEl('option');
+        o.value = k;
+        o.textContent = label;
+        sb.appendChild(o);
+      }
+      sb.value = MenuUI.last.bot === 'random' ? 'random' : 'greedy';
+      w.appendChild(sb);
+      box.appendChild(w);
+    }
     // player names and the game options (cards in the opening hand, starting life: blank = each avatar's), then the Debug section
     const txt = (label, def) => {
       const w = mkEl('label', 'mfield');
@@ -216,6 +235,7 @@ function startDialog(mode) {
         dbgDraw: int(gd, 0, 0, 10),
         dbgDrawAction: int(ga, 0, 0, 10),
         noStrikeBack: kb.checked,
+        bot: sb ? sb.value : MenuUI.last.bot || 'greedy',
       };
       Settings.set('lastGame', MenuUI.last);
     };
@@ -239,7 +259,7 @@ function startDialog(mode) {
 const MenuUI = {
   root: null,
   last: Object.assign(
-    { p1: 'Full Pool', p2: 'Full Pool', shuffle: true, botEnd: 'random' },
+    { p1: 'Full Pool', p2: 'Full Pool', shuffle: true, botEnd: 'random', bot: 'greedy' },
     Settings.get('lastGame') || {}
   ),
   build() {

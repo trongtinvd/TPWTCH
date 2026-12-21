@@ -4,7 +4,8 @@
 // js/screens/engine-menu.js.
 const EngineMatch = (function () {
   // o: {mode: 'self' | 'bot' | 'botbot', seed, decks: [deck, deck] ({name?, cards, extra}), names?, shuffle?,
-  //     cfg?: {life, hand, drawPhase, drawAction, strikeBack, stops, dev}, date?}
+  //     cfg?: {life, hand, drawPhase, drawAction, strikeBack, stops, dev}, date?, bots?: [seat 0, seat 1] the bot kind playing each
+  //     seat ('greedy' / 'random', null = a person), kept in the replay's meta (shown only)}
   function create(o) {
     const pl = EngineDecks.pool(),
       seed = o.seed != null ? o.seed : 1,
@@ -45,25 +46,86 @@ const EngineMatch = (function () {
       loaded,
       decks,
       cfg,
-      meta: {
-        kind: o.mode || 'self',
-        seed,
-        names: o.names || ['Player 1', 'Player 2'],
-        decks: o.decks.map(d => d.name || ''),
-        date: o.date || 0,
-      },
+      meta: Object.assign(
+        {
+          kind: o.mode || 'self',
+          seed,
+          names: o.names || ['Player 1', 'Player 2'],
+          decks: o.decks.map(d => d.name || ''),
+          date: o.date || 0,
+        },
+        o.bots ? { bots: o.bots.slice(0, 2).map(b => b || null) } : null
+      ),
     });
   }
-  // the waiting bot plays one random legal command: true when sent
-  const step = (host, rng) => {
+  // ---- a bot playing a seat (owner 2026-12-22, G8): kind 'greedy' (GreedyBot, js/game/bot-greedy.js) or 'random'
+  // (EngineHost.randomStep). think(host, ms): thinks up to ms (null = to the end) about the waiting seat's next command, true once
+  // decided (the random bot decides at once); send(host): sends it, true when the engine took one (the greedy bot tries its ranked
+  // commands in order: a refused or throwing one is left out, owner 2026-12-18 R3). last = the latest greedy decision
+  // ({cmd, ms, tried, cut, planned?}), for the log
+  const BOT_KINDS = ['greedy', 'random'];
+  function bot(kind, seed) {
+    if (kind !== 'greedy') {
+      const rng = Fuzz.rng(seed >>> 0);
+      return {
+        kind: 'random',
+        last: null,
+        think: () => true,
+        send(host) {
+          const p = host.waitingFor();
+          return p != null && !!host.randomStep(p, rng);
+        },
+      };
+    }
+    const g = GreedyBot.create({ seed });
+    let job = null,
+      at = null;
+    const b = {
+      kind: 'greedy',
+      last: null,
+      think(host, ms) {
+        const p = host.waitingFor();
+        if (p == null) return true;
+        const key = host.rep.cmds.length + ':' + p + ':' + host.errors.length;
+        if (!job || at !== key) {
+          job = g.think(host.state, p);
+          at = key;
+        }
+        return job.step(ms);
+      },
+      send(host) {
+        const p = host.waitingFor();
+        if (p == null) return false;
+        b.think(host, null);
+        const res = job.result;
+        job = null;
+        for (const cmd of res.ranked)
+          if (!host.send(p, cmd)) {
+            b.last = { cmd, ms: res.ms, tried: res.tried, cut: res.cut, planned: !!res.planned };
+            return true;
+          }
+        g.forget();
+        return false;
+      },
+    };
+    return b;
+  }
+  // the waiting seat plays one command: its bot from seats ([seat 0, seat 1], bot()), else the random bot on rng; true when sent
+  const step = (host, rng, seats) => {
     const p = host.waitingFor();
-    return p != null && !!host.randomStep(p, rng);
+    if (p == null) return false;
+    const b = seats && seats[p];
+    if (b) {
+      b.think(host, null);
+      return b.send(host);
+    }
+    return !!host.randomStep(p, rng);
   };
-  // both seats random bots until the game ends, max commands or nobody can act: {steps, done, stuck}
-  function runBots(host, rng, max) {
+  // bots on both seats until the game ends, max commands or nobody can act: {steps, done, stuck} (seats as in step)
+  function runBots(host, rng, max, seats) {
     let stuck = false;
     while (host.waitingFor() != null && host.rep.cmds.length < (max || 4000))
-      if (!step(host, rng)) {
+      if (!step(host, rng, seats)) {
         stuck = true;
         break;
       }
@@ -118,6 +180,7 @@ const EngineMatch = (function () {
         seed: m.seed,
         cmds: rep.cmds.length,
         result: rep.end ? rep.end.result : null,
+        bots: m.bots || null, // which bot played each seat (owner 2026-12-22, G8; shown only; older replays: none)
         version: rep.version, // an entry without it (or 1) is a replay of the old rules (Replay.VERSION, owner 2026-12-19)
       };
       if (!Store.set(PD + id, JSON.stringify(rep))) return null;
@@ -137,5 +200,5 @@ const EngineMatch = (function () {
     const clear = () => list().forEach(e => remove(e.id));
     return { MAX, list, save, load, remove, clear };
   })();
-  return { create, step, runBots, at, store };
+  return { create, BOT_KINDS, bot, step, runBots, at, store };
 })();

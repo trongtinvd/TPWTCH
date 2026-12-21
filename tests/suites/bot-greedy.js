@@ -305,3 +305,63 @@ if (typeof BOT_GAME !== 'undefined')
       []
     );
   });
+
+// ---- the greedy bot in the games (owner 2026-12-22, G8): EngineMatch.bot, the manager's greedy seat (slices, BOT_MS, the log),
+// the replay records which bot played
+Tests.add('bot-greedy-wiring', () => {
+  const { eq, check } = Tests.ctx;
+  const full = EngineDecks.builtins()[0];
+  const host = EngineMatch.create({ mode: 'bot', seed: 4, decks: [full, full], shuffle: true, bots: [null, 'greedy'] });
+  eq('match: the replay meta says which bot plays each seat', host.rep.meta.bots, [null, 'greedy']);
+  const m = EngineManager.create({ host, bots: { 1: 'greedy' } }),
+    rr = Fuzz.rng(3);
+  let seen = 0;
+  const logs = [];
+  m.attach(1, text => logs.push(JSON.parse(text)));
+  // seat 0 plays random commands until the bot is due, then the bot plays (several decisions)
+  let numbers = 0,
+    sent = 0,
+    refused = 0;
+  for (let i = 0; i < 400 && sent < 4 && !m.over(); i++) {
+    if (!m.botDue()) {
+      host.randomStep(host.waitingFor(), rr);
+      continue;
+    }
+    seen++;
+    eq('manager: a greedy seat starts at once (it thinks during BOT_MS)', m.botDelay(), 0);
+    let r;
+    for (let k = 0; k < 10000 && typeof (r = m.botStep()) === 'number'; k++) numbers++;
+    if (r === true) sent++;
+    else refused++;
+  }
+  check('manager: the bot was due', seen > 0);
+  eq('manager: every greedy decision was sent', [sent > 0, refused], [true, 0]);
+  check('manager: it answered "call again" while thinking / waiting', numbers > 0);
+  const entries = logs.flatMap(x => x.log || []).filter(e => e.p === 1 && e.bot);
+  check('log: the bot’s commands carry its decision', entries.length > 0);
+  const words = LogWords.entry(entries[0], 1);
+  check('log: worded at the debug level', /^BOT \(greedy\)/.test(words.debug[0]));
+  // a random seat keeps the old delay
+  const r2 = EngineManager.create({
+    host: EngineMatch.create({ mode: 'bot', seed: 4, decks: [full, full] }),
+    bots: [0, 1],
+  });
+  eq('manager: a random seat waits BOT_MS', r2.botDelay(), EngineManager.BOT_MS);
+  // EngineMatch.bot / runBots with seats: a short greedy-vs-random game
+  const h2 = EngineMatch.create({
+    mode: 'botbot',
+    seed: 6,
+    decks: [full, full],
+    shuffle: true,
+    bots: ['greedy', 'random'],
+  });
+  const run = EngineMatch.runBots(h2, Fuzz.rng(1), 40, [EngineMatch.bot('greedy', 13), EngineMatch.bot('random', 14)]);
+  eq(
+    'runBots: greedy vs random plays on (40 commands or the end)',
+    [run.stuck, run.steps >= 40 || run.done],
+    [false, true]
+  );
+  const saved = EngineMatch.store.save(h2.replay());
+  eq('store: the list entry keeps the bots', saved.bots, ['greedy', 'random']);
+  EngineMatch.store.remove(saved.id);
+});

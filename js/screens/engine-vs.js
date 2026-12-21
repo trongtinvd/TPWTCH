@@ -82,7 +82,8 @@ const EngineVs = (function () {
   function newGame() {
     clearTimeout(botTimer);
     saved = false;
-    mgr = EngineManager.create({ host: opts.make(), bots: mode === 'bot' ? [1] : [] });
+    // Vs Bot: seat 1 is the bot chosen in the start dialog (owner 2026-12-22, G8: Greedy by default)
+    mgr = EngineManager.create({ host: opts.make(), bots: mode === 'bot' ? { 1: opts.bot || 'greedy' } : [] });
     for (const s of humans()) mgr.attach(s, text => post(s, { tpw: 'manager', msg: text }));
     mgr.onChange(changed);
     wants = [false, false];
@@ -91,12 +92,17 @@ const EngineVs = (function () {
   }
   function changed() {
     if (mgr.over()) save();
-    if (mgr.botDue()) botLater(EngineManager.BOT_MS);
+    if (mgr.botDue()) botLater(mgr.botDelay());
   }
   function botLater(ms) {
     clearTimeout(botTimer);
     const m = mgr;
-    botTimer = setTimeout(() => open_() && m === mgr && mgr.botStep(), ms);
+    // a number back = call again then (a greedy bot thinking in slices, or waiting out the rest of BOT_MS)
+    botTimer = setTimeout(() => {
+      if (!open_() || m !== mgr) return;
+      const r = mgr.botStep();
+      if (typeof r === 'number') botLater(r);
+    }, ms);
   }
   function save() {
     if (mode === 'watch' || saved || !mgr || !mgr.rev()) return;
@@ -131,7 +137,7 @@ const EngineVs = (function () {
       rp.anim = d.anim || 0; // the next step waits until the cards have landed
     } else if (d.t === 'status') {
       wants[s] = !!d.wants;
-      if (d.anim && mgr.botDue()) botLater(EngineManager.BOT_MS + d.anim); // the bot waits until the cards have landed
+      if (d.anim && mgr.botDue()) botLater(mgr.botDelay() + d.anim); // the bot waits until the cards have landed
       if (wants[s] && mode === 'self' && autoSwitch() && !visible(s)) {
         front = s;
         layout();
@@ -238,15 +244,18 @@ const EngineVs = (function () {
     const rep = rp.rep,
       k = rp.k,
       names = ((rep.meta && rep.meta.names) || ['Player 1', 'Player 2']).slice();
+    const kind = (MenuUI.last && MenuUI.last.bot) || 'greedy'; // the bot last chosen in the start dialog
     close();
     open({
       mode: as,
+      bot: kind,
       make: () => {
         const h = EngineMatch.at(rep, k);
         h.rep.meta = Object.assign({}, h.rep.meta, {
           kind: 'over',
           date: Date.now(),
           names: as === 'bot' ? [names[0], 'Bot'] : names,
+          bots: as === 'bot' ? [null, kind] : null,
         });
         return h;
       },
@@ -424,7 +433,8 @@ const EngineVs = (function () {
     );
     document.body.append(root, bar);
   }
-  // o: {mode: 'bot' | 'self', make: () => EngineHost (a new game: the first one and every rematch), onClose?: () => .. (closed, any way)}
+  // o: {mode: 'bot' | 'self', make: () => EngineHost (a new game: the first one and every rematch), bot?: 'greedy' | 'random' (Vs Bot,
+  //    default greedy), onClose?: () => .. (closed, any way)}
   //    or {mode: 'watch', rep: a replay, at?: the command to start at}
   function open(o) {
     if (open_()) close();

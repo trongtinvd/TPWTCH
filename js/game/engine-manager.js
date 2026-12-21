@@ -11,16 +11,22 @@
 //     sent to every attached seat after an accepted command (for = the id of the request that caused it, only to its sender);
 //     a refused request is answered to its sender only, with error and the unchanged state. actions are [] unless the seat
 //     must act; log holds the seat's entries it was not sent yet ({n, p, cmd, events: [seat events], turn, step, tp}; an engine
-//     error, a command that threw and was refused with the game put back, is an entry with bug: the message and no events);
+//     error, a command that threw and was refused with the game put back, is an entry with bug: the message and no events; a greedy
+//     bot's command carries bot: {kind, ms, tried, cut, planned}, worded at the debug level only);
 //     game = {names, life, kind}.
 //   {t: 'history', for, log}
 const EngineManager = (function () {
-  const BOT_MS = 650; // how long a bot "thinks" (the page waits this long before botStep)
-  // o: {host, bots?: [seats the manager plays], rng?: the bots' random numbers, watch?: a replay shown (owner 2026-12-12): no client
-  // may send a command (refused 'watch'), the page plays the replay's commands with play()}
+  const BOT_MS = 650; // how long a bot "thinks" (the page waits this long before botStep; a greedy bot's thinking counts in it)
+  const SLICE_MS = 40; // one slice of a greedy bot's thinking (botStep), so the page stays responsive (owner 2026-12-22, follow-up 4)
+  // o: {host, bots?: the seats the manager plays: [seats] (random bots) or {seat: 'greedy' | 'random'}, rng?: the random bots'
+  // random numbers, watch?: a replay shown (owner 2026-12-12): no client may send a command (refused 'watch'), the page plays the
+  // replay's commands with play()}
   function create(o) {
     const host = o.host,
-      bots = new Set(o.bots || []),
+      kinds = Array.isArray(o.bots)
+        ? Object.fromEntries(o.bots.map(s => [s, 'random']))
+        : Object.assign({}, o.bots || {}),
+      bots = new Set(Object.keys(kinds).map(Number)),
       rng = o.rng || Fuzz.rng(((host.rep.meta || {}).seed || 1) * 7919 + 1),
       logs = [[], []], // per seat: {n, p, cmd}
       sent = [0, 0], // how much of each log its client has
@@ -34,6 +40,11 @@ const EngineManager = (function () {
     };
     const rev = () => host.rep.cmds.length;
     let botStopped = false; // a bot seat hit an engine error on every command it tried (botStep)
+    // the greedy bot seats (EngineMatch.bot): random seats play EngineMatch.step on rng, as before
+    const seed = ((host.rep.meta || {}).seed || 1) >>> 0,
+      greedy = {};
+    for (const s of bots) if (kinds[s] === 'greedy') greedy[s] = EngineMatch.bot('greedy', seed * 2 + s + 1);
+    let thinking = null; // {key, t0, waited}: the decision the greedy bot is making
     let evAt = 0; // the engine events already written into the logs
     // the game's start (setup, the first turn's start up to the first command) is its own part of the first entry, and every
     // entry says the turn and step it was sent in (owner 2026-12-14: the exported log reads turn by turn, like the replay)
@@ -173,10 +184,27 @@ const EngineManager = (function () {
       // a bot that hit an engine error on every command it tried stops (owner 2026-12-18, R3): not due again, every seat is sent
       // the state with error botError (the engine error entries are in the logs)
       botDue: () => !botStopped && waiting() != null && bots.has(waiting()),
+      // how long the page waits before the first botStep: BOT_MS for a random bot; 0 for a greedy bot (it thinks in that time)
+      botDelay: () => (greedy[waiting()] ? 0 : BOT_MS),
+      // true when the bot sent a command, false when it could not, a number = call again in that many ms (a greedy bot still
+      // thinking, or done before BOT_MS: it waits the rest so its moves do not flash by)
       botStep() {
         if (!mgr.botDue()) return false;
-        const errs = host.errors.length;
-        if (!EngineMatch.step(host, rng)) {
+        const errs = host.errors.length,
+          g = greedy[waiting()];
+        if (g) {
+          const key = rev() + ':' + waiting() + ':' + errs;
+          if (!thinking || thinking.key !== key) thinking = { key, t0: Date.now(), waited: false };
+          if (!g.think(host, SLICE_MS)) return 0;
+          const wait = BOT_MS - (Date.now() - thinking.t0);
+          if (wait > 0 && !thinking.waited) {
+            thinking.waited = true;
+            return wait;
+          }
+          thinking = null;
+        }
+        const n = rev();
+        if (!(g ? g.send(host) : EngineMatch.step(host, rng))) {
           if (host.errors.length > errs) {
             botStopped = true;
             for (const s of [0, 1]) if (out[s]) deliver(s, stateOf(s, { error: 'botError' }));
@@ -184,6 +212,13 @@ const EngineManager = (function () {
           }
           return false;
         }
+        // the greedy bot's decision on its command's log entries (the debug level: time, moves tried, cut by the deadline)
+        if (g && g.last && rev() === n + 1)
+          for (const s of [0, 1]) {
+            const e = logs[s][logs[s].length - 1];
+            if (e && e.n === n)
+              e.bot = { kind: 'greedy', ms: g.last.ms, tried: g.last.tried, cut: g.last.cut, planned: g.last.planned };
+          }
         changed(null);
         return true;
       },
@@ -206,5 +241,5 @@ const EngineManager = (function () {
     };
     return mgr;
   }
-  return { create, BOT_MS };
+  return { create, BOT_MS, SLICE_MS };
 })();
