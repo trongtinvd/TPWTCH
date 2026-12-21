@@ -38,12 +38,11 @@ jobs:
         run: npm ci
       - name: Formatting (prettier)
         run: npm run format:check
-  # Single deploy job since we're just deploying
-  deploy:
+  # The site is uploaded in its own job and deployed in the next (owner 2026-12-22): "Re-run failed jobs" after a failed deploy
+  # re-runs only the deploy, which reuses this upload. Upload and deploy in one job uploaded a second "github-pages" artifact on
+  # every re-run, and deploy-pages refuses a run with two (run #131)
+  build:
     needs: test
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -55,6 +54,13 @@ jobs:
         with:
           # Upload entire repository
           path: '.'
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
