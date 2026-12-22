@@ -15,6 +15,13 @@
   // a zone to pick: asked even with one zone (cfg.askForced, owner 2026-12-15); kind 'zone' (the client's setting per kind)
   const choose = (ctx, chooser, options, n) => Targets.choose(ctx, chooser, options, n, { kind: 'zone' });
   const card = ctx => ctx.state.pool[ctx.card && ctx.card.cardId];
+  // nothing in silence (owner 2026-12-22, playtest: a unit cast with a full front row went to the GY and the log only said it
+  // resolved): a summon with no zone to go to leaves a noRoom note. how: row (no free zone in the player's row), zone (the zones the
+  // card names are not free), support (no summon to go beneath)
+  const noRoom = (ctx, id, cardId, row, how) => {
+    Board.note(ctx.state, { type: 'noRoom', player: ctx.controller, what: id == null ? null : id, cardId, row, how });
+    return 0;
+  };
   // one summon into a zone of the set; the new id, or 0. Empty set = a zone of the controller in the summon's row (rowFor).
   // A zone set given by the card may name any zone, the foe's side and either row included (owner 2026-12-06, The Vine);
   // the summon is still controlled by the spell's controller
@@ -36,7 +43,14 @@
     // a refused arrival asks no zone question (canArrive, owner 2026-12-16)
     if (role !== 'support' && !Board.mayArrive(ctx, p, lesser ? null : ctx.self, cardId)) return 0;
     const options = (named ? zones : Object.keys(st.zones)).filter(fits);
-    if (!options.length) return 0;
+    if (!options.length)
+      return noRoom(
+        ctx,
+        lesser ? null : ctx.self,
+        cardId,
+        row,
+        role === 'support' ? 'support' : named ? 'zone' : 'row'
+      );
     const [zone] = choose(ctx, p, options, 1);
     // not lesser: the card whose spell runs (ctx.self) goes onto the board itself (the summon rule, owner 2026-12-13)
     return (
@@ -131,7 +145,7 @@
         const z = st.zones[k];
         return z.owner === p && z.row === row && !z.main && Board.rule(ctx, 'zoneUsable', k);
       });
-    if (!options.length) return 0;
+    if (!options.length) return noRoom(ctx, id, o.cardId, row, 'row');
     const [zone] = choose(ctx, p, options, 1);
     if (!options.includes(zone)) return 0;
     const was = o.controller;

@@ -77,9 +77,16 @@ Tests.add('engine-board', () => {
   eq('summon: the player picks among the usable zones', st.objs[cast(st, 'wolf', 0, ['z0f3'])].place.zone, 'z0f3');
   st = fresh();
   for (let i = 0; i < 5; i++) cast(st, 'wolf', 0);
-  const before = JSON.stringify(st);
+  const all = () => JSON.stringify(Object.assign({}, st, { events: 0, seq: 0 })); // a note for the log is left (owner 2026-12-22)
+  const before = all(),
+    logged = st.events.length;
   eq('summon: full front row -> role main fails (0), nothing created or moved', cast(st, 'wolf', 0), 0);
-  check('summon: a failed summon changes nothing', JSON.stringify(st) === before);
+  check('summon: a failed summon changes nothing', all() === before);
+  eq(
+    'summon: a failed summon is noted in the log',
+    st.events.slice(logged).map(e => e.type),
+    ['noRoom']
+  );
   check('summon: back row still usable', !!cast(st, 'wall', 0));
   st = fresh();
   Board.addZoneStatus(st, 'z0f0', { kind: 'unusable' });

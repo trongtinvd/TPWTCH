@@ -151,11 +151,7 @@ Tests.add('engine-log', () => {
       ended.map(e => [e.on, e.map, e.why]),
       [[w, 'spellsOf', 'passingResolved']]
     );
-    eq(
-      'log: the map-ended line',
-      EngineNarrate.line(st, ended[0], 0),
-      'The effect of Hush on El Shaddoll Winda ends (spellsOf)'
-    );
+    eq('log: the map-ended line', EngineNarrate.line(st, ended[0], 0), 'The effect of Hush on El Shaddoll Winda ends');
     const n3 = st.events.length;
     Board.move({ state: st, controller: 1 }, w, 'gy');
     const leave = since(st, n3).find(e => e.type === 'move' && e.what === w);

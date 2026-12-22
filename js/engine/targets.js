@@ -106,7 +106,18 @@ const Targets = (function () {
     return out;
   };
   // the objects / players of a set an effect may touch (every action that changes something uses it)
-  const touch = (ctx, xs) => xs.filter(x => check(ctx, 'affects', x));
+  // While a stack object resolves, a summon or card it may not touch is named in the log, once (owner 2026-12-22: a shielded unit
+  // was skipped in silence)
+  const touch = (ctx, xs) =>
+    xs.filter(x => {
+      if (check(ctx, 'affects', x)) return true;
+      const key = 'unaffected:' + x;
+      if (typeof x === 'string' && ctx.nothing && ctx.state && !ctx.nothing.has(key)) {
+        ctx.nothing.add(key);
+        Board.note(ctx.state, { type: 'unaffected', source: ctx.resolving || null, on: x });
+      }
+      return false;
+    });
   // ---- sets
   R('self', ctx => (ctx.self == null ? [] : [ctx.self]));
   R('it', ctx => (ctx.it == null ? [] : [ctx.it]));
@@ -381,5 +392,5 @@ const Targets = (function () {
   });
   // can p see x (a zone or a summon on the board; anything else: yes)
   const seen = (st, x, p) => noClouds(Engine.ctx({ state: st })) || sees(Engine.ctx({ state: st }), x, p);
-  return { noClouds, sees: seen, declare, nodesOf, touch, choose, modes, worded };
+  return { noClouds, sees: seen, declare, nodesOf, touch, choose, modes, worded, nothing };
 })();

@@ -154,7 +154,7 @@ const LogWords = (function () {
         );
       case 'mapEnded':
         return (
-          (ev.source ? 'The effect of ' + n(ev.source) : 'An effect') + ' on ' + n(ev.on) + ' ends (' + ev.map + ')'
+          (ev.source ? 'The effect of ' + n(ev.source) : 'An effect') + ' on ' + n(ev.on) + ' ends' // the map: the debug level
         );
       case 'cast':
         return W.Player(ev.player) + ' cast' + W.s(ev.player) + ' ' + n(ev.what) + (ev.free ? ' for free' : '');
@@ -290,6 +290,18 @@ const LogWords = (function () {
           ' stops it'
         );
       }
+      case 'noRoom':
+        return (
+          up(ev.what ? n(ev.what) : ev.cardName || 'a Lesser Summon') +
+          ' is not summoned: ' +
+          (ev.how === 'support'
+            ? 'there is no summon to go beneath'
+            : ev.how === 'zone'
+              ? 'the zone is not free'
+              : W.player(ev.player) + (seat === ev.player ? ' have' : ' has') + ' no free ' + ev.row + ' zone')
+        );
+      case 'unaffected':
+        return (ev.source ? n(ev.source) : 'The effect') + ' does not affect ' + n(ev.on);
       case 'declared':
         return W.Player(ev.player) + ' declare' + W.s(ev.player) + (ev.kind === 'type' ? ' the type ' : ' ') + ev.name;
       case 'reorder':
@@ -345,6 +357,7 @@ const LogWords = (function () {
             ev.gone.map(n).join(', ') +
             ')'
           );
+        if (ev.kind === 'damage') return who + ' finds nothing to damage';
         if (ev.kind === 'check')
           return (
             who +
@@ -415,6 +428,7 @@ const LogWords = (function () {
       '] ' +
       t +
       (ids.length ? ' {' + ids.join(', ') + '}' : '') +
+      (ev.type === 'mapEnded' ? ' [' + ev.map + ']' : '') +
       (ev.type === 'map' && ev.text ? ' [' + ev.map + ': ' + flat(ev.text) + ']' : '') +
       (ev.prompt && !plain(ev.prompt) ? ' [text: ' + flat(ev.prompt) + ']' : '') +
       (ev.does && !plain(ev.does) ? ' [text: ' + flat(ev.does) + ']' : '')
@@ -437,8 +451,9 @@ const LogWords = (function () {
     'mapEnded',
   ];
   const minor = e =>
-    MINOR.includes(e.type) &&
-    !(e.type === 'move' && ((e.to && e.to.at === 'board') || (e.from && e.from.at === 'board')));
+    (e.type === 'counter' && e.name === 'attack' && e.n < 0) || // spent by an attack: the attack's line says it
+    (MINOR.includes(e.type) &&
+      !(e.type === 'move' && ((e.to && e.to.at === 'board') || (e.from && e.from.at === 'board'))));
   // one entry of the manager's log (a command and the seat events it made) in words for that seat:
   // {say: the answer in words (an answer command's own line), ev: the player lines, minor: which of them are small, debug: every
   // event at the debug level, indented under its frame, start / startDebug: the game's start (the first entry only)}

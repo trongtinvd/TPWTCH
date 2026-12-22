@@ -84,7 +84,12 @@ const EngineEvents = (function () {
     for (const k of OBJ_KEYS) if (k in ev && ev[k] != null && typeof ev[k] !== 'object') out[k] = ref(ev[k]);
     switch (ev.type) {
       case 'apSpent':
-        if (st.objs[ev.why]) out.why = ref(ev.why);
+        // a player's own spell (the Combat spell): self is the player, so the spell is the frame the point was spent in
+        // (owner 2026-12-22: it read "(1)" or "(effect)")
+        if (ev.why === 0 || ev.why === 1) {
+          const f = ev.parent == null ? null : st.events.findLast(e => e.seq === ev.parent);
+          out.why = f && f.what != null ? ref(f.what) : 'effect';
+        } else if (st.objs[ev.why]) out.why = ref(ev.why);
         break;
       case 'trigger':
         out.does = does(st, ev.what);
@@ -102,6 +107,7 @@ const EngineEvents = (function () {
       case 'cancel':
         if (Array.isArray(ev.stack)) out.stack = ev.stack.map(x => ref(x));
         break;
+      case 'noRoom':
       case 'arrivalRefused':
         out.cardName = (st.pool[ev.cardId] || {}).name || null;
         break;

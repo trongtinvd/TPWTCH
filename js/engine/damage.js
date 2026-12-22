@@ -86,9 +86,12 @@ const Damage = (function () {
   R('dealDamage', (ctx, a) => {
     const st = ctx.state,
       n = Math.max(0, Math.floor(Engine.num(ctx.ev(a[1])))),
-      flags = flagsOf(ctx.ev(a[2]));
+      flags = flagsOf(ctx.ev(a[2])),
+      to = Targets.touch(ctx, set(ctx, a[0]));
     let k = 0;
-    for (const x of Targets.touch(ctx, set(ctx, a[0]))) {
+    // nothing here can take damage (a zone without an HP bar, a spell card): the log says so (owner 2026-12-22, Porcupine)
+    if (to.length && !to.some(x => holder(ctx, x))) Targets.nothing(ctx, 'damage', ctx.node);
+    for (const x of to) {
       const h = holder(ctx, x),
         d = h && n > 0 ? Math.max(0, damageTo(ctx, x, n)) : 0;
       if (!h) continue;

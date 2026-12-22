@@ -27,7 +27,7 @@
       n = count(ctx, a[1]),
       ps = st.ap && st.turn ? players(ctx, a[0]) : [];
     if (n <= 0 || !ps.length || ps.some(p => Turn.ap(st, p) < n)) return 0;
-    for (const p of ps) for (let i = 0; i < n; i++) Turn.spendAP(st, p, ctx.self || 'effect');
+    for (const p of ps) for (let i = 0; i < n; i++) Turn.spendAP(st, p, ctx.self == null ? 'effect' : ctx.self);
     return 1;
   });
   // ---- win(who): the game is decided at once (the rest of the spell still runs); already decided = 0; both players = a draw
@@ -98,6 +98,7 @@
       }
       if (left === n) continue;
       st.ver++;
+      Board.note(st, { type: 'counter', what: x, name, n: left - n, source: ctx.self == null ? null : ctx.self }); // for the log only
       k = 1;
     }
     return k;

@@ -338,7 +338,7 @@ const Fuzz = (function () {
     if (st.choice && (![0, 1].includes(st.choice.player) || !Array.isArray(st.choice.options)))
       bad.push('bad choice ' + JSON.stringify(st.choice));
     for (const p of [0, 1])
-      if (st.ap[p].some(x => x.spent && !x.spent.why)) bad.push('action point spent with no reason');
+      if (st.ap[p].some(x => x.spent && x.spent.why == null)) bad.push('action point spent with no reason');
     return bad;
   }
   // ---- the log (owner 2026-12-17, L6): every new event worded for each seat must read as plain words (no engine ids, zone keys,
