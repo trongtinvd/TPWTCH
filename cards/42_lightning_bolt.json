@@ -21,7 +21,7 @@
           [
             "union",
             ["players", "any"],
-            ["summons", "any", "board", "main"],
+            ["summons", "any", "main"],
             [
               "except",
               ["union", ["stackObjects", "spell"], ["stackObjects", "ability"], ["stackObjects", "trigger"]],
@@ -36,12 +36,12 @@
     ],
     "effect": [
       [
-        "Combine",
+        "combine",
         ["dealDamage", ["param", "bolted"], ["value", 3], "normal"],
-        ["hitStack", ["param", "bolted"], ["value", 3]]
+        ["damageStack", ["param", "bolted"], ["value", 3]]
       ]
     ],
-    "desc": {"text": "Cost 0 AP\nDeal 3 damage to any target", "of": "56f6690c"}
+    "desc": {"text": "Cost 0 AP\nDeal 3 damage to any target", "of": "1f7395b4"}
   },
   "activate": [
     {
@@ -58,7 +58,7 @@
       "desc": {
         "text": "You can play this card from gy by paying 1 ap and exile it from gy as additional cost",
         "of": "c3300ff0",
-        "caps": {"42_lightning_bolt": "a38028dc"}
+        "caps": {"42_lightning_bolt": "0c93d680"}
       }
     }
   ],

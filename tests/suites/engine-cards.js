@@ -199,7 +199,7 @@ Tests.add('engine-cards', () => {
     [[s2], [s1], 1]
   );
 
-  // ---- extra deck cards (cardDest rule)
+  // ---- extra deck cards (whereCardGoes rule)
   st = fresh();
   const h = Board.addCard(st, 'hydra', 0, 'extra');
   Board.move({ state: st, controller: 0 }, h, 'stack', 'effect', 'cast');
@@ -213,11 +213,11 @@ Tests.add('engine-cards', () => {
   eq('extra: and to the deck too', [run(st, ['move', v([h]), 'deckTop']), st.extra[0], st.deck[0]], [1, [h], []]);
   eq('extra: already in the extra deck = 0', run(st, ['move', v([h]), 'hand']), 0);
   const noExtra = Dict.extend(Dict.BASE, {
-    name: 'cardDest',
+    name: 'whereCardGoes',
     fn: (c, args) => (c.ev(args[1]) === 'hand' ? 0 : c.ev(args[1])),
   });
   eq(
-    'extra: cardDest is a dictionary rule (a map can forbid a move)',
+    'extra: whereCardGoes is a dictionary rule (a map can forbid a move)',
     run(st, ['move', v([h]), 'gy'], 0, { dict: noExtra }) && run(st, ['move', v([h]), 'hand'], 0, { dict: noExtra }),
     0
   );
@@ -240,7 +240,7 @@ Tests.add('engine-cards', () => {
     [run(st, ['cards', me, 'hand']), run(st, ['cards', me, 'deck']), run(st, ['cards', me, 'gy'])],
     [[a1], [a3], [a2, sm]]
   );
-  eq('summons: none in the GY', [st.gy[0], run(st, ['summons', 'me', 'gy', 'all'])], [[a2, sm], []]);
+  eq('summons: none in the GY', [st.gy[0], run(st, ['summons', 'me', 'all']).includes(sm)], [[a2, sm], false]);
   eq('cards: the foe’s deck', run(st, ['cards', foe, 'deck']), ['c4']);
   eq('cards: an unknown pile = empty', run(st, ['cards', me, 'board']), []);
   eq(
@@ -270,23 +270,23 @@ Tests.add('engine-cards', () => {
   // ---- token flag (owner ruling 2026-12-05: Lesser Summons come only from the token flag)
   st = fresh();
   eq(
-    'token: SummonUnit refuses a token card',
-    run(st, ['SummonUnit', null, 'main'], 0, { card: { cardId: 'vine', owner: 0 } }),
+    'token: summonUnit refuses a token card',
+    run(st, ['summonUnit', null, 'main'], 0, { card: { cardId: 'vine', owner: 0 } }),
     0
   );
   eq(
-    'token: SummonEnchantment refuses a token card',
-    run(st, ['SummonEnchantment', null, 'main'], 0, { card: { cardId: 'seed', owner: 0 } }),
+    'token: summonEnchantment refuses a token card',
+    run(st, ['summonEnchantment', null, 'main'], 0, { card: { cardId: 'seed', owner: 0 } }),
     0
   );
   eq(
-    'token: SummonLesserUnit refuses a lesser enchantment, and the other way round',
-    [run(st, ['SummonLesserUnit', 'seed', null]), run(st, ['SummonLesserEnchantment', 'vine', null])],
+    'token: summonLesserUnit refuses a lesser enchantment, and the other way round',
+    [run(st, ['summonLesserUnit', 'seed', null]), run(st, ['summonLesserEnchantment', 'vine', null])],
     [0, 0]
   );
   eq(
-    'token: SummonLesserEnchantment makes a lesser enchantment (back row)',
-    st.objs[run(st, ['SummonLesserEnchantment', 'seed', null])].place.zone,
+    'token: summonLesserEnchantment makes a lesser enchantment (back row)',
+    st.objs[run(st, ['summonLesserEnchantment', 'seed', null])].place.zone,
     'z0b0'
   );
 });

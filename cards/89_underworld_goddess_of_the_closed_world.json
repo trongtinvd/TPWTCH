@@ -75,17 +75,17 @@
     "name": "",
     "kind": "default",
     "speed": "Slow",
-    "cond": ["extraDeckRule", ["self"], ["summons", "any", "board", "main"]],
+    "cond": ["summonRuleMet", ["self"], ["summons", "any", "main"]],
     "cost": [
       ["spendAP", ["player", "me"], ["value", 1]],
-      ["move", ["materials", "me", ["self"], ["summons", "any", "board", "main"]], "gy"]
+      ["move", ["pickMaterials", "me", ["self"], ["summons", "any", "main"]], "gy"]
     ],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
+    "effect": [["summonUnit", null, "main"]],
     "in": ["extra"],
     "desc": {
       "text": "Cast from your extra deck. 1 AP, send the 4 materials to their owners’ GYs; summon this card.",
-      "of": "a176267c"
+      "of": "3f6399ed"
     }
   },
   "activate": [
@@ -118,12 +118,12 @@
           ]
         }
       ],
-      "effect": [["hitStack", ["param", "t"], ["value", 5]]],
+      "effect": [["damageStack", ["param", "t"], ["value", 5]]],
       "in": ["board"],
       "desc": {
         "text": "Target a spell on the stack your foe controls that would summon from a GY; deal 5 damage to it.",
-        "of": "f52aafd8",
-        "caps": {"81_spell_summons_from_a_gy": "e015b03f"}
+        "of": "3320d53a",
+        "caps": {"81_spell_summons_from_a_gy": "706a98fb"}
       }
     }
   ],
@@ -138,11 +138,11 @@
       "cond": null,
       "cost": [],
       "params": [],
-      "effect": [["addMap", ["summons", "foe", "board", "main"], "spellsOf", ["noObjects"], "leaves"]],
+      "effect": [["addMap", ["summons", "foe", "main"], "spellsOf", ["noObjects"], "leaves"]],
       "in": ["board"],
       "desc": {
         "text": "When this summon enters: you may make the main summons your foe controls lose all their spells.",
-        "of": "6ad76959"
+        "of": "2493d575"
       }
     }
   ],
@@ -154,16 +154,16 @@
         [
           "passiveMap",
           ["self"],
-          "affects",
+          "canBeAffected",
           [
             "and",
-            ["prev"],
+            ["previousValue"],
             [
               "or",
-              ["not", ["count", ["callArg", 3]]],
-              ["count", ["intersect", ["callArg", 3], ["stackObjects", "attack"]]],
-              ["not", ["count", ["intersect", ["callArg", 4], ["players", "foe"]]]],
-              ["count", ["intersect", ["targetsOf", ["callArg", 3]], ["self"]]]
+              ["not", ["count", ["callArg", "running"]]],
+              ["count", ["intersect", ["callArg", "running"], ["stackObjects", "attack"]]],
+              ["not", ["count", ["intersect", ["callArg", "player"], ["players", "foe"]]]],
+              ["count", ["intersect", ["targetsOf", ["callArg", "running"]], ["self"]]]
             ]
           ]
         ]
@@ -171,7 +171,7 @@
       "in": ["board"],
       "desc": {
         "text": "Your foe’s spells on the stack do not affect this summon unless they target it.",
-        "of": "75789b5b"
+        "of": "57120e50"
       }
     }
   ]

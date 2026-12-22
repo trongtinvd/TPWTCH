@@ -31,10 +31,10 @@ const Kit = (function () {
           o.combat || [
             [
               'addCounter',
-              ['filter', ['summons', 'me', 'board', 'main'], ['isUnit', ['it']]],
+              ['filter', ['summons', 'me', 'main'], ['isUnit', ['it']]],
               ['string', 'attack'],
               num(1),
-              'passingResolved',
+              'turnEnd',
             ],
           ],
           { speed: 'Slow', cost: o.combatCost || [['spendAP', me, num(1)]] }

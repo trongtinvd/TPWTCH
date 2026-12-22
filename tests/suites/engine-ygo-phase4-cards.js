@@ -260,7 +260,7 @@ Tests.add('engine-ygo-phase4-cards', () => {
     settle(st, named('Filler'));
     eq(
       'Trap Omen: I declared a name when the foe’s Value spell was put on the stack',
-      [declared, run(st, ['lastDeclared', v([tp])])],
+      [declared, run(st, ['declaredThisTurn', v([tp])])],
       [0, 'Filler']
     );
     eq(

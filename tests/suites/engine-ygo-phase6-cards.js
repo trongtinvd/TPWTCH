@@ -49,17 +49,17 @@ Tests.add('engine-ygo-phase6-cards', () => {
   const zap = card('zap', 'spell', { name: 'Zap', defaultSpell: undefined });
   zap.defaultSpell = Object.assign(C.newSpell('default', 'spell'), {
     speed: 'Quick',
-    effect: [['dealDamage', ['summons', 'foe', 'board', 'main'], num(1), 'normal']],
+    effect: [['dealDamage', ['summons', 'foe', 'main'], num(1), 'normal']],
   });
   const snipe = card('snipe', 'spell', { name: 'Snipe' });
   snipe.defaultSpell = Object.assign(C.newSpell('default', 'spell'), {
     speed: 'Quick',
-    params: [{ name: 't', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'] }],
+    params: [{ name: 't', value: ['target', 'me', ['summons', 'foe', 'main'], num(1), 'required'] }],
     effect: [['dealDamage', ['param', 't'], num(1), 'normal']],
   });
   // free: casts free (cost skipped) the extra deck units of its controller
   const free = card('free', 'spell', { name: 'Free' });
-  free.defaultSpell.effect = [['castFree', ['cards', me, 'extra'], 'both']];
+  free.defaultSpell.effect = [['castCards', ['cards', me, 'extra'], 'both']];
   const heal = card('heal', 'spell', { name: 'Heal' });
   heal.defaultSpell.effect = [['gainLife', me, num(3)]];
   const pool = EngineLoader.load(
@@ -160,10 +160,10 @@ Tests.add('engine-ygo-phase6-cards', () => {
       dv = put(st, 'diviner', 0, 'z0f3');
     eq(
       'Mudragon: the foe cannot target it or a Wyrm of yours; a summon with no type or another type, yes',
-      targetsFor(st, 1, ['summons', 'foe', 'board', 'main']).sort(),
+      targetsFor(st, 1, ['summons', 'foe', 'main']).sort(),
       [pu, dv].sort()
     );
-    eq('Mudragon: you can still target them', targetsFor(st, 0, ['summons', 'me', 'board', 'main']).length, 4);
+    eq('Mudragon: you can still target them', targetsFor(st, 0, ['summons', 'me', 'main']).length, 4);
     eq('Mudragon: Mud Shift (Fast, once per turn)', go(st, 0, 'activate', { obj: md, i: 0 }), null);
     settle(st, ch => (ch.options.includes('type:Fairy') ? ['type:Fairy'] : null));
     eq(
@@ -171,9 +171,7 @@ Tests.add('engine-ygo-phase6-cards', () => {
       [run(st, ['hasType', v([md]), 'Fairy']), run(st, ['hasType', v([md]), 'Wyrm'])],
       [1, 1]
     );
-    eq('Mudragon: now the Fairy Diviner is protected too', targetsFor(st, 1, ['summons', 'foe', 'board', 'main']), [
-      pu,
-    ]);
+    eq('Mudragon: now the Fairy Diviner is protected too', targetsFor(st, 1, ['summons', 'foe', 'main']), [pu]);
     eq('Mudragon: Mud Shift once per turn', go(st, 0, 'activate', { obj: md, i: 0 }) !== null, true);
     Kit.endTurn(st, 0);
     settle(st);
@@ -185,15 +183,11 @@ Tests.add('engine-ygo-phase6-cards', () => {
     put(s2, 'pup', 0, 'z0f1');
     eq(
       'Mudragon rule: a Wyrm + a unit with no type: not met',
-      run(s2, ['extraDeckRule', v([m2]), ['summons', 'me', 'board', 'main']]),
+      run(s2, ['summonRuleMet', v([m2]), ['summons', 'me', 'main']]),
       0
     );
     put(s2, 'diviner', 0, 'z0f2');
-    eq(
-      'Mudragon rule: a Wyrm + a Fairy: met',
-      run(s2, ['extraDeckRule', v([m2]), ['summons', 'me', 'board', 'main']]),
-      1
-    );
+    eq('Mudragon rule: a Wyrm + a Fairy: met', run(s2, ['summonRuleMet', v([m2]), ['summons', 'me', 'main']]), 1);
     eq('Mudragon: cannot cast itself', casts(s2, 0).includes(m2), false);
   }
 
@@ -367,7 +361,7 @@ Tests.add('engine-ygo-phase6-cards', () => {
       [at(st, g), st.zones[st.objs[g].place.zone].supports.length, ap(st, 0)],
       ['board', 2, was - 1]
     );
-    eq('Bagooska: the foe cannot target it', targetsFor(st, 1, ['summons', 'foe', 'board', 'main']), []);
+    eq('Bagooska: the foe cannot target it', targetsFor(st, 1, ['summons', 'foe', 'main']), []);
     eq('Bagooska: the foe cannot send it to the GY', [run(st, ['move', v([g]), 'gy'], 1), at(st, g)], [0, 'board']);
     eq('Bagooska: the foe can return it to the hand (extra deck)', run(st, ['move', v([g]), 'hand'], 1), 1);
   }
@@ -512,7 +506,7 @@ Tests.add('engine-ygo-phase6-cards', () => {
     settle(st, ch => (ch.about && ch.about.kind === 'mode' ? [ch.options[0]] : null));
     eq(
       'Spirit: red: nobody can target my main summons',
-      [targetsFor(st, 1, ['summons', 'foe', 'board', 'main']), targetsFor(st, 0, ['summons', 'me', 'board', 'main'])],
+      [targetsFor(st, 1, ['summons', 'foe', 'main']), targetsFor(st, 0, ['summons', 'me', 'main'])],
       [[], []]
     );
     const was = life(st, 0);

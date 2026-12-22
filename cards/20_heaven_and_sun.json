@@ -14,7 +14,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonEnchantment", null, "main"]]
+    "effect": [["summonEnchantment", null, "main"]]
   },
   "activate": [],
   "trigger": [
@@ -27,15 +27,15 @@
       "params": [],
       "effect": [
         [
-          "all",
+          "forEach",
           ["pick", "me", ["cards", ["player", "me"], "deck"], ["value", 5], "Choose 5 cards in your deck to exile"],
-          ["Combine", ["move", ["it"], "exile"], ["addCounter", ["self"], ["name", ["it"]], ["value", 1]]]
+          ["combine", ["move", ["it"], "exile"], ["addCounter", ["self"], ["name", ["it"]], ["value", 1]]]
         ]
       ],
       "when": ["onEnter", ["self"]],
       "may": false,
       "in": ["board"],
-      "desc": {"text": "When this enters:\nExile 5 cards of your choice from your deck.", "of": "047f05e2"}
+      "desc": {"text": "When this enters:\nExile 5 cards of your choice from your deck.", "of": "b14407c9"}
     },
     {
       "name": "Noon",
@@ -46,7 +46,7 @@
       "params": [],
       "effect": [
         [
-          "all",
+          "forEach",
           [
             "pick",
             "foe",
@@ -54,7 +54,7 @@
             ["value", 1],
             "Choose an exiled card to put into its owner’s hand"
           ],
-          ["Combine", ["move", ["it"], "hand"], ["removeCounter", ["self"], ["name", ["it"]], ["value", 1]]]
+          ["combine", ["move", ["it"], "hand"], ["removeCounter", ["self"], ["name", ["it"]], ["value", 1]]]
         ]
       ],
       "when": ["onRoleSpell", ["player", "me"], "value", "resolved"],
@@ -62,7 +62,7 @@
       "in": ["board"],
       "desc": {
         "text": "When your Value spell resolves:\nYour foe picks one of the cards this summon exiled. Put it into your hand.",
-        "of": "b3f4268e"
+        "of": "4a2011a3"
       }
     }
   ],

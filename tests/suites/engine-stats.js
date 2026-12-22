@@ -1,5 +1,5 @@
 // engine-stats.js - engine, stage 4 (Stats): the game dictionary (board passives and map statuses, newest wins), stats
-// (power, hp), buff / setBase, addMap / prev, status expiry (Docs/CARD_DATA.md "Engine functions and maps", js/engine/stats.js).
+// (power, hp), buff / setStat, addMap / prev, status expiry (Docs/CARD_DATA.md "Engine functions and maps", js/engine/stats.js).
 Tests.add('engine-stats', () => {
   const { eq, check } = Tests.ctx;
   const card = (id, frame, more) => {
@@ -9,7 +9,7 @@ Tests.add('engine-stats', () => {
     return Object.assign(c, more);
   };
   const passive = (...effect) => Object.assign(NodeCatalog.newSpell('passive', 'summonEnchantment'), { effect });
-  const mine = ['summons', 'me', 'board', 'main'];
+  const mine = ['summons', 'me', 'main'];
   const pool = EngineLoader.load([
     card('wolf', 'summonUnit', { summonPower: 3, summonHp: 2 }),
     card('wall', 'summonEnchantment', { summonHp: 5 }),
@@ -19,21 +19,21 @@ Tests.add('engine-stats', () => {
     // +1 power to every own main summon
     card('drum', 'summonEnchantment', { summonHp: 1, passive: [passive(['buff', mine, 'power', ['value', 1]])] }),
     // own main summons have 5 power
-    card('crown', 'summonEnchantment', { summonHp: 1, passive: [passive(['setBase', mine, 'power', ['value', 5]])] }),
+    card('crown', 'summonEnchantment', { summonHp: 1, passive: [passive(['setStat', mine, 'power', ['value', 5]])] }),
     // +2 hp to own main summons
     card('oak', 'summonEnchantment', { summonHp: 1, passive: [passive(['buff', mine, 'hp', ['value', 2]])] }),
   ]);
   eq('stats fixture: loads', pool.errors, []);
   const fresh = () => Board.newState(pool.cards);
   const cast = (st, id, p, zones, role) =>
-    Engine.run(['SummonUnit', zones ? ['$v', zones] : null, role || 'main'], {
+    Engine.run(['summonUnit', zones ? ['$v', zones] : null, role || 'main'], {
       state: st,
       controller: p,
       card: { cardId: id, owner: p },
       choose: (w, o, n) => o.slice(0, n),
     });
   const ench = (st, id, p) =>
-    Engine.run(['SummonEnchantment', null, 'main'], {
+    Engine.run(['summonEnchantment', null, 'main'], {
       state: st,
       controller: p,
       card: { cardId: id, owner: p },
@@ -74,12 +74,12 @@ Tests.add('engine-stats', () => {
   const x = cast(st, 'wolf', 0);
   ench(st, 'drum', 0);
   ench(st, 'crown', 0);
-  eq('order: buff then setBase -> setBase wins (newest wraps older)', pw(st, x), 5);
+  eq('order: buff then setStat -> setStat wins (newest wraps older)', pw(st, x), 5);
   st = fresh();
   const y = cast(st, 'wolf', 0);
   ench(st, 'crown', 0);
   ench(st, 'drum', 0);
-  eq('order: setBase then buff -> 5 + 1', pw(st, y), 6);
+  eq('order: setStat then buff -> 5 + 1', pw(st, y), 6);
   ench(st, 'oak', 0);
   eq('buff: hp', hp(st, y), 4);
 
@@ -87,7 +87,7 @@ Tests.add('engine-stats', () => {
   st = fresh();
   const z = cast(st, 'wolf', 0);
   const main = ench(st, 'wall', 0);
-  run(st, ['SummonEnchantment', v([st.objs[main].place.zone]), 'support'], 0, {
+  run(st, ['summonEnchantment', v([st.objs[main].place.zone]), 'support'], 0, {
     card: { cardId: 'drum', owner: 0 },
     choose: (w2, o, n) => o.slice(0, n),
   });
@@ -96,42 +96,42 @@ Tests.add('engine-stats', () => {
   // ---- addMap / prev (statuses that map a function, newest wins with the passives)
   st = fresh();
   const m = cast(st, 'wolf', 0);
-  const dbl = ['addMap', v([m]), 'power', ['multiply', ['prev'], ['value', 2]], 'passingResolved'];
+  const dbl = ['addMap', v([m]), 'power', ['multiply', ['previousValue'], ['value', 2]], 'turnEnd'];
   eq('addMap: returns 1', run(st, dbl), 1);
   eq('addMap: power x2', pw(st, m), 6);
   eq(
     'addMap: the status',
     [st.objs[m].statuses[0].kind, st.objs[m].statuses[0].name, st.objs[m].statuses[0].until],
-    ['map', 'power', 'passingResolved']
+    ['map', 'power', 'turnEnd']
   );
   ench(st, 'drum', 0);
   eq('order: x2 then +1 = 3 x 2 + 1', pw(st, m), 7);
   st = fresh();
   const m2 = cast(st, 'wolf', 0);
   ench(st, 'drum', 0);
-  run(st, ['addMap', v([m2]), 'power', ['multiply', ['prev'], ['value', 2]], 'passingResolved']);
+  run(st, ['addMap', v([m2]), 'power', ['multiply', ['previousValue'], ['value', 2]], 'turnEnd']);
   eq('order: +1 then x2 = (3 + 1) x 2', pw(st, m2), 8);
   const other = cast(st, 'wolf', 0);
   eq('addMap: only the objects it was put on', pw(st, other), 4);
-  eq('expire: passingResolved statuses end', Board.expire(st, 'passingResolved'), 1);
+  eq('expire: turnEnd statuses end', Board.expire(st, 'turnEnd'), 1);
   eq('expire: back to the passive alone', pw(st, m2), 4);
-  eq('expire: nothing left', Board.expire(st, 'passingResolved'), 0);
+  eq('expire: nothing left', Board.expire(st, 'turnEnd'), 0);
 
   st = fresh();
   const r = cast(st, 'wolf', 0);
   run(st, ['addMap', v([r]), 'power', ['add', ['power', v([r])], ['value', 1]], 'leaves']);
   eq('addMap: "to" reads the dictionary where the map is (no self-loop): 3 + 1', pw(st, r), 4);
-  run(st, ['addMap', v([r]), 'power', ['add', ['prev'], ['value', 10]], 'leaves']);
+  run(st, ['addMap', v([r]), 'power', ['add', ['previousValue'], ['value', 10]], 'leaves']);
   eq('addMap: a newer one wraps the older', pw(st, r), 14);
   Board.move({ state: st, controller: 0 }, r, 'gy');
   eq('addMap: leaving the board ends it', st.objs[r].statuses, []);
 
   st = fresh();
-  run(st, ['addMap', v(['z0f0']), 'zoneUsable', ['value', 0], 'never']);
-  eq('addMap: on a zone, an engine rule (zoneUsable)', Engine.call({ state: st }, 'zoneUsable', ['z0f0']), 0);
+  run(st, ['addMap', v(['z0f0']), 'canUseZone', ['value', 0], 'never']);
+  eq('addMap: on a zone, an engine rule (canUseZone)', Engine.call({ state: st }, 'canUseZone', ['z0f0']), 0);
   eq('addMap: summoning sees it (skips the zone)', st.objs[cast(st, 'wolf', 0)].place.zone, 'z0f1');
-  eq('addMap: other zones untouched', Engine.call({ state: st }, 'zoneUsable', ['z0f2']), true);
-  eq('addMap: an empty set does nothing (0)', run(st, ['addMap', v([]), 'power', ['prev'], 'never']), 0);
+  eq('addMap: other zones untouched', Engine.call({ state: st }, 'canUseZone', ['z0f2']), true);
+  eq('addMap: an empty set does nothing (0)', run(st, ['addMap', v([]), 'power', ['previousValue'], 'never']), 0);
   eq(
     'addMap: an engine internal ($v) cannot be mapped (0)',
     run(st, ['addMap', v(['z0f1']), '$v', ['value', 0], 'never']),
@@ -141,11 +141,11 @@ Tests.add('engine-stats', () => {
   st = fresh();
   const k = Board.addCard(st, 'bolt', 0, 'hand'),
     l = Board.addCard(st, 'bolt', 0, 'hand');
-  run(st, ['addMap', v([k]), 'cardDest', ['value', 'exile'], 'never']);
-  run(st, ['addMap', v([l]), 'cardDest', ['value', 'exile'], 'leaves']);
+  run(st, ['addMap', v([k]), 'whereCardGoes', ['value', 'exile'], 'never']);
+  run(st, ['addMap', v([l]), 'whereCardGoes', ['value', 'exile'], 'leaves']);
   run(st, ['move', v([k, l]), 'gy']);
   eq(
-    'addMap: cardDest per card ("never" keeps it, it follows the card)',
+    'addMap: whereCardGoes per card ("never" keeps it, it follows the card)',
     [st.objs[k].place.at, st.objs[l].place.at, st.objs[k].statuses.length],
     ['exile', 'exile', 1]
   );
@@ -161,7 +161,7 @@ Tests.add('engine-stats', () => {
   const g = cast(st, 'wolf', 0);
   const d1 = Stats.dict(st);
   check('dict: cached while the state does not change', Stats.dict(st) === d1);
-  run(st, ['addMap', v([g]), 'power', ['prev'], 'never']);
+  run(st, ['addMap', v([g]), 'power', ['previousValue'], 'never']);
   check('dict: rebuilt after a change', Stats.dict(st) !== d1);
   eq('dict: Engine.run without a dict uses the game dictionary', run(st, ['power', v([g])]), 3);
   eq(
@@ -177,16 +177,16 @@ Tests.add('engine-stats', () => {
   // ---- validation (builder): what an outside map may remap
   const bad = (name, to) => {
     const c2 = card('t', 'spell');
-    c2.defaultSpell.effect = [['addMap', ['summons', 'me', 'board', 'main'], name, to || ['prev'], 'passingResolved']];
+    c2.defaultSpell.effect = [['addMap', ['summons', 'me', 'main'], name, to || ['previousValue'], 'turnEnd']];
     return NodeCatalog.validateCard(c2)
       .filter(p => p.level === 'error')
       .map(p => p.msg);
   };
   eq('validate: addMap on a value node', bad('power'), []);
-  eq('validate: addMap on an engine rule', bad('zoneUsable'), []);
+  eq('validate: addMap on an engine rule', bad('canUseZone'), []);
   eq('validate: addMap never remaps Math', bad('add'), [
     'addMap: an outside map cannot remap add (Math, Flow and Meta only inside map)',
   ]);
-  eq('validate: nor Flow / Meta', [bad('Then').length, bad('param').length], [1, 1]);
+  eq('validate: nor Flow / Meta', [bad('then').length, bad('param').length], [1, 1]);
   eq('validate: an unknown name', bad('nope'), ['addMap: unknown function "nope"']);
 });

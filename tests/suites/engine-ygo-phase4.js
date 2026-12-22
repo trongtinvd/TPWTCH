@@ -1,5 +1,5 @@
 // engine-ygo-phase4.js - the engine work for phase 4 of the "YGO: Tearlaments Ishizu" pack (owner 2026-12-16): a default spell
-// cast as a trigger (Kelbek, Agido); "one or more" triggers; slowTiming; mentions (turnStep went with the old turn, 2026-12-19).
+// cast as a trigger (Kelbek, Agido); "one or more" triggers; canCastSlow; mentions (turnStep went with the old turn, 2026-12-19).
 Tests.add('engine-ygo-phase4', () => {
   const { eq } = Tests.ctx;
   const num = x => ['value', x],
@@ -20,11 +20,7 @@ Tests.add('engine-ygo-phase4', () => {
   // stalker: the same without "one or more", and a target (a foe main summon) moved to its owner's hand
   const stalker = card('stalker', 'summonUnit', { name: 'Stalker', summonPower: 2, summonHp: 2 });
   Object.assign(stalker.defaultSpell, { when: foeMill });
-  stalker.defaultSpell.effect.push([
-    'move',
-    ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'],
-    'hand',
-  ]);
+  stalker.defaultSpell.effect.push(['move', ['target', 'me', ['summons', 'foe', 'main'], num(1), 'required'], 'hand']);
   // counter: a board trigger, one or more, gains life equal to the number of cards that set it off
   const counter = card('counter', 'summonUnit', { name: 'Counter', summonPower: 0, summonHp: 5 });
   counter.trigger = [
@@ -58,7 +54,7 @@ Tests.add('engine-ygo-phase4', () => {
   const pricey = card('pricey', 'spell', { name: 'Pricey' });
   Object.assign(pricey.defaultSpell, {
     speed: 'Quick',
-    cost: [['if', ['slowTiming', me], ['note', 'free at Slow timing'], ['spendAP', me, num(1)]]],
+    cost: [['if', ['canCastSlow', me], ['note', 'free at Slow timing'], ['spendAP', me, num(1)]]],
     effect: [['gainLife', me, num(1)]],
   });
   // warden: the foe's GY cards cannot use their activates / triggers; ghost: a GY activate and a "sent to the GY" trigger
@@ -67,7 +63,7 @@ Tests.add('engine-ygo-phase4', () => {
     spell('passive', {
       name: 'Seal',
       in: ['board'],
-      effect: [['passiveMap', ['cards', foe, 'gy'], 'spellsUsable', num(0)]],
+      effect: [['passiveMap', ['cards', foe, 'gy'], 'canUseSpells', num(0)]],
     }),
   ];
   const ghost = card('ghost', 'summonUnit', { name: 'Ghost', summonPower: 1, summonHp: 1 });
@@ -206,19 +202,19 @@ Tests.add('engine-ygo-phase4', () => {
     passAll(st);
     eq('one or more (board trigger): eventObj counts the four cards', life(st, 0) - lifeBefore, 4);
   }
-  // ======== slowTiming, mentions ========
+  // ======== canCastSlow, mentions ========
   {
     const st = game();
-    eq('slowTiming: the turn player in the main step, empty stack', run(st, ['slowTiming', me], 0), 1);
-    eq('slowTiming: not the foe (not their turn)', run(st, ['slowTiming', foe], 0), 0);
+    eq('canCastSlow: the turn player in the main step, empty stack', run(st, ['canCastSlow', me], 0), 1);
+    eq('canCastSlow: not the foe (not their turn)', run(st, ['canCastSlow', foe], 0), 0);
     const p1 = add(st, 'pricey', 0, 'hand'),
       p2 = add(st, 'pricey', 0, 'hand'),
       apBefore = apOf(st, 0);
-    eq('slowTiming: cast at Slow timing, the cost is free', go(st, 0, 'cast', { card: p1 }), null);
-    eq('slowTiming: no action point spent', apOf(st, 0), apBefore);
-    eq('slowTiming: with a spell on the stack it is 0', run(st, ['slowTiming', me], 0), 0);
-    eq('slowTiming: in response it costs 1 action point', (go(st, 1, 'pass'), go(st, 0, 'cast', { card: p2 })), null);
-    eq('slowTiming: one action point spent', apOf(st, 0), apBefore - 1);
+    eq('canCastSlow: cast at Slow timing, the cost is free', go(st, 0, 'cast', { card: p1 }), null);
+    eq('canCastSlow: no action point spent', apOf(st, 0), apBefore);
+    eq('canCastSlow: with a spell on the stack it is 0', run(st, ['canCastSlow', me], 0), 0);
+    eq('canCastSlow: in response it costs 1 action point', (go(st, 1, 'pass'), go(st, 0, 'cast', { card: p2 })), null);
+    eq('canCastSlow: one action point spent', apOf(st, 0), apBefore - 1);
   }
   {
     const st = game(),
@@ -230,43 +226,43 @@ Tests.add('engine-ygo-phase4', () => {
     );
     eq('mentions: exact text only', run(st, ['mentions', ['$v', [ids[1]]], 'old lamp']), 0);
   }
-  // ======== lastDeclared ========
+  // ======== declaredThisTurn ========
   {
     const st = game(),
       a = add(st, 'pup', 0, 'hand'),
       b = add(st, 'pup', 0, 'hand'),
       pick = name => (w, o) => [o.find(x => x === 'name:' + name)];
-    eq('lastDeclared: nothing declared = ""', run(st, ['lastDeclared', ['$v', [a]]]), '');
+    eq('declaredThisTurn: nothing declared = ""', run(st, ['declaredThisTurn', ['$v', [a]]]), '');
     Engine.run(['declareName', me], { state: st, controller: 0, self: a, choose: pick('Pup') });
     Engine.run(['declareName', me], { state: st, controller: 0, self: a, choose: pick('Lurker') });
-    eq('lastDeclared: the latest name this source declared', run(st, ['lastDeclared', ['$v', [a]]]), 'Lurker');
-    eq('lastDeclared: another source declared nothing', run(st, ['lastDeclared', ['$v', [b]]]), '');
+    eq('declaredThisTurn: the latest name this source declared', run(st, ['declaredThisTurn', ['$v', [a]]]), 'Lurker');
+    eq('declaredThisTurn: another source declared nothing', run(st, ['declaredThisTurn', ['$v', [b]]]), '');
     Kit.endTurn(st, 0);
     passAll(st);
-    eq('lastDeclared: a new turn forgets it', run(st, ['lastDeclared', ['$v', [a]]]), '');
+    eq('declaredThisTurn: a new turn forgets it', run(st, ['declaredThisTurn', ['$v', [a]]]), '');
   }
-  // ======== spellsUsable ========
+  // ======== canUseSpells ========
   {
     const st = game(),
       g1 = add(st, 'ghost', 1, 'hand'),
       g0 = add(st, 'ghost', 0, 'hand');
     run(st, ['move', ['$v', [g1]], 'gy'], 0);
-    eq('spellsUsable: without the passive, the GY trigger is pending', st.pending.length, 1);
+    eq('canUseSpells: without the passive, the GY trigger is pending', st.pending.length, 1);
     st.pending = [];
     put(st, 'warden', 0, 'z0f0');
     run(st, ['move', ['$v', [g0]], 'gy'], 0);
     const g2 = add(st, 'ghost', 1, 'hand');
     run(st, ['move', ['$v', [g2]], 'gy'], 0);
     eq(
-      'spellsUsable: with the passive, only my own card’s trigger is pending',
+      'canUseSpells: with the passive, only my own card’s trigger is pending',
       st.pending.map(t => t.self),
       [g0]
     );
     st.pending = [];
     go(st, 0, 'cast', { card: add(st, 'pricey', 0, 'hand') }); // the foe gets priority
-    eq('spellsUsable: the foe’s GY activate is refused', go(st, 1, 'activate', { obj: g1, i: 0 }), 'ability');
+    eq('canUseSpells: the foe’s GY activate is refused', go(st, 1, 'activate', { obj: g1, i: 0 }), 'ability');
     eq(
-      'spellsUsable: not offered to the foe',
+      'canUseSpells: not offered to the foe',
       EngineView.actions(st, 1).some(c => c.t === 'activate' && c.obj === g1),
       false
     );
@@ -278,7 +274,7 @@ Tests.add('engine-ygo-phase4', () => {
     run(st, ['move', ['$v', [g1]], 'gy'], 0);
     st.pending = [];
     go(st, 0, 'cast', { card: add(st, 'pricey', 0, 'hand') });
-    eq('spellsUsable: without the passive the foe’s GY activate works', go(st, 1, 'activate', { obj: g1, i: 0 }), null);
+    eq('canUseSpells: without the passive the foe’s GY activate works', go(st, 1, 'activate', { obj: g1, i: 0 }), null);
   }
   // ======== text ========
   {

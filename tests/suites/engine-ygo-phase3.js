@@ -36,7 +36,9 @@ Tests.add('engine-ygo-phase3', () => {
       uses('67_sent_to_the_gy_by_a_spell'),
       uses('68_spell_summons_something'),
       EngineCards.all()
-        .filter(c => !c.capsule && /"movedBy",\["self"\]\],\["string","effect"\]|"castsSummon"/.test(JSON.stringify(c)))
+        .filter(
+          c => !c.capsule && /"howMoved",\["self"\]\],\["string","effect"\]|"wouldCastSummon"/.test(JSON.stringify(c))
+        )
         .map(c => c.id),
     ],
     ['50 51 52 53 54 55 56 60 62 63 64 80', '56 81', []]
@@ -109,8 +111,8 @@ Tests.add('engine-ygo-phase3', () => {
     return s;
   };
   const at = (st, id) => st.objs[id].place.at;
-  const from = (st, id) => run(st, ['arrivedFrom', v([id])]);
-  const movedBy = (st, id) => run(st, ['movedBy', v([id])]);
+  const from = (st, id) => run(st, ['enteredFrom', v([id])]);
+  const howMoved = (st, id) => run(st, ['howMoved', v([id])]);
   const power = (st, id) => run(st, ['power', v([id])]);
   const life = (st, p) => run(st, ['life', v(p)]);
   const hpOf = (st, id) => run(st, ['hp', v([id])]);
@@ -143,7 +145,7 @@ Tests.add('engine-ygo-phase3', () => {
   });
   eq(
     'Foolish Burial: only unit cards offered; the picked one went to the GY, sent by a spell',
-    [offered && offered.every(id => st.objs[id].printed.frame === 'summonUnit'), at(st, fbUnit), movedBy(st, fbUnit)],
+    [offered && offered.every(id => st.objs[id].printed.frame === 'summonUnit'), at(st, fbUnit), howMoved(st, fbUnit)],
     [true, 'gy', 'effect']
   );
   eq('Foolish Burial: costs no action point', st.ap[0].filter(x => x.spent).length, 0);
@@ -335,7 +337,7 @@ Tests.add('engine-ygo-phase3', () => {
   settle(st, ch => (ch.options.includes(fk) ? [fk] : ch.options.includes(slT) ? [slT] : null));
   eq(
     'Sulliek: the foe Kitkallos lost all its spells; your Tearlaments unit sent to the GY by a spell',
-    [Stats.spellsOf(st, st.objs[fk], 'activate').length, at(st, slT), movedBy(st, slT)],
+    [Stats.spellsOf(st, st.objs[fk], 'activate').length, at(st, slT), howMoved(st, slT)],
     [0, 'gy', 'effect']
   );
   toTurn(st, 1);
@@ -433,7 +435,7 @@ Tests.add('engine-ygo-phase3', () => {
   settle(st);
   eq(
     'Instant Fusion: it went to the GY, by a spell, before the turn ended',
-    [at(st, ik), movedBy(st, ik)],
+    [at(st, ik), howMoved(st, ik)],
     ['gy', 'effect']
   );
   eq(

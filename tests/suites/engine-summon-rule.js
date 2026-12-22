@@ -94,7 +94,7 @@ Tests.add('engine-summon-rule', () => {
   eq('a spell card is never "summoned"', summoned(st, boltId), 0);
 
   // ---- leaving the board
-  run(st, ['addMap', v(wolf), 'power', ['add', ['prev'], num(2)], 'never']);
+  run(st, ['addMap', v(wolf), 'power', ['add', ['previousValue'], num(2)], 'never']);
   run(st, ['addCounter', v(wolf), ['string', 'mark'], num(1)]);
   eq('a map and a counter on the summon work', run(st, ['power', v(wolf)]), 5);
   run(st, ['dealDamage', v(wolf), num(5), 'normal']);
@@ -210,7 +210,7 @@ Tests.add('engine-summon-rule', () => {
   [st, ids] = game(['wolf', 'wolf']);
   const [w1, w2] = ids[0];
   cast(st, 0, w1);
-  run(st, ['addMap', v(w1), 'power', ['add', ['prev'], num(4)], 'never']);
+  run(st, ['addMap', v(w1), 'power', ['add', ['previousValue'], num(4)], 'never']);
   settle(st);
   eq(
     'a map given while it was on the stack ends when it lands',
@@ -219,8 +219,8 @@ Tests.add('engine-summon-rule', () => {
   );
   // (the first wolf is in the front zone it picked; the second one is countered)
   cast(st, 0, w2);
-  run(st, ['addMap', v(w2), 'power', ['add', ['prev'], num(4)], 'never']);
-  run(st, ['hitStack', v(w2), num(1)]);
+  run(st, ['addMap', v(w2), 'power', ['add', ['previousValue'], num(4)], 'never']);
+  run(st, ['damageStack', v(w2), num(1)]);
   Stack.check(st); // (as after a spell that dealt it resolves)
   settle(st);
   eq('countered: the card goes to the GY by rule, not summoned', [at(st, w2), summoned(st, w2)], ['gy', 0]);
@@ -233,7 +233,7 @@ Tests.add('engine-summon-rule', () => {
 
   [st, ids] = game(['wolf', 'wolf']);
   const [w3, w4] = ids[0];
-  run(st, ['addMap', v(w3), 'power', ['add', ['prev'], num(4)], 'never']);
+  run(st, ['addMap', v(w3), 'power', ['add', ['previousValue'], num(4)], 'never']);
   run(st, ['addCounter', v(w3), ['string', 'mark'], num(1)]);
   run(st, ['move', v(w3), 'board']);
   eq(
@@ -242,19 +242,19 @@ Tests.add('engine-summon-rule', () => {
     [3, []]
   );
   run(st, ['move', v(w4), 'gy']);
-  run(st, ['addMap', v(w4), 'power', ['add', ['prev'], num(4)], 'never']);
+  run(st, ['addMap', v(w4), 'power', ['add', ['previousValue'], num(4)], 'never']);
   run(st, ['move', v(w4), 'board']);
   eq('a map given in the GY ends when the card is revived', [run(st, ['power', v(w4)]), st.objs[w4].statuses], [3, []]);
 
   // ---- Lesser Summons
   let h0;
   [st, ids] = game([]);
-  const s = run(st, ['SummonLesserUnit', ['string', 'shard']]);
+  const s = run(st, ['summonLesserUnit', ['string', 'shard']]);
   check('a Lesser Summon is made', !!s && at(st, s) === 'board');
   eq('a Lesser Summon is "summoned" and is not a card', [summoned(st, s), Board.isCard(st.objs[s])], [1, false]);
   eq('history: a Lesser Summon counts as a summon made', run(st, ['history', me, 'summons', 'game']), 1);
   eq('a Lesser Summon sent to the hand vanishes', [run(st, ['move', v(s), 'hand']), st.objs[s].place.at], [1, 'none']);
-  const s2 = run(st, ['SummonLesserUnit', ['string', 'shard']]);
+  const s2 = run(st, ['summonLesserUnit', ['string', 'shard']]);
   run(st, ['move', v(s2), 'exile']);
   run(st, ['move', v((h0 = Board.addCard(st, 'wolf', 0, 'hand'))), 'board']);
   run(st, ['move', v(h0), 'deckTop']);

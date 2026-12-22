@@ -23,13 +23,13 @@
             "count",
             [
               "filter",
-              ["summons", "me", "board", "main"],
+              ["summons", "me", "main"],
               ["and", ["isUnit", ["it"]], ["sameText", ["name", ["it"]], ["param", "name"]]]
             ]
           ],
           ["value", 0]
         ],
-        ["SummonLesserUnit", "45_amass_token", null, ["param", "name"]],
+        ["summonLesserUnit", "45_amass_token", null, ["param", "name"]],
         null
       ],
       [
@@ -39,7 +39,7 @@
           "me",
           [
             "filter",
-            ["summons", "me", "board", "main"],
+            ["summons", "me", "main"],
             ["and", ["isUnit", ["it"]], ["sameText", ["name", ["it"]], ["param", "name"]]]
           ],
           ["value", 1],
@@ -51,7 +51,7 @@
     ],
     "desc": {
       "text": "amass X Y: put Y +1/+1 counters on a unit named X, if X doesn't exist create X 0/0",
-      "of": "edfe308f"
+      "of": "83966b8f"
     }
   },
   "activate": [],

@@ -17,7 +17,7 @@ Tests.add('engine-log-notes', () => {
   const filler = spell('filler', 'Filler', [['draw', me, num(1)]]);
   const seeker = spell('seeker', 'Seeker', [
     [
-      'any',
+      'forPicked',
       'me',
       ['filter', ['cards', me, 'deck'], ['hasType', ['it'], 'Trap']],
       num(1),
@@ -26,23 +26,29 @@ Tests.add('engine-log-notes', () => {
     ],
   ]);
   const plain = spell('plain', 'Plain', [
-    ['any', 'me', ['filter', ['cards', me, 'deck'], ['hasType', ['it'], 'Trap']], num(1), ['move', ['it'], 'hand']],
+    [
+      'forPicked',
+      'me',
+      ['filter', ['cards', me, 'deck'], ['hasType', ['it'], 'Trap']],
+      num(1),
+      ['move', ['it'], 'hand'],
+    ],
   ]);
   const aimer = spell('aimer', 'Aimer', [
-    ['dealDamage', ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'], num(5), 'normal'],
+    ['dealDamage', ['target', 'me', ['summons', 'foe', 'main'], num(1), 'required'], num(5), 'normal'],
   ]);
   const miller = spell('miller', 'Miller', [['mill', me, num(3)]]);
   const shuffler = spell('shuffler', 'Shuffler', [['shuffle', foe]]);
-  // a Then that stops at a pure check (Merrli's fusion: "this card is in a GY" after Merrli was used as a material elsewhere)
-  const gate = spell('gate', 'Gate', [['Then', ['isIn', ['self'], 'gy'], ['draw', me, num(1)]]]);
+  // a then that stops at a pure check (Merrli's fusion: "this card is in a GY" after Merrli was used as a material elsewhere)
+  const gate = spell('gate', 'Gate', [['then', ['isIn', ['self'], 'gy'], ['draw', me, num(1)]]]);
   const bar = spell('bar', 'Bar', [
-    ['Then', ['greaterThan', ['count', ['cards', me, 'gy']], num(99)], ['draw', me, num(1)]],
+    ['then', ['greaterThan', ['count', ['cards', me, 'gy']], num(99)], ['draw', me, num(1)]],
   ]);
   const looper = spell('looper', 'Looper', [
-    ['loop', ['Then', ['greaterThan', ['count', ['cards', me, 'gy']], num(99)], ['draw', me, num(1)]]],
+    ['loop', ['then', ['greaterThan', ['count', ['cards', me, 'gy']], num(99)], ['draw', me, num(1)]]],
   ]);
   const dump = spell('dump', 'Dump', [['move', ['cards', me, 'hand'], 'gy']]);
-  const act = spell('act', 'Act', [['Then', ['move', ['cards', me, 'exile'], 'gy'], ['draw', me, num(1)]]]);
+  const act = spell('act', 'Act', [['then', ['move', ['cards', me, 'exile'], 'gy'], ['draw', me, num(1)]]]);
   const pup = card('pup', 'summonUnit', { name: 'Pup', summonPower: 1, summonHp: 1 });
   const able = (name, effect, more) =>
     Object.assign(C.newSpell('activate', 'summonUnit'), { name, effect, speed: 'Fast' }, more);
@@ -53,7 +59,14 @@ Tests.add('engine-log-notes', () => {
     activate: [able('Hold', [['draw', me, num(1)]]), able('', [['draw', me, num(2)]])],
   });
   const spellpicker = spell('spellpicker', 'Spell Picker', [
-    ['any', 'me', ['spellsOfKind', ['cards', foe, 'gy'], 'activate'], num(1), ['gainLife', me, num(1)], 'Pick a spell'],
+    [
+      'forPicked',
+      'me',
+      ['spellsOfKind', ['cards', foe, 'gy'], 'activate'],
+      num(1),
+      ['gainLife', me, num(1)],
+      'Pick a spell',
+    ],
   ]);
   const pusher = card('pusher', 'summonUnit', {
     name: 'Pusher',
@@ -61,7 +74,7 @@ Tests.add('engine-log-notes', () => {
     summonHp: 1,
     activate: [
       able('Push', [['gainLife', me, num(1)]], {
-        cost: [['any', 'me', ['stackObjects', 'any'], num(1), ['gainLife', me, num(1)], 'Pick from the stack']],
+        cost: [['forPicked', 'me', ['stackObjects', 'any'], num(1), ['gainLife', me, num(1)], 'Pick from the stack']],
       }),
     ],
   });
@@ -222,7 +235,7 @@ Tests.add('engine-log-notes', () => {
   st = game();
   const k = add(st, '55_tearlaments_kaleido_heart', 0, 'extra');
   from = st.events.length;
-  Engine.run(['castFree', v([k]), 'both'], { state: st, controller: 0, choose: (w, o, n) => o.slice(0, n) });
+  Engine.run(['castCards', v([k]), 'both'], { state: st, controller: 0, choose: (w, o, n) => o.slice(0, n) });
   let asked = false;
   Turn.flow(st);
   for (let i = 0; i < 40 && (st.choice || st.stack.length); i++)
@@ -242,7 +255,7 @@ Tests.add('engine-log-notes', () => {
   Board.summon(Engine.ctx({ state: st, controller: 1 }), 'pup', 1, 1, 'z1f1', 'main');
   st.pending = [];
   const k2 = add(st, '55_tearlaments_kaleido_heart', 0, 'extra');
-  Engine.run(['castFree', v([k2]), 'both'], { state: st, controller: 0, choose: (w, o, n) => o.slice(0, n) });
+  Engine.run(['castCards', v([k2]), 'both'], { state: st, controller: 0, choose: (w, o, n) => o.slice(0, n) });
   asked = false;
   Turn.flow(st);
   for (let i = 0; i < 40 && (st.choice || st.stack.length); i++)
@@ -252,7 +265,7 @@ Tests.add('engine-log-notes', () => {
     } else go(st, st.turn.priority, 'pass');
   eq('may + a target: the "may" question is still asked', asked, true);
 
-  // ---- a Then stopped by a pure check says so (owner 2026-12-17), with where "this card" is when the check reads it
+  // ---- a then stopped by a pure check says so (owner 2026-12-17), with where "this card" is when the check reads it
   st = game();
   from = st.events.length;
   go(st, 0, 'cast', { card: add(st, 'bar', 0, 'hand') });

@@ -16,8 +16,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 2]]],
     "params": [],
-    "effect": [["SummonEnchantment", null, "main"]],
-    "desc": {"text": "Cost: 2 ap", "of": "b9145103"}
+    "effect": [["summonEnchantment", null, "main"]],
+    "desc": {"text": "Cost: 2 ap", "of": "97a7e323"}
   },
   "activate": [],
   "trigger": [
@@ -62,7 +62,7 @@
         "onDies",
         [
           "filter",
-          ["summons", "me", "board", "all"],
+          ["summons", "me", "all"],
           [
             "and",
             ["not", ["isLesser", ["it"]]],
@@ -76,13 +76,19 @@
       "params": [],
       "effect": [
         ["addCounter", ["eventObj", "subject"], ["string", "back in 1 turn"], ["value", 1]],
-        ["addMap", ["player", "me"], "spellsOf", ["union", ["prev"], ["printedSpells", "48_back_in_1_turn"]], "never"]
+        [
+          "addMap",
+          ["player", "me"],
+          "spellsOf",
+          ["union", ["previousValue"], ["printedSpells", "48_back_in_1_turn"]],
+          "never"
+        ]
       ],
       "in": ["board"],
       "desc": {
         "text": "if this card have a horror counter on it, summons you control have 'back in 1 turn'",
-        "of": "1961a675",
-        "caps": {"48_back_in_1_turn": "0fd1499c"}
+        "of": "9c47de3a",
+        "caps": {"48_back_in_1_turn": "d0acec0d"}
       }
     }
   ],
@@ -92,10 +98,10 @@
       "kind": "passive",
       "effect": [
         [
-          "indestructible",
+          "survivesLethal",
           [
             "filter",
-            ["summons", "me", "board", "all"],
+            ["summons", "me", "all"],
             ["greaterThan", ["counters", ["self"], ["string", "hope"]], ["value", 0]]
           ]
         ]
@@ -103,7 +109,7 @@
       "in": ["board"],
       "desc": {
         "text": "if this summon have a hope counter on it, summons you control have 'indestrucable'",
-        "of": "47ec6a26"
+        "of": "0cdb9a12"
       }
     }
   ]

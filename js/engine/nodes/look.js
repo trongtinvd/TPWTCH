@@ -83,7 +83,7 @@
     if (!x) return 0;
     const said = x.slice(kind.length + 1);
     if (ctx.job) ctx.job.name = said;
-    // source: whose spell declared it (lastDeclared reads it, owner 2026-12-16)
+    // source: whose spell declared it (declaredThisTurn reads it, owner 2026-12-16)
     Triggers.emit(st, {
       type: 'declared',
       player: p,
@@ -95,9 +95,9 @@
     return 1;
   });
   R('declaredName', ctx => (ctx.job && ctx.job.name) || '');
-  // lastDeclared(what) (owner 2026-12-16, Gravekeeper's Trap): the card name the spells of these objects declared last this turn,
+  // declaredThisTurn(what) (owner 2026-12-16, Gravekeeper's Trap): the card name the spells of these objects declared last this turn,
   // read from the history; none this turn = ""
-  R('lastDeclared', (ctx, a) => {
+  R('declaredThisTurn', (ctx, a) => {
     const st = ctx.state,
       v = ctx.ev(a[0]),
       ids = Array.isArray(v) ? v : [v];

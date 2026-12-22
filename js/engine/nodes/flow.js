@@ -1,4 +1,4 @@
-// flow.js - engine: Then, Combine, if, repeat, loop, force, note. A statement's value says whether it happened (truthy).
+// flow.js - engine: Then, combine, if, repeat, loop, force, note. A statement's value says whether it happened (truthy).
 (function () {
   const R = Dict.register,
     t = Engine.truthy,
@@ -6,7 +6,7 @@
   const forced = x => Array.isArray(x) && x[0] === 'force';
   // Then: runs a; if truthy the next, and so on. 1 if every step ran truthy, else 0. After a falsy step only force steps run
   // (the chain stays failed).
-  R('Then', (ctx, a) => {
+  R('then', (ctx, a) => {
     let failed = false;
     for (const x of a) {
       if (failed) {
@@ -20,10 +20,10 @@
     }
     return failed || !a.length ? 0 : 1;
   });
-  // a Then step that is a pure check (reads the game only: no action, no question) and came out false while a stack object
+  // a then step that is a pure check (reads the game only: no action, no question) and came out false while a stack object
   // resolves leaves a log note (owner 2026-12-17: Merrli's fusion stopped at "this card is in a GY" without a word). A failed
   // action step stays silent (often meant: "if you do"). Each node once per resolution (ctx.nothing, Stack.runCtx)
-  const QUESTIONS = ['target', 'pick', 'any', 'choose', 'mode', 'sayYes', 'fix', 'capsule'];
+  const QUESTIONS = ['target', 'pick', 'forPicked', 'choose', 'mode', 'sayYes', 'readWhenPut', 'capsule'];
   const pureMemo = new WeakMap();
   function pure(x) {
     if (!Array.isArray(x)) return true;
@@ -58,8 +58,8 @@
       selfOwner: self ? self.owner : null,
     });
   }
-  // Combine: runs every step; a bitmask of the steps that succeeded, the first step = the highest bit (max 31 steps)
-  R('Combine', (ctx, a) => a.reduce((mask, x) => (mask << 1) | (t(ctx.ev(x)) ? 1 : 0), 0));
+  // combine: runs every step; a bitmask of the steps that succeeded, the first step = the highest bit (max 31 steps)
+  R('combine', (ctx, a) => a.reduce((mask, x, i) => mask | (t(ctx.ev(x)) ? 1 << i : 0), 0));
   R('if', (ctx, a) => (t(ctx.ev(a[0])) ? ctx.ev(a[1]) : a[2] == null ? 0 : ctx.ev(a[2])));
   // repeat: runs "do" n times (values read again each time); returns how many runs were truthy
   // inside repeat / loop a failed check is how the run ends (L4: a miss stops the loop): no "does nothing" note there
@@ -82,5 +82,5 @@
     return ok;
   });
   R('force', (ctx, a) => ctx.ev(a[0]));
-  R('note', () => 1); // does nothing; 1 so a Then chain goes on
+  R('note', () => 1); // does nothing; 1 so a then chain goes on
 })();

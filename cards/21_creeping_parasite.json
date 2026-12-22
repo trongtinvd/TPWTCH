@@ -15,7 +15,7 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [],
   "trigger": [
@@ -32,11 +32,7 @@
           "me",
           [
             "mode",
-            [
-              "greaterThan",
-              ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
-              ["value", -1]
-            ],
+            ["greaterThan", ["count", ["filter", ["summons", "foe", "main"], ["isUnit", ["it"]]]], ["value", -1]],
             [
               "move",
               [
@@ -52,17 +48,13 @@
           ],
           [
             "mode",
-            [
-              "greaterThan",
-              ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
-              ["value", 0]
-            ],
+            ["greaterThan", ["count", ["filter", ["summons", "foe", "main"], ["isUnit", ["it"]]]], ["value", 0]],
             [
               "dealDamage",
               [
                 "target",
                 "me",
-                ["union", ["summons", "any", "board", "main"], ["players", "any"]],
+                ["union", ["summons", "any", "main"], ["players", "any"]],
                 ["value", 1],
                 "required",
                 "Choose a main summon or a player to deal 4 damage to"
@@ -74,17 +66,13 @@
           ],
           [
             "mode",
-            [
-              "greaterThan",
-              ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
-              ["value", 1]
-            ],
+            ["greaterThan", ["count", ["filter", ["summons", "foe", "main"], ["isUnit", ["it"]]]], ["value", 1]],
             [
               "gainControl",
               [
                 "target",
                 "me",
-                ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]],
+                ["filter", ["summons", "foe", "main"], ["isUnit", ["it"]]],
                 ["value", 1],
                 "required",
                 "Choose a foe unit to take control of"
@@ -96,13 +84,9 @@
           ],
           [
             "mode",
+            ["greaterThan", ["count", ["filter", ["summons", "foe", "main"], ["isUnit", ["it"]]]], ["value", 2]],
             [
-              "greaterThan",
-              ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
-              ["value", 2]
-            ],
-            [
-              "castFree",
+              "castCards",
               [
                 "pick",
                 "me",
@@ -116,22 +100,14 @@
           ],
           [
             "mode",
-            [
-              "greaterThan",
-              ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
-              ["value", 3]
-            ],
-            ["draw", ["player", "me"], ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]]],
+            ["greaterThan", ["count", ["filter", ["summons", "foe", "main"], ["isUnit", ["it"]]]], ["value", 3]],
+            ["draw", ["player", "me"], ["count", ["filter", ["summons", "foe", "main"], ["isUnit", ["it"]]]]],
             "4+: draw a card for each foe unit."
           ],
           [
             "mode",
-            [
-              "greaterThan",
-              ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
-              ["value", 4]
-            ],
-            ["move", ["summons", "any", "board", "all"], "gy"],
+            ["greaterThan", ["count", ["filter", ["summons", "foe", "main"], ["isUnit", ["it"]]]], ["value", 4]],
+            ["move", ["summons", "any", "all"], "gy"],
             "5+: put every summon into the GY."
           ]
         ]
@@ -141,7 +117,7 @@
       "in": ["board"],
       "desc": {
         "text": "When this enters:\nChoose one, by the number of units your foe has:\n0+: look at your foe’s hand and put a card from it into the GY.\n1+: deal 4 damage to any target (a main summon or a player).\n2+: take control of target foe unit.\n3+: cast a card from your hand, ignoring its condition.\n4+: draw a card for each foe unit.\n5+: put every summon into the GY.",
-        "of": "7d2ff40b"
+        "of": "be1b9b06"
       }
     }
   ],

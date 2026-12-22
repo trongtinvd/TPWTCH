@@ -17,10 +17,10 @@ Tests.add('engine-known', () => {
       spell('handSize', { cond: ['greaterThan', ['count', ['cards', foe, 'hand']], n(5)] }),
       spell('handUnit', { cond: foeHand(['isFrame', ['it'], 'summonUnit']), cost: [['payLife', me, n(2)]] }),
       spell('topName', {
-        cond: ['count', ['filter', ['nth', ['cards', me, 'deck'], n(1)], ['isFrame', ['it'], 'summonUnit']]],
+        cond: ['count', ['filter', ['nthOldest', ['cards', me, 'deck'], n(1)], ['isFrame', ['it'], 'summonUnit']]],
       }),
       spell('myDeck', { cond: ['count', ['filter', ['cards', me, 'deck'], ['isFrame', ['it'], 'summonUnit']]] }),
-      spell('myBoard', { cond: ['count', ['summons', 'me', 'board', 'main']] }),
+      spell('myBoard', { cond: ['count', ['summons', 'me', 'main']] }),
       spell('onlyEnch', {
         params: [
           {
@@ -28,7 +28,7 @@ Tests.add('engine-known', () => {
             value: [
               'target',
               'me',
-              ['filter', ['summons', 'foe', 'board', 'main'], ['isEnchantment', ['it']]],
+              ['filter', ['summons', 'foe', 'main'], ['isEnchantment', ['it']]],
               n(1),
               'required',
             ],
@@ -121,8 +121,8 @@ Tests.add('engine-known', () => {
   const free = game(),
     fc = Board.addCard(free, 'handUnit', 0, 'hand');
   eq(
-    'castFree: no player tried it: its condition still refuses',
-    Engine.run(['castFree', ['$v', [fc]], 'cost'], { state: free, controller: 0 }),
+    'castCards: no player tried it: its condition still refuses',
+    Engine.run(['castCards', ['$v', [fc]], 'cost'], { state: free, controller: 0 }),
     0
   );
 

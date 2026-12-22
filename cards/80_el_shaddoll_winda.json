@@ -45,8 +45,8 @@
     "cond": ["value", 0],
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "El Shaddoll Winda cannot cast itself.", "of": "a66a4cd9"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "El Shaddoll Winda cannot cast itself.", "of": "7f4e29b9"}
   },
   "activate": [],
   "trigger": [
@@ -88,7 +88,7 @@
       "desc": {
         "text": "When this card is sent to the GY by a spell: target a \"Shaddoll\" card in your GY that is not a unit; add it to your hand.",
         "of": "1fac9123",
-        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
+        "caps": {"67_sent_to_the_gy_by_a_spell": "a92c46ad"}
       }
     }
   ],
@@ -103,15 +103,15 @@
           "canArrive",
           [
             "and",
-            ["prev"],
-            ["not", ["greaterThan", ["history", ["callArg", 1], "mainSummons", "turn"], ["value", 0]]]
+            ["previousValue"],
+            ["not", ["greaterThan", ["history", ["callArg", "player"], "mainSummons", "turn"], ["value", 0]]]
           ]
         ]
       ],
       "in": ["board"],
       "desc": {
         "text": "Each player who already had a main summon arrive on the board this turn cannot have another one arrive.",
-        "of": "929ab40e"
+        "of": "ebc15a6d"
       }
     },
     {
@@ -124,13 +124,13 @@
           "diesAtLethal",
           [
             "and",
-            ["prev"],
+            ["previousValue"],
             ["lessThan", ["add", ["hp", ["self"]], ["damageOn", ["self"], "spell", "foe"]], ["value", 0]]
           ]
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "Damage from your foe’s spells cannot kill this summon.", "of": "1c8cdccf"}
+      "desc": {"text": "Damage from your foe’s spells cannot kill this summon.", "of": "06fb926c"}
     }
   ]
 }

@@ -15,7 +15,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [
     {
@@ -32,7 +32,7 @@
           [
             "target",
             "me",
-            ["summons", "any", "board", "main"],
+            ["summons", "any", "main"],
             ["value", 1],
             "required",
             "Choose a main summon to deal 3 temporary non-lethal damage to"
@@ -45,7 +45,7 @@
       "in": ["board"],
       "desc": {
         "text": "Cost: remove an attack counter from this summon.\nDeal 3 temporary non-lethal damage to target main summon.",
-        "of": "499d7d8f"
+        "of": "152c66df"
       }
     }
   ],

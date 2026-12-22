@@ -16,8 +16,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "1 AP. Summon this card.", "of": "76ba0d07"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "1 AP. Summon this card.", "of": "8971efe7"}
   },
   "activate": [],
   "trigger": [

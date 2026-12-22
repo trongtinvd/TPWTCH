@@ -14,7 +14,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonEnchantment", null, "main"]]
+    "effect": [["summonEnchantment", null, "main"]]
   },
   "activate": [
     {
@@ -23,12 +23,12 @@
       "speed": "Slow",
       "hp": 1,
       "cond": null,
-      "cost": [["move", ["nth", ["cards", ["player", "me"], "gy"], ["value", 1]], "exile"]],
+      "cost": [["move", ["nthOldest", ["cards", ["player", "me"], "gy"], ["value", 1]], "exile"]],
       "params": [],
       "effect": [["draw", ["player", "me"], ["value", 1]]],
       "oncePerTurn": false,
       "in": ["board"],
-      "desc": {"text": "Cost: exile the oldest card in your GY.\nDraw a card.", "of": "e1c5f60b"}
+      "desc": {"text": "Cost: exile the oldest card in your GY.\nDraw a card.", "of": "e10092e8"}
     }
   ],
   "trigger": [],

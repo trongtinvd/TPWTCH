@@ -20,7 +20,7 @@
         [
           "mode",
           ["value", 1],
-          ["addMap", ["summons", "me", "board", "main"], "legalTarget", ["value", 0], "leaves"],
+          ["addMap", ["summons", "me", "main"], "canBeTargeted", ["value", 0], "leaves"],
           "Red shield: your main summons cannot be targeted"
         ],
         [
@@ -28,17 +28,17 @@
           ["value", 1],
           [
             "addMap",
-            ["summons", "me", "board", "main"],
-            "affects",
+            ["summons", "me", "main"],
+            "canBeAffected",
             [
               "and",
-              ["prev"],
+              ["previousValue"],
               [
                 "or",
-                ["not", ["count", ["callArg", 3]]],
-                ["count", ["intersect", ["callArg", 3], ["stackObjects", "attack"]]],
-                ["not", ["count", ["intersect", ["callArg", 4], ["players", "foe"]]]],
-                ["count", ["intersect", ["targetsOf", ["callArg", 3]], ["callArg", 1]]]
+                ["not", ["count", ["callArg", "running"]]],
+                ["count", ["intersect", ["callArg", "running"], ["stackObjects", "attack"]]],
+                ["not", ["count", ["intersect", ["callArg", "player"], ["players", "foe"]]]],
+                ["count", ["intersect", ["targetsOf", ["callArg", "running"]], ["callArg", "what"]]]
               ]
             ],
             "leaves"
@@ -50,7 +50,7 @@
     ],
     "desc": {
       "text": "Choose one: each main summon you control gets a red shield (no spell can target it), or a blue shield (your foe’s spells on the stack that do not target it do not affect it; attacks still hit it), until it leaves the board. You cannot gain life for the rest of the game.",
-      "of": "1d84bf17"
+      "of": "8836f9e0"
     }
   },
   "activate": [],

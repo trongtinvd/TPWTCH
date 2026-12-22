@@ -14,7 +14,7 @@ const Known = (function () {
     return Board.onBoard(o) && !Targets.sees(st, o.id, p);
   }
   const READS =
-    /^(name|hasType|typesOf|sharesType|isFrame|printedPower|printedHp|spellsOf|spellsOfKind|power|lastPower|hp|maxHp|isUnit|isEnchantment|isLesser|counters|hasWrapper|row|column)$/;
+    /^(name|hasType|typesOf|sharesType|isFrame|printedPower|printedHp|spellsOf|spellsOfKind|power|lastPower|hp|maxHp|isUnit|isEnchantment|isLesser|counters|hasStatus|row|column)$/;
   function note(w, tree, out, ctx) {
     const st = ctx.state,
       p = w.player,
@@ -27,7 +27,7 @@ const Known = (function () {
     const who = x => (x === 'me' ? ctx.controller : x === 'foe' ? 1 - ctx.controller : null);
     switch (tree[0]) {
       case 'summons': // a player knows where their own summons are
-        if ((tree[2] === 'board' || tree[2] === 'any') && who(tree[1]) !== p && w.zones().length) mark(true);
+        if (who(tree[1]) !== p && w.zones().length) mark(true);
         break;
       case 'zones':
         if (
@@ -56,7 +56,7 @@ const Known = (function () {
         )
           mark(true);
         break;
-      case 'nth':
+      case 'nthOldest':
         if (
           list(out).some(
             x =>

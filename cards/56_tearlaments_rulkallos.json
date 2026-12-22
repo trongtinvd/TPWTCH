@@ -38,8 +38,8 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "Rulkallos cannot cast herself.", "of": "d5c0e36f"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "Rulkallos cannot cast herself.", "of": "9681604f"}
   },
   "activate": [
     {
@@ -73,23 +73,18 @@
       ],
       "effect": [
         [
-          "Then",
+          "then",
           [
-            "Combine",
-            ["hitStack", ["param", "x"], ["value", 5]],
-            [
-              "dealDamage",
-              ["filter", ["sourceCard", ["param", "x"]], ["isIn", ["it"], "board"]],
-              ["value", 5],
-              "normal"
-            ]
+            "combine",
+            ["damageStack", ["param", "x"], ["value", 5]],
+            ["dealDamage", ["filter", ["cardOf", ["param", "x"]], ["isIn", ["it"], "board"]], ["value", 5], "normal"]
           ],
           [
-            "any",
+            "forPicked",
             "me",
             [
               "filter",
-              ["union", ["cards", ["player", "me"], "hand"], ["summons", "me", "board", "main"]],
+              ["union", ["cards", ["player", "me"], "hand"], ["summons", "me", "main"]],
               ["hasType", ["it"], "Tearlaments"]
             ],
             ["value", 1],
@@ -101,8 +96,8 @@
       "in": ["board"],
       "desc": {
         "text": "Target a spell that would summon one or more unit: deal 5 damage to that spell and the summon casted that spell, then send a \"Tearlaments\" from your hand or field to GY.",
-        "of": "d38e8ab1",
-        "caps": {"68_spell_summons_something": "07f19326"}
+        "of": "32edfd58",
+        "caps": {"68_spell_summons_something": "15ac18df"}
       }
     }
   ],
@@ -120,19 +115,19 @@
         [
           "and",
           ["check", "67_sent_to_the_gy_by_a_spell"],
-          ["sameText", ["arrivedFrom", ["self"]], ["string", "stack"]]
+          ["sameText", ["enteredFrom", ["self"]], ["string", "stack"]]
         ]
       ],
       "may": true,
       "cond": null,
       "cost": [],
       "params": [],
-      "effect": [["Then", ["isIn", ["self"], "gy"], ["move", ["self"], "board"]]],
+      "effect": [["then", ["isIn", ["self"], "gy"], ["move", ["self"], "board"]]],
       "in": ["gy"],
       "desc": {
         "text": "If this casted summon dies: revive it.",
-        "of": "abd70961",
-        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
+        "of": "f8cea94f",
+        "caps": {"67_sent_to_the_gy_by_a_spell": "a92c46ad"}
       }
     }
   ],
@@ -145,7 +140,7 @@
           "passiveMap",
           [
             "filter",
-            ["summons", "me", "board", "main"],
+            ["summons", "me", "main"],
             [
               "and",
               ["hasType", ["it"], "Aqua"],
@@ -154,11 +149,15 @@
             ]
           ],
           "diesAtLethal",
-          ["lessThan", ["add", ["hp", ["callArg", 1]], ["damageOn", ["callArg", 1], "combat", "any"]], ["value", 0]]
+          [
+            "lessThan",
+            ["add", ["hp", ["callArg", "what"]], ["damageOn", ["callArg", "what"], "combat", "any"]],
+            ["value", 0]
+          ]
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "Aqua units you control cannot die from combat damage.", "of": "92b8182f"}
+      "desc": {"text": "Aqua units you control cannot die from combat damage.", "of": "4f93f999"}
     }
   ]
 }

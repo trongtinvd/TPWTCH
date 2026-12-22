@@ -15,7 +15,7 @@
     "params": [],
     "effect": [
       [
-        "any",
+        "forPicked",
         "me",
         ["filter", ["cards", ["player", "me"], "deck"], ["isFrame", ["it"], "summonUnit"]],
         ["value", 1],
@@ -23,7 +23,7 @@
         "Send a unit card from your deck to the GY"
       ]
     ],
-    "desc": {"text": "Send a unit card from your deck to the GY.", "of": "d3bb2e3a"}
+    "desc": {"text": "Send a unit card from your deck to the GY.", "of": "f879dd3f"}
   },
   "activate": [],
   "trigger": [],

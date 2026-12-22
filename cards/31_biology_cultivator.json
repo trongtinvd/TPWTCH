@@ -15,7 +15,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [],
   "trigger": [
@@ -34,7 +34,7 @@
             [
               "filter",
               ["cards", ["player", "me"], "extra"],
-              ["extraDeckRule", ["it"], ["cards", ["player", "me"], "deck"]]
+              ["summonRuleMet", ["it"], ["cards", ["player", "me"], "deck"]]
             ],
             ["value", 1],
             "required",
@@ -42,13 +42,13 @@
           ]
         }
       ],
-      "effect": [["move", ["materials", "me", ["param", "fu"], ["cards", ["player", "me"], "deck"]], "hand"]],
+      "effect": [["move", ["pickMaterials", "me", ["param", "fu"], ["cards", ["player", "me"], "deck"]], "hand"]],
       "when": ["onEnter", ["self"]],
       "may": false,
       "in": ["board"],
       "desc": {
         "text": "When this enters:\nTarget a card in your extra deck whose condition is met and whose materials are in your deck. Put those materials into your hand.",
-        "of": "5c23f333"
+        "of": "f00a8e72"
       }
     }
   ],

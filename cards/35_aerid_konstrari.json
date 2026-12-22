@@ -17,8 +17,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "Cost: 1 AP", "of": "76ba0d07"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "Cost: 1 AP", "of": "8971efe7"}
   },
   "activate": [],
   "trigger": [
@@ -49,14 +49,14 @@
           "addMap",
           ["self"],
           "power",
-          ["add", ["prev"], ["count", ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]]]],
-          "passingResolved"
+          ["add", ["previousValue"], ["count", ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]]]],
+          "turnEnd"
         ]
       ],
       "in": ["board"],
       "desc": {
         "text": "when this card attack: it gain +x/+0 where x is the number unit you control",
-        "of": "b45f635a"
+        "of": "a4b7f38c"
       }
     }
   ],

@@ -16,8 +16,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "Cost: 1 AP", "of": "76ba0d07"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "Cost: 1 AP", "of": "8971efe7"}
   },
   "activate": [],
   "trigger": [],
@@ -32,9 +32,9 @@
     {
       "name": "Skyborne",
       "kind": "passive",
-      "effect": [["attacksDirectly", ["filter", ["summons", "me", "board", "main"], ["hasType", ["it"], "Dragon"]]]],
+      "effect": [["attacksDirectly", ["filter", ["summons", "me", "main"], ["hasType", ["it"], "Dragon"]]]],
       "in": ["board"],
-      "desc": {"text": "dragon you control have 'attack directly'", "of": "bc40dc98"}
+      "desc": {"text": "dragon you control have 'attack directly'", "of": "058a212c"}
     }
   ]
 }

@@ -102,7 +102,7 @@ Tests.add('engine-manager', () => {
     'Attack with Cadet'
   );
   // ---- bots, and each seat's log names only what it may see
-  const bg = make(13, [0, 1]), // a seed whose random cards give a full bot game (the random cards change when the catalog grows: seed 12 stopped early once castsSummon joined)
+  const bg = make(13, [0, 1]), // a seed whose random cards give a full bot game (the random cards change when the catalog grows: seed 12 stopped early once wouldCastSummon joined)
     links = [EngineLink.direct(bg, 0), EngineLink.direct(bg, 1)],
     leaks = [],
     seen = [0, 0];

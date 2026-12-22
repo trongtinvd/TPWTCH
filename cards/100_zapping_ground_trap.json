@@ -26,13 +26,13 @@
       "when": ["onMove", ["summonsIn", ["self"], "all"], "any", "board"],
       "may": false,
       "cond": null,
-      "cost": [["loseThis"]],
+      "cost": [["loseThisSpell"]],
       "params": [],
       "effect": [["dealDamage", ["eventObj", "subject"], ["value", 1], "normal"]],
       "in": ["hand"],
       "desc": {
         "text": "When a summon enters this zone:\nCost: this zone loses this trap.\nDeal 1 damage to that summon.",
-        "of": "a28a299f"
+        "of": "dabb61d3"
       }
     }
   ],

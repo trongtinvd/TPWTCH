@@ -19,19 +19,19 @@
         [
           "target",
           "me",
-          ["union", ["summons", "any", "board", "main"], ["stackObjects", "any"]],
+          ["union", ["summons", "any", "main"], ["stackObjects", "any"]],
           ["value", 1],
           "optional",
           "Choose a main summon or an object on the stack that takes no damage until end of turn (or none)"
         ],
         "damageTo",
         ["value", 0],
-        "passingResolved"
+        "turnEnd"
       ]
     ],
     "desc": {
       "text": "Draw until you have 7 cards in hand.\nYou may target a main summon or an object on the stack: it takes no damage until end of turn.",
-      "of": "56ce9335"
+      "of": "5e8ed72a"
     }
   },
   "activate": [

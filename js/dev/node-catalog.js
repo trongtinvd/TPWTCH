@@ -28,7 +28,7 @@ const NodeCatalog = (function () {
     { id: 'effect', label: 'Effect', doc: 'Change the game: draw, damage, life, move, counters...' },
     { id: 'passive', label: 'Passive', doc: 'Continuous effects. Only in passive spells.' },
     { id: 'event', label: 'Trigger event', doc: 'What a trigger spell waits for (its "when" slot).' },
-    { id: 'function', label: 'Flow', doc: 'Then, Combine, if, all, any, repeat: combine simple spells.' },
+    { id: 'function', label: 'Flow', doc: 'then, combine, if, forEach, forPicked, repeat: combine simple spells.' },
     { id: 'set', label: 'Sets & targets', doc: 'Targets, picks and sets of game objects.' },
     { id: 'value', label: 'Values', doc: 'Read a number or a text from the game.' },
     { id: 'math', label: 'Math', doc: 'Arithmetic and logic. Bad input (÷0, sqrt of negative, log of 0) gives 0.' },
@@ -50,7 +50,7 @@ const NodeCatalog = (function () {
   const NODES = [
     // ---- Summon. The card is never the summon: these make a new Summon object
     N(
-      'SummonUnit',
+      'summonUnit',
       'summon',
       'action',
       'Summon unit',
@@ -58,7 +58,7 @@ const NodeCatalog = (function () {
       'Summons this card’s unit in a zone picked from the set (empty = an empty front zone). Role top: on top of the main there, which goes beneath it. Summon Unit / Extra Deck Unit frames only.'
     ),
     N(
-      'SummonEnchantment',
+      'summonEnchantment',
       'summon',
       'action',
       'Summon enchantment',
@@ -66,7 +66,7 @@ const NodeCatalog = (function () {
       'Summons this card’s enchantment in a zone picked from the set (empty = an empty back zone). Summon Enchantment frame only.'
     ),
     N(
-      'SummonLesserUnit',
+      'summonLesserUnit',
       'summon',
       'action',
       'Summon lesser unit',
@@ -74,7 +74,7 @@ const NodeCatalog = (function () {
       'Creates the Lesser Summon of the token frame with this id (looked up like a capsule). Vanishes when it leaves the board. name (optional): it is printed with this name instead (amass X).'
     ),
     N(
-      'SummonLesserEnchantment',
+      'summonLesserEnchantment',
       'summon',
       'action',
       'Summon lesser enchantment',
@@ -130,7 +130,7 @@ const NodeCatalog = (function () {
       'action',
       'Move',
       [S('what', 'set'), E('to', MOVE_TO)],
-      'The only zone change (destroy / bounce / spin / exile are words for it). A Summon sent to hand or deck stays: the move did not happen. A Lesser Summon that leaves the board vanishes.'
+      'The only zone change (destroy / bounce / spin / exile are words for it). A summon sent to a pile is a card again there. A Lesser Summon that leaves the board vanishes.'
     ),
     N(
       'shift',
@@ -149,7 +149,7 @@ const NodeCatalog = (function () {
       'Each object goes beneath the main summon, on top of its supports: a unit, enchantment or extra deck unit card is summoned there as a support, any other card lies there as a plain card (it never rises; to its owner\u2019s pile when the main leaves). A main summon from the board brings its supports along. Returns how many went there.'
     ),
     N(
-      'rise',
+      'riseToMain',
       'effect',
       'action',
       'Rise to main',
@@ -161,7 +161,7 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Gain control',
-      [S('what', 'set'), S('who', 'player'), E('until', ['leaves', 'passingResolved', 'never'])],
+      [S('what', 'set'), S('who', 'player'), E('until', ['leaves', 'turnEnd', 'never'])],
       'A `controller` map on each summon on the board (newest wins; older maps still read the old controller). It stays in its zone; ends when it leaves the board or at "until".'
     ),
     N(
@@ -169,12 +169,7 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Add counter',
-      [
-        S('to', 'set'),
-        S('kind', 'str'),
-        S('n', 'num'),
-        E('until', ['never', 'passingPut', 'passingResolved'], { tail: true }),
-      ],
+      [S('to', 'set'), S('kind', 'str'), S('n', 'num'), E('until', ['never', 'passingPut', 'turnEnd'], { tail: true })],
       'Puts n counters of a kind on each object; with until (optional) they end then (Prisoner’s attack counters, owner 2026-12-18).'
     ),
     N(
@@ -186,10 +181,10 @@ const NodeCatalog = (function () {
       'Removes up to n counters of a kind.'
     ),
     N(
-      'hitStack',
+      'damageStack',
       'effect',
       'action',
-      'Hit stack object',
+      'Damage stack object',
       [S('what', 'set'), S('n', 'num')],
       'Damages a stack object (HP 0 resolves, -1 countered). No effect on an Attack.'
     ),
@@ -270,7 +265,7 @@ const NodeCatalog = (function () {
         S('what', 'set'),
         L('name', 'str', 'power'),
         S('to', 'any'),
-        E('until', ['passingResolved', 'leaves', 'never', 'passingPut']),
+        E('until', ['turnEnd', 'leaves', 'never', 'passingPut']),
       ],
       'A status on each object or zone: the function "name" gives "to" for it ("previous value" = the value before). Newest wins.'
     ),
@@ -290,31 +285,15 @@ const NodeCatalog = (function () {
       'passive',
       'Buff',
       [S('what', 'set'), E('stat', STATS), S('n', 'num')],
-      'The objects get +n to the stat while this applies (a wrapper on the printed value).'
+      'The objects get +n to the stat while this applies (added to the value it has).'
     ),
     N(
-      'setBase',
+      'setStat',
       'passive',
       'passive',
-      'Set stat',
+      'set stat',
       [S('what', 'set'), E('stat', STATS), S('n', 'num')],
-      'The objects have the stat equal to n (later wrappers still apply).'
-    ),
-    N(
-      'grantKeyword',
-      'passive',
-      'passive',
-      'Grant keyword',
-      [S('what', 'set'), E('keyword', ['Flash', 'Retaliate', 'Duplicate'])],
-      'The objects have the keyword.'
-    ),
-    N(
-      'disableSpells',
-      'passive',
-      'passive',
-      'Disable spells',
-      [S('what', 'set'), E('which', ['all', 'activate', 'trigger', 'passive'])],
-      'The objects’ spells of that kind do nothing (crossed out).'
+      'The objects have the stat equal to n, whatever changed it before; later changes still apply.'
     ),
     N(
       'replaceSpell',
@@ -325,22 +304,6 @@ const NodeCatalog = (function () {
       'The named spell of the objects does these statements instead.'
     ),
     N(
-      'extendSpell',
-      'passive',
-      'passive',
-      'Extend spell',
-      [S('what', 'set'), L('spell', 'str'), R('also', 'action')],
-      'The named spell of the objects also does these statements after its own.'
-    ),
-    N(
-      'replacement',
-      'passive',
-      'passive',
-      'Replacement',
-      [S('if', 'event'), R('instead', 'action')],
-      'If the event would happen, these statements happen instead.'
-    ),
-    N(
       'rename',
       'passive',
       'passive',
@@ -349,10 +312,10 @@ const NodeCatalog = (function () {
       'The objects’ name is this name.'
     ),
     N(
-      'indestructible',
+      'survivesLethal',
       'passive',
       'passive',
-      'Indestructible',
+      'survives lethal',
       [S('what', 'set')],
       'The objects don’t die for having HP -1 or less (a spell can still move them to the GY).'
     ),
@@ -427,20 +390,20 @@ const NodeCatalog = (function () {
     ),
     // ---- Flow
     N(
-      'Then',
+      'then',
       'function',
       'action',
-      'Then',
+      'then',
       [R('do', 'action')],
       'Runs a; if truthy runs the next, and so on. Returns 1 if the last step ran truthy, else 0.'
     ),
     N(
-      'Combine',
+      'combine',
       'function',
       'action',
-      'Combine',
+      'combine',
       [R('do', 'action')],
-      'Runs all; returns a bitmask of the ones that succeeded (first = highest bit, max 31). Read it with bit / countBits.'
+      'Runs all; returns a bitmask of the ones that succeeded (first = highest bit, max 31). Read it with bit / stepsWorked.'
     ),
     N(
       'if',
@@ -451,20 +414,20 @@ const NodeCatalog = (function () {
       'Branch on a number (non-zero = true), read when it runs.'
     ),
     N(
-      'all',
+      'forEach',
       'function',
       'action',
-      'all',
+      'for each',
       [S('in', 'set'), S('do', 'action')],
       'Runs "do" once per object of the set ("it" = that object).'
     ),
     N(
-      'any',
+      'forPicked',
       'function',
       'action',
-      'any',
+      'for picked',
       [E('who', ['me', 'foe']), S('from', 'set'), S('n', 'num'), S('do', 'action'), ASK()],
-      'all(pick(who, from, n), do). text (optional): what the question says.'
+      'forEach(pick(who, from, n), do). text (optional): what the question says.'
     ),
     N(
       'repeat',
@@ -512,10 +475,10 @@ const NodeCatalog = (function () {
       'A mode of choose, offered only when cond is non-zero when the spell is put on the stack. text (optional): how the mode is shown when it is chosen, e.g. "0+: draw a card" (else what it does).'
     ),
     N(
-      'castFree',
+      'castCards',
       'effect',
       'action',
-      'cast free',
+      'cast cards',
       [S('cards', 'set'), E('ignore', ['none', 'cost', 'cond', 'both'])],
       'Each card is cast by its owner from where it is, on top of the stack (it can be answered), ignoring its cost and / or condition.'
     ),
@@ -528,7 +491,7 @@ const NodeCatalog = (function () {
       'Does "do" in secret: a map it puts on a card, summon or zone is known only to that player (who should be the one picking), and what they pick is not told to the other one, who sees only which cards or zones it may be on. It is revealed when it is used.'
     ),
     N(
-      'loseThis',
+      'loseThisSpell',
       'effect',
       'action',
       'lose this spell',
@@ -552,15 +515,15 @@ const NodeCatalog = (function () {
       'A Lesser Summon of each object’s card, as printed, in an empty zone of its row that you pick.'
     ),
     N(
-      'castFreeBy',
+      'castCardsAs',
       'effect',
       'action',
-      'cast free by',
+      'cast cards as',
       [S('who', 'player'), S('cards', 'set'), E('ignore', ['none', 'cost', 'cond', 'both'])],
       'Like cast free, but that player casts and controls the cards, whoever owns them.'
     ),
     N(
-      'outer',
+      'outerIt',
       'set',
       'obj',
       'outer it',
@@ -594,10 +557,10 @@ const NodeCatalog = (function () {
       'The summons standing in those zones (the main first, then its supports; plain cards put beneath count as supports).'
     ),
     N(
-      'covered',
+      'summonedOnTopOf',
       'set',
       'set',
-      'covered by',
+      'summoned on top of',
       [S('what', 'set')],
       'The summon each object was summoned on top of (role top) when it last entered.'
     ),
@@ -619,13 +582,13 @@ const NodeCatalog = (function () {
         E('kind', ['all', 'activate', 'trigger', 'passive']),
         S('name', 'str', { opt: true, tail: true }),
       ],
-      'The activate, trigger or passive spells the objects have now (name, optional: only the spell with that name), for a map on spellsOf: passiveMap(x, spellsOf, union(prev(), spellsOfKind(y, trigger))) = x also has the triggers of y while the passive works.'
+      'The activate, trigger or passive spells the objects have now (name, optional: only the spell with that name), for a map on spellsOf: passiveMap(x, spellsOf, union(previousValue(), spellsOfKind(y, trigger))) = x also has the triggers of y while the passive works.'
     ),
     N(
-      'materials',
+      'pickMaterials',
       'set',
       'set',
-      'materials',
+      'pick materials',
       [E('chooser', ['me', 'foe']), S('card', 'set'), S('from', 'set'), S('include', 'set', { tail: true })],
       'The chooser picks one object of "from" per material slot of the extra deck card (at resolution). Empty if its summon rule is not met. Include (optional): objects that must be among the materials (a Tearlaments card fusing with itself).'
     ),
@@ -646,7 +609,7 @@ const NodeCatalog = (function () {
       'The objects that were the materials of the cast that made the summon (read from the game’s history).'
     ),
     N(
-      'sourceCard',
+      'cardOf',
       'set',
       'set',
       'card of',
@@ -690,8 +653,8 @@ const NodeCatalog = (function () {
       'set',
       'set',
       'summons',
-      [E('of', WHO), E('at', ['board', 'gy', 'exile', 'any']), E('role', ['all', 'main', 'support', 'lesser'])],
-      'Summons: everything on the board (mains, supports, Lesser Summons). A summon is always on the board (owner 2026-12-13): off it, a summoned card is a card again (use cards for a pile), so gy and exile find none.'
+      [E('of', WHO), E('role', ['all', 'main', 'support', 'lesser'])],
+      'The summons on the board (mains, supports, Lesser Summons). Off the board a summoned card is a card again (use cards for a pile).'
     ),
     N(
       'cards',
@@ -711,10 +674,10 @@ const NodeCatalog = (function () {
     ),
     // owner 2026-12-19 (Gravekeeper's Trap: the cards drawn by the foe's Value spell)
     N(
-      'eventSource',
+      'eventSpell',
       'set',
       'set',
-      'event source',
+      'event spell',
       [],
       'Inside a trigger: the stack object whose resolution the event happened in; nothing if it happened outside one.'
     ),
@@ -743,15 +706,15 @@ const NodeCatalog = (function () {
       'Zones / summons next to the objects (both players).'
     ),
     N(
-      'nth',
+      'nthOldest',
       'set',
       'set',
-      'nth',
+      'nth oldest',
       [S('set', 'set'), S('n', 'num')],
       'The object at position n of the set: 1 = the oldest (deck and stack: the bottom), count(set) = the newest (deck: the top); out of range = empty.'
     ),
     N(
-      'closestZone',
+      'closestZones',
       'set',
       'set',
       'closest zones',
@@ -811,7 +774,7 @@ const NodeCatalog = (function () {
       'set',
       'types of',
       [S('what', 'set')],
-      'The printed types of the objects, each once. Map it to give types: addMap(x, typesOf, union(prev(), "Aqua"), passingResolved); has type and shares type read the gained ones.'
+      'The printed types of the objects, each once. Map it to give types: addMap(x, typesOf, union(previousValue(), "Aqua"), turnEnd); has type and shares type read the gained ones.'
     ),
     N(
       'sharesType',
@@ -894,7 +857,7 @@ const NodeCatalog = (function () {
       'The printed HP of summons and summon cards, anywhere.'
     ),
     N(
-      'extraDeckRule',
+      'summonRuleMet',
       'value',
       'num',
       'summon rule met',
@@ -902,15 +865,15 @@ const NodeCatalog = (function () {
       '1 if the extra deck card’s condition holds and every material slot can be filled with a different object of "from". Include (optional): objects that must be among the materials.'
     ),
     N(
-      'namedSlot',
+      'slotNeedsName',
       'value',
       'num',
-      'slot names a card',
+      'slot needs a name',
       [S('card', 'set'), S('slot', 'num')],
-      '1 if material slot n (1 = the first) of the extra deck card asks for a card by its name (its check reads the name). For a map on materialFits (King of the Swamp).'
+      '1 if material slot n (1 = the first) of the extra deck card asks for a card by its name (its check reads the name). For a map on canFillSlot (King of the Swamp).'
     ),
     N(
-      'movedBy',
+      'howMoved',
       'value',
       'str',
       'how it last moved',
@@ -918,10 +881,10 @@ const NodeCatalog = (function () {
       'How the object’s latest move was made, read from the history: "effect" (by a spell’s effect), "cost" (paying a spell’s cost), "rule" or "setup". A death looks one step back, at the damage that killed it: "combat" for an attack’s damage, "effect" for a spell’s. Never moved: "". Compare with sameText.'
     ),
     N(
-      'arrivedFrom',
+      'enteredFrom',
       'value',
       'str',
-      'where it last entered from',
+      'entered from',
       [S('what', 'set')],
       'Where the object came from the last time it entered the board, read from the history: "stack" (cast), "hand", "gy", "exile", "deck", "extra", "none" (a Lesser Summon). Never on the board: "". Compare with sameText.'
     ),
@@ -950,7 +913,7 @@ const NodeCatalog = (function () {
       '1 if every object is a card on the stack that a cast free cast with its cost skipped (a fusion casting an extra deck unit); none = 0. An extra deck unit that picks its own materials picks none then.'
     ),
     N(
-      'spellContains',
+      'spellUses',
       'value',
       'num',
       'spell uses',
@@ -958,12 +921,12 @@ const NodeCatalog = (function () {
       '1 if a spell of the objects uses that node anywhere (capsules it calls included). A card on the stack: the spell it was cast with; an activate or trigger on the stack: its own spell; anything else: all its spells. With (optional): only a node that has this word among its own arguments (move with "board" = a move onto the board). Reads only, runs nothing.'
     ),
     N(
-      'castsSummon',
+      'wouldCastSummon',
       'value',
       'num',
-      'casts a summon',
+      'would cast a summon',
       [S('what', 'set')],
-      '1 if a castFree in a spell of the objects would cast a unit, enchantment or extra deck unit card, its cards read now (as its controller; "it" inside all / any / filter = each object of their set). Reads only: no question, no randomness used. Parameters are not known yet.'
+      '1 if a castCards in a spell of the objects would cast a unit, enchantment or extra deck unit card, its cards read now (as its controller; "it" inside all / any / filter = each object of their set). Reads only: no question, no randomness used. Parameters are not known yet.'
     ),
     N(
       'damageOn',
@@ -985,13 +948,13 @@ const NodeCatalog = (function () {
     N('stackHp', 'value', 'num', 'stack HP of', [S('what', 'set')], 'The stack HP of stack objects.'),
     N('counters', 'value', 'num', 'counters on', [S('what', 'set'), S('kind', 'str')], 'Counters of a kind (the sum).'),
     N('count', 'value', 'num', 'count', [S('set', 'set')], 'How many objects are in the set.'),
-    N('name', 'value', 'str', 'name of', [S('what', 'obj')], 'The object’s name (after rename wrappers).'),
+    N('name', 'value', 'str', 'name of', [S('what', 'obj')], 'The object’s name (after renames).'),
     N('declaredName', 'value', 'str', 'declared name', [], 'The card name declared last in this spell.'),
     N(
-      'lastDeclared',
+      'declaredThisTurn',
       'value',
       'str',
-      'name it declared this turn',
+      'declared this turn',
       [S('what', 'set')],
       'The card name the spells of the object declared last this turn, read from the history; none this turn = "". Gravekeeper’s Trap: one trigger declares, another reads it.'
     ),
@@ -1005,18 +968,18 @@ const NodeCatalog = (function () {
       'The role of a Value / Combat / Passing spell: "value", "combat" or "passing"; "" for anything else.'
     ),
     N(
-      'roleSpells',
+      'roleSpellCount',
       'value',
       'num',
-      'role spells this turn',
+      'role spell count this turn',
       [S('who', 'player'), E('role', ['value', 'combat', 'passing']), E('when', ['put', 'resolved'])],
       'How many times this turn the player’s spell of that role was put on the stack (put) or resolved (resolved), read from the history. Deep Sea Shark: "for the first time this turn".'
     ),
     N(
-      'slowTiming',
+      'canCastSlow',
       'value',
       'num',
-      'could cast a Slow spell',
+      'can cast a Slow spell',
       [S('who', 'player')],
       '1 if the player could cast a Slow spell now: their own main step, no stop window, they hold priority and the stack is empty (the spell being cast is not counted). For a cost that differs with the timing (Gravekeeper’s Trap: Fast for 1 AP).'
     ),
@@ -1037,10 +1000,10 @@ const NodeCatalog = (function () {
       'The player answers yes (1) or no (0), when it is read. text (optional): what the question says, e.g. "Return it to the board?".'
     ),
     N(
-      'hasWrapper',
+      'hasStatus',
       'value',
       'num',
-      'has wrapper',
+      'has status',
       [S('what', 'set'), E('kind', ['damage', 'paid', 'life', 'map', 'counter', 'revealed'])],
       '1 if one of the objects or players holds a status of that kind (damage = was dealt damage, paid = paid life).'
     ),
@@ -1052,7 +1015,7 @@ const NodeCatalog = (function () {
       'num',
       'event amount',
       [],
-      'In a trigger: the event’s number (damage dealt, cards drawn...).'
+      'In a trigger: the event’s number (damage dealt, life gained; 1 for each card moved).'
     ),
     // ---- Math
     N('add', 'math', 'num', 'add', [R('n', 'num')], 'Sum.'),
@@ -1086,14 +1049,14 @@ const NodeCatalog = (function () {
     N('not', 'math', 'num', 'not', [S('c', 'num')], '1 if c is 0, else 0.'),
     N('sameText', 'math', 'num', 'same text', [S('a', 'str'), S('b', 'str')], '1 if the texts are equal (card names).'),
     N(
-      'bit',
+      'stepWorked',
       'math',
       'num',
-      'bit',
+      'step worked',
       [S('mask', 'action'), S('i', 'num')],
-      'Bit i of a Combine mask (0 = the last step of the Combine).'
+      '1 if step i of a combine succeeded (1 = the first).'
     ),
-    N('countBits', 'math', 'num', 'count bits', [S('mask', 'action')], 'How many steps of a Combine succeeded.'),
+    N('stepsWorked', 'math', 'num', 'steps worked', [S('mask', 'action')], 'How many steps of a combine succeeded.'),
     // ---- Meta
     N(
       'capsule',
@@ -1134,13 +1097,13 @@ const NodeCatalog = (function () {
       'action',
       'force execute',
       [S('do', 'action')],
-      'Runs even if an earlier Then step did not happen or the targets became illegal.'
+      'Runs even if an earlier then step did not happen or the targets became illegal.'
     ),
     N(
-      'fallback',
+      'orElse',
       'meta',
       'any',
-      'fallback',
+      'or else',
       [S('a', 'any'), S('b', 'any')],
       'a if it is truthy, else b (a parameter not passed is empty).'
     ),
@@ -1152,25 +1115,32 @@ const NodeCatalog = (function () {
       [L('name', 'str', 'add'), L('to', 'str', 'subtract'), S('do', 'any')],
       'Runs "do" with the node "name" pointing to the node "to" (same signature). Newest map wins; "to" is looked up where the map is.'
     ),
-    N('prev', 'meta', 'any', 'previous value', [], 'Inside an addMap "to": the value before this map.'),
+    N('previousValue', 'meta', 'any', 'previous value', [], 'Inside an addMap "to": the value before this map.'),
     N(
       'callArg',
       'meta',
       'any',
       'call argument',
-      [L('i', 'num', 1)],
-      'Inside a map "to": argument i (1 = the first) of the call being changed, e.g. dealtDamage(source, to, n).'
+      [L('name', 'str', 'what')],
+      'Inside a map "to": an argument of the call being changed, by its name, e.g. callArg(n) in a map on whenDamageDealt(source, to, n).'
     ),
     // returns a number (1 if the map was removed) so a rule map can end itself and give a value (Deep Sea Shark, owner 2026-12-19)
     N(
-      'unmap',
+      'endThisMap',
       'meta',
       'num',
       'end this map',
       [],
       'Inside an addMap "to": removes that map (it ends itself); 1 if it was removed.'
     ),
-    N('fix', 'meta', 'num', 'read early', [S('value', 'num')], 'Reads the number when the spell is put on the stack.'),
+    N(
+      'readWhenPut',
+      'meta',
+      'num',
+      'read when put',
+      [S('value', 'num')],
+      'Reads the number when the spell is put on the stack.'
+    ),
     N('note', 'meta', 'action', 'note', [L('text', 'str')], 'A comment for the designer. Does nothing.'),
   ];
   function N(id, cat, ret, label, args, doc) {
@@ -1199,7 +1169,7 @@ const NodeCatalog = (function () {
     STAT = { power: 'power', hp: 'HP' },
     UNTIL = {
       leaves: '',
-      passingResolved: ' until end of turn',
+      turnEnd: ' until end of turn',
       passingPut: ' until the Passing spell is put on the stack',
       never: '',
     },
@@ -1238,16 +1208,16 @@ const NodeCatalog = (function () {
       vanish: ' and vanishes',
     };
   const TEXT = {
-    SummonUnit: {
+    summonUnit: {
       t: 'Summon this unit{role} {zone:in|in an empty front zone}',
       words: { role: { main: '', support: ' as a support summon', top: ' on top' } },
     },
-    SummonEnchantment: {
+    summonEnchantment: {
       t: 'Summon this enchantment{role} {zone:in|in an empty back zone}',
       words: { role: { main: '', support: ' as a support summon', top: ' on top' } },
     },
-    SummonLesserUnit: 'Summon a Lesser {cardId:name} {zone:in|in an empty front zone}',
-    SummonLesserEnchantment: 'Summon a Lesser {cardId:name} {zone:in|in an empty back zone}',
+    summonLesserUnit: 'Summon a Lesser {cardId:name} {zone:in|in an empty front zone}',
+    summonLesserEnchantment: 'Summon a Lesser {cardId:name} {zone:in|in an empty back zone}',
     draw: '{who} [draw|draws] {n} card{n:s}',
     mill: '{who} [mill|mills] {n} card{n:s}',
     discard: '{who} [discard|discards] {n} card{n:s}',
@@ -1267,15 +1237,15 @@ const NodeCatalog = (function () {
         extra: "Return {what:each} to [their|its] owner's extra deck",
       },
     },
-    extraDeckRule: '{card:poss} summon rule is met with {from:pl}{include:incl|}',
-    namedSlot: 'material {slot} of {card} names a card',
-    movedBy: 'how {what} last moved',
-    arrivedFrom: 'where {what} last entered the board from',
+    summonRuleMet: '{card:poss} summon rule is met with {from:pl}{include:incl|}',
+    slotNeedsName: 'material {slot} of {card} names a card',
+    howMoved: 'how {what} last moved',
+    enteredFrom: 'where {what} last entered the board from',
     castAsTrigger: '{what} [were|was] cast as a trigger',
     castWithoutCost: '{what} [were|was] cast without paying [their|its] cost',
     targetsOf: 'the targets of {what}',
-    spellContains: 'a spell of {what} uses {node}{with:with|}',
-    castsSummon: 'a spell of {what} casts a unit or enchantment for free',
+    spellUses: 'a spell of {what} uses {node}{with:with|}',
+    wouldCastSummon: 'a spell of {what} casts a unit or enchantment for free',
     damageOn: {
       t: 'the {from}damage {whose}on {what}',
       words: {
@@ -1284,7 +1254,7 @@ const NodeCatalog = (function () {
       },
     },
     putBeneath: 'Put {what:each} beneath {summon}',
-    rise: 'Make {what:each} the main summon of its zone',
+    riseToMain: 'Make {what:each} the main summon of its zone',
     shift: {
       t: 'Shift {what} to {mode}{zone:among|}',
       words: {
@@ -1303,13 +1273,13 @@ const NodeCatalog = (function () {
         until: {
           never: '',
           passingPut: ' until the Passing spell is put on the stack',
-          passingResolved: ' until end of turn',
+          turnEnd: ' until end of turn',
         },
       },
     },
     removeCounter: 'Remove {n} {kind} counter{n:s} from {from:each}',
     sayYes: '{who} [say|says] yes',
-    castFree: {
+    castCards: {
       t: 'Cast {cards:each} for free{ignore}',
       words: {
         ignore: {
@@ -1320,7 +1290,7 @@ const NodeCatalog = (function () {
         },
       },
     },
-    castFreeBy: {
+    castCardsAs: {
       t: '{who} [cast|casts] {cards:each} for free{ignore}',
       words: {
         ignore: {
@@ -1338,7 +1308,7 @@ const NodeCatalog = (function () {
     },
     declareName: { t: '{who} [declare|declares] {kind}', words: { kind: { name: 'a card name', type: 'a type' } } },
     declaredName: 'the declared name',
-    lastDeclared: 'the card name {what} declared this turn',
+    declaredThisTurn: 'the card name {what} declared this turn',
     isFrame: {
       t: '{what} [are|is] {frame} card',
       words: {
@@ -1350,7 +1320,7 @@ const NodeCatalog = (function () {
         },
       },
     },
-    hasWrapper: {
+    hasStatus: {
       t: '{what} [have|has] {kind}',
       words: {
         kind: {
@@ -1363,10 +1333,10 @@ const NodeCatalog = (function () {
         },
       },
     },
-    loseThis: 'Lose this spell',
+    loseThisSpell: 'Lose this spell',
     copySpell: 'Put a copy of {what:each} on the stack',
     summonLesserCopy: 'Summon a Lesser copy of {what:each}',
-    hitStack: 'Reduce the stack HP of {what:each} by {n}',
+    damageStack: 'Reduce the stack HP of {what:each} by {n}',
     attack: 'Make {attacker:each} attack',
     cancelAttack: 'Cancel {what:each}',
     gainAP: '{who} [gain|gains] {n} action point{n:s}',
@@ -1381,9 +1351,9 @@ const NodeCatalog = (function () {
           leaves: '',
           never: '',
           passingPut: 'Until the Passing spell is put on the stack, ',
-          passingResolved: 'Until end of turn, ',
+          turnEnd: 'Until end of turn, ',
         },
-        name: { visibleTo: 'visibility', castControl: 'controller (once cast)' },
+        name: { visibleTo: 'visibility', controllerAfterCast: 'controller (once cast)' },
       },
     },
     win: '{who} [win|wins] the game',
@@ -1392,30 +1362,22 @@ const NodeCatalog = (function () {
       words: {
         name: {
           visibleTo: 'who can see it',
-          spellsUsable: 'whether its activate and trigger spells can be used',
+          canUseSpells: 'whether its activate and trigger spells can be used',
           canArrive: 'whether a main summon can arrive on the board for them',
           canActivate: 'whether their activate spells can be used',
           attackSpeed: 'the speed their units attack at',
           canStrikeBack: 'whether it can strike back',
           resolves: 'whether their spells on the stack resolve',
-          castControl: 'who controls it once it is cast',
+          controllerAfterCast: 'who controls it once it is cast',
         },
       },
     },
     buff: { t: '{what} [get|gets] {n:signed} {stat}', words: { stat: STAT } },
-    setBase: { t: '{what} [have|has] {stat} {n:bare}', words: { stat: STAT } },
-    grantKeyword: '{what} [have|has] {keyword}',
-    disableSpells: {
-      t: 'The {which} of {what} do nothing',
-      words: {
-        which: { all: 'spells', activate: 'activate spells', trigger: 'trigger spells', passive: 'passive spells' },
-      },
-    },
+    setStat: { t: '{what} [have|has] {stat} {n:bare}', words: { stat: STAT } },
     replaceSpell: 'The "{spell}" spell of {what} does this instead: {with}',
-    extendSpell: 'The "{spell}" spell of {what} also does: {also}',
     rename: '{what} [are|is] named "{name}"',
     cantAttack: "{what} can't attack",
-    indestructible: "{what} [don't|doesn't] die for having HP below 0",
+    survivesLethal: "{what} [don't|doesn't] die for having HP below 0",
     attacksDirectly: '{what} [attack|attacks] the foe directly (skipping both rows)',
     onGainLife: { lead: 'Whenever', t: '{who} [gain|gains] life' },
     onEnter: { lead: 'When', t: '{what:one} [enter|enters] the board' },
@@ -1478,7 +1440,7 @@ const NodeCatalog = (function () {
     stackPos: '{what:poss} stack position',
     counters: 'the number of {kind} counters on {what}',
     roleOf: 'the role of {what}',
-    roleSpells: {
+    roleSpellCount: {
       t: 'the number of times {who:poss} {role} spell {when} this turn',
       words: {
         role: { value: 'Value', combat: 'Combat', passing: 'Passing' },
@@ -1489,7 +1451,7 @@ const NodeCatalog = (function () {
       t: '{who} [activate|activates] {who:poss} {role} spell for free',
       words: { role: { combat: 'Combat', passing: 'Passing' } },
     },
-    slowTiming: '{who} could cast a Slow spell now',
+    canCastSlow: '{who} could cast a Slow spell now',
     mentions: '{what} [mention|mentions] "{name}"',
     count: 'the number of {set:pl}',
     name: '{what:poss} name',
@@ -1502,8 +1464,8 @@ const NodeCatalog = (function () {
     lessThan: '{a:bare} is less than {b:bare}',
     not: 'not ({c:bare})',
     sameText: '{a} is the same as {b}',
-    bit: 'step {i:bare} from the end of ({mask}) happened',
-    countBits: 'the number of steps of ({mask}) that happened',
+    stepWorked: 'step {i:bare} of ({mask}) happened',
+    stepsWorked: 'the number of steps of ({mask}) that happened',
   };
   for (const id in TEXT) if (byId[id]) byId[id].text = TEXT[id];
   // an event's condition: ", if ..." after the event (owner 2026-12-14)
@@ -1556,33 +1518,130 @@ const NodeCatalog = (function () {
   }
   const COMBINE_MAX = 31; // a JS 32-bit bitmask
   // engine rules a map may change besides the nodes (js/engine/board.js); outside maps never remap Math, Flow or Meta nodes
-  const ENGINE_FNS = [
-    'cardDest',
-    'zoneUsable',
-    'rowFor',
-    'mainLeft',
-    'damageTo',
-    'visibleTo',
-    'resolveTarget',
-    'dealtDamage',
-    'spellsOf',
-    'castControl', // owner 2026-12-22: (card, player) who controls a card once it was cast (Unexpected Betrayal)
-    'gainedLife', // owner 2026-12-12: called after a player gains life (Ajani Resolute)
-    'summonAs', // what a unit summon of a player makes (Draconic Visitor)
-    'diesAtLethal', // indestructible maps it
-    'attackIsDirect', // attacksDirectly maps it
-    'materialFits', // owner 2026-12-14: can this object fill this material slot (Kaleido-Heart, King of the Swamp)
-    'spellsUsable', // owner 2026-12-16: can this object's activates / triggers be used (Gravekeeper's Trap)
-    'canArrive', // owner 2026-12-16: can a main summon arrive on the board for this player (El Shaddoll Winda)
-    'legalTarget', // owner 2026-12-17: (x, source, running, player) may x be targeted (Mudragon, Bagooska, Spirit of the Sand)
-    'affects', // owner 2026-12-17: (x, source, running, player) may an action touch x (Underworld Goddess, Spirit of the Sand)
-    'canMove', // owner 2026-12-17: (x, to, source, running, player) may an effect move x there (Bagooska)
+  // each with the names of its arguments, in order (callArg(name) reads one)
+  const ENGINE_RULES = {
+    whereCardGoes: ['what', 'to'],
+    canUseZone: ['zone'],
+    rowFor: ['kind'],
+    whenMainLeaves: ['what'],
+    damageTo: ['what', 'n'],
+    visibleTo: ['what', 'player'],
+    targetStandsFor: ['what', 'from'],
+    whenDamageDealt: ['source', 'to', 'n'],
+    spellsOf: ['what'],
+    controllerAfterCast: ['card', 'player'], // owner 2026-12-22: (card, player) who controls a card once it was cast (Unexpected Betrayal)
+    whenLifeGained: ['player', 'n'], // owner 2026-12-12: called after a player gains life (Ajani Resolute)
+    summonAs: ['player', 'card'], // what a unit summon of a player makes (Draconic Visitor)
+    diesAtLethal: ['what'], // indestructible maps it
+    attackIsDirect: ['what'], // attacksDirectly maps it
+    canFillSlot: ['what', 'card', 'slot'], // owner 2026-12-14: can this object fill this material slot (Kaleido-Heart, King of the Swamp)
+    canUseSpells: ['what'], // owner 2026-12-16: can this object's activates / triggers be used (Gravekeeper's Trap)
+    canArrive: ['player', 'card'], // owner 2026-12-16: can a main summon arrive on the board for this player (El Shaddoll Winda)
+    canBeTargeted: ['what', 'source', 'running', 'player'], // owner 2026-12-17: (x, source, running, player) may x be targeted (Mudragon, Bagooska, Spirit of the Sand)
+    canBeAffected: ['what', 'source', 'running', 'player'], // owner 2026-12-17: (x, source, running, player) may an action touch x (Underworld Goddess, Spirit of the Sand)
+    canMove: ['what', 'to', 'source', 'running', 'player'], // owner 2026-12-17: (x, to, source, running, player) may an effect move x there (Bagooska)
     // the avatar update (owner 2026-12-18)
-    'canActivate', // (object): may its controller activate its activate spells now (Prisoner's lock while it attacks)
-    'attackSpeed', // (player): none / slow / fast: when that player's summoned units may attack (the Combat rules passive)
-    'canStrikeBack', // (summon, attacker): may a summon hit by an attack strike back (Prisoner's Combat rules: not the foe's)
-    'resolves', // owner 2026-12-19: (x, object): x = the stack object, then its controller; 0 = countered now (Deep Sea Shark)
-  ];
+    canActivate: ['what'], // (object): may its controller activate its activate spells now (Prisoner's lock while it attacks)
+    attackSpeed: ['player'], // (player): none / slow / fast: when that player's summoned units may attack (the Combat rules passive)
+    canStrikeBack: ['what', 'attacker'], // (summon, attacker): may a summon hit by an attack strike back (Prisoner's Combat rules: not the foe's)
+    canResolve: ['what', 'object'], // owner 2026-12-19: (x, object): x = the stack object, then its controller; 0 = countered now (Deep Sea Shark)
+  };
+  const ENGINE_FNS = Object.keys(ENGINE_RULES);
+  // the names of the arguments of a function a map can change: an engine rule's, or a node's
+  const argNames = fn => ENGINE_RULES[fn] || ((byId[fn] || {}).args || []).map(a => a.n);
+  // ---- the names before 2026-12-22 (the owner had them renamed: claude/NODE_NAMES.md), known only here, so a card saved in a browser or
+  // exported before that day still opens in the Card Builder. modern(tree, fn): the tree in today's names (fn = the function whose
+  // map's "to" it is in: callArg took a number)
+  const OLD_NODES = {
+    any: 'forPicked',
+    all: 'forEach',
+    fix: 'readWhenPut',
+    castFree: 'castCards',
+    castFreeBy: 'castCardsAs',
+    setBase: 'setStat',
+    indestructible: 'survivesLethal',
+    covered: 'summonedOnTopOf',
+    roleSpells: 'roleSpellCount',
+    materials: 'pickMaterials',
+    eventSource: 'eventSpell',
+    movedBy: 'howMoved',
+    nth: 'nthOldest',
+    closestZone: 'closestZones',
+    hasWrapper: 'hasStatus',
+    hitStack: 'damageStack',
+    rise: 'riseToMain',
+    loseThis: 'loseThisSpell',
+    outer: 'outerIt',
+    sourceCard: 'cardOf',
+    extraDeckRule: 'summonRuleMet',
+    namedSlot: 'slotNeedsName',
+    spellContains: 'spellUses',
+    castsSummon: 'wouldCastSummon',
+    slowTiming: 'canCastSlow',
+    lastDeclared: 'declaredThisTurn',
+    arrivedFrom: 'enteredFrom',
+    fallback: 'orElse',
+    prev: 'previousValue',
+    unmap: 'endThisMap',
+    bit: 'stepWorked',
+    countBits: 'stepsWorked',
+    Then: 'then',
+    Combine: 'combine',
+    SummonUnit: 'summonUnit',
+    SummonEnchantment: 'summonEnchantment',
+    SummonLesserUnit: 'summonLesserUnit',
+    SummonLesserEnchantment: 'summonLesserEnchantment',
+  };
+  const OLD_RULES = {
+    legalTarget: 'canBeTargeted',
+    affects: 'canBeAffected',
+    resolves: 'canResolve',
+    zoneUsable: 'canUseZone',
+    spellsUsable: 'canUseSpells',
+    materialFits: 'canFillSlot',
+    mainLeft: 'whenMainLeaves',
+    dealtDamage: 'whenDamageDealt',
+    gainedLife: 'whenLifeGained',
+    castControl: 'controllerAfterCast',
+    cardDest: 'whereCardGoes',
+    resolveTarget: 'targetStandsFor',
+  };
+  const OLD_PLACES = ['board', 'gy', 'exile', 'any'];
+  function modern(t, fn) {
+    if (!Array.isArray(t)) return t;
+    const own = (o, k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : k),
+      id = own(OLD_NODES, t[0]),
+      out = [id].concat(t.slice(1));
+    if (['addMap', 'passiveMap', 'map'].includes(id))
+      out[2 - (id === 'map')] = own(OLD_RULES, own(OLD_NODES, out[2 - (id === 'map')]));
+    if (id === 'map') out[2] = own(OLD_RULES, own(OLD_NODES, out[2]));
+    if (id === 'summons' && OLD_PLACES.includes(out[2])) out.splice(2, 1);
+    if (id === 'callArg' && typeof out[1] === 'number') out[1] = argNames(fn)[out[1] - 1] || 'what';
+    if (id === 'spellUses')
+      for (const i of [2, 3])
+        if (Array.isArray(out[i]) && out[i][0] === 'string') out[i] = ['string', own(OLD_NODES, out[i][1])];
+    return out.map((x, i) =>
+      i === 0
+        ? x
+        : x === 'passingResolved'
+          ? 'turnEnd'
+          : modern(x, i === 3 && (id === 'addMap' || id === 'passiveMap') ? out[2] : fn)
+    );
+  }
+  // the same for every spell of a card
+  function modernCard(c) {
+    const spell = sp => {
+      if (!sp || typeof sp !== 'object') return sp;
+      for (const k of ['cond', 'when', 'condition']) if (sp[k] != null) sp[k] = modern(sp[k]);
+      for (const k of ['cost', 'effect']) if (Array.isArray(sp[k])) sp[k] = sp[k].map(x => modern(x));
+      for (const x of Array.isArray(sp.params) ? sp.params : []) if (x) x.value = modern(x.value);
+      for (const x of Array.isArray(sp.materials) ? sp.materials : []) if (x) x.where = modern(x.where);
+      return sp;
+    };
+    [c.defaultSpell, c.summonRule].forEach(spell);
+    for (const k of ['activate', 'trigger', 'passive']) if (Array.isArray(c[k])) c[k].forEach(spell);
+    return c;
+  }
   const INSIDE_ONLY = ['math', 'function', 'meta'];
   // ---- validation: a list of {path, msg}; level 'error' (broken data) or 'empty' (an unfilled slot: a draft is allowed to have them)
   function check(node, slotType, path, out) {
@@ -1591,6 +1650,9 @@ const NodeCatalog = (function () {
       return (out.push({ path, level: 'error', msg: 'not a node: ' + JSON.stringify(node) }), out);
     const d = byId[node[0]];
     if (!d) return (out.push({ path, level: 'error', msg: 'unknown node "' + node[0] + '"' }), out);
+    // a node the engine has no code for would stop the game the first time it is read (owner 2026-12-22)
+    if (typeof Dict !== 'undefined' && !Dict.lookup(Dict.BASE, d.id))
+      out.push({ path, level: 'error', msg: 'the engine can’t run ' + d.id + ' yet' });
     if (slotType && !accepts(slotType, d.ret))
       out.push({ path, level: 'error', msg: d.id + ' returns ' + d.ret + ', the slot wants ' + slotType });
     const fixed = d.args.filter(a => !a.rest).length,
@@ -1603,8 +1665,8 @@ const NodeCatalog = (function () {
         level: 'error',
         msg: d.id + ' takes ' + (hasRest ? 'at least ' : '') + fixed + ' argument(s), got ' + (node.length - 1),
       });
-    if (d.id === 'Combine' && node.length - 1 > COMBINE_MAX)
-      out.push({ path, level: 'error', msg: 'Combine takes at most ' + COMBINE_MAX + ' steps' });
+    if (d.id === 'combine' && node.length - 1 > COMBINE_MAX)
+      out.push({ path, level: 'error', msg: 'combine takes at most ' + COMBINE_MAX + ' steps' });
     if ((d.id === 'addMap' || d.id === 'passiveMap') && typeof node[2] === 'string') {
       const t = byId[node[2]];
       if (!t && !ENGINE_FNS.includes(node[2]))
@@ -1620,6 +1682,9 @@ const NodeCatalog = (function () {
       walk(node[3], path.concat(3), (x, xp) => {
         if (RANDOM.includes(x[0])) notRandom(xp, x[0], 'the "to" of a map', out);
       });
+    // callArg: the name of an argument of the function that is mapped (the nearest map around it)
+    if ((d.id === 'addMap' || d.id === 'passiveMap') && typeof node[2] === 'string')
+      argsOf(node[3], path.concat(3), node[2], out);
     if (d.id === 'map') {
       const why = mapProblem(node[1], node[2]);
       if (why) out.push({ path, level: 'error', msg: 'map: ' + why });
@@ -1650,10 +1715,10 @@ const NodeCatalog = (function () {
   }
   // a condition reads the game, it never changes it: no action node anywhere inside. Passives and trigger events neither (owner
   // 2026-12-05: they are read again and again; fuzz seed 53), except in the slots that hold statements run later (LATER)
-  const LATER = { replacement: ['instead'], replaceSpell: ['with'], extendSpell: ['also'] };
+  const LATER = { replaceSpell: ['with'] };
   // ... and the "to" of a passiveMap on a function that acts itself (an action node, or an engine function that does something):
   // it runs when the game calls that function, not when the passive is read (Shieldguard, Avatar of Rabies, owner 2026-12-10)
-  const ACTS = ['mainLeft', 'dealtDamage', 'gainedLife'];
+  const ACTS = ['whenMainLeaves', 'whenDamageDealt', 'whenLifeGained'];
   const runsLater = (n, d, a) =>
     (LATER[d.id] || []).includes(a.n) || (d.id === 'passiveMap' && a.n === 'to' && mapActs(n[2]));
   // a random order is made once, by a spell that runs (owner 2026-12-22, fuzz seeds 4038 / 5177): what the game reads again and
@@ -1663,6 +1728,17 @@ const NodeCatalog = (function () {
   const notRandom = (path, id, what, out) =>
     out.push({ path, level: 'error', msg: what + ' is read again and again, so it can’t use a random order: ' + id });
   const mapActs = name => ACTS.includes(name) || (byId[name] || {}).ret === 'action';
+  function argsOf(x, path, fn, out) {
+    if (!Array.isArray(x)) return;
+    if (x[0] === 'callArg' && typeof x[1] === 'string' && !argNames(fn).includes(x[1]))
+      out.push({
+        path,
+        level: 'error',
+        msg: 'callArg: ' + fn + ' has no argument "' + x[1] + '" (it has ' + argNames(fn).join(', ') + ')',
+      });
+    const inner = x[0] === 'addMap' || x[0] === 'passiveMap';
+    x.forEach((y, i) => i > 0 && !(inner && i === 3) && argsOf(y, path.concat(i), fn, out));
+  }
   function checkPure(node, path, out, what) {
     const visit = (n, p) => {
       if (!Array.isArray(n) || typeof n[0] !== 'string') return;
@@ -1694,7 +1770,7 @@ const NodeCatalog = (function () {
   const SUMMON_FRAMES = ['summonEnchantment', 'summonUnit', 'extraDeckUnit'],
     POWER_FRAMES = ['summonUnit', 'extraDeckUnit'],
     TOKEN_FRAMES = ['summonEnchantment', 'summonUnit'], // a token frame = a Lesser Summon, not deckable
-    LOCKED = { summonEnchantment: 'SummonEnchantment', summonUnit: 'SummonUnit', extraDeckUnit: 'SummonUnit' }, // the default spell is locked to this node
+    LOCKED = { summonEnchantment: 'summonEnchantment', summonUnit: 'summonUnit', extraDeckUnit: 'summonUnit' }, // the default spell is locked to this node
     IN = ['hand', 'board', 'support', 'gy', 'exile', 'deck', 'extra', 'stack']; // support = under a zone's main summon (suspended there)
   // where a frame's array spells work by default (summon frame: on the board; spell frame: in hand). Every spell is the card's: a
   // summoned card is the card itself (the summon rule, owner 2026-12-13), so "in" alone says where a spell works (no "on")
@@ -2083,10 +2159,10 @@ const NodeCatalog = (function () {
         refs(n, path.concat(f, i));
         // the frame-bound summon nodes
         walk(n, path.concat(f, i), (x, xp) => {
-          if (x[0] === 'SummonUnit' && !POWER_FRAMES.includes(frame))
-            out.push({ path: xp, level: 'error', msg: 'SummonUnit needs a Summon Unit or Extra Deck Unit frame' });
-          if (x[0] === 'SummonEnchantment' && frame !== 'summonEnchantment')
-            out.push({ path: xp, level: 'error', msg: 'SummonEnchantment needs a Summon Enchantment frame' });
+          if (x[0] === 'summonUnit' && !POWER_FRAMES.includes(frame))
+            out.push({ path: xp, level: 'error', msg: 'summonUnit needs a Summon Unit or Extra Deck Unit frame' });
+          if (x[0] === 'summonEnchantment' && frame !== 'summonEnchantment')
+            out.push({ path: xp, level: 'error', msg: 'summonEnchantment needs a Summon Enchantment frame' });
         });
       });
     }
@@ -2166,11 +2242,11 @@ const NodeCatalog = (function () {
       const e = c.defaultSpell.effect,
         n = LOCKED[c.frame],
         first = Array.isArray(e) && Array.isArray(e[0]) ? e[0] : null,
-        // an extra deck unit cast on its own may first check its materials (owner 2026-12-17): Then(a pure check, SummonUnit ..)
+        // an extra deck unit cast on its own may first check its materials (owner 2026-12-17): then(a pure check, summonUnit ..)
         guarded =
           c.frame === 'extraDeckUnit' &&
           first &&
-          first[0] === 'Then' &&
+          first[0] === 'then' &&
           first.length >= 3 &&
           Array.isArray(first[2]) &&
           first[2][0] === n &&
@@ -2182,10 +2258,10 @@ const NodeCatalog = (function () {
           msg:
             'the default spell of this frame starts with ' +
             n +
-            (c.frame === 'extraDeckUnit' ? ' or Then(a pure check, ' + n + ' ..)' : '') +
+            (c.frame === 'extraDeckUnit' ? ' or then(a pure check, ' + n + ' ..)' : '') +
             ' (more statements may follow)',
         });
-      // castFree runs the params of an extra deck unit's default spell again, only its cost and condition are skipped
+      // castCards runs the params of an extra deck unit's default spell again, only its cost and condition are skipped
       else if (
         c.frame === 'extraDeckUnit' &&
         (c.defaultSpell.params || []).some(p => JSON.stringify(p.value).includes('"target"'))
@@ -2231,7 +2307,7 @@ const NodeCatalog = (function () {
     const j = typeof json === 'string' ? JSON.parse(json) : json;
     if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('a card is a JSON object');
     if (j.v !== 2) throw new Error('old card format (v' + j.v + '): rebuild it on the new frames');
-    return Object.assign(emptyCard(), JSON.parse(JSON.stringify(j)));
+    return modernCard(Object.assign(emptyCard(), JSON.parse(JSON.stringify(j))));
   }
   // the text of a card file (cards/<id>.json): what fits on a line stays on one line, so a node tree reads like code
   function cardJson(x, width = 120) {
@@ -2315,6 +2391,8 @@ const NodeCatalog = (function () {
     walk,
     check,
     checkPure,
+    argNames,
+    ENGINE_FNS,
     mapProblem,
     COMBINE_MAX,
     FRAMES,

@@ -1,5 +1,5 @@
 // engine-control.js - engine, stage 8 (Control and shift): gainControl (a pure `controller` map), shift (the pile moves
-// together), closestZone. Owner rulings 2026-12-05: control is a pure map (an older map still reads the old controller), a stolen
+// together), closestZones. Owner rulings 2026-12-05: control is a pure map (an older map still reads the old controller), a stolen
 // summon stays in its zone, a shift takes the supports along.
 Tests.add('engine-control', () => {
   const { eq } = Tests.ctx;
@@ -19,7 +19,7 @@ Tests.add('engine-control', () => {
     card('drum', 'summonUnit', {
       summonPower: 1,
       summonHp: 3,
-      passive: [pas('summonUnit', [['buff', ['summons', 'foe', 'board', 'main'], 'power', ['value', -1]]])],
+      passive: [pas('summonUnit', [['buff', ['summons', 'foe', 'main'], 'power', ['value', -1]]])],
     }),
     card('dawn', 'summonUnit', {
       summonPower: 1,
@@ -43,13 +43,13 @@ Tests.add('engine-control', () => {
   const fresh = () => Board.newState(pool.cards);
   const first = (w, o, n) => o.slice(0, n);
   const opts = (st, p, id) => ({ state: st, controller: p, card: { cardId: id, owner: p }, choose: first });
-  const unit = (st, id, p, zone, role) => Engine.run(['SummonUnit', ['$v', [zone]], role || 'main'], opts(st, p, id));
-  const ench = (st, id, p, zone) => Engine.run(['SummonEnchantment', ['$v', [zone]], 'main'], opts(st, p, id));
+  const unit = (st, id, p, zone, role) => Engine.run(['summonUnit', ['$v', [zone]], role || 'main'], opts(st, p, id));
+  const ench = (st, id, p, zone) => Engine.run(['summonEnchantment', ['$v', [zone]], 'main'], opts(st, p, id));
   const run = (st, tree, p) => Engine.run(tree, { state: st, controller: p || 0, choose: first });
   const v = x => ['$v', x];
   const ctl = (st, id) => run(st, ['controller', v(id)]);
   const power = (st, id) => run(st, ['power', v(id)]);
-  const mine = (st, p) => run(st, ['summons', 'me', 'board', 'any'], p);
+  const mine = (st, p) => run(st, ['summons', 'me', 'any'], p);
   const steal = (st, id, p, until) => run(st, ['gainControl', v(id), ['player', 'me'], until || null], p);
   const take = st => Triggers.take(st).map(t => [t.self, t.index, t.controller]);
 
@@ -82,18 +82,18 @@ Tests.add('engine-control', () => {
   {
     const st = fresh(),
       w = unit(st, 'wolf', 0, 'z0f2');
-    steal(st, w, 1, 'passingResolved');
+    steal(st, w, 1, 'turnEnd');
     eq('control until end of turn: taken', ctl(st, w), 1);
-    Board.expire(st, 'passingResolved');
+    Board.expire(st, 'turnEnd');
     eq('control until end of turn: back to the owner', ctl(st, w), 0);
   }
   {
     const st = fresh(),
       w = unit(st, 'wolf', 0, 'z0f2');
     steal(st, w, 1);
-    steal(st, w, 0, 'passingResolved');
+    steal(st, w, 0, 'turnEnd');
     eq('control: newest wins', ctl(st, w), 0);
-    Board.expire(st, 'passingResolved');
+    Board.expire(st, 'turnEnd');
     eq('control: the newer one ends, the older one is back', ctl(st, w), 1);
   }
   // pure map (owner 2026-12-05): the stolen drum's passive is older than the control map, so it still reads the old controller
@@ -216,21 +216,21 @@ Tests.add('engine-control', () => {
     eq('shift: a summon in the GY = 0', (run(st, ['move', v(w), 'gy']), run(st, ['shift', v(w), v([])])), 0);
   }
 
-  // ---- closestZone
+  // ---- closestZones
   {
     const st = fresh(),
       w = unit(st, 'wolf', 0, 'z0f2');
     eq(
-      'closestZone: the nearest, ties all in set order',
-      run(st, ['closestZone', v('z0f0'), v(['z0f4', 'z0f2', 'z0b1'])]),
+      'closestZones: the nearest, ties all in set order',
+      run(st, ['closestZones', v('z0f0'), v(['z0f4', 'z0f2', 'z0b1'])]),
       ['z0f2', 'z0b1']
     );
-    eq('closestZone: from a summon = from its zone', run(st, ['closestZone', v(w), v(['z0f0', 'z1f2', 'z0b2'])]), [
+    eq('closestZones: from a summon = from its zone', run(st, ['closestZones', v(w), v(['z0f0', 'z1f2', 'z0b2'])]), [
       'z1f2',
       'z0b2',
     ]);
-    eq('closestZone: an empty set = empty', run(st, ['closestZone', v(w), v([])]), []);
+    eq('closestZones: an empty set = empty', run(st, ['closestZones', v(w), v([])]), []);
     run(st, ['move', v(w), 'gy']);
-    eq('closestZone: from a summon off the board = empty', run(st, ['closestZone', v(w), v(['z0f0'])]), []);
+    eq('closestZones: from a summon off the board = empty', run(st, ['closestZones', v(w), v(['z0f0'])]), []);
   }
 });

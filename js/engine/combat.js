@@ -1,5 +1,5 @@
 // combat.js - engine, stage 10d (Combat): attack counters, the attack command, attack stack objects and combat damage
-// (Docs/RULES.md "Combat", "Attack counters"; owner 2026-12-05). An attack is a stack object with no HP (hitStack does not hit
+// (Docs/RULES.md "Combat", "Attack counters"; owner 2026-12-05). An attack is a stack object with no HP (damageStack does not hit
 // it, it is never countered); the defender gets priority first. It resolves down the attacker's column: the foe's front zone,
 // back zone (an attacker on the foe's side hits only what lies beyond it), then the foe. Only main summons take damage (the
 // summons beneath are suspended), zone HP is never hit. Q20 trample: a main summon with more coming than its HP takes HP + 1 and
@@ -74,7 +74,7 @@ const Combat = (function () {
       foe = 1 - o.controller,
       direct = here && Engine.truthy(Engine.run(['attackIsDirect', ['$v', src.id]], { state: st })), // Draconic Visitor
       path = direct ? [] : z.owner === foe ? (z.row === 'front' ? ['back'] : []) : ['front', 'back'];
-    // an attack of 0 still hits the first thing in its way for 0 (dealtDamage, owner 2026-12-10); the attacker gone and no bonus: nothing
+    // an attack of 0 still hits the first thing in its way for 0 (whenDamageDealt, owner 2026-12-10); the attacker gone and no bonus: nothing
     let hit = false;
     let left = (here ? power(st, src.id) : 0) + o.statuses.reduce((s, x) => s + (x.kind === 'bonus' ? x.amount : 0), 0);
     left = Math.max(0, left);

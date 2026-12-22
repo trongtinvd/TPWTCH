@@ -11,8 +11,8 @@ Tests.add('engine-maps', () => {
   };
   const passive = (name, ...effect) =>
     Object.assign(NodeCatalog.newSpell('passive', 'summonEnchantment'), { name, effect });
-  const mine = ['summons', 'me', 'board', 'main'];
-  const all = ['summons', 'any', 'board', 'main'];
+  const mine = ['summons', 'me', 'main'];
+  const all = ['summons', 'any', 'main'];
   const pool = EngineLoader.load([
     card('wolf', 'summonUnit', { summonPower: 3, summonHp: 2 }),
     card('wall', 'summonEnchantment', { summonHp: 5 }),
@@ -35,13 +35,13 @@ Tests.add('engine-maps', () => {
   eq('maps fixture: loads', pool.errors, []);
   const fresh = () => Board.newState(pool.cards);
   const summon = (st, id, p, node) =>
-    Engine.run([node || 'SummonUnit', null, 'main'], {
+    Engine.run([node || 'summonUnit', null, 'main'], {
       state: st,
       controller: p,
       card: { cardId: id, owner: p },
       choose: (w, o, n) => o.slice(0, n),
     });
-  const ench = (st, id, p) => summon(st, id, p, 'SummonEnchantment');
+  const ench = (st, id, p) => summon(st, id, p, 'summonEnchantment');
   const v = x => ['$v', x];
   const run = (st, tree, p, extra) =>
     Engine.run(tree, Object.assign({ state: st, controller: p == null ? 0 : p }, extra));
@@ -62,9 +62,9 @@ Tests.add('engine-maps', () => {
   check('maps: a passive record keeps its statement', Array.isArray(Stats.maps(st, w)[0].tree));
 
   // ---- statuses join in time order, newest first; "after" = the value once that layer is folded in
-  run(st, ['addMap', v([w]), 'power', ['multiply', ['prev'], ['value', 2]], 'passingResolved'], 0, { self: foe });
+  run(st, ['addMap', v([w]), 'power', ['multiply', ['previousValue'], ['value', 2]], 'turnEnd'], 0, { self: foe });
   eq('maps: newest first, each with the value after it', brief(Stats.maps(st, w)), [
-    ['status', 'power', foe, null, 'passingResolved', 8],
+    ['status', 'power', foe, null, 'turnEnd', 8],
     ['passive', 'power', drum, 'Beat', null, 4],
   ]);
   eq('maps: the base value', Stats.baseValue(st, w, 'power'), 3);
@@ -87,8 +87,8 @@ Tests.add('engine-maps', () => {
   eq('maps: passiveMap on another function', brief(Stats.maps(st, u)), [
     ['passive', 'diesAtLethal', ch, 'Bind', null, null],
   ]);
-  run(st, ['addMap', v([1]), 'canActivate', ['value', 0], 'passingResolved']);
-  eq('maps: on a player', brief(Stats.maps(st, 1)), [['status', 'canActivate', null, null, 'passingResolved', null]]);
+  run(st, ['addMap', v([1]), 'canActivate', ['value', 0], 'turnEnd']);
+  eq('maps: on a player', brief(Stats.maps(st, 1)), [['status', 'canActivate', null, null, 'turnEnd', null]]);
   eq('maps: the other player has none', Stats.maps(st, 0), []);
   run(st, ['addMap', v(['z0b4']), 'maxHp', ['value', 3], 'never']);
   eq('maps: on a zone (its HP)', brief(Stats.maps(st, 'z0b4')), [['status', 'maxHp', null, null, 'never', 3]]);
@@ -98,7 +98,7 @@ Tests.add('engine-maps', () => {
   const a = summon(st, 'wolf', 0),
     dr = ench(st, 'drum', 0);
   run(st, ['addMap', v(['z0b4']), 'maxHp', ['value', 3], 'never']);
-  run(st, ['addMap', v([1]), 'canActivate', ['value', 0], 'passingResolved']);
+  run(st, ['addMap', v([1]), 'canActivate', ['value', 0], 'turnEnd']);
   Board.addCard(st, 'ghost', 1, 'hand');
   const s0 = EngineView.see(st, 0),
     s1 = EngineView.see(st, 1),
@@ -118,7 +118,7 @@ Tests.add('engine-maps', () => {
   eq(
     'view: a player’s maps',
     s0.players[1].maps.map(r => [r.map, r.until]),
-    [['canActivate', 'passingResolved']]
+    [['canActivate', 'turnEnd']]
   );
   eq(
     'view: a zone’s maps',

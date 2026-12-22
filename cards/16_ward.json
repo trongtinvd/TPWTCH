@@ -14,7 +14,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonEnchantment", null, "main"]]
+    "effect": [["summonEnchantment", null, "main"]]
   },
   "activate": [
     {
@@ -22,7 +22,7 @@
       "kind": "activate",
       "speed": "Fast",
       "hp": 2,
-      "cond": ["or", ["hasWrapper", ["player", "me"], "damage"], ["hasWrapper", ["player", "me"], "paid"]],
+      "cond": ["or", ["hasStatus", ["player", "me"], "damage"], ["hasStatus", ["player", "me"], "paid"]],
       "cost": [["move", ["self"], "gy"]],
       "params": [],
       "effect": [["gainLife", ["player", "me"], ["value", 3]]],
@@ -30,7 +30,7 @@
       "in": ["board"],
       "desc": {
         "text": "If you have lost life (paid life counts):\nCost: put this summon into the GY.\nGain 3 life.",
-        "of": "73882b94"
+        "of": "6df9f1cc"
       }
     }
   ],

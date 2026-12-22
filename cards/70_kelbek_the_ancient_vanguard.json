@@ -22,7 +22,7 @@
         "value": [
           "target",
           "me",
-          ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]],
+          ["filter", ["summons", "foe", "main"], ["isUnit", ["it"]]],
           ["value", 1],
           "required",
           "Choose a foe unit to return to its owner’s hand"
@@ -30,7 +30,7 @@
       }
     ],
     "effect": [
-      ["SummonUnit", null, "main"],
+      ["summonUnit", null, "main"],
       ["if", ["isIn", ["self"], "board"], ["move", ["param", "t"], "hand"], null]
     ],
     "when": [
@@ -41,7 +41,7 @@
     "oneOrMore": true,
     "desc": {
       "text": "When one or more cards are sent from your foe’s deck or hand to the GY, you may cast this card: target a unit your foe controls; summon this card, then return that target to its owner’s hand.",
-      "of": "52cec8a0"
+      "of": "0f8db724"
     }
   },
   "activate": [],
@@ -57,7 +57,7 @@
       "cost": [],
       "params": [],
       "effect": [
-        ["Combine", ["mill", ["player", "me"], ["value", 5]], ["mill", ["player", "foe"], ["value", 5]]],
+        ["combine", ["mill", ["player", "me"], ["value", 5]], ["mill", ["player", "foe"], ["value", 5]]],
         [
           "if",
           [
@@ -73,7 +73,7 @@
             ["value", 0]
           ],
           [
-            "any",
+            "forPicked",
             "me",
             ["filter", ["cards", ["player", "me"], "gy"], ["hasType", ["it"], "Trap"]],
             ["value", 1],
@@ -86,7 +86,7 @@
       "in": ["gy"],
       "desc": {
         "text": "If this card is sent from your deck to the GY: each player sends the top 5 cards of their deck to the GY, then if a card named \"Exchange of the Spirit\" is in your GY, return a Trap card from your GY to your hand.",
-        "of": "dd7908d6"
+        "of": "6cece1bf"
       }
     }
   ],

@@ -66,7 +66,7 @@ Tests.add('engine-ygo-cards', () => {
     return s;
   };
   const at = (st, id) => st.objs[id].place.at;
-  const from = (st, id) => run(st, ['arrivedFrom', v([id])]);
+  const from = (st, id) => run(st, ['enteredFrom', v([id])]);
   const nameAt = (st, p, z) => (st.zones[z].main ? st.objs[st.zones[z].main].printed.name : null);
   const toTurn = (st, p) => {
     for (
@@ -228,7 +228,7 @@ Tests.add('engine-ygo-cards', () => {
     mc = add(st, 'merrli', 0, 'gy');
   eq(
     'materials: Rulkallos = Kitkallos + a Tearlaments unit; Kaleido-Heart (a Tearlaments) is never one',
-    [run(st, ['extraDeckRule', v([rul]), v([kc, mc])]), run(st, ['extraDeckRule', v([rul]), v([kc, kal])])],
+    [run(st, ['summonRuleMet', v([rul]), v([kc, mc])]), run(st, ['summonRuleMet', v([rul]), v([kc, kal])])],
     [1, 0]
   );
 
@@ -271,7 +271,7 @@ Tests.add('engine-ygo-cards', () => {
   // returns only when it came from the stack
   st = game();
   const rx = add(st, 'rul', 0, 'extra');
-  run(st, ['castFree', v([rx]), 'both']);
+  run(st, ['castCards', v([rx]), 'both']);
   settle(st);
   eq('Rulkallos: cast for free, it entered from the stack', [at(st, rx), from(st, rx)], ['board', 'stack']);
   run(st, ['dealDamage', v([rx]), num(9), 'normal'], 1);
@@ -300,7 +300,7 @@ Tests.add('engine-ygo-cards', () => {
   const victim = put(st, 'merrli', 1, 'z1f0');
   st.pending = [];
   const kh = add(st, 'kaleido', 0, 'extra');
-  run(st, ['castFree', v([kh]), 'both']);
+  run(st, ['castCards', v([kh]), 'both']);
   settle(st);
   eq('Kaleido-Heart: the foe summon went into its owner’s deck', [at(st, kh), at(st, victim)], ['board', 'deck']);
   eq('ygo cards: no question went unanswered', st.choice, null);

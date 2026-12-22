@@ -35,7 +35,7 @@
       named = zones.length > 0;
     const fits = k => {
       const z = st.zones[k];
-      if (!z || !Board.rule(ctx, 'zoneUsable', k)) return false;
+      if (!z || !Board.rule(ctx, 'canUseZone', k)) return false;
       if (role === 'support') return !!z.main && (named || z.owner === p);
       if (role === 'top') return named || (z.owner === p && z.row === row); // on top of the main there, if any
       return !z.main && (named || (z.owner === p && z.row === row));
@@ -81,11 +81,11 @@
       ? summonInto(ctx, as, zones, role, true)
       : summonInto(ctx, id, zones, role, lesser);
   };
-  R('SummonUnit', (ctx, a) => {
+  R('summonUnit', (ctx, a) => {
     const id = own(ctx, ['summonUnit', 'extraDeckUnit']);
     return id ? unitInto(ctx, id, set(ctx, a[0]), a[1] || 'main', false) : 0;
   });
-  R('SummonEnchantment', (ctx, a) => {
+  R('summonEnchantment', (ctx, a) => {
     const id = own(ctx, ['summonEnchantment']);
     return id ? summonInto(ctx, id, set(ctx, a[0]), a[1] || 'main', false) : 0;
   });
@@ -97,7 +97,7 @@
   };
   // name (optional, owner 2026-12-12: amass X): the new Lesser Summon is printed with this name instead of its card's. Not when
   // summonAs made something else instead (that one keeps its own name)
-  R('SummonLesserUnit', (ctx, a) => {
+  R('summonLesserUnit', (ctx, a) => {
     const id = ctx.ev(a[0]),
       st = ctx.state,
       c = st.pool[id],
@@ -112,7 +112,7 @@
     }
     return s;
   });
-  R('SummonLesserEnchantment', lesser('summonEnchantment'));
+  R('summonLesserEnchantment', lesser('summonEnchantment'));
   // summonLesserCopy(what) (owner 2026-12-22, Duplicate): a Lesser Summon of each object's card (a unit, enchantment or extra deck
   // unit), as printed, in an empty zone of its row the controller picks. 1 if any was made
   R('summonLesserCopy', (ctx, a) => {
@@ -143,7 +143,7 @@
       row = Board.rule(ctx, 'rowFor', kind),
       options = Object.keys(st.zones).filter(k => {
         const z = st.zones[k];
-        return z.owner === p && z.row === row && !z.main && Board.rule(ctx, 'zoneUsable', k);
+        return z.owner === p && z.row === row && !z.main && Board.rule(ctx, 'canUseZone', k);
       });
     if (!options.length) return noRoom(ctx, id, o.cardId, row, 'row');
     const [zone] = choose(ctx, p, options, 1);
@@ -212,8 +212,8 @@
     for (const p of touched(ctx, a[0])) k += Board.shuffle(ctx, p);
     return k ? 1 : 0;
   });
-  // nth(set, n): the object at position n, oldest = 1 (Board.byAge); out of range = empty
-  R('nth', (ctx, a) => {
+  // nthOldest(set, n): the object at position n, oldest = 1 (Board.byAge); out of range = empty
+  R('nthOldest', (ctx, a) => {
     const xs = Board.byAge(ctx.state, [...new Set(set(ctx, a[0]))]),
       n = Math.floor(Engine.num(ctx.ev(a[1])));
     return n >= 1 && n <= xs.length ? [xs[n - 1]] : [];
@@ -252,17 +252,16 @@
   R('summons', (ctx, a) => {
     const st = ctx.state,
       p = who(ctx, ctx.ev(a[0])),
-      at = ctx.ev(a[1]),
-      role = ctx.ev(a[2]);
-    const board = zonesInOrder(st).flatMap(k => summonsIn(st, k));
-    const off = [0, 1].flatMap(o => st.gy[o].concat(st.exile[o]));
-    return (at === 'board' ? board : at === 'any' ? board.concat(off) : [0, 1].flatMap(o => st[at][o])).filter(id => {
-      const o = st.objs[id];
-      if (!Board.isSummon(o)) return false; // the GY and exile hold cards too
-      if (p != null && (Board.onBoard(o) ? Board.ctl(ctx, id) : o.owner) !== p) return false;
-      if (role === 'main' || role === 'support') return Board.onBoard(o) && o.place.role === role;
-      return role === 'lesser' ? o.lesser : true;
-    });
+      role = ctx.ev(a[1]);
+    return zonesInOrder(st)
+      .flatMap(k => summonsIn(st, k))
+      .filter(id => {
+        const o = st.objs[id];
+        if (!Board.isSummon(o)) return false; // a plain card put beneath a summon
+        if (p != null && Board.ctl(ctx, id) !== p) return false;
+        if (role === 'main' || role === 'support') return o.place.role === role;
+        return role === 'lesser' ? o.lesser : true;
+      });
   });
   // the cards in the players' pile (hand, deck top first, gy, exile, extra); never summons
   R('cards', (ctx, a) => {
@@ -411,8 +410,8 @@
     }
     return out;
   });
-  // covered(what): the summon each one was summoned on top of when it last entered (role top), from the game's events
-  R('covered', (ctx, a) => {
+  // summonedOnTopOf(what): the summon each one was summoned on top of when it last entered (role top), from the game's events
+  R('summonedOnTopOf', (ctx, a) => {
     const st = ctx.state;
     return set(ctx, a[0]).flatMap(x => {
       const e = Board.lastMove(st, x, m => m.from.at !== 'board' && m.to.at === 'board');
@@ -441,8 +440,8 @@
       o.castJob = ctx.job.id;
     return k;
   });
-  // rise(what): supports become the main of their zone, if it has none. 1 / 0
-  R('rise', (ctx, a) => Targets.touch(ctx, set(ctx, a[0])).reduce((k, x) => (Board.rise(ctx, x) ? 1 : k), 0));
+  // riseToMain(what): supports become the main of their zone, if it has none. 1 / 0
+  R('riseToMain', (ctx, a) => Targets.touch(ctx, set(ctx, a[0])).reduce((k, x) => (Board.rise(ctx, x) ? 1 : k), 0));
   // lastPower(what): power now; off the board, the power each one had when it left it (the sum)
   R('lastPower', (ctx, a) => {
     const st = ctx.state;
@@ -454,8 +453,8 @@
       return s + ((e && e.power) || 0);
     }, 0);
   });
-  // closestZone(from, set): the zones of the set nearest to "from" (a zone, or a summon's zone) on the grid; ties: all, in set order
-  R('closestZone', (ctx, a) => {
+  // closestZones(from, set): the zones of the set nearest to "from" (a zone, or a summon's zone) on the grid; ties: all, in set order
+  R('closestZones', (ctx, a) => {
     const st = ctx.state,
       x = set(ctx, a[0])[0],
       o = Board.obj(st, x),
@@ -513,7 +512,7 @@
     return ids.length && ids.every(has) ? 1 : 0;
   });
   // typesOf(what) (owner 2026-12-17, Mudragon): the printed types of the objects, each once, as written; a mappable function (a
-  // map gives a type: union(prev(), "Aqua")). typesNow = the types now through the dictionary, lowercase, never "summoned"
+  // map gives a type: union(previousValue(), "Aqua")). typesNow = the types now through the dictionary, lowercase, never "summoned"
   R('typesOf', (ctx, a) => {
     const out = [];
     for (const x of set(ctx, a[0])) {

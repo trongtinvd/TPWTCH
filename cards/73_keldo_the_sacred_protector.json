@@ -17,7 +17,7 @@
     "cond": null,
     "cost": [
       [
-        "any",
+        "forPicked",
         "me",
         ["filter", ["cards", ["player", "me"], "hand"], ["hasType", ["it"], "Fairy"]],
         ["value", 1],
@@ -27,12 +27,12 @@
     ],
     "params": [],
     "effect": [
-      ["SummonUnit", null, "main"],
+      ["summonUnit", null, "main"],
       [
         "if",
         ["isIn", ["self"], "board"],
         [
-          "any",
+          "forPicked",
           "me",
           [
             "filter",
@@ -52,7 +52,7 @@
     ],
     "desc": {
       "text": "Discard another Fairy card: summon this card, then add a card named \"Exchange of the Spirit\", or a card that mentions it, from your deck to your hand.",
-      "of": "863f422e"
+      "of": "f19ee180"
     }
   },
   "activate": [
@@ -70,7 +70,7 @@
       "desc": {
         "text": "Exile this card from your GY: target up to 3 cards in any GY, or up to 5 if a card named \"Exchange of the Spirit\" is in your GY; shuffle them into the deck.",
         "of": "d7b7548e",
-        "caps": {"69_gravekeepers_return": "a34ef8c2"}
+        "caps": {"69_gravekeepers_return": "ad08ba82"}
       }
     }
   ],

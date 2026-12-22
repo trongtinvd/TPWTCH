@@ -51,8 +51,8 @@
     "cond": ["value", 0],
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "Kaleido-Heart cannot cast himself.", "of": "a66a4cd9"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "Kaleido-Heart cannot cast himself.", "of": "7f4e29b9"}
   },
   "activate": [],
   "trigger": [
@@ -77,7 +77,7 @@
           ],
           "any",
           "gy",
-          ["sameText", ["movedBy", ["eventObj", "subject"]], ["string", "effect"]]
+          ["sameText", ["howMoved", ["eventObj", "subject"]], ["string", "effect"]]
         ]
       ],
       "may": true,
@@ -89,18 +89,18 @@
           "value": [
             "target",
             "me",
-            ["summons", "foe", "board", "main"],
+            ["summons", "foe", "main"],
             ["value", 1],
             "required",
             "Choose a foe main summon to shuffle into the deck"
           ]
         }
       ],
-      "effect": [["Then", ["move", ["param", "t"], "deckTop"], ["shuffle", ["owner", ["param", "t"]]]]],
+      "effect": [["then", ["move", ["param", "t"], "deckTop"], ["shuffle", ["owner", ["param", "t"]]]]],
       "in": ["board"],
       "desc": {
         "text": "When this card enter or when a Aqua unit is sent to your GY by a spell: target a main summoned your opponent control; shuffle it into the deck.",
-        "of": "cd97eb72"
+        "of": "0aa80245"
       }
     },
     {
@@ -115,11 +115,11 @@
       "params": [],
       "effect": [
         [
-          "Then",
+          "then",
           ["isIn", ["self"], "gy"],
           ["move", ["self"], "board"],
           [
-            "any",
+            "forPicked",
             "me",
             ["filter", ["cards", ["player", "me"], "deck"], ["hasType", ["it"], "Tearlaments"]],
             ["value", 1],
@@ -131,8 +131,8 @@
       "in": ["gy"],
       "desc": {
         "text": "If this card die from a spell: revive this card, then send a \"Tearlaments\" from your deck to GY.",
-        "of": "8375d1af",
-        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
+        "of": "09084f66",
+        "caps": {"67_sent_to_the_gy_by_a_spell": "a92c46ad"}
       }
     }
   ],
@@ -140,9 +140,9 @@
     {
       "name": "Not a Material",
       "kind": "passive",
-      "effect": [["passiveMap", ["self"], "materialFits", ["value", 0]]],
+      "effect": [["passiveMap", ["self"], "canFillSlot", ["value", 0]]],
       "in": ["hand", "board", "gy", "exile", "deck"],
-      "desc": {"text": "Tearlaments Kaleido-Heart cannot be used as fusion material.", "of": "5347eaa5"}
+      "desc": {"text": "Tearlaments Kaleido-Heart cannot be used as fusion material.", "of": "1475f237"}
     }
   ]
 }

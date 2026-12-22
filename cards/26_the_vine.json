@@ -15,7 +15,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [],
   "trigger": [
@@ -31,12 +31,12 @@
           "repeat",
           ["value", 4],
           [
-            "all",
+            "forEach",
             [
               "pick",
               "me",
               [
-                "closestZone",
+                "closestZones",
                 ["self"],
                 [
                   "except",
@@ -46,11 +46,7 @@
                     [
                       "union",
                       ["self"],
-                      [
-                        "filter",
-                        ["summons", "any", "board", "main"],
-                        ["sameText", ["name", ["it"]], ["string", "Vine"]]
-                      ]
+                      ["filter", ["summons", "any", "main"], ["sameText", ["name", ["it"]], ["string", "Vine"]]]
                     ]
                   ]
                 ]
@@ -58,7 +54,7 @@
               ["value", 1],
               "Choose the closest zone to grow a Vine in"
             ],
-            ["Combine", ["move", ["summonsIn", ["it"], "main"], "gy"], ["SummonLesserUnit", "27_vine_token", ["it"]]]
+            ["combine", ["move", ["summonsIn", ["it"], "main"], "gy"], ["summonLesserUnit", "27_vine_token", ["it"]]]
           ]
         ]
       ],
@@ -67,7 +63,7 @@
       "in": ["board"],
       "desc": {
         "text": "When this enters:\n4 times: pick the closest zone (any row, either side) that holds neither this nor a Vine. Put the summon there into the GY and summon a Lesser Vine in that zone.",
-        "of": "2f93a1d3"
+        "of": "00dcdffb"
       }
     },
     {
@@ -82,12 +78,12 @@
           "repeat",
           ["value", 4],
           [
-            "all",
+            "forEach",
             [
               "pick",
               "me",
               [
-                "closestZone",
+                "closestZones",
                 ["self"],
                 [
                   "except",
@@ -97,11 +93,7 @@
                     [
                       "union",
                       ["self"],
-                      [
-                        "filter",
-                        ["summons", "any", "board", "main"],
-                        ["sameText", ["name", ["it"]], ["string", "Vine"]]
-                      ]
+                      ["filter", ["summons", "any", "main"], ["sameText", ["name", ["it"]], ["string", "Vine"]]]
                     ]
                   ]
                 ]
@@ -109,7 +101,7 @@
               ["value", 1],
               "Choose the closest zone to grow a Vine in"
             ],
-            ["Combine", ["move", ["summonsIn", ["it"], "main"], "gy"], ["SummonLesserUnit", "27_vine_token", ["it"]]]
+            ["combine", ["move", ["summonsIn", ["it"], "main"], "gy"], ["summonLesserUnit", "27_vine_token", ["it"]]]
           ]
         ]
       ],
@@ -118,7 +110,7 @@
       "in": ["board"],
       "desc": {
         "text": "When your Value spell resolves:\n4 times: pick the closest zone (any row, either side) that holds neither this nor a Vine. Put the summon there into the GY and summon a Lesser Vine in that zone.",
-        "of": "defd81ed"
+        "of": "ef7251e9"
       }
     }
   ],

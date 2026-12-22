@@ -17,8 +17,8 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "Cost: 0 AP", "of": "d5c0e36f"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "Cost: 0 AP", "of": "9681604f"}
   },
   "activate": [],
   "trigger": [

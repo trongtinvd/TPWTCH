@@ -1,5 +1,5 @@
 // engine-secrets.js - secrets (owner 2026-12-22): secretly(who, ..), what each seat may know, and the cards made with it: Zapping
-// Ground, Secret Twin (Duplicate: copySpell, summonLesserCopy), Unexpected Betrayal (castControl); also The Seven Steves and Iron
+// Ground, Secret Twin (Duplicate: copySpell, summonLesserCopy), Unexpected Betrayal (controllerAfterCast); also The Seven Steves and Iron
 // Spike Porcupine. Played through commands.
 Tests.add('engine-secrets', () => {
   const { eq, check } = Tests.ctx;
@@ -24,7 +24,7 @@ Tests.add('engine-secrets', () => {
   const bell = card('bell', 'summonEnchantment', { summonHp: 3 });
   const drain = quick('drain', { cost: [['payLife', me, num(2)]], effect: [['dealDamage', foe, num(3), 'normal']] }, 2);
   const snipe = quick('snipe', {
-    params: [{ name: 't', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'] }],
+    params: [{ name: 't', value: ['target', 'me', ['summons', 'foe', 'main'], num(1), 'required'] }],
     effect: [['dealDamage', ['param', 't'], num(2), 'normal']],
   });
   const pool = EngineLoader.load(Kit.pool(EngineCards.all().concat([filler, pup, big, bell, drain, snipe])));
@@ -145,7 +145,13 @@ Tests.add('engine-secrets', () => {
       [
         'secretly',
         'me',
-        ['addMap', ['$v', [k]], 'spellsOf', ['union', ['prev'], ['printedSpells', '100_zapping_ground_trap']], 'never'],
+        [
+          'addMap',
+          ['$v', [k]],
+          'spellsOf',
+          ['union', ['previousValue'], ['printedSpells', '100_zapping_ground_trap']],
+          'never',
+        ],
       ],
       { state: s, controller: 0, self: zg }
     );
@@ -225,7 +231,7 @@ Tests.add('engine-secrets', () => {
       [
         'secretly',
         'foe',
-        ['addMap', ['$v', [id]], 'spellsOf', ['union', ['prev'], ['printedSpells', '102_duplicate']], 'never'],
+        ['addMap', ['$v', [id]], 'spellsOf', ['union', ['previousValue'], ['printedSpells', '102_duplicate']], 'never'],
       ],
       { state: s, controller: 0, self: tw }
     );
@@ -290,7 +296,7 @@ Tests.add('engine-secrets', () => {
   );
   check(
     'Betrayal: the foe’s view and events do not tell',
-    !/"(map|name)":"castControl"/.test(all(st, 1)) && !seat(st, 1).objs[fd].maps.length
+    !/"(map|name)":"controllerAfterCast"/.test(all(st, 1)) && !seat(st, 1).objs[fd].maps.length
   );
   Kit.endTurn(st, 0);
   const l0 = [life(st, 0), life(st, 1)];
@@ -302,7 +308,7 @@ Tests.add('engine-secrets', () => {
   );
   eq('Betrayal: the secret is out', seat(st, 1).secrets, []);
   const betray = (s, id) =>
-    Engine.run(['secretly', 'me', ['addMap', ['$v', [id]], 'castControl', me, 'never']], {
+    Engine.run(['secretly', 'me', ['addMap', ['$v', [id]], 'controllerAfterCast', me, 'never']], {
       state: s,
       controller: 0,
       self: ub,

@@ -118,24 +118,26 @@ Tests.add('engine-hand', () => {
   // ---- nth: 1 = the oldest, least likely to change
   st = fresh();
   const d = add(st, 0, 'deck', ['bolt', 'wolf', 'wall']); // d[0] is the top
-  eq('nth deck: 1 = the bottom', run(st, ['nth', ['cards', me, ['string', 'deck']], num(1)]), [d[2]]);
-  eq('nth deck: count = the top', run(st, ['nth', ['cards', me, ['string', 'deck']], num(3)]), [d[0]]);
+  eq('nth deck: 1 = the bottom', run(st, ['nthOldest', ['cards', me, ['string', 'deck']], num(1)]), [d[2]]);
+  eq('nth deck: count = the top', run(st, ['nthOldest', ['cards', me, ['string', 'deck']], num(3)]), [d[0]]);
   const g = add(st, 0, 'gy', ['bolt', 'wolf']);
-  eq('nth GY: 1 = the first one in', run(st, ['nth', ['cards', me, ['string', 'gy']], num(1)]), [g[0]]);
+  eq('nth GY: 1 = the first one in', run(st, ['nthOldest', ['cards', me, ['string', 'gy']], num(1)]), [g[0]]);
   eq(
     'nth: out of range = empty',
-    [0, -1, 4].map(n => run(st, ['nth', ['cards', me, ['string', 'deck']], num(n)])),
+    [0, -1, 4].map(n => run(st, ['nthOldest', ['cards', me, ['string', 'deck']], num(n)])),
     [[], [], []]
   );
-  eq('nth: of an empty set = empty', run(st, ['nth', v([]), num(1)]), []);
-  eq('nth: the set order does not matter', run(st, ['nth', v([d[0], d[2], d[1]]), num(1)]), [d[2]]);
+  eq('nth: of an empty set = empty', run(st, ['nthOldest', v([]), num(1)]), []);
+  eq('nth: the set order does not matter', run(st, ['nthOldest', v([d[0], d[2], d[1]]), num(1)]), [d[2]]);
   run(st, ['draw', me, num(1)]);
   run(st, ['move', v([g[0]]), ['value', 'hand']]);
   const hd = st.hand[0];
-  eq('nth hand: by the order cards came in', run(st, ['nth', ['cards', me, ['string', 'hand']], num(1)]), [hd[0]]);
+  eq('nth hand: by the order cards came in', run(st, ['nthOldest', ['cards', me, ['string', 'hand']], num(1)]), [
+    hd[0],
+  ]);
   eq(
     'nth mixed places: by the move that put each there (setup first)',
-    run(st, ['nth', v([g[0], d[1], g[1]]), num(1)]),
+    run(st, ['nthOldest', v([g[0], d[1], g[1]]), num(1)]),
     [d[1]]
   );
 
@@ -159,7 +161,7 @@ Tests.add('engine-hand', () => {
     [run(st, ['stackObjects', ['value', 'any']]).length, run(st, ['stackObjects', ['value', 'attack']])],
     [3, []]
   );
-  const under = ['nth', ['stackObjects', ['value', 'any']], ['subtract', ['stackPos', ['self']], num(1)]];
+  const under = ['nthOldest', ['stackObjects', ['value', 'any']], ['subtract', ['stackPos', ['self']], num(1)]];
   eq('Bolt shape: the spell right under itself', run(st, under, { self: a3 }), [a2]);
   eq('Bolt shape: at the bottom = nothing', run(st, under, { self: a1 }), []);
   eq('Bolt shape: not on the stack (-1 - 1) = nothing', run(st, under, { self: 'c99' }), []);

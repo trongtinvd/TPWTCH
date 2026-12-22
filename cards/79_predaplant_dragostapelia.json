@@ -33,8 +33,8 @@
     "cond": ["value", 0],
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "Predaplant Dragostapelia cannot cast itself.", "of": "a66a4cd9"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "Predaplant Dragostapelia cannot cast itself.", "of": "7f4e29b9"}
   },
   "activate": [
     {
@@ -51,7 +51,7 @@
           "value": [
             "target",
             "me",
-            ["summons", "foe", "board", "main"],
+            ["summons", "foe", "main"],
             ["value", 1],
             "required",
             "Choose a foe main summon to put a predator counter on"
@@ -62,7 +62,7 @@
       "in": ["board"],
       "desc": {
         "text": "Target a main summon your foe controls: put a predator counter on it. Once per turn.",
-        "of": "1f096aab"
+        "of": "a66b7bfb"
       }
     }
   ],
@@ -83,7 +83,7 @@
                 "count",
                 [
                   "filter",
-                  ["sourceCard", ["it"]],
+                  ["cardOf", ["it"]],
                   [
                     "and",
                     ["isIn", ["it"], "board"],
@@ -96,13 +96,13 @@
             ]
           ],
           "stackHp",
-          ["subtract", ["prev"], ["value", 2]]
+          ["subtract", ["previousValue"], ["value", 2]]
         ]
       ],
       "in": ["board"],
       "desc": {
         "text": "Spells on the stack that come from summons your foe controls with a predator counter get -2 HP.",
-        "of": "7deef6b5"
+        "of": "2b2467f6"
       }
     }
   ]

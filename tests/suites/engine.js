@@ -1,5 +1,5 @@
 // engine.js - engine, stage 1 (Core): the interpreter core (js/engine/). Spec: Docs/CARD_DATA.md, Docs/ARCHITECTURE.md "Card engine".
-// No game state yet: math / logic / values, Then / Combine / if / repeat, param / fallback, maps and the dictionary, Engine.call
+// No game state yet: math / logic / values, Then / combine / if / repeat, param / fallback, maps and the dictionary, Engine.call
 // (cache, self-reading). The loader: tests/suites/engine-loader.js.
 Tests.add('engine-math', () => {
   const { eq } = Tests.ctx;
@@ -75,33 +75,37 @@ Tests.add('engine-flow', () => {
     return { log, run: t => Engine.run(t, { dict }) };
   };
   let t = traced();
-  eq('Then: runs every step while truthy, returns 1', t.run(['Then', ['note', 'a'], ['note', 'b']]), 1);
+  eq('Then: runs every step while truthy, returns 1', t.run(['then', ['note', 'a'], ['note', 'b']]), 1);
   eq('Then: the order', t.log, ['a', 'b']);
   t = traced();
-  eq('Then: stops at a falsy step, returns 0', t.run(['Then', ['note', 'a'], v(0), ['note', 'b']]), 0);
+  eq('Then: stops at a falsy step, returns 0', t.run(['then', ['note', 'a'], v(0), ['note', 'b']]), 0);
   eq('Then: later steps do not run', t.log, ['a']);
   t = traced();
   eq(
     'Then: a forced step runs after a falsy step; the chain stays failed',
-    t.run(['Then', v(0), ['force', ['note', 'f']]]),
+    t.run(['then', v(0), ['force', ['note', 'f']]]),
     0
   );
   eq('Then: the forced step ran', t.log, ['f']);
   t = traced();
-  t.run(['Then', v(0), ['force', ['note', 'f']], ['note', 'g']]);
+  t.run(['then', v(0), ['force', ['note', 'f']], ['note', 'g']]);
   eq('Then: an unforced step after the forced one still does not run', t.log, ['f']);
   eq('force: outside Then it returns its step', Engine.run(['force', v(7)]), 7);
-  eq('note: does nothing and returns 1 (a Then chain goes on)', Engine.run(['Then', ['note', 'x'], v(5)]), 1);
-  eq('Combine: bitmask, first step = highest bit', Engine.run(['Combine', v(1), v(0), v(1)]), 5);
-  eq('Combine: only the first of two = 0b10', Engine.run(['Combine', v(3), v(0)]), 2);
+  eq('note: does nothing and returns 1 (a then chain goes on)', Engine.run(['then', ['note', 'x'], v(5)]), 1);
+  eq('combine: bitmask, first step = highest bit', Engine.run(['combine', v(1), v(0), v(1)]), 5);
+  eq('combine: only the first of two = 0b01', Engine.run(['combine', v(3), v(0)]), 1);
   t = traced();
-  t.run(['Combine', ['note', 'a'], v(0), ['note', 'b']]);
-  eq('Combine: runs every step', t.log, ['a', 'b']);
-  eq('bit: 0 = the last step', Engine.run(['bit', ['Combine', v(1), v(0)], v(0)]), 0);
-  eq('bit: 1 = the step before', Engine.run(['bit', ['Combine', v(1), v(0)], v(1)]), 1);
-  eq('bit: out of range gives 0', [Engine.run(['bit', v(5), v(40)]), Engine.run(['bit', v(5), v(-1)])], [0, 0]);
-  eq('countBits', Engine.run(['countBits', ['Combine', v(1), v(0), v(1)]]), 2);
-  eq('all succeeded = equal(countBits, n)', Engine.run(['equal', ['countBits', ['Combine', v(1), v(1)]], v(2)]), 1);
+  t.run(['combine', ['note', 'a'], v(0), ['note', 'b']]);
+  eq('combine: runs every step', t.log, ['a', 'b']);
+  eq('stepWorked: 1 = the first step', Engine.run(['stepWorked', ['combine', v(1), v(0)], v(1)]), 1);
+  eq('stepWorked: 2 = the second step', Engine.run(['stepWorked', ['combine', v(1), v(0)], v(2)]), 0);
+  eq(
+    'stepWorked: out of range gives 0',
+    [Engine.run(['stepWorked', v(5), v(40)]), Engine.run(['stepWorked', v(5), v(-1)])],
+    [0, 0]
+  );
+  eq('stepsWorked', Engine.run(['stepsWorked', ['combine', v(1), v(0), v(1)]]), 2);
+  eq('all succeeded = equal(stepsWorked, n)', Engine.run(['equal', ['stepsWorked', ['combine', v(1), v(1)]], v(2)]), 1);
   eq('if: then branch', Engine.run(['if', v(1), v(5), v(7)]), 5);
   eq('if: else branch', Engine.run(['if', v(0), v(5), v(7)]), 7);
   eq('if: no else gives 0', Engine.run(['if', v(0), v(5), null]), 0);
@@ -127,14 +131,14 @@ Tests.add('engine-params', () => {
   const v = n => ['value', n];
   eq('param: reads a passed value', Engine.run(['param', 'x'], { params: { x: 5 } }), 5);
   eq('param: not passed = empty (falsy)', Engine.truthy(Engine.run(['param', 'x'])), false);
-  eq('fallback: a when truthy', Engine.run(['fallback', ['param', 'x'], v(9)], { params: { x: 5 } }), 5);
-  eq('fallback: b when not passed', Engine.run(['fallback', ['param', 'x'], v(9)]), 9);
+  eq('fallback: a when truthy', Engine.run(['orElse', ['param', 'x'], v(9)], { params: { x: 5 } }), 5);
+  eq('fallback: b when not passed', Engine.run(['orElse', ['param', 'x'], v(9)]), 9);
   eq(
     'fallback: 0 passed falls back too (fixed per card)',
-    Engine.run(['fallback', ['param', 'x'], v(9)], { params: { x: 0 } }),
+    Engine.run(['orElse', ['param', 'x'], v(9)], { params: { x: 0 } }),
     9
   );
-  eq('fallback: an empty set falls back', Engine.run(['fallback', ['param', 'x'], v(9)], { params: { x: [] } }), 9);
+  eq('fallback: an empty set falls back', Engine.run(['orElse', ['param', 'x'], v(9)], { params: { x: [] } }), 9);
   const spell = {
     params: [
       { name: 'a', value: v(4) },
@@ -143,7 +147,7 @@ Tests.add('engine-params', () => {
     ],
     effect: [
       ['param', 'b'],
-      ['fallback', ['param', 'c'], v(-1)],
+      ['orElse', ['param', 'c'], v(-1)],
     ],
   };
   eq(

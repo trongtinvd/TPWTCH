@@ -15,8 +15,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonEnchantment", null, "main"]],
-    "desc": {"text": "1 AP. Summon this card.", "of": "4bc69784"}
+    "effect": [["summonEnchantment", null, "main"]],
+    "desc": {"text": "1 AP. Summon this card.", "of": "ed1741e4"}
   },
   "activate": [],
   "trigger": [
@@ -38,7 +38,7 @@
             "addMap",
             ["pick", "me", ["zones", "any", "any", "empty"], ["value", 1], "Choose an empty zone to trap in secret"],
             "spellsOf",
-            ["union", ["prev"], ["printedSpells", "100_zapping_ground_trap"]],
+            ["union", ["previousValue"], ["printedSpells", "100_zapping_ground_trap"]],
             "never"
           ]
         ]
@@ -46,8 +46,8 @@
       "in": ["board"],
       "desc": {
         "text": "When this enters:\nIn secret, choose an empty zone; it gains “when a summon enters this zone: deal 1 damage to it”, once.",
-        "of": "b382a195",
-        "caps": {"100_zapping_ground_trap": "4bf6c6ed"}
+        "of": "9f8cc6a8",
+        "caps": {"100_zapping_ground_trap": "98f3ccf9"}
       }
     },
     {
@@ -68,7 +68,7 @@
             "addMap",
             ["pick", "me", ["zones", "any", "any", "empty"], ["value", 1], "Choose an empty zone to trap in secret"],
             "spellsOf",
-            ["union", ["prev"], ["printedSpells", "100_zapping_ground_trap"]],
+            ["union", ["previousValue"], ["printedSpells", "100_zapping_ground_trap"]],
             "never"
           ]
         ]
@@ -76,8 +76,8 @@
       "in": ["board"],
       "desc": {
         "text": "When your Value spell resolves:\nIn secret, choose an empty zone; it gains “when a summon enters this zone: deal 1 damage to it”, once.",
-        "of": "2fc9c037",
-        "caps": {"100_zapping_ground_trap": "4bf6c6ed"}
+        "of": "274d330a",
+        "caps": {"100_zapping_ground_trap": "98f3ccf9"}
       }
     }
   ],

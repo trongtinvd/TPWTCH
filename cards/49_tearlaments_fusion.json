@@ -17,21 +17,21 @@
     "params": [],
     "effect": [
       [
-        "Then",
+        "then",
         ["isIn", ["self"], "gy"],
         [
-          "any",
+          "forPicked",
           "me",
           [
             "filter",
             ["cards", ["player", "me"], "extra"],
             [
-              "extraDeckRule",
+              "summonRuleMet",
               ["it"],
               [
                 "union",
                 ["cards", ["player", "me"], "hand"],
-                ["summons", "me", "board", "main"],
+                ["summons", "me", "main"],
                 ["cards", ["player", "me"], "gy"]
               ],
               ["self"]
@@ -39,22 +39,22 @@
           ],
           ["value", 1],
           [
-            "Combine",
+            "combine",
             ["reveal", ["it"]],
             [
-              "Then",
+              "then",
               [
                 "move",
                 [
                   "shuffled",
                   [
-                    "materials",
+                    "pickMaterials",
                     "me",
                     ["it"],
                     [
                       "union",
                       ["cards", ["player", "me"], "hand"],
-                      ["summons", "me", "board", "main"],
+                      ["summons", "me", "main"],
                       ["cards", ["player", "me"], "gy"]
                     ],
                     ["self"]
@@ -62,7 +62,7 @@
                 ],
                 "deckBottom"
               ],
-              ["castFree", ["it"], "both"]
+              ["castCards", ["it"], "both"]
             ]
           ],
           "Pick an extra deck unit to fusion summon"
@@ -71,7 +71,7 @@
     ],
     "desc": {
       "text": "Reveal a extra deck unit, shuffle its materials from your hand/field/gy to your deck, if you do, cast that spell.",
-      "of": "7c8da764"
+      "of": "9dcda559"
     }
   },
   "activate": [],

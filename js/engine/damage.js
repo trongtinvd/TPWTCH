@@ -71,13 +71,13 @@ const Damage = (function () {
         ])
       )
     );
-  // dealtDamage(source, to, n): called right after each damage an object deals (nodes, attacks, strike backs), also when it was 0
+  // whenDamageDealt(source, to, n): called right after each damage an object deals (nodes, attacks, strike backs), also when it was 0
   // (owner 2026-12-10); base = nothing. A passive maps it (Avatar of Rabies: Infect)
-  R('dealtDamage', () => 0);
+  R('whenDamageDealt', () => 0);
   const dealt = (ctx, x, n) =>
     ctx.self == null
       ? 0
-      : Dict.need(ctx.dict, 'dealtDamage')(ctx, [
+      : Dict.need(ctx.dict, 'whenDamageDealt')(ctx, [
           ['$v', [ctx.self]],
           ['$v', [x]],
           ['$v', n],
@@ -100,7 +100,7 @@ const Damage = (function () {
         continue;
       }
       const s = { kind: 'damage', amount: d, orig: d, flags, source: ctx.self || null, player: ctx.controller }; // player: who dealt it (damageOn)
-      if (flags.includes('temporary')) s.until = 'passingResolved'; // ends with the turn (the avatar update)
+      if (flags.includes('temporary')) s.until = 'turnEnd'; // ends with the turn (the avatar update)
       add(st, h, s);
       const ev = event(st, {
         type: 'damage',
@@ -169,16 +169,16 @@ const Damage = (function () {
       add(st, st.players[p], { kind, amount: n, source: ctx.self || null });
       event(st, { type: kind, what: p, n, source: ctx.self || null, left: leftOf(ctx, p) });
       if (kind === 'life')
-        Dict.need(ctx.dict, 'gainedLife')(ctx, [
+        Dict.need(ctx.dict, 'whenLifeGained')(ctx, [
           ['$v', [p]],
           ['$v', n],
         ]);
     }
     return ps.length ? 1 : 0;
   };
-  // gainedLife(player, n): called right after a player gains life; base = nothing. A passive maps it (Ajani Resolute: instant,
+  // whenLifeGained(player, n): called right after a player gains life; base = nothing. A passive maps it (Ajani Resolute: instant,
   // not on the stack, owner 2026-12-12). onGainLife is the trigger that does go on the stack
-  R('gainedLife', () => 0);
+  R('whenLifeGained', () => 0);
   R('gainLife', lifeAction('life'));
   R('payLife', lifeAction('paid'));
 

@@ -64,7 +64,7 @@ const Triggers = (function () {
           ctx = { state: st, controller: c, self: o.id, event: ev };
         if (!Board.isSummon(o)) ctx.card = { cardId: o.cardId, owner: o.owner };
         if (!Engine.truthy(Engine.run(sp.when, ctx))) return;
-        if (!Stats.usable(st, o)) return; // spellsUsable (Gravekeeper's Trap): read only once the event matched (it is costly)
+        if (!Stats.usable(st, o)) return; // canUseSpells (Gravekeeper's Trap): read only once the event matched (it is costly)
         done.add(key);
         if (st.secrets) Board.openSecrets(st, Stats.grantedBy(o, ref)); // a secret spell that triggers is no secret any more
         add(st, sp, { kind: 'trigger', self: o.id, index, spell: ref, controller: c, event: ev });
@@ -129,7 +129,7 @@ const Triggers = (function () {
     match(st, ev, now);
     return ev;
   }
-  // a damage and what it did at once (dealtDamage: infection) are one moment: the damaged object's triggers on that damage are
+  // a damage and what it did at once (whenDamageDealt: infection) are one moment: the damaged object's triggers on that damage are
   // dropped when it no longer has their spell (RULES: neither the lost nor the gained ones trigger)
   function lost(st, ev) {
     const o = Board.obj(st, ev.what);

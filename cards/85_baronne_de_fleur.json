@@ -22,14 +22,14 @@
     "name": "",
     "kind": "default",
     "speed": "Slow",
-    "cond": ["extraDeckRule", ["self"], ["summons", "me", "board", "main"]],
-    "cost": [["move", ["materials", "me", ["self"], ["summons", "me", "board", "main"]], "gy"]],
+    "cond": ["summonRuleMet", ["self"], ["summons", "me", "main"]],
+    "cost": [["move", ["pickMaterials", "me", ["self"], ["summons", "me", "main"]], "gy"]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
+    "effect": [["summonUnit", null, "main"]],
     "in": ["extra"],
     "desc": {
       "text": "Cast from your extra deck: send a Tuner main summon and a main unit that is not a Tuner you control to the GY; summon this card.",
-      "of": "f42c0d10"
+      "of": "a75adb07"
     }
   },
   "activate": [
@@ -47,7 +47,7 @@
           "value": [
             "target",
             "me",
-            ["summons", "any", "board", "main"],
+            ["summons", "any", "main"],
             ["value", 1],
             "required",
             "Choose a main summon to destroy"
@@ -56,7 +56,7 @@
       ],
       "effect": [["move", ["param", "t"], "gy"]],
       "in": ["board"],
-      "desc": {"text": "Target a main summon; destroy it.", "of": "a27664df"}
+      "desc": {"text": "Target a main summon; destroy it.", "of": "3a62f307"}
     },
     {
       "name": "Fleur Guard",
@@ -81,7 +81,7 @@
                   "count",
                   [
                     "filter",
-                    ["sourceCard", ["it"]],
+                    ["cardOf", ["it"]],
                     [
                       "or",
                       ["isUnit", ["it"]],
@@ -101,27 +101,22 @@
       ],
       "effect": [
         [
-          "Combine",
-          ["hitStack", ["param", "t"], ["value", 3]],
-          [
-            "dealDamage",
-            ["filter", ["sourceCard", ["param", "t"]], ["isIn", ["it"], "board"]],
-            ["value", 3],
-            "normal"
-          ]
+          "combine",
+          ["damageStack", ["param", "t"], ["value", 3]],
+          ["dealDamage", ["filter", ["cardOf", ["param", "t"]], ["isIn", ["it"], "board"]], ["value", 3], "normal"]
         ],
         [
           "addMap",
           ["self"],
           "spellsOf",
-          ["except", ["prev"], ["fallback", ["string", "85_baronne_de_fleur:activate:1"], ["noObjects"]]],
+          ["except", ["previousValue"], ["orElse", ["string", "85_baronne_de_fleur:activate:1"], ["noObjects"]]],
           "leaves"
         ]
       ],
       "in": ["board"],
       "desc": {
         "text": "Target a spell on the stack that comes from a unit; deal 3 damage to it and 3 damage to that unit, then this summon loses this spell.",
-        "of": "c4fd946f"
+        "of": "67ec1430"
       }
     },
     {
@@ -149,11 +144,11 @@
           ]
         }
       ],
-      "effect": [["Then", ["move", ["self"], "extra"], ["move", ["param", "t"], "board"]]],
+      "effect": [["then", ["move", ["self"], "extra"], ["move", ["param", "t"], "board"]]],
       "in": ["board"],
       "desc": {
         "text": "1 AP; target a unit card in your GY: return this summon to your extra deck, then summon that card.",
-        "of": "7f2908c4"
+        "of": "40f17e24"
       }
     }
   ],

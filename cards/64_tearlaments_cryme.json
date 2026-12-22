@@ -15,11 +15,7 @@
       "greaterThan",
       [
         "count",
-        [
-          "filter",
-          ["summons", "me", "board", "main"],
-          ["and", ["isUnit", ["it"]], ["hasType", ["it"], "Tearlaments"]]
-        ]
+        ["filter", ["summons", "me", "main"], ["and", ["isUnit", ["it"]], ["hasType", ["it"], "Tearlaments"]]]
       ],
       ["value", 0]
     ],
@@ -43,13 +39,13 @@
     ],
     "effect": [
       [
-        "Then",
+        "then",
         ["move", ["param", "t"], "deckTop"],
         [
-          "Combine",
+          "combine",
           ["if", ["isIn", ["param", "t"], "deck"], ["shuffle", ["owner", ["param", "t"]]], null],
           [
-            "any",
+            "forPicked",
             "me",
             ["filter", ["cards", ["player", "me"], "hand"], ["isFrame", ["it"], "summonUnit"]],
             ["value", 1],
@@ -61,7 +57,7 @@
     ],
     "desc": {
       "text": "If you control a Tearlaments unit: target a spell, activate or trigger on the stack (not an attack); shuffle it into its owner’s deck, then send a unit card from your hand to the GY.",
-      "of": "407f6210"
+      "of": "8fd346f1"
     }
   },
   "activate": [],
@@ -97,7 +93,7 @@
       "desc": {
         "text": "If this card is sent to the GY by a spell: you may target one of your exiled Tearlaments unit cards; add it to your hand.",
         "of": "75ac48cb",
-        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
+        "caps": {"67_sent_to_the_gy_by_a_spell": "a92c46ad"}
       }
     }
   ],

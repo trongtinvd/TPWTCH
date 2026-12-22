@@ -66,10 +66,10 @@
       e = ctx.event;
     return e && e.type === 'move' && !st.events.includes(e) ? st.events.concat([e]) : st.events;
   };
-  // movedBy(what): how its latest move was made: effect (a spell's effect), cost (paying a spell's cost), rule, setup. A death
+  // howMoved(what): how its latest move was made: effect (a spell's effect), cost (paying a spell's cost), rule, setup. A death
   // (moved by the rule at HP -1 or less) looks one step back, to the latest damage dealt to it since it last entered the board:
   // combat damage = combat, else effect (dying from a spell's damage counts as sent by a spell, owner 2026-12-14)
-  Dict.register('movedBy', (ctx, a) => {
+  Dict.register('howMoved', (ctx, a) => {
     const st = ctx.state,
       id = firstOf(ctx, a[0]);
     if (!st || id == null) return '';
@@ -86,9 +86,9 @@
     }
     return '';
   });
-  // arrivedFrom(what): where it came from the last time it entered the board (stack, hand, gy, exile, deck, extra; none = a
+  // enteredFrom(what): where it came from the last time it entered the board (stack, hand, gy, exile, deck, extra; none = a
   // Lesser Summon made from nothing); never on the board = ''
-  Dict.register('arrivedFrom', (ctx, a) => {
+  Dict.register('enteredFrom', (ctx, a) => {
     const st = ctx.state,
       id = firstOf(ctx, a[0]);
     if (!st || id == null) return '';
@@ -111,7 +111,7 @@
       ? 1
       : 0;
   });
-  // castWithoutCost(what) (owner 2026-12-17, Time Thief / Bagooska): 1 if every object is a card on the stack that a castFree / castFreeBy
+  // castWithoutCost(what) (owner 2026-12-17, Time Thief / Bagooska): 1 if every object is a card on the stack that a castCards / castCardsAs
   // cast with its cost skipped (an extra deck unit whose own cast picks its materials picks none then); an empty set = 0
   Dict.register('castWithoutCost', (ctx, a) => {
     const st = ctx.state,

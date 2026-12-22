@@ -20,15 +20,15 @@
         ["check", "68_spell_summons_something", ["arg", "x", ["param", "x"]]],
         [
           "or",
-          ["spellContains", ["param", "x"], ["string", "cards"], ["string", "gy"]],
-          ["isIn", ["sourceCard", ["param", "x"]], "gy"]
+          ["spellUses", ["param", "x"], ["string", "cards"], ["string", "gy"]],
+          ["isIn", ["cardOf", ["param", "x"]], "gy"]
         ]
       ]
     ],
     "desc": {
       "text": "Its spell would summon something (check Spell Summons Something) and it reads a GY, or the card it comes from is in a GY.",
-      "of": "36c839fe",
-      "caps": {"68_spell_summons_something": "07f19326"}
+      "of": "48c4abc3",
+      "caps": {"68_spell_summons_something": "15ac18df"}
     }
   },
   "activate": [],

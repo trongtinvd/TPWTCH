@@ -15,7 +15,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [
     {
@@ -54,12 +54,12 @@
       "cost": [],
       "params": [],
       "effect": [["shift", ["self"], null, "horizontal"]],
-      "when": ["onAttack", ["union", ["self"], ["summons", "foe", "board", "main"]]],
+      "when": ["onAttack", ["union", ["self"], ["summons", "foe", "main"]]],
       "may": true,
       "in": ["board"],
       "desc": {
         "text": "When this or a foe summon attacks:\nYou may shift this to a free zone left or right of it.",
-        "of": "748313c4"
+        "of": "ed6ca838"
       }
     }
   ],

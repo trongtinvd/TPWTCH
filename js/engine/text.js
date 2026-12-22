@@ -220,7 +220,7 @@ const EngineText = (function () {
       return one(s, s + "'s", s.replace(/^this ?/, '') || 'object');
     },
     it: (n, ctx) => (ctx.itPh ? ctx.itPh : one('it', 'its', 'object')),
-    outer: () => one('that object', "that object's", 'object'),
+    outerIt: () => one('that object', "that object's", 'object'),
     union: (n, ctx) => {
       const parts = n.slice(1).map(x => R(x, ctx)),
         pl = parts.map(p => (p.single ? p.sg || text(p) : p.pl || text(p)));
@@ -243,20 +243,16 @@ const EngineText = (function () {
       return { t: p + ' controller', poss: p + " controller's", single: true };
     },
     eventAmount: () => num('that amount', { simple: true }),
-    prev: (n, ctx) => (ctx.acts ? { sents: [] } : num('the previous value', { simple: true })),
-    unmap: () => ({ t: 'nothing, once', single: true }),
+    previousValue: (n, ctx) => (ctx.acts ? { sents: [] } : num('the previous value', { simple: true })),
+    endThisMap: () => ({ t: 'nothing, once', single: true }),
     eventObj: (n, ctx) =>
       n[1] === 'source'
         ? one('the source of that', 'its source', 'source')
         : one(ctx.eventObj || 'that object', null, 'object'),
     summons: n => {
-      const [, of, at, role] = n,
+      const [, of, role] = n,
         adj = { all: '', main: 'main', support: 'support', lesser: 'Lesser' }[role];
-      if (at === 'board')
-        return set(['summon', 'summons'], join(of === 'foe' ? 'foe' : '', adj), of === 'me' ? 'you control' : '');
-      if (at === 'any')
-        return set(['summon', 'summons'], join(of === 'foe' ? 'foe' : '', adj), of === 'me' ? 'of yours' : '');
-      return set(['summon', 'summons'], adj, ofPlayer(of, at)[1]);
+      return set(['summon', 'summons'], join(of === 'foe' ? 'foe' : '', adj), of === 'me' ? 'you control' : '');
     },
     cards: (n, ctx) => set(['card', 'cards'], '', 'in ' + fmt(who(n, ctx, 1), 'poss') + ' ' + PILE[n[2]]),
     zones: n => {
@@ -318,7 +314,7 @@ const EngineText = (function () {
         single: false,
       };
     },
-    nth: (n, ctx) => {
+    nthOldest: (n, ctx) => {
       const S = R(n[1], ctx),
         top =
           n[1] && n[1][0] === 'cards' && n[1][2] === 'deck' && JSON.stringify(n[2]) === JSON.stringify(['count', n[1]]);
@@ -350,7 +346,7 @@ const EngineText = (function () {
       const adj = { all: '', main: 'main ', support: 'support ' }[n[2]] || '';
       return set([adj + 'summon', adj + 'summons'], '', 'in ' + fmt(R(n[1], ctx), 'each'));
     },
-    covered: (n, ctx) => one('the summon covered by ' + fmt(R(n[1], ctx), 'each'), null, 'summon'),
+    summonedOnTopOf: (n, ctx) => one('the summon covered by ' + fmt(R(n[1], ctx), 'each'), null, 'summon'),
     printedSpells: (n, ctx) => one('the spells of ' + cardName(ctx, n[1]), null, 'spell'),
     spellsOfKind: (n, ctx) => {
       const k = n[2] === 'all' ? '' : n[2] + ' ',
@@ -360,26 +356,27 @@ const EngineText = (function () {
         : one('the ' + k + 'spells of ' + fmt(R(n[1], ctx), 'pl'), null, 'spell');
     },
     noObjects: () => one('nothing', null, 'object'),
-    eventSource: () => one('the spell it happened in', null, 'object'),
+    eventSpell: () => one('the spell it happened in', null, 'object'),
     callArg: (n, ctx) =>
-      ctx.acts === 'dealtDamage' && n[1] < 3
-        ? one(n[1] === 1 ? 'the source' : 'the damaged object', null, 'object')
-        : ctx.acts === 'gainedLife' && n[1] === 2
+      ctx.acts === 'whenDamageDealt' && n[1] !== 'n'
+        ? one(n[1] === 'source' ? 'the source' : 'the damaged object', null, 'object')
+        : ctx.acts === 'whenLifeGained' && n[1] === 'n'
           ? num('the life gained', { simple: true })
           : num(n[1] + ' (call argument)', { simple: true }),
     addMap: (n, ctx) => {
       if (n[2] !== 'spellsOf') return viaTemplate(n, ctx);
       const until =
         {
-          passingResolved: ' until end of turn',
+          turnEnd: ' until end of turn',
           passingPut: ' until the Passing spell is put on the stack',
           leaves: ' until it leaves the board',
         }[n[4]] || '';
       // union(prev, more): it keeps its spells and gains more (owner 2026-12-12, Avacyn: Back in 1 turn)
       const to = n[3],
-        keeps = Array.isArray(to) && to[0] === 'union' && to.slice(1).some(x => Array.isArray(x) && x[0] === 'prev');
+        keeps =
+          Array.isArray(to) && to[0] === 'union' && to.slice(1).some(x => Array.isArray(x) && x[0] === 'previousValue');
       if (keeps) {
-        const more = to.slice(1).filter(x => !(Array.isArray(x) && x[0] === 'prev'));
+        const more = to.slice(1).filter(x => !(Array.isArray(x) && x[0] === 'previousValue'));
         const who = fmt(R(n[1], ctx), 'each');
         return {
           sents: [
@@ -414,20 +411,20 @@ const EngineText = (function () {
         };
       }
       const lead = {
-        mainLeft: 'When {} leaves the board: ',
-        dealtDamage: 'Whenever {} deals damage (even 0): ',
-        gainedLife: 'Whenever {} gains life (at once, not on the stack): ',
+        whenMainLeaves: 'When {} leaves the board: ',
+        whenDamageDealt: 'Whenever {} deals damage (even 0): ',
+        whenLifeGained: 'Whenever {} gains life (at once, not on the stack): ',
       }[n[2]];
       if (!lead) return viaTemplate(n, ctx);
       const subj = fmt(R(n[1], ctx), 'each');
-      if (n[2] === 'gainedLife' && /^you$/i.test(subj)) {
+      if (n[2] === 'whenLifeGained' && /^you$/i.test(subj)) {
         const ph = R(n[3], Object.assign({}, ctx, { acts: n[2] }));
         return { sents: ['Whenever you gain life (at once, not on the stack): ' + body(sents(ph))] };
       }
       const ph = R(n[3], Object.assign({}, ctx, { acts: n[2] }));
       return { sents: [lead.replace('{}', fmt(R(n[1], ctx), 'each')) + body(sents(ph))] };
     },
-    materials: (n, ctx) => {
+    pickMaterials: (n, ctx) => {
       const C = R(n[2], ctx),
         t =
           'the materials of ' +
@@ -446,8 +443,8 @@ const EngineText = (function () {
       return { sg: (S.sg || text(S)) + w, pl: (S.pl || text(S)) + w, noun: S.noun, single: S.single, noEach: true };
     },
     materialsOf: (n, ctx) => set(['material', 'materials'], '', 'used to summon ' + fmt(R(n[1], ctx), 'each')),
-    sourceCard: (n, ctx) => set(['card', 'cards'], '', 'that summoned ' + fmt(R(n[1], ctx), 'each')),
-    closestZone: (n, ctx) => {
+    cardOf: (n, ctx) => set(['card', 'cards'], '', 'that summoned ' + fmt(R(n[1], ctx), 'each')),
+    closestZones: (n, ctx) => {
       const S = R(n[2], ctx),
         w = ' closest to ' + fmt(R(n[1], ctx), 'each');
       return { sg: (S.sg || text(S)) + w, pl: (S.pl || text(S)) + w, noun: S.noun, single: false };
@@ -472,9 +469,9 @@ const EngineText = (function () {
           .map(x => fmt(R(x, ctx), 'bare'))
           .join(' or ')
       ),
-    fix: (n, ctx) => num(fmt(R(n[1], ctx), 'bare') + ' (read when cast)'),
+    readWhenPut: (n, ctx) => num(fmt(R(n[1], ctx), 'bare') + ' (read when cast)'),
     // flow: sentences
-    Then: (n, ctx) => {
+    then: (n, ctx) => {
       const out = [];
       let ifs = []; // value steps: the steps after them run only if they are truthy
       n.slice(1).forEach(x => {
@@ -493,14 +490,14 @@ const EngineText = (function () {
       if (ifs.length) out.push((out.length ? 'Then check that ' : 'Check that ') + ifs.join(' and '));
       return { sents: out };
     },
-    Combine: (n, ctx) => ({ sents: stmts(n.slice(1), ctx) }),
+    combine: (n, ctx) => ({ sents: stmts(n.slice(1), ctx) }),
     if: (n, ctx) => {
       const out = ['If ' + cond(n[1], ctx) + ', ' + body(stmts([n[2]], ctx))];
       const e = stmts([n[3]], ctx);
       if (e.length) out.push('Otherwise, ' + body(e));
       return { sents: out };
     },
-    all: (n, ctx) => {
+    forEach: (n, ctx) => {
       const S = R(n[1], ctx),
         lead =
           S.sg == null
@@ -512,7 +509,7 @@ const EngineText = (function () {
                 : 'For each ' + S.sg;
       return { sents: [lead + ': ' + body(stmts([n[2]], ctx))] };
     },
-    any: (n, ctx) => {
+    forPicked: (n, ctx) => {
       const [, chooser, from, cnt, act] = n,
         S = R(from, ctx),
         N = R(cnt, ctx),
@@ -554,10 +551,6 @@ const EngineText = (function () {
       return { sents: ss };
     },
     note: () => ({ sents: [] }),
-    replacement: (n, ctx) => {
-      const e = event(n[1], ctx, true);
-      return { sents: ['If ' + e.clause + ', instead ' + body(stmts(n.slice(2), ctx))] };
-    },
     // meta: parameters, fallback, capsules, maps
     param: (n, ctx) => {
       const name = n[1];
@@ -576,7 +569,7 @@ const EngineText = (function () {
       }
       return Object.assign(one('the "' + name + '" parameter'), { empty: true });
     },
-    fallback: (n, ctx) => {
+    orElse: (n, ctx) => {
       const a = R(n[1], ctx);
       if (ctx.acts && a.sents)
         return { sents: a.sents.concat(stmts([n[2]], ctx).map(x => 'If that did not happen, ' + low(x))) };

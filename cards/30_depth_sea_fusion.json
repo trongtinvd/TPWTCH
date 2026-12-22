@@ -21,12 +21,12 @@
             "filter",
             ["cards", ["player", "me"], "extra"],
             [
-              "extraDeckRule",
+              "summonRuleMet",
               ["it"],
               [
                 "union",
                 ["cards", ["player", "me"], "hand"],
-                ["summons", "me", "board", "all"],
+                ["summons", "me", "all"],
                 ["cards", ["player", "me"], "deck"]
               ]
             ]
@@ -39,28 +39,28 @@
     ],
     "effect": [
       [
-        "Then",
+        "then",
         [
           "move",
           [
-            "materials",
+            "pickMaterials",
             "me",
             ["param", "fu"],
             [
               "union",
               ["cards", ["player", "me"], "hand"],
-              ["summons", "me", "board", "all"],
+              ["summons", "me", "all"],
               ["cards", ["player", "me"], "deck"]
             ]
           ],
           "gy"
         ],
-        ["castFree", ["param", "fu"], "both"]
+        ["castCards", ["param", "fu"], "both"]
       ]
     ],
     "desc": {
       "text": "Target a card in your extra deck whose condition is met and whose materials are among the cards in your hand and deck and the summons you control.\nPut those materials into the GY, then cast that card for free.",
-      "of": "f98b206f"
+      "of": "7d7068db"
     }
   },
   "activate": [
@@ -70,14 +70,14 @@
       "speed": "Slow",
       "hp": 1,
       "cond": null,
-      "cost": [["Combine", ["reveal", ["self"]], ["value", 1]], ["spendAP", ["player", "me"], ["value", 1]]],
+      "cost": [["combine", ["reveal", ["self"]], ["value", 1]], ["spendAP", ["player", "me"], ["value", 1]]],
       "params": [],
       "effect": [["move", ["self"], "hand"]],
       "oncePerTurn": false,
       "in": ["deck", "gy"],
       "desc": {
         "text": "Cost: reveal this card, spend 1 action point.\nReturn this card to your hand.",
-        "of": "7f4e7968"
+        "of": "dc1ad608"
       }
     }
   ],

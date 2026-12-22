@@ -1,7 +1,7 @@
-// targets.js - engine, stage 6 (Targeting): self, it, filter, all, any, pick, target and the engine checks legalTarget /
+// targets.js - engine, stage 6 (Targeting): self, it, filter, all, any, pick, target and the engine checks canBeTargeted /
 // affects (Docs/CARD_DATA.md "Sets & targets", "Engine functions"). Targets are declared when the spell is put on the stack
-// (Targets.declare, Yu-Gi-Oh way) and checked again at resolution against their "from" set and legalTarget (owner 2026-12-05):
-// illegal ones are dropped; a step left with nothing does nothing. Whether the rest runs is the card's flow (Then / Combine / if).
+// (Targets.declare, Yu-Gi-Oh way) and checked again at resolution against their "from" set and canBeTargeted (owner 2026-12-05):
+// illegal ones are dropped; a step left with nothing does nothing. Whether the rest runs is the card's flow (Then / combine / if).
 const Targets = (function () {
   const R = Dict.register;
   const set = (ctx, x) => {
@@ -28,7 +28,7 @@ const Targets = (function () {
       lo = Math.min(min == null ? n : min, k);
     return [...new Set(ctx.choose(chooser, options, k, about, lo) || [])].filter(x => options.includes(x)).slice(0, k);
   }
-  // legalTarget / affects(x, source, running, player) (owner 2026-12-17: mappable, x first so a passiveMap on x changes only the
+  // canBeTargeted / canBeAffected(x, source, running, player) (owner 2026-12-17: mappable, x first so a passiveMap on x changes only the
   // checks about it): source = the object whose spell it is (ctx.self), running = the stack object resolving now (none while it
   // is put on the stack, for a passive or a rule), player = who plays the spell
   const check = (ctx, name, x) =>
@@ -40,10 +40,10 @@ const Targets = (function () {
         ['$v', ctx.controller == null ? [] : [ctx.controller]],
       ])
     );
-  const legal = (ctx, xs) => xs.filter(x => check(ctx, 'legalTarget', x));
+  const legal = (ctx, xs) => xs.filter(x => check(ctx, 'canBeTargeted', x));
   // ---- engine checks: base = 1 (shields come later, owner); maps change them (taunt, "can't be targeted", "unaffected")
-  R('legalTarget', () => 1);
-  R('affects', () => 1);
+  R('canBeTargeted', () => 1);
+  R('canBeAffected', () => 1);
   // targetsOf(what) (owner 2026-12-17, Underworld Goddess / Spirit of the Sand): the targets the stack objects declared (each once)
   R('targetsOf', (ctx, a) => {
     const st = ctx.state,
@@ -57,7 +57,7 @@ const Targets = (function () {
   });
   // ---- hidden zones (King Eye, owner 2026-12-06): visibleTo(what) = the players who can see it (base: both). A summon or zone a
   // player cannot see is a cloud to them: when they target, each hidden zone is offered in place of what stands there (every
-  // hidden zone, so nothing leaks), and at resolution resolveTarget(cloud, from) passes the effect to what lies underneath
+  // hidden zone, so nothing leaks), and at resolution targetStandsFor(cloud, from) passes the effect to what lies underneath
   const SEEN_BY_ALL = () => [0, 1];
   R('visibleTo', SEEN_BY_ALL);
   // nothing maps visibleTo: everyone sees everything (the usual case, checked first: it is cheap)
@@ -87,9 +87,9 @@ const Targets = (function () {
     const shown = from.filter(x => !boardish(x) || sees(ctx, x, p));
     return shown.concat(hidden.filter(k => !shown.includes(k)));
   }
-  // resolveTarget(x, from): what a declared target stands for now. A declared zone that is not itself in "from" (a cloud) passes
+  // targetStandsFor(x, from): what a declared target stands for now. A declared zone that is not itself in "from" (a cloud) passes
   // the effect down: the main summon there if it is in "from", else its first support in "from", else nothing (fizzles)
-  R('resolveTarget', (ctx, a) => {
+  R('targetStandsFor', (ctx, a) => {
     const st = ctx.state,
       x = ctx.ev(a[0]),
       from = set(ctx, a[1]);
@@ -102,7 +102,7 @@ const Targets = (function () {
   const resolve = (ctx, ids, from) => {
     const out = [];
     for (const x of ids)
-      for (const y of set(ctx, ['resolveTarget', ['$v', x], ['$v', from]])) if (!out.includes(y)) out.push(y);
+      for (const y of set(ctx, ['targetStandsFor', ['$v', x], ['$v', from]])) if (!out.includes(y)) out.push(y);
     return out;
   };
   // the objects / players of a set an effect may touch (every action that changes something uses it)
@@ -110,7 +110,7 @@ const Targets = (function () {
   // was skipped in silence)
   const touch = (ctx, xs) =>
     xs.filter(x => {
-      if (check(ctx, 'affects', x)) return true;
+      if (check(ctx, 'canBeAffected', x)) return true;
       const key = 'unaffected:' + x;
       if (typeof x === 'string' && ctx.nothing && ctx.state && !ctx.nothing.has(key)) {
         ctx.nothing.add(key);
@@ -124,7 +124,7 @@ const Targets = (function () {
   // it = the current object; outer = the it of the all / filter / any around this one (Patch70)
   const each = (ctx, x) =>
     Engine.withFields(ctx, { it: x, outers: (ctx.outers || []).concat([ctx.it == null ? null : ctx.it]) });
-  R('outer', ctx => {
+  R('outerIt', ctx => {
     const o = ctx.outers && ctx.outers[ctx.outers.length - 1];
     return o == null ? [] : [o];
   });
@@ -159,7 +159,7 @@ const Targets = (function () {
     )
   );
   // all: "do" once per object; 1 if any run was truthy
-  R('all', (ctx, a) => set(ctx, a[0]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[1])) ? 1 : k), 0));
+  R('forEach', (ctx, a) => set(ctx, a[0]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[1])) ? 1 : k), 0));
   // ---- what a question says (owner 2026-12-12): pick, target, any and mode take an optional last text (never run), shown to the
   // chooser as it is. Without one the statement asking is worded (js/engine/text.js) for the chooser: when the foe of the controller
   // chooses, me / foe are swapped first, so "your GY" is the chooser's own
@@ -238,7 +238,7 @@ const Targets = (function () {
     return by === 0 || by === 1 ? Engine.withFields(ctx, { secret: { by, cands: [] } }).ev(a[1]) : 0;
   });
   R('pick', (ctx, a) => pick(ctx, a[0], a[1], a[2], ctx.node, a[3]));
-  R('any', (ctx, a) => {
+  R('forPicked', (ctx, a) => {
     const node = ctx.node;
     return pick(ctx, a[0], a[1], a[2], node, a[4]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[3])) ? 1 : k), 0);
   });

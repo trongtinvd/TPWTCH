@@ -15,8 +15,8 @@
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
     "effect": [
-      ["SummonEnchantment", null, "main"],
-      ["SummonLesserUnit", "19_drummer", null],
+      ["summonEnchantment", null, "main"],
+      ["summonLesserUnit", "19_drummer", null],
       [
         "if",
         [
@@ -36,11 +36,11 @@
           ]
         ],
         [
-          "Then",
+          "then",
           ["sayYes", ["player", "me"], "Spend 1 action point to return a unit from your GY to the board?"],
           ["spendAP", ["player", "me"], ["value", 1]],
           [
-            "all",
+            "forEach",
             [
               "pick",
               "me",
@@ -52,7 +52,7 @@
               ["value", 1],
               "Choose a unit card in your GY to return to the board"
             ],
-            ["Then", ["move", ["it"], "board"], ["attack", ["it"]]]
+            ["then", ["move", ["it"], "board"], ["attack", ["it"]]]
           ]
         ],
         null
@@ -60,7 +60,7 @@
     ],
     "desc": {
       "text": "Cost: spend 1 action point.\nSummon the described enchantment and a Lesser Drummer.\nYou may spend 1 action point: return a unit from your GY to the board, and it attacks at once.",
-      "of": "40458503"
+      "of": "1d46a4ca"
     }
   },
   "activate": [],
@@ -74,7 +74,7 @@
           "buff",
           [
             "filter",
-            ["summons", "foe", "board", "main"],
+            ["summons", "foe", "main"],
             [
               "and",
               ["greaterThan", ["column", ["it"]], ["subtract", ["column", ["self"]], ["value", 2]]],
@@ -88,7 +88,7 @@
           "buff",
           [
             "filter",
-            ["summons", "foe", "board", "main"],
+            ["summons", "foe", "main"],
             [
               "and",
               ["greaterThan", ["column", ["it"]], ["subtract", ["column", ["self"]], ["value", 2]]],
@@ -100,7 +100,7 @@
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "Foe summons in this column and the adjacent ones get -1 power and -1 HP.", "of": "7f80f387"}
+      "desc": {"text": "Foe summons in this column and the adjacent ones get -1 power and -1 HP.", "of": "acd81a9b"}
     }
   ]
 }

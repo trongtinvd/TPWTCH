@@ -15,7 +15,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [],
   "trigger": [
@@ -30,11 +30,11 @@
         [
           "addMap",
           ["player", "foe"],
-          "resolves",
+          "canResolve",
           [
             "and",
-            ["not", ["and", ["sameText", ["roleOf", ["callArg", 2]], ["string", "combat"]], ["unmap"]]],
-            ["prev"]
+            ["not", ["and", ["sameText", ["roleOf", ["callArg", "object"]], ["string", "combat"]], ["endThisMap"]]],
+            ["previousValue"]
           ],
           "never"
         ]
@@ -44,7 +44,7 @@
       "in": ["board"],
       "desc": {
         "text": "When this enters, you may:\nCost: pay 3 life.\nYour foe’s next Combat spell is countered (they still pay its cost, and it still counts as their Combat spell this turn).",
-        "of": "9ec07c41"
+        "of": "abaad3f8"
       }
     },
     {
@@ -60,13 +60,13 @@
         ["player", "me"],
         "combat",
         "resolved",
-        ["equal", ["roleSpells", ["player", "me"], "combat", "resolved"], ["value", 1]]
+        ["equal", ["roleSpellCount", ["player", "me"], "combat", "resolved"], ["value", 1]]
       ],
       "may": true,
       "in": ["board"],
       "desc": {
         "text": "When your Combat spell resolves for the first time this turn, you may:\nCost: your foe draws 5 cards.\nActivate your Combat spell again for free.",
-        "of": "1e10f8f3"
+        "of": "4e9c6b15"
       }
     }
   ],

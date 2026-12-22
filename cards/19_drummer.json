@@ -15,7 +15,7 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [],
   "trigger": [],
@@ -28,7 +28,7 @@
           "buff",
           [
             "filter",
-            ["summons", "me", "board", "main"],
+            ["summons", "me", "main"],
             [
               "and",
               ["greaterThan", ["column", ["it"]], ["subtract", ["column", ["self"]], ["value", 2]]],
@@ -42,7 +42,7 @@
           "buff",
           [
             "filter",
-            ["summons", "me", "board", "main"],
+            ["summons", "me", "main"],
             [
               "and",
               ["greaterThan", ["column", ["it"]], ["subtract", ["column", ["self"]], ["value", 2]]],
@@ -56,7 +56,7 @@
       "in": ["board"],
       "desc": {
         "text": "Your summons in this column and the adjacent ones (this one too) get +1 power and +1 HP.",
-        "of": "3296e04f"
+        "of": "a9c147cf"
       }
     }
   ]

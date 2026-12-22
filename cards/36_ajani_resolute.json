@@ -17,8 +17,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "Cost: 1 AP", "of": "76ba0d07"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "Cost: 1 AP", "of": "8971efe7"}
   },
   "activate": [],
   "trigger": [
@@ -44,14 +44,14 @@
         [
           "passiveMap",
           ["player", "me"],
-          "gainedLife",
-          ["Combine", ["prev"], ["addCounter", ["self"], ["string", "life"], ["callArg", 2]]]
+          "whenLifeGained",
+          ["combine", ["previousValue"], ["addCounter", ["self"], ["string", "life"], ["callArg", "n"]]]
         ]
       ],
       "in": ["board"],
       "desc": {
         "text": "whenever you gain life, put a life counter on this card for each life you gain",
-        "of": "1b844238"
+        "of": "30630f23"
       }
     },
     {
@@ -60,19 +60,19 @@
       "effect": [
         [
           "buff",
-          ["summons", "me", "board", "main"],
+          ["summons", "me", "main"],
           "power",
           ["multiply", ["value", 2], ["divide", ["counters", ["self"], ["string", "life"]], ["value", 4]]]
         ],
         [
           "buff",
-          ["summons", "me", "board", "main"],
+          ["summons", "me", "main"],
           "hp",
           ["multiply", ["value", 2], ["divide", ["counters", ["self"], ["string", "life"]], ["value", 4]]]
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "For every four life counter on this summon, Summons you control gain +2/+2", "of": "8eca23cd"}
+      "desc": {"text": "For every four life counter on this summon, Summons you control gain +2/+2", "of": "7ecfa0fd"}
     }
   ]
 }

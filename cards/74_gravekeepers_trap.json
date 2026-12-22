@@ -17,14 +17,14 @@
     "cost": [
       [
         "if",
-        ["slowTiming", ["player", "me"]],
+        ["canCastSlow", ["player", "me"]],
         ["note", "free when you could cast a Slow spell"],
         ["spendAP", ["player", "me"], ["value", 1]]
       ]
     ],
     "params": [],
-    "effect": [["SummonEnchantment", null, "main"]],
-    "desc": {"text": "Summon this card. You can cast it at Fast speed, but then it costs 1 AP.", "of": "fe49970c"}
+    "effect": [["summonEnchantment", null, "main"]],
+    "desc": {"text": "Summon this card. You can cast it at Fast speed, but then it costs 1 AP.", "of": "e44c711b"}
   },
   "activate": [
     {
@@ -38,7 +38,7 @@
       "params": [],
       "effect": [
         [
-          "any",
+          "forPicked",
           "me",
           [
             "filter",
@@ -57,7 +57,7 @@
       "in": ["board"],
       "desc": {
         "text": "Once per turn: discard a card; add a Gravekeeper unit card from your deck to your hand.",
-        "of": "ec616fdb"
+        "of": "670171f0"
       }
     }
   ],
@@ -81,7 +81,7 @@
       "kind": "trigger",
       "hp": 3,
       "oncePerTurn": false,
-      "when": ["onDraw", ["player", "foe"], ["sameText", ["roleOf", ["eventSource"]], ["string", "value"]]],
+      "when": ["onDraw", ["player", "foe"], ["sameText", ["roleOf", ["eventSpell"]], ["string", "value"]]],
       "may": false,
       "cond": null,
       "cost": [],
@@ -89,11 +89,11 @@
       "effect": [
         ["reveal", ["eventObj", "subject"]],
         [
-          "all",
+          "forEach",
           [
             "filter",
             ["eventObj", "subject"],
-            ["and", ["isIn", ["it"], "hand"], ["sameText", ["name", ["it"]], ["lastDeclared", ["self"]]]]
+            ["and", ["isIn", ["it"], "hand"], ["sameText", ["name", ["it"]], ["declaredThisTurn", ["self"]]]]
           ],
           ["move", ["it"], "gy"]
         ]
@@ -102,7 +102,7 @@
       "oneOrMore": true,
       "desc": {
         "text": "When your foe draws one or more cards with their Value spell: they reveal those cards, then discard each one with the name you declared this turn.",
-        "of": "d577e19b"
+        "of": "0d0e4c5a"
       }
     }
   ],
@@ -129,14 +129,14 @@
               ["value", 0]
             ]
           ],
-          "spellsUsable",
+          "canUseSpells",
           ["value", 0]
         ]
       ],
       "in": ["board"],
       "desc": {
         "text": "While a card named \"Exchange of the Spirit\" is in your GY, the cards in your foe’s GY cannot use their activate and trigger spells.",
-        "of": "f28bcfa4"
+        "of": "a7245501"
       }
     }
   ]

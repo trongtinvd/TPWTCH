@@ -1,7 +1,7 @@
 // engine-avatar-nodes.js - the engine pieces for the cards changed by the avatar update (owner 2026-12-19): the engine rule
-// resolves(x, object) (asked of the stack object, then of its controller; 0 = countered: Deep Sea Shark), roleOf(what),
-// roleSpells(who, role, when), activateRole(who, role) (a free Combat / Passing spell: cost not paid, once per turn ignored) and
-// eventSource() (the stack object an event happened in: Gravekeeper's Trap). Also: asking whether a command is legal never moves
+// canResolve(x, object) (asked of the stack object, then of its controller; 0 = countered: Deep Sea Shark), roleOf(what),
+// roleSpellCount(who, role, when), activateRole(who, role) (a free Combat / Passing spell: cost not paid, once per turn ignored) and
+// eventSpell() (the stack object an event happened in: Gravekeeper's Trap). Also: asking whether a command is legal never moves
 // the seeded random generator (a cost may shuffle), and nothing the game reads again and again may use a random order.
 Tests.add('engine-avatar-nodes', () => {
   const { eq, check } = Tests.ctx;
@@ -11,7 +11,7 @@ Tests.add('engine-avatar-nodes', () => {
     num = x => ['value', x],
     str = x => ['string', x],
     v = x => ['$v', x],
-    mine = ['summons', 'me', 'board', 'main'];
+    mine = ['summons', 'me', 'main'];
   const role = (kind, r, effect, more) =>
     Object.assign(C.newSpell(kind, 'character'), { name: r, role: r, effect, hp: 0 }, more);
   const passive = effect => Object.assign(C.newSpell('passive', 'character'), { effect });
@@ -21,7 +21,7 @@ Tests.add('engine-avatar-nodes', () => {
       race: { distance: 0, speed: 1, acceleration: 0 },
       trigger: [role('trigger', 'value', valueEffect, { when: ['onTurnStart', me], may: false })],
       activate: [
-        role('activate', 'combat', [['addCounter', mine, str('attack'), num(1), 'passingResolved']], {
+        role('activate', 'combat', [['addCounter', mine, str('attack'), num(1), 'turnEnd']], {
           cost: [['spendAP', me, num(1)]],
         }),
         role('activate', 'passing', [['endTurn', me]]),
@@ -40,14 +40,16 @@ Tests.add('engine-avatar-nodes', () => {
   const sharkMap = [
     'addMap',
     ['players', 'foe'],
-    'resolves',
-    ['and', ['not', ['and', ['sameText', ['roleOf', ['callArg', 2]], str('combat')], ['unmap']]], ['prev']],
+    'canResolve',
+    [
+      'and',
+      ['not', ['and', ['sameText', ['roleOf', ['callArg', 'object']], str('combat')], ['endThisMap']]],
+      ['previousValue'],
+    ],
     'never',
   ];
   const watcher = unit('watcher', 1, 5, {
-    trigger: [
-      trig(['onDraw', me, ['sameText', ['roleOf', ['eventSource']], str('value')]], [['gainLife', me, num(5)]]),
-    ],
+    trigger: [trig(['onDraw', me, ['sameText', ['roleOf', ['eventSpell']], str('value')]], [['gainLife', me, num(5)]])],
   });
   const pool = EngineLoader.load([
     hero('plain', [['gainAP', me, num(1)]]),
@@ -105,7 +107,7 @@ Tests.add('engine-avatar-nodes', () => {
     passAll(st);
     return r;
   };
-  const sharkMaps = (st, p) => st.players[p].statuses.filter(s => s.kind === 'map' && s.name === 'resolves').length;
+  const sharkMaps = (st, p) => st.players[p].statuses.filter(s => s.kind === 'map' && s.name === 'canResolve').length;
 
   // ---- resolves: by default every stack object resolves
   let st = game(['plain', 'plain']);
@@ -134,10 +136,10 @@ Tests.add('engine-avatar-nodes', () => {
   eq('shark map: the map ended itself', sharkMaps(st, 1), 0);
   eq('shark map: it still counts as their Combat spell this turn', combat(st, 1), 'once');
   eq(
-    'shark map: roleSpells: put once, resolved never',
+    'shark map: roleSpellCount: put once, resolved never',
     [
-      run(st, ['roleSpells', ['player', 'me'], 'combat', 'put'], 1),
-      run(st, ['roleSpells', ['player', 'me'], 'combat', 'resolved'], 1),
+      run(st, ['roleSpellCount', ['player', 'me'], 'combat', 'put'], 1),
+      run(st, ['roleSpellCount', ['player', 'me'], 'combat', 'resolved'], 1),
     ],
     [1, 0]
   );
@@ -171,25 +173,29 @@ Tests.add('engine-avatar-nodes', () => {
   passing(st, 0);
   eq('shark map: a card of the foe resolves, the map stays', [cast(st, 1, 'filler'), sharkMaps(st, 1)], [null, 1]);
 
-  // ---- roleOf / roleSpells
+  // ---- roleOf / roleSpellCount
   st = game(['plain', 'plain']);
   eq('roleOf: the Value spell on the stack', run(st, ['roleOf', v([st.stack[0]])]), 'value');
   eq('roleOf: a player is no role spell', run(st, ['roleOf', ['players', 'me']]), '');
   passAll(st);
   eq(
-    'roleSpells: the Value spell resolved once this turn',
-    run(st, ['roleSpells', ['player', 'me'], 'value', 'resolved']),
+    'roleSpellCount: the Value spell resolved once this turn',
+    run(st, ['roleSpellCount', ['player', 'me'], 'value', 'resolved']),
     1
   );
   combat(st, 0);
   passAll(st);
-  eq('roleSpells: one Combat spell resolved', run(st, ['roleSpells', ['player', 'me'], 'combat', 'resolved']), 1);
+  eq(
+    'roleSpellCount: one Combat spell resolved',
+    run(st, ['roleSpellCount', ['player', 'me'], 'combat', 'resolved']),
+    1
+  );
   passing(st, 0);
   eq(
-    'roleSpells: counted per turn and per player',
+    'roleSpellCount: counted per turn and per player',
     [
-      run(st, ['roleSpells', ['player', 'me'], 'combat', 'resolved'], 0),
-      run(st, ['roleSpells', ['player', 'me'], 'passing', 'put'], 0),
+      run(st, ['roleSpellCount', ['player', 'me'], 'combat', 'resolved'], 0),
+      run(st, ['roleSpellCount', ['player', 'me'], 'passing', 'put'], 0),
     ],
     [0, 0]
   );
@@ -212,21 +218,21 @@ Tests.add('engine-avatar-nodes', () => {
   );
   passAll(st);
   eq('activateRole: it resolved: a second counter, no point spent', [counters(st, a), Turn.ap(st, 0)], [2, 0]);
-  eq('activateRole: counted', run(st, ['roleSpells', ['player', 'me'], 'combat', 'resolved']), 2);
+  eq('activateRole: counted', run(st, ['roleSpellCount', ['player', 'me'], 'combat', 'resolved']), 2);
   eq('activateRole: a player without that spell: 0', run(st, ['activateRole', ['player', 'me'], 'value']), 0);
 
-  // ---- eventSource: only the cards the Value spell draws
+  // ---- eventSpell: only the cards the Value spell draws
   st = game(['drawer', 'plain']);
   passAll(st);
   put(st, 'watcher', 0, 0);
   const life0 = () => run(st, ['life', v(0)]);
   let l = life0();
   cast(st, 0, 'drawone');
-  eq('eventSource: a draw by another spell: no trigger', life0(), l);
+  eq('eventSpell: a draw by another spell: no trigger', life0(), l);
   passing(st, 0);
   passing(st, 1);
-  eq('eventSource: the draw of the Value spell sets it off', life0(), l + 5);
-  eq('eventSource: outside any resolution: nothing', run(st, ['count', ['eventSource']]), 0);
+  eq('eventSpell: the draw of the Value spell sets it off', life0(), l + 5);
+  eq('eventSpell: outside any resolution: nothing', run(st, ['count', ['eventSpell']]), 0);
 
   // ---- asking changes nothing: a cost that shuffles does not move the random generator during Turn.why, paying it does
   st = game(['plain', 'plain']);
@@ -247,7 +253,11 @@ Tests.add('engine-avatar-nodes', () => {
     countRnd = ['count', rnd];
   const passiveOf = effect =>
     unit('x', 1, 1, { passive: [Object.assign(C.newSpell('passive', 'summonUnit'), { effect })] });
-  eq('shuffled: refused in a passive (what)', errs(passiveOf([['passiveMap', rnd, 'power', ['prev']]])).length, 1);
+  eq(
+    'shuffled: refused in a passive (what)',
+    errs(passiveOf([['passiveMap', rnd, 'power', ['previousValue']]])).length,
+    1
+  );
   eq('shuffled: refused in a passive (to)', errs(passiveOf([['passiveMap', mine, 'power', countRnd]])).length, 1);
   eq(
     'shuffled: refused in a trigger event',
@@ -266,7 +276,7 @@ Tests.add('engine-avatar-nodes', () => {
   eq('shuffled: fine in an effect', errs(quickSpell('x', [['move', rnd, 'deckBottom']])).length, 0);
   eq(
     'shuffled: fine as what a map is put on',
-    errs(quickSpell('x', [['addMap', rnd, 'power', ['prev'], 'never']])).length,
+    errs(quickSpell('x', [['addMap', rnd, 'power', ['previousValue'], 'never']])).length,
     0
   );
   eq(

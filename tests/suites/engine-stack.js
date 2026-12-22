@@ -1,4 +1,4 @@
-// engine-stack.js - engine, stage 10b (Stack): cast and activate, stack objects, stack HP (hitStack), resolve, choices
+// engine-stack.js - engine, stage 10b (Stack): cast and activate, stack objects, stack HP (damageStack), resolve, choices
 // mid-spell (replay with answers) (Docs/RULES.md "Stack", owner rulings 2026-12-05). Played with the test hero (tests/avatar-kit.js:
 // its Value spell gives 1 point, its Passing spell ends the turn).
 Tests.add('engine-stack', () => {
@@ -17,7 +17,7 @@ Tests.add('engine-stack', () => {
     Object.assign(c.defaultSpell, { speed, effect }, more);
     return c;
   };
-  const under = ['nth', ['stackObjects', 'any'], ['subtract', ['stackPos', ['self']], num(1)]]; // the object right below this one
+  const under = ['nthOldest', ['stackObjects', 'any'], ['subtract', ['stackPos', ['self']], num(1)]]; // the object right below this one
   const act = (speed, hp, effect, more) =>
     Object.assign(
       {
@@ -43,12 +43,12 @@ Tests.add('engine-stack', () => {
     spell('filler', 'Slow', 1, [['draw', me, num(1)]]),
     spell('slow', 'Slow', 1, [['draw', me, num(1)]]),
     spell('zap', 'Quick', 0, [['dealDamage', foe, num(1), 'normal']]),
-    spell('bolt', 'Quick', 0, [['hitStack', under, num(3)]]),
-    spell('tap', 'Quick', 0, [['hitStack', under, num(1)]]),
+    spell('bolt', 'Quick', 0, [['damageStack', under, num(3)]]),
+    spell('tap', 'Quick', 0, [['damageStack', under, num(1)]]),
     spell('last', 'Quick', 0, [['draw', me, num(1)]], { cond: ['equal', ['count', ['cards', me, 'hand']], num(0)] }),
     spell('pay', 'Slow', 1, [['draw', me, num(2)]], { cost: [['payLife', me, num(3)]] }),
     spell('aim', 'Quick', 0, [
-      ['dealDamage', ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'], num(5), 'normal'],
+      ['dealDamage', ['target', 'me', ['summons', 'foe', 'main'], num(1), 'required'], num(5), 'normal'],
     ]),
     spell('pick', 'Quick', 0, [['move', ['pick', 'me', ['cards', me, 'hand'], num(1)], 'gy']]),
     spell('back', 'Quick', 0, [['move', ['self'], 'hand']]),
@@ -57,14 +57,14 @@ Tests.add('engine-stack', () => {
       'greedy',
       'Quick',
       0,
-      [['dealDamage', ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'], num(1), 'normal']],
+      [['dealDamage', ['target', 'me', ['summons', 'foe', 'main'], num(1), 'required'], num(1), 'normal']],
       {
         cost: [['discard', me, num(9)]],
       }
     ),
     // its cost works for a target in column 2, not in column 1 (paying 0 is not paying)
     spell('picky', 'Quick', 0, [['dealDamage', ['param', 't'], num(1), 'normal']], {
-      params: [{ name: 't', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'] }],
+      params: [{ name: 't', value: ['target', 'me', ['summons', 'foe', 'main'], num(1), 'required'] }],
       cost: [['payLife', me, ['subtract', ['column', ['param', 't']], num(1)]]],
     }),
     grunt,
@@ -189,12 +189,12 @@ Tests.add('engine-stack', () => {
   eq('stackHp: the spell HP of the card', hp(st, slow), 1);
   cast(st, 1, tap);
   pass2(st);
-  eq('hitStack: 1 damage leaves it at 0, still on the stack', [hp(st, slow), st.stack], [0, [slow]]);
+  eq('damageStack: 1 damage leaves it at 0, still on the stack', [hp(st, slow), st.stack], [0, [slow]]);
   check(
-    'hitStack: a stackHit event',
+    'damageStack: a stackHit event',
     st.events.some(e => e.type === 'stackHit' && e.what === slow && e.n === 1)
   );
-  eq('hitStack: HP 0 resolves', [pass2(st), at(st, slow), st.hand[0].length], [[null, null], 'gy', 1]);
+  eq('damageStack: HP 0 resolves', [pass2(st), at(st, slow), st.hand[0].length], [[null, null], 'gy', 1]);
   [st, [[slow], [tap, bolt]]] = game(['slow'], ['tap', 'bolt']);
   cast(st, 0, slow);
   cast(st, 1, tap);
@@ -204,7 +204,7 @@ Tests.add('engine-stack', () => {
   // REGRESSION GUARD (owner 2026-12-16, came back with engine v2 stage 10b; the old engine had it right): a stack object at HP -1 or
   // less stays on the stack and is countered only when it would resolve, never as soon as it is hit
   eq(
-    'hitStack: 3 more on HP 0 = -3: it stays on the stack after the bolt resolves (not countered yet)',
+    'damageStack: 3 more on HP 0 = -3: it stays on the stack after the bolt resolves (not countered yet)',
     [pass2(st), at(st, slow), st.stack, hp(st, slow), st.events.some(e => e.type === 'countered')],
     [[null, null], 'stack', [slow], -3, false]
   );
@@ -233,7 +233,7 @@ Tests.add('engine-stack', () => {
   cast(st, 0, zap);
   cast(st, 1, tap);
   eq(
-    'hitStack: a stack HP 0 spell hit by 1 waits at -1',
+    'damageStack: a stack HP 0 spell hit by 1 waits at -1',
     [pass2(st), at(st, zap), hp(st, zap)],
     [[null, null], 'stack', -1]
   );
@@ -243,7 +243,7 @@ Tests.add('engine-stack', () => {
   cast(st, 0, slow);
   cast(st, 1, bolt);
   pass2(st);
-  eq('hitStack: -2, still on the stack', [hp(st, slow), st.stack], [-2, [slow]]);
+  eq('damageStack: -2, still on the stack', [hp(st, slow), st.stack], [-2, [slow]]);
   Board.addStatus(st, slow, { kind: 'stackDamage', amount: -2, source: null }); // healed back to 0 (a map would do the same)
   eq(
     '...back at 0 when it would resolve: it resolves',
@@ -261,11 +261,15 @@ Tests.add('engine-stack', () => {
   eq('...countered when it would resolve', [pass2(st), at(st, zap), life(st, 1)], [[null, null], 'gy', 20]);
   [st, [[bolt]]] = game(['bolt']);
   eq(
-    'hitStack: alone on the stack it hits nothing',
+    'damageStack: alone on the stack it hits nothing',
     [cast(st, 0, bolt), pass2(st), at(st, bolt)],
     [null, [null, null], 'gy']
   );
-  eq('hitStack: 0 when nothing was hit', Engine.run(['hitStack', ['$v', []], num(2)], { state: st, controller: 0 }), 0);
+  eq(
+    'damageStack: 0 when nothing was hit',
+    Engine.run(['damageStack', ['$v', []], num(2)], { state: st, controller: 0 }),
+    0
+  );
 
   // ---- targets: declared on cast (Yu-Gi-Oh way); a missing answer = a pending choice (owner option A, replay with answers)
   let aim;

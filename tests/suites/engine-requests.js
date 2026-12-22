@@ -17,7 +17,7 @@ Tests.add('engine-requests', () => {
     Object.assign(c.defaultSpell, { speed: 'Quick', effect }, more);
     return c;
   };
-  const aimAt = (n, need) => ['target', 'me', ['summons', 'foe', 'board', 'main'], num(n), need];
+  const aimAt = (n, need) => ['target', 'me', ['summons', 'foe', 'main'], num(n), need];
   const hit = t => [['dealDamage', t, num(5), 'normal']];
   const fromHand = who => [['move', ['pick', who, ['cards', ['player', who], 'hand'], num(1)], 'gy']];
   const cards = [

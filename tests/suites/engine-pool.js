@@ -86,7 +86,7 @@ Tests.add('engine-pool', () => {
   const hp = (st, id) => run(st, ['hp', ['$v', id]]);
   const power = (st, id) => run(st, ['power', ['$v', id]]);
   const at = (st, id) => Board.placeName(st.objs[id].place);
-  const mains = (st, p) => run(st, ['summons', 'me', 'board', 'main'], p);
+  const mains = (st, p) => run(st, ['summons', 'me', 'main'], p);
   // a summon of a pool card put by the rules (no stack), in a zone
   const put = (st, cardId, p, zone) => {
     const s = Board.summon(Engine.ctx({ state: st, controller: p }), cardId, p, p, zone, 'main');
@@ -394,7 +394,7 @@ Tests.add('engine-pool', () => {
   eq(
     "Infinity Wall: the column's zones are unusable",
     ['z0f1', 'z0b1', 'z1f1', 'z1b1', 'z0f0'].map(k =>
-      Board.rule(Engine.ctx({ state: st, controller: 0 }), 'zoneUsable', k) ? 1 : 0
+      Board.rule(Engine.ctx({ state: st, controller: 0 }), 'canUseZone', k) ? 1 : 0
     ),
     [0, 0, 0, 0, 1]
   );
@@ -427,9 +427,7 @@ Tests.add('engine-pool', () => {
   const apDrum = Turn.ap(st, 0);
   cast(st, 0, ids[0][0]);
   settle(st, o => (o.includes('no') ? ['no'] : o.includes('z0b1') ? ['z0b1'] : o));
-  const [drum] = run(st, ['summons', ['player', 'me'], 'board', 'main']).filter(
-    x => st.objs[x].source.cardId === '18_war_drum'
-  );
+  const [drum] = run(st, ['summons', ['player', 'me'], 'main']).filter(x => st.objs[x].source.cardId === '18_war_drum');
   const drummer = mains(st, 0).find(x => st.objs[x].source.cardId === '19_drummer');
   eq(
     'War Drum: in the back row, a Lesser Drummer in front; "no" = nothing more (only the cast\'s 1 AP spent, the GY unit stays)',
@@ -583,7 +581,7 @@ Tests.add('engine-pool', () => {
   const yes = o => (o.includes('yes') ? ['yes'] : o),
     no = o => (o.includes('no') ? ['no'] : o);
   const maps = (st, p) => st.players[p].statuses.filter(x => x.kind === 'map').length;
-  const sharkMaps = (st, p) => st.players[p].statuses.filter(x => x.kind === 'map' && x.name === 'resolves').length;
+  const sharkMaps = (st, p) => st.players[p].statuses.filter(x => x.kind === 'map' && x.name === 'canResolve').length;
   [st, ids] = agame(['24_deep_sea_shark']);
   cast(st, 0, ids[0][0]);
   settle(st, yes);
@@ -630,10 +628,10 @@ Tests.add('engine-pool', () => {
   );
   // ---- maps on players; a map that never reads prev replaces the call (lazy prev)
   [st, ids] = game([]);
-  run(st, ['addMap', ['player', 'foe'], 'gainLife', num(0), 'passingResolved'], 0);
+  run(st, ['addMap', ['player', 'foe'], 'gainLife', num(0), 'turnEnd'], 0);
   run(st, ['gainLife', ['player', 'foe'], num(3)], 0);
   eq('maps: on a player; "to" without prev replaces the call (no life gained)', life(st, 1), 20);
-  run(st, ['addMap', ['player', 'me'], 'gainLife', ['prev'], 'passingResolved'], 0);
+  run(st, ['addMap', ['player', 'me'], 'gainLife', ['previousValue'], 'turnEnd'], 0);
   run(st, ['gainLife', ['player', 'me'], num(3)], 0);
   eq('maps: "to" = prev runs the older meaning', life(st, 0), 23);
   eq(
@@ -751,7 +749,7 @@ Tests.add('engine-pool', () => {
   const probe = Object.assign(NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'spell'), { id: 'probe', name: 'probe' });
   Object.assign(probe.defaultSpell, {
     speed: 'Quick',
-    params: [{ name: 't', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'] }],
+    params: [{ name: 't', value: ['target', 'me', ['summons', 'foe', 'main'], num(1), 'required'] }],
     cost: [
       ['payLife', ['player', 'me'], ['count', ['filter', ['param', 't'], ['greaterThan', ['power', ['it']], num(7)]]]],
     ],

@@ -24,7 +24,11 @@
               "equal",
               [
                 "count",
-                ["filter", ["zones", "any", "any", "occupied"], ["equal", ["column", ["it"]], ["column", ["outer"]]]]
+                [
+                  "filter",
+                  ["zones", "any", "any", "occupied"],
+                  ["equal", ["column", ["it"]], ["column", ["outerIt"]]]
+                ]
               ],
               ["value", 4]
             ]
@@ -40,20 +44,16 @@
         "if",
         ["count", ["param", "col"]],
         [
-          "Then",
+          "then",
           [
             "move",
-            [
-              "filter",
-              ["summons", "any", "board", "all"],
-              ["equal", ["column", ["it"]], ["column", ["param", "col"]]]
-            ],
+            ["filter", ["summons", "any", "all"], ["equal", ["column", ["it"]], ["column", ["param", "col"]]]],
             "exile"
           ],
           [
             "addMap",
             ["filter", ["zones", "any", "any", "any"], ["equal", ["column", ["it"]], ["column", ["param", "col"]]]],
-            "zoneUsable",
+            "canUseZone",
             ["value", 0],
             "never"
           ],
@@ -64,7 +64,7 @@
     ],
     "desc": {
       "text": "Target a column whose 4 zones all hold a summon.\nExile every summon in it. The column cannot be used for the rest of the game.\nThen return this card to your hand.",
-      "of": "b90c15e4"
+      "of": "036e12bc"
     }
   },
   "activate": [],

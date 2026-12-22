@@ -50,8 +50,8 @@
     "cond": ["value", 0],
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "Kitkallos cannot cast itself.", "of": "a66a4cd9"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "Kitkallos cannot cast itself.", "of": "7f4e29b9"}
   },
   "activate": [
     {
@@ -68,7 +68,7 @@
           "value": [
             "target",
             "me",
-            ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+            ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]],
             ["value", 1],
             "required",
             "Choose a unit you control to send to the GY after the summon"
@@ -77,9 +77,9 @@
       ],
       "effect": [
         [
-          "Then",
+          "then",
           [
-            "any",
+            "forPicked",
             "me",
             [
               "filter",
@@ -96,7 +96,7 @@
       "in": ["board"],
       "desc": {
         "text": "Target a unit you control; summon a \"Tearlaments\" from your hand or GY, then send that target to GY.",
-        "of": "7d4dae20"
+        "of": "94bd1bc1"
       }
     }
   ],
@@ -113,7 +113,7 @@
       "params": [],
       "effect": [
         [
-          "any",
+          "forPicked",
           "me",
           ["filter", ["cards", ["player", "me"], "deck"], ["hasType", ["it"], "Tearlaments"]],
           ["value", 1],
@@ -129,7 +129,7 @@
       "in": ["board"],
       "desc": {
         "text": "When this card enter: take a \"Tearlaments\"from your deck and add it to hand or send it to GY.",
-        "of": "24803bf5"
+        "of": "ed2197b8"
       }
     },
     {
@@ -147,7 +147,7 @@
       "desc": {
         "text": "If this card is sent to GY by a spell: mill 5 cards.",
         "of": "a50ccd87",
-        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
+        "caps": {"67_sent_to_the_gy_by_a_spell": "a92c46ad"}
       }
     }
   ],

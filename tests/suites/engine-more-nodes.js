@@ -7,7 +7,7 @@ Tests.add('engine-more-nodes', () => {
   const num = x => ['value', x];
   const me = ['player', 'me'];
   const peek = card('peek', 'spell', { spellHp: 1 });
-  peek.defaultSpell.effect = [['gainLife', me, ['fix', ['count', ['cards', me, 'hand']]]]];
+  peek.defaultSpell.effect = [['gainLife', me, ['readWhenPut', ['count', ['cards', me, 'hand']]]]];
   const pool = EngineLoader.load([
     card('wolf', 'summonUnit', { summonPower: 3, summonHp: 2, name: 'Wolf' }),
     card('bear', 'summonUnit', { summonPower: 1, summonHp: 5 }),
@@ -22,7 +22,7 @@ Tests.add('engine-more-nodes', () => {
   const run = (st, tree, p, extra) =>
     Engine.run(tree, Object.assign({ state: st, controller: p || 0, choose: first }, extra));
   const unit = (st, id, p, zone) =>
-    Engine.run(['SummonUnit', ['$v', [zone]], 'main'], {
+    Engine.run(['summonUnit', ['$v', [zone]], 'main'], {
       state: st,
       controller: p,
       card: { cardId: id, owner: p },
@@ -32,13 +32,13 @@ Tests.add('engine-more-nodes', () => {
   const w = unit(st, 'wolf', 0, 'z0f0'),
     b = unit(st, 'bear', 1, 'z1f0'),
     b2 = unit(st, 'bear', 1, 'z1f3');
-  const foes = ['summons', 'foe', 'board', 'main'];
+  const foes = ['summons', 'foe', 'main'];
   const at2 = (g, id) => g.objs[id].place.at;
 
   // ---- union, players
   eq(
     'union: every object of the sets, each once, in order',
-    run(st, ['union', ['summons', 'me', 'board', 'main'], foes, ['summons', 'any', 'board', 'main']]),
+    run(st, ['union', ['summons', 'me', 'main'], foes, ['summons', 'any', 'main']]),
     [w, b, b2]
   );
   eq('union: of empty sets = empty', run(st, ['union', ['self'], ['self']]), []);
@@ -66,11 +66,11 @@ Tests.add('engine-more-nodes', () => {
     run(st, [
       'filter',
       foes,
-      ['count', ['filter', ['summons', 'me', 'board', 'main'], ['equal', ['column', ['it']], ['column', ['outer']]]]],
+      ['count', ['filter', ['summons', 'me', 'main'], ['equal', ['column', ['it']], ['column', ['outerIt']]]]],
     ]),
     [b]
   );
-  eq('outer: none around = empty', run(st, ['outer']), []);
+  eq('outer: none around = empty', run(st, ['outerIt']), []);
 
   // ---- name
   eq(
@@ -80,8 +80,8 @@ Tests.add('engine-more-nodes', () => {
   );
   eq('name: compared with sameText', run(st, ['sameText', ['name', ['$v', [w]]], ['string', 'Wolf']]), 1);
 
-  // ---- damageTo: an engine function; a map to 0 denies damage (dealDamage, combat, hitStack)
-  run(st, ['addMap', ['$v', [w]], 'damageTo', num(0), 'passingResolved']);
+  // ---- damageTo: an engine function; a map to 0 denies damage (dealDamage, combat, damageStack)
+  run(st, ['addMap', ['$v', [w]], 'damageTo', num(0), 'turnEnd']);
   eq(
     'damageTo: mapped to 0, the summon takes no damage (and no damage event)',
     [
@@ -92,7 +92,7 @@ Tests.add('engine-more-nodes', () => {
     [1, 2, 3]
   );
   eq('damageTo: unmapped = the damage as dealt', run(st, ['damageTo', ['$v', [b]], num(4)]), 4);
-  run(st, ['addMap', ['$v', [b2]], 'damageTo', ['subtract', ['prev'], num(1)], 'passingResolved']);
+  run(st, ['addMap', ['$v', [b2]], 'damageTo', ['subtract', ['previousValue'], num(1)], 'turnEnd']);
   eq(
     'damageTo: a map can lower it (prev - 1)',
     [run(st, ['dealDamage', ['$v', [b2]], num(3), 'normal']), run(st, ['hp', ['$v', [b2]]])],
@@ -116,7 +116,7 @@ Tests.add('engine-more-nodes', () => {
     run(g, ['life', ['$v', 0]]),
     20 + hand
   );
-  eq('fix: outside the stack, read now', run(g, ['fix', num(7)]), 7);
+  eq('fix: outside the stack, read now', run(g, ['readWhenPut', num(7)]), 7);
   // ---- action points: gainAP, spendAP (all or nothing)
   const t = Board.newState(pool.cards, { stops: [none, none] });
   for (const p of [0, 1]) for (let i = 0; i < 10; i++) Board.addCard(t, 'filler', p, 'deck');
@@ -171,18 +171,18 @@ Tests.add('engine-more-nodes', () => {
   );
   eq('removeCounter: none of that kind = 0', run(st, ['removeCounter', ['$v', [b]], ['string', 'Wolf'], num(1)]), 0);
 
-  // ---- hasWrapper
+  // ---- hasStatus
   eq(
-    'hasWrapper: a summon dealt damage, one whose damage was denied, a player who has not paid',
+    'hasStatus: a summon dealt damage, one whose damage was denied, a player who has not paid',
     [
-      run(st, ['hasWrapper', ['$v', [b2]], 'damage']),
-      run(st, ['hasWrapper', ['$v', [w]], 'damage']),
-      run(st, ['hasWrapper', me, 'paid']),
+      run(st, ['hasStatus', ['$v', [b2]], 'damage']),
+      run(st, ['hasStatus', ['$v', [w]], 'damage']),
+      run(st, ['hasStatus', me, 'paid']),
     ],
     [1, 0, 0]
   );
   run(st, ['payLife', me, num(1)]);
-  eq('hasWrapper: after paying life', run(st, ['hasWrapper', me, 'paid']), 1);
+  eq('hasStatus: after paying life', run(st, ['hasStatus', me, 'paid']), 1);
 
   // ---- move to the board: a Summon in a GY / exile returns as a main summon of the spell's controller
   Board.move({ state: st, controller: 1 }, b2, 'gy');
@@ -227,7 +227,7 @@ Tests.add('engine-more-nodes', () => {
   eq('mode: on its own, just its statement', run(st, ['mode', num(0), ['value', 7]]), 7);
   eq('choose: no mode offered = 0', run(st, ['choose', 'me', ['mode', num(0), ['gainLife', me, num(1)]]]), 0);
 
-  // ---- isFrame, castFree
+  // ---- isFrame, castCards
   const g2 = Board.newState(pool.cards, { stops: [none, none] });
   for (const p of [0, 1]) for (let i = 0; i < 10; i++) Board.addCard(g2, 'filler', p, 'deck');
   Turn.begin(g2);
@@ -244,9 +244,9 @@ Tests.add('engine-more-nodes', () => {
     [1, 0, 1] // a summoned card is that card (owner 2026-12-13)
   );
   eq(
-    'castFree: cast by its owner from its GY, on top of the stack, a free cast event',
+    'castCards: cast by its owner from its GY, on top of the stack, a free cast event',
     [
-      run(g2, ['castFree', ['$v', [wc]], 'both'], 0),
+      run(g2, ['castCards', ['$v', [wc]], 'both'], 0),
       at2(g2, wc),
       g2.objs[wc].controller,
       g2.events.some(e => e.type === 'cast' && e.what === wc && e.free),
@@ -254,8 +254,8 @@ Tests.add('engine-more-nodes', () => {
     [1, 'stack', 1, true]
   );
   eq(
-    'castFree: a card on the stack already / a summon = 0',
-    [run(g2, ['castFree', ['$v', [wc]], 'both']), run(g2, ['castFree', ['$v', [ws]], 'both'])],
+    'castCards: a card on the stack already / a summon = 0',
+    [run(g2, ['castCards', ['$v', [wc]], 'both']), run(g2, ['castCards', ['$v', [ws]], 'both'])],
     [0, 0]
   );
 
@@ -273,7 +273,7 @@ Tests.add('engine-more-nodes', () => {
         more
       )
     );
-  const all2 = ['summons', 'any', 'board', 'main'],
+  const all2 = ['summons', 'any', 'main'],
     P = EngineLoader.load(
       Kit.pool([
         card('beast', 'summonUnit', { name: 'Beast', types: ['Beast', 'Cat'], summonPower: 2, summonHp: 2 }),

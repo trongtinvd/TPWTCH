@@ -35,7 +35,7 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [],
   "trigger": [
@@ -53,8 +53,8 @@
             "me",
             [
               "filter",
-              ["summons", "foe", "board", "main"],
-              ["count", ["intersect", ["adjacent", ["it"]], ["summons", "foe", "board", "main"]]]
+              ["summons", "foe", "main"],
+              ["count", ["intersect", ["adjacent", ["it"]], ["summons", "foe", "main"]]]
             ],
             ["value", 1],
             "required",
@@ -66,7 +66,7 @@
           "value": [
             "target",
             "me",
-            ["intersect", ["adjacent", ["param", "x"]], ["summons", "foe", "board", "main"]],
+            ["intersect", ["adjacent", ["param", "x"]], ["summons", "foe", "main"]],
             ["value", 1],
             "required",
             "Choose a second foe main summon next to it"
@@ -91,7 +91,7 @@
       "in": ["board"],
       "desc": {
         "text": "When this enters:\nTarget two adjacent foe main summons. Your foe puts one of them into the GY.",
-        "of": "ba3c0257"
+        "of": "e20083f7"
       }
     },
     {
@@ -108,8 +108,8 @@
             "me",
             [
               "filter",
-              ["summons", "foe", "board", "main"],
-              ["count", ["intersect", ["adjacent", ["it"]], ["summons", "foe", "board", "main"]]]
+              ["summons", "foe", "main"],
+              ["count", ["intersect", ["adjacent", ["it"]], ["summons", "foe", "main"]]]
             ],
             ["value", 1],
             "required",
@@ -121,7 +121,7 @@
           "value": [
             "target",
             "me",
-            ["intersect", ["adjacent", ["param", "x"]], ["summons", "foe", "board", "main"]],
+            ["intersect", ["adjacent", ["param", "x"]], ["summons", "foe", "main"]],
             ["value", 1],
             "required",
             "Choose a second foe main summon next to it"
@@ -146,7 +146,7 @@
       "in": ["board"],
       "desc": {
         "text": "When this attacks:\nTarget two adjacent foe main summons. Your foe puts one of them into the GY.",
-        "of": "998a0319"
+        "of": "d4f8f13d"
       }
     },
     {
@@ -162,7 +162,7 @@
           [
             "target",
             "me",
-            ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+            ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]],
             ["value", 1],
             "required",
             "Choose a unit you control: it attacks"
@@ -173,13 +173,13 @@
         "onEnter",
         [
           "filter",
-          ["intersect", ["summons", "foe", "board", "main"], ["summonsIn", ["zones", "foe", "any", "any"], "main"]],
+          ["intersect", ["summons", "foe", "main"], ["summonsIn", ["zones", "foe", "any", "any"], "main"]],
           [
             "count",
             [
               "intersect",
               ["summonsIn", ["intersect", ["adjacent", ["zoneOf", ["it"]]], ["zones", "foe", "any", "any"]], "main"],
-              ["summons", "foe", "board", "main"]
+              ["summons", "foe", "main"]
             ]
           ]
         ]
@@ -188,7 +188,7 @@
       "in": ["board"],
       "desc": {
         "text": "When a foe summon enters next to another one on your foe’s side:\nTarget unit you control attacks.",
-        "of": "42c17dc0"
+        "of": "a886325c"
       }
     }
   ],

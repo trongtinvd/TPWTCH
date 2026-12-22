@@ -18,7 +18,7 @@
         [
           "target",
           "me",
-          ["summons", "any", "board", "main"],
+          ["summons", "any", "main"],
           ["value", 1],
           "required",
           "Choose a main summon to remove 7 damage from"
@@ -26,7 +26,7 @@
         ["value", 7]
       ]
     ],
-    "desc": {"text": "Remove 7 damage from target main summon.", "of": "3b52096a"}
+    "desc": {"text": "Remove 7 damage from target main summon.", "of": "4255552a"}
   },
   "activate": [],
   "trigger": [],

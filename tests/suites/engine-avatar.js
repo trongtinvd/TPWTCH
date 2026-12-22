@@ -1,7 +1,7 @@
 // engine-avatar.js - the avatar update (owner 2026-12-18, Docs/RULES.md "Avatars" [avatar update]), part 1: the character frame,
 // role spells (Value / Combat / Passing: no HP, Value and Combat once per turn), the avatar's spells on its player (cfg.avatars),
 // player activates, the onRoleSpell event, the engine rules canActivate / attackSpeed / canStrikeBack, the endTurn node (only in a
-// Passing spell) and the until values passingPut / passingResolved. The new turn itself is part 2.
+// Passing spell) and the until values passingPut / turnEnd. The new turn itself is part 2.
 Tests.add('engine-avatar', () => {
   const { eq, check } = Tests.ctx;
   const C = NodeCatalog;
@@ -84,7 +84,7 @@ Tests.add('engine-avatar', () => {
   const filler = card('filler', 'spell', { spellHp: 0 });
   Object.assign(filler.defaultSpell, { speed: 'Slow', effect: [['gainLife', me, num(0)]] });
   const zap = card('zap', 'spell', { spellHp: 0 });
-  Object.assign(zap.defaultSpell, { speed: 'Quick', effect: [['hitStack', ['stackObjects', 'any'], num(5)]] });
+  Object.assign(zap.defaultSpell, { speed: 'Quick', effect: [['damageStack', ['stackObjects', 'any'], num(5)]] });
   const watcher = card('watcher', 'summonEnchantment', { summonHp: 3 });
   const watch = (when, n) =>
     Object.assign(C.newSpell('trigger', 'summonEnchantment'), {
@@ -104,7 +104,7 @@ Tests.add('engine-avatar', () => {
     speed: 'Quick',
     effect: [
       ['addMap', ['players', 'me'], 'canActivate', ['value', 1], 'passingPut'],
-      ['addMap', ['players', 'me'], 'canActivate', ['value', 1], 'passingResolved'],
+      ['addMap', ['players', 'me'], 'canActivate', ['value', 1], 'turnEnd'],
     ],
   });
   const pool = EngineLoader.load([hero('hero'), filler, zap, watcher, locker, timer]);
@@ -206,7 +206,7 @@ Tests.add('engine-avatar', () => {
     controller: 0,
   });
   eq(
-    'until: passingPut and passingResolved are accepted',
+    'until: passingPut and turnEnd are accepted',
     [ok, Engine.run(timer.defaultSpell.effect[1], { state: st, controller: 0 })],
     [1, 1]
   );

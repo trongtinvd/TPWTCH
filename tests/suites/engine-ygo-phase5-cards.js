@@ -169,14 +169,14 @@ Tests.add('engine-ygo-phase5-cards', () => {
     sch = add(st, 'scheiren', 0, 'hand');
   eq(
     'King of the Swamp: stands in for a named material (Kitkallos) in hand',
-    run(st, ['extraDeckRule', v([rul]), ['cards', me, 'hand']]),
+    run(st, ['summonRuleMet', v([rul]), ['cards', me, 'hand']]),
     1
   );
   run(st, ['move', v([sch]), 'gy'], 0);
   add(st, 'pup', 0, 'hand');
   eq(
     'King of the Swamp: never for a slot that does not name a card (King + Pup)',
-    run(st, ['extraDeckRule', v([rul]), ['cards', me, 'hand']]),
+    run(st, ['summonRuleMet', v([rul]), ['cards', me, 'hand']]),
     0
   );
   st = game();
@@ -244,8 +244,8 @@ Tests.add('engine-ygo-phase5-cards', () => {
     go(s, 0, 'cast', { card: p });
     settle(s);
     eq('Winda: its own arrival counted: my next summon is refused, the card goes to the GY', at(s, p), 'gy');
-    eq('Winda: the foe’s first main summon arrives', !!run(s, ['SummonLesserUnit', 'pup', v([])], 1), true);
-    eq('Winda: the foe’s second is refused', run(s, ['SummonLesserUnit', 'pup', v([])], 1), 0);
+    eq('Winda: the foe’s first main summon arrives', !!run(s, ['summonLesserUnit', 'pup', v([])], 1), true);
+    eq('Winda: the foe’s second is refused', run(s, ['summonLesserUnit', 'pup', v([])], 1), 0);
     run(s, ['dealDamage', v([w]), num(9), 'normal'], 1);
     Damage.check(s);
     eq('Winda: the foe’s spell damage does not kill it', at(s, w), 'board');

@@ -16,7 +16,7 @@
         "count",
         [
           "union",
-          ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+          ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]],
           [
             "filter",
             ["cards", ["player", "me"], "gy"],
@@ -35,7 +35,7 @@
           "me",
           [
             "union",
-            ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+            ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]],
             [
               "filter",
               ["cards", ["player", "me"], "gy"],
@@ -52,10 +52,10 @@
     ],
     "effect": [
       [
-        "Combine",
+        "combine",
         ["move", ["param", "u"], "exile"],
         [
-          "all",
+          "forEach",
           ["param", "f"],
           [
             "dealDamage",
@@ -64,7 +64,7 @@
               "me",
               [
                 "union",
-                ["summons", "any", "board", "main"],
+                ["summons", "any", "main"],
                 ["filter", ["zones", "any", "any", "any"], ["greaterThan", ["hp", ["it"]], ["value", 0]]]
               ],
               ["value", 1],
@@ -75,7 +75,7 @@
           ]
         ],
         [
-          "all",
+          "forEach",
           ["param", "g"],
           [
             "dealDamage",
@@ -84,7 +84,7 @@
               "me",
               [
                 "union",
-                ["summons", "any", "board", "main"],
+                ["summons", "any", "main"],
                 ["filter", ["zones", "any", "any", "any"], ["greaterThan", ["hp", ["it"]], ["value", 0]]]
               ],
               ["value", 1],
@@ -98,7 +98,7 @@
     ],
     "desc": {
       "text": "1 AP. Target 7 units you control and / or unit cards in your GY: exile them. Each deals damage equal to its power (printed power from the GY) to a main summon of your choice.",
-      "of": "bedc2556"
+      "of": "178de880"
     }
   },
   "activate": [],

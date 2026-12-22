@@ -7,8 +7,9 @@ const Replay = (function () {
   // rep.think (optional, owner 2026-12-22): the bots' reasoning by command (EngineMatch.bot), shown only: no play or check reads it
   // version 2 (owner 2026-12-19): the avatar turn. A version 1 replay was played with the old turn (draw step, combat phase, End
   // turn), which is deleted: it cannot be played any more (the replay list marks it and refuses it)
+  // version 3 (owner 2026-12-22): the nodes were renamed; the cards inside an older replay use the old names
   const FORMAT = 'tpwtch-replay',
-    VERSION = 2;
+    VERSION = 3;
   // ---- the hash of a state (owner 2026-12-22, before the C++ engine: another language must give the same digits). FNV-1a, 32 bits,
   // over the UTF-8 bytes of the state's canonical text, as 8 hex digits. Canonical text = JSON without spaces, the keys of every
   // object in the order of their characters (it was the order they were made in), a key without a value left out.
@@ -59,6 +60,7 @@ const Replay = (function () {
     if (!rep || rep.format !== FORMAT) return 'not a replay (format ' + (rep && rep.format) + ')';
     if (rep.version === 1)
       return 'made with the old rules (before the avatar update of 2026-12-19): it cannot be played any more';
+    if (rep.version === 2) return 'made before the nodes were renamed (2026-12-22): it cannot be played any more';
     if (rep.version !== VERSION) return 'replay version ' + rep.version + ', this engine reads ' + VERSION;
     if (!Array.isArray(rep.cards) || !Array.isArray(rep.decks) || !Array.isArray(rep.cmds))
       return 'replay without cards, decks or cmds';

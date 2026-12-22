@@ -15,7 +15,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [],
   "trigger": [
@@ -27,12 +27,12 @@
       "cost": [],
       "params": [],
       "effect": [["shift", ["self"], null, "horizontal"]],
-      "when": ["onAttack", ["summons", "any", "board", "main"]],
+      "when": ["onAttack", ["summons", "any", "main"]],
       "may": true,
       "in": ["board"],
       "desc": {
         "text": "When a summon attacks:\nYou may shift this to a free zone left or right of it.",
-        "of": "270b08f7"
+        "of": "14bde68b"
       }
     },
     {
@@ -48,7 +48,7 @@
           [
             "target",
             "me",
-            ["except", ["summons", "any", "board", "main"], ["self"]],
+            ["except", ["summons", "any", "main"], ["self"]],
             ["value", 1],
             "required",
             "Choose another main summon to deal 1 damage to"
@@ -62,7 +62,7 @@
       "in": ["board"],
       "desc": {
         "text": "When this takes combat damage:\nDeal 1 damage to another target main summon.",
-        "of": "65ad139d"
+        "of": "3e0ce021"
       }
     }
   ],
@@ -74,13 +74,13 @@
         [
           "passiveMap",
           ["self"],
-          "dealtDamage",
+          "whenDamageDealt",
           [
-            "Combine",
-            ["prev"],
+            "combine",
+            ["previousValue"],
             [
               "addMap",
-              ["except", ["callArg", 2], ["players", "any"]],
+              ["except", ["callArg", "to"], ["players", "any"]],
               "spellsOf",
               ["printedSpells", "32_avatar_of_rabies"],
               "leaves"
@@ -91,8 +91,8 @@
       "in": ["board"],
       "desc": {
         "text": "A summon this deals damage to (even 0) loses all its spells and has the spells of Avatar of Rabies until it leaves the board.",
-        "of": "e9b4d005",
-        "caps": {"32_avatar_of_rabies": "439f342f"}
+        "of": "079d9623",
+        "caps": {"32_avatar_of_rabies": "10f6dfbd"}
       }
     }
   ]

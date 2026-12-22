@@ -1,5 +1,5 @@
 // extra.js (nodes) - engine: nodes added for the old cards: action points (gainAP, spendAP),
-// sayYes, counters (addCounter, removeCounter, counters; a counter's kind is any text, e.g. a card name), hasWrapper.
+// sayYes, counters (addCounter, removeCounter, counters; a counter's kind is any text, e.g. a card name), hasStatus.
 (function () {
   const R = Dict.register;
   const set = (ctx, x) => {
@@ -121,8 +121,8 @@
       );
     }, 0);
   });
-  // ---- hasWrapper(what, kind): 1 if any of the objects / players holds a status of that kind (damage, paid, life, map, counter)
-  R('hasWrapper', (ctx, a) => {
+  // ---- hasStatus(what, kind): 1 if any of the objects / players holds a status of that kind (damage, paid, life, map, counter)
+  R('hasStatus', (ctx, a) => {
     const st = ctx.state,
       kind = ctx.ev(a[1]);
     return set(ctx, a[0]).some(x => {
@@ -132,7 +132,7 @@
       ? 1
       : 0;
   });
-  // ---- spellContains(what, node) (owner 2026-12-14, Tearlaments Rulkallos): 1 if a spell of the objects uses that node anywhere
+  // ---- spellUses(what, node) (owner 2026-12-14, Tearlaments Rulkallos): 1 if a spell of the objects uses that node anywhere
   // (condition, event, cost, effect, parameters). Capsules are already inlined by the loader, so the spells they call count too.
   // Reads the trees only, runs nothing. A card on the stack: the spell it was cast with; an activate / trigger on the stack: its
   // own spell; any other card or summon: all its spells (default, activate, trigger, passive, granted ones included)
@@ -155,9 +155,9 @@
       ...['activate', 'trigger', 'passive'].map(k => Stats.spellsOf(st, o, k).map(e => e.sp))
     );
   }
-  // spellContains(what, node, with?): with = a word that must be one of that node's own arguments (owner 2026-12-14:
-  // spellContains(x, "move", "board") = a move onto the board, not any move)
-  R('spellContains', (ctx, a) => {
+  // spellUses(what, node, with?): with = a word that must be one of that node's own arguments (owner 2026-12-14:
+  // spellUses(x, "move", "board") = a move onto the board, not any move)
+  R('spellUses', (ctx, a) => {
     const st = ctx.state,
       name = ctx.ev(a[1]),
       arg = a[2] == null ? null : ctx.ev(a[2]);
@@ -169,17 +169,17 @@
       ? 1
       : 0;
   });
-  // ---- castsSummon(what) (owner 2026-12-14, Tearlaments Rulkallos): 1 if a castFree in a spell of the objects (as for
-  // spellContains) would cast a card that summons (a unit, enchantment or extra deck unit card), its cards read now: in the
+  // ---- wouldCastSummon(what) (owner 2026-12-14, Tearlaments Rulkallos): 1 if a castCards in a spell of the objects (as for
+  // spellUses) would cast a card that summons (a unit, enchantment or extra deck unit card), its cards read now: in the
   // state as it is, as its controller, `it` inside all / any / filter read as each object of that node's set. Reads only: no
   // question is asked (a pick gives nothing), the random generator is left as it was. Parameters are not known yet (empty)
   const SUMMONS = ['summonUnit', 'summonEnchantment', 'extraDeckUnit'];
-  const LOOP = { all: [0, 1], any: [1, 3], filter: [0, 1] }; // node: [its set, the part that reads it]
+  const LOOP = { forEach: [0, 1], forPicked: [1, 3], filter: [0, 1] }; // node: [its set, the part that reads it]
   function castFrees(tree, ctxs, out) {
     if (!Array.isArray(tree) || out.hit || out.n > 2000) return;
     out.n++;
     if (typeof tree[0] !== 'string') return void tree.forEach(x => castFrees(x, ctxs, out)); // a list of statements
-    if (tree[0] === 'castFree')
+    if (tree[0] === 'castCards')
       for (const c of ctxs)
         if (
           set(c, tree[1]).some(id =>
@@ -207,7 +207,7 @@
   }
   const each = (ctx, x) =>
     Engine.withFields(ctx, { it: x, outers: (ctx.outers || []).concat([ctx.it == null ? null : ctx.it]) });
-  R('castsSummon', (ctx, a) => {
+  R('wouldCastSummon', (ctx, a) => {
     const st = ctx.state,
       rng = st.rng;
     try {

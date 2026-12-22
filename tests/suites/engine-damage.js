@@ -9,11 +9,11 @@ Tests.add('engine-damage', () => {
     return Object.assign(c, more);
   };
   const passive = (...effect) => Object.assign(NodeCatalog.newSpell('passive', 'summonEnchantment'), { effect });
-  const mine = ['summons', 'me', 'board', 'main'];
+  const mine = ['summons', 'me', 'main'];
   const pool = EngineLoader.load([
     card('wolf', 'summonUnit', { summonPower: 3, summonHp: 2 }),
     card('oak', 'summonEnchantment', { summonHp: 1, passive: [passive(['buff', mine, 'hp', ['value', 2]])] }),
-    card('crown', 'summonEnchantment', { summonHp: 1, passive: [passive(['setBase', mine, 'hp', ['value', 5]])] }),
+    card('crown', 'summonEnchantment', { summonHp: 1, passive: [passive(['setStat', mine, 'hp', ['value', 5]])] }),
     card('moat', 'summonEnchantment', {
       summonHp: 1,
       passive: [passive(['buff', ['zones', 'me', 'front', 'any'], 'hp', ['value', 3]])],
@@ -28,8 +28,8 @@ Tests.add('engine-damage', () => {
     choose: (w, o, n) => o.slice(0, n),
   });
   const unit = (st, id, p, zone, role) =>
-    Engine.run(['SummonUnit', zone ? ['$v', [zone]] : null, role || 'main'], opts(st, p || 0, id));
-  const ench = (st, id, p) => Engine.run(['SummonEnchantment', null, 'main'], opts(st, p || 0, id));
+    Engine.run(['summonUnit', zone ? ['$v', [zone]] : null, role || 'main'], opts(st, p || 0, id));
+  const ench = (st, id, p) => Engine.run(['summonEnchantment', null, 'main'], opts(st, p || 0, id));
   const run = (st, tree, p, extra) => Engine.run(tree, Object.assign({ state: st, controller: p || 0 }, extra));
   const v = x => ['$v', x];
   const hp = (st, id) => run(st, ['hp', v(id)]);
@@ -81,7 +81,7 @@ Tests.add('engine-damage', () => {
   ench(st, 'oak');
   eq('hp: +2 HP after 2 damage: 2 + 2 - 2', hp(st, a), 2);
   ench(st, 'crown');
-  eq('hp: setBase 5 keeps the damage: 5 - 2', hp(st, a), 3);
+  eq('hp: setStat 5 keeps the damage: 5 - 2', hp(st, a), 3);
   eq('Engine.call hp is current HP', Engine.call({ state: st }, 'hp', [a]), 3);
 
   // simultaneous deaths, then the next pass: the oak dies, so a wolf it kept alive dies too
@@ -108,7 +108,7 @@ Tests.add('engine-damage', () => {
   st = fresh();
   const t = unit(st, 'wolf');
   dmg(st, t, 1, 'temporary');
-  eq('temporary: damage until end of turn', [hp(st, t), Board.expire(st, 'passingResolved'), hp(st, t)], [1, 1, 2]);
+  eq('temporary: damage until end of turn', [hp(st, t), Board.expire(st, 'turnEnd'), hp(st, t)], [1, 1, 2]);
   st = fresh();
   const f = unit(st, 'wolf');
   eq(
@@ -116,7 +116,7 @@ Tests.add('engine-damage', () => {
     [
       run(st, ['dealDamage', v(f), ['value', 9], v(['temporary', 'nonLethal'])]),
       Damage.check(st),
-      Board.expire(st, 'passingResolved'),
+      Board.expire(st, 'turnEnd'),
       hp(st, f),
     ],
     [1, 0, 1, 2]
@@ -154,8 +154,8 @@ Tests.add('engine-damage', () => {
   run(st, ['dealDamage', ['player', 'foe'], ['value', 3], 'normal']);
   eq('dealDamage: a player loses life', life(st, 1), 17);
   eq(
-    'dealDamage: fallback(#target, player(me)) hits me without a target',
-    [run(st, ['dealDamage', ['fallback', ['param', 'target'], ['player', 'me']], ['value', 2], 'normal']), life(st, 0)],
+    'dealDamage: orElse(#target, player(me)) hits me without a target',
+    [run(st, ['dealDamage', ['orElse', ['param', 'target'], ['player', 'me']], ['value', 2], 'normal']), life(st, 0)],
     [1, 18]
   );
   eq('gainLife: no cap (18 + 5)', [run(st, ['gainLife', ['player', 'me'], ['value', 5]]), life(st, 0)], [1, 23]);
@@ -188,7 +188,7 @@ Tests.add('engine-damage', () => {
   run(st, ['dealDamage', ['player', 'me'], ['value', 4], 'temporary']);
   eq(
     'temporary on a player: ends at end of turn',
-    [life(st, 0), Board.expire(st, 'passingResolved'), life(st, 0)],
+    [life(st, 0), Board.expire(st, 'turnEnd'), life(st, 0)],
     [16, 1, 20]
   );
   run(st, ['dealDamage', ['player', 'me'], ['value', 4], 'normal']);
@@ -203,12 +203,12 @@ Tests.add('engine-damage', () => {
     [1, 19]
   );
 
-  // ---- zone HP (owner 2026-12-05): no bar until an effect gives one (buff / setBase / addMap hp on the zone, one shared bar);
+  // ---- zone HP (owner 2026-12-05): no bar until an effect gives one (buff / setStat / addMap hp on the zone, one shared bar);
   // running out does nothing by itself (the effect that gave the bar decides); attacks never hit it (stage 10)
   st = fresh();
   const z = 'z0f2',
     zw = unit(st, 'wolf', 0, z);
-  const zhp = (st, more) => ['addMap', v([z]), 'hp', ['add', ['prev'], ['value', more]], 'never'];
+  const zhp = (st, more) => ['addMap', v([z]), 'hp', ['add', ['previousValue'], ['value', more]], 'never'];
   eq('zone HP: none by default (hp 0, maxHp 0)', [hp(st, z), run(st, ['maxHp', v(z)])], [0, 0]);
   eq(
     'zone HP: a zone without a bar takes no damage',
@@ -228,14 +228,14 @@ Tests.add('engine-damage', () => {
   dmg(st, z, 8);
   eq(
     'zone HP: running out does nothing (no death, still usable, summon stays)',
-    [hp(st, z), Damage.check(st), run(st, ['zoneUsable', v(z)]), at(st, zw)],
+    [hp(st, z), Damage.check(st), run(st, ['canUseZone', v(z)]), at(st, zw)],
     [-5, 0, true, z + ' main']
   );
   eq('zone HP: removeDamage heals the bar', [run(st, ['removeDamage', v(z), ['value', 5]]), hp(st, z)], [1, 0]);
   dmg(st, z, 2, 'temporary');
   eq(
     'zone HP: temporary damage ends at end of turn',
-    [hp(st, z), Board.expire(st, 'passingResolved') > 0, hp(st, z)],
+    [hp(st, z), Board.expire(st, 'turnEnd') > 0, hp(st, z)],
     [-2, true, 0]
   );
   run(st, ['move', v(zw), 'gy']);

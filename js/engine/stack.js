@@ -1,5 +1,5 @@
 // stack.js - engine, stage 10b (Stack): cast (a card's default spell from hand) and activate (an activate spell of a summon
-// or card), stack objects, stack HP (hitStack: -1 or less countered when it would resolve, 0 resolves), resolve, and choices mid-spell (Docs/RULES.md
+// or card), stack objects, stack HP (damageStack: -1 or less countered when it would resolve, 0 resolves), resolve, and choices mid-spell (Docs/RULES.md
 // "Stack", owner rulings 2026-12-05). Casting costs no action point. Cast: the card goes on the stack, the condition is checked once
 // (the spell is already there), targets are declared, costs are paid; any of them failing undoes the whole cast. Choices (owner
 // option A): a step that needs an answer it does not have restores the state from before the step and records st.choice; the answer
@@ -112,7 +112,7 @@ const Stack = (function () {
     const dflt = Board.isSummon(o) ? 'board' : 'hand';
     const list = Stats.spellsOf(st, o, 'activate');
     if (!list.length) return [];
-    const ok = Stats.usable(st, o); // spellsUsable (Gravekeeper's Trap)
+    const ok = Stats.usable(st, o); // canUseSpells (Gravekeeper's Trap)
     return list.map(({ ref, sp }) => ({ ref, sp, ok, dflt }));
   }
   function spellOf(st, o) {
@@ -141,7 +141,7 @@ const Stack = (function () {
     const out = [];
     const walk = t => {
       if (!Array.isArray(t)) return;
-      if (t[0] === 'fix' && !out.includes(t)) out.push(t);
+      if (t[0] === 'readWhenPut' && !out.includes(t)) out.push(t);
       t.slice(1).forEach(walk);
     };
     for (const p of sp.params || []) walk(p.value);
@@ -180,8 +180,8 @@ const Stack = (function () {
         : k;
     }, 0)
   );
-  // hitStack(what, n): damage to stack objects (1 if any was hit). Attacks are not hit
-  R('hitStack', (ctx, a) => {
+  // damageStack(what, n): damage to stack objects (1 if any was hit). Attacks are not hit
+  R('damageStack', (ctx, a) => {
     const st = ctx.state,
       n = Math.floor(Engine.num(ctx.ev(a[1])));
     if (n <= 0) return 0;
@@ -199,7 +199,7 @@ const Stack = (function () {
     return k;
   });
   const hpNow = (st, id) => Engine.run(['stackHp', ['$v', id]], { state: st });
-  // leaving the stack: a card to its owner's GY (cardDest decides), an ability vanishes
+  // leaving the stack: a card to its owner's GY (whereCardGoes decides), an ability vanishes
   function leave(st, o, as) {
     delete o.stackObj;
     const ctx = Engine.ctx({ state: st, controller: o.controller });
@@ -228,7 +228,7 @@ const Stack = (function () {
     return onto(st, p, o, sp, ctx, 'cast');
   }
   // settle a spell for the stack: condition (once), modes, targets, fixed numbers, costs. A stackObj, or a reason.
-  // skip: {cond, cost} (castFree's ignore)
+  // skip: {cond, cost} (castCards's ignore)
   // tried (a player's own cast / activation): a condition that fails only because of something that player cannot see does not
   // refuse it, else the refusal would tell them (Scout facing a cloud). It is paid for and fizzles at resolution (owner 2026-12-11)
   function settle(sp, ctx, skip, tried) {
@@ -286,7 +286,7 @@ const Stack = (function () {
   // can the costs that need no answer be paid (owner 2026-12-12: a cost that cannot be paid is refused by the server before any
   // question, so it never reaches a client)? The costs that read no target, param, fixed number, mode or "it" are tried on the
   // copy of the state. A cost that asks something is not judged here (it is judged with its answers)
-  const ASKS = ['target', 'param', 'fix', 'mode', 'it', 'pick', 'choose', 'sayYes'],
+  const ASKS = ['target', 'param', 'readWhenPut', 'mode', 'it', 'pick', 'choose', 'sayYes'],
     ASKED = {};
   const reads = (t, names) => Array.isArray(t) && (names.includes(t[0]) || t.slice(1).some(x => reads(x, names)));
   function costsPayable(sp, ctx) {
@@ -330,21 +330,21 @@ const Stack = (function () {
     if (type !== 'trigger' && !ctx.event) Turn.added(st, p);
     return null;
   }
-  // castControl(card, player) (owner 2026-12-22, Unexpected Betrayal): an engine rule asked once a card was cast and everything about it
+  // controllerAfterCast(card, player) (owner 2026-12-22, Unexpected Betrayal): an engine rule asked once a card was cast and everything about it
   // was chosen and paid: who controls it (the caster by default). Another player: they control it from now on and choose its modes
   // and targets anew (nothing is paid again); with no legal target it stays on the stack and does nothing. The caster's own
   // choices come first, so nothing tells them before that. The map that did it is no secret any more
-  R('castControl', (ctx, a) => ctx.ev(a[1]));
+  R('controllerAfterCast', (ctx, a) => ctx.ev(a[1]));
   function switchControl(st, p, o, sp, ctx) {
-    const q = [].concat(Engine.call({ state: st, controller: p }, 'castControl', [o.id, p]))[0];
+    const q = [].concat(Engine.call({ state: st, controller: p }, 'controllerAfterCast', [o.id, p]))[0];
     if ((q !== 0 && q !== 1) || q === p) return;
     o.controller = q;
     st.ver++;
     Board.openSecrets(
       st,
-      o.statuses.filter(s => s.kind === 'map' && s.name === 'castControl')
+      o.statuses.filter(s => s.kind === 'map' && s.name === 'controllerAfterCast')
     );
-    log(st, { type: 'castControl', what: o.id, player: q });
+    log(st, { type: 'controllerAfterCast', what: o.id, player: q });
     const was = o.stackObj,
       cx = {
         state: st,
@@ -405,15 +405,15 @@ const Stack = (function () {
     }
     return k;
   });
-  // castFree(cards, ignore): each card is cast by its owner from where it is (no timing, no action point), its condition and / or
+  // castCards(cards, ignore): each card is cast by its owner from where it is (no timing, no action point), its condition and / or
   // costs ignored; it goes on top of the stack and counts as a cast (owner P7). Settled before the card moves (a resolving spell
   // cannot be undone mid-way): a card whose cond / mode / target / cost fails stays where it was (costs paid before the failing
   // one stay paid). Priority is not moved: after the resolving spell the turn player gets it as usual. 1 if any card was cast
   const IGNORE = { none: {}, cost: { cost: true }, cond: { cond: true }, both: { cost: true, cond: true } };
-  // castFreeBy(who, cards, ignore): the same, cast by that player whoever owns the card (L4: The Librarian, owner 2026-12-10): they
+  // castCardsAs(who, cards, ignore): the same, cast by that player whoever owns the card (L4: The Librarian, owner 2026-12-10): they
   // control the spell and its summons; the owner stays the owner (its card and summons go to the owner's GY)
-  R('castFree', (ctx, a) => freeCast(ctx, a[0], a[1], null));
-  R('castFreeBy', (ctx, a) => {
+  R('castCards', (ctx, a) => freeCast(ctx, a[0], a[1], null));
+  R('castCardsAs', (ctx, a) => {
     const p = set(ctx, a[0])[0];
     return p === 0 || p === 1 ? freeCast(ctx, a[1], a[2], p) : 0;
   });
@@ -491,7 +491,7 @@ const Stack = (function () {
       s = snap(st),
       ctx = { state: st, controller: t.controller, self: t.self, event: t.event, choose };
     if (t.events) ctx.events = t.events;
-    if (t.grant != null) ctx.grant = t.grant; // the map that gave the zone this trigger (loseThis)
+    if (t.grant != null) ctx.grant = t.grant; // the map that gave the zone this trigger (loseThisSpell)
     if (Board.isCard(src)) ctx.card = { cardId: src.cardId, owner: src.owner };
     if (t.kind === 'cast') {
       // a default spell cast as a trigger (owner 2026-12-16): the card itself goes on the stack from where it is (its "in"), as a
@@ -665,15 +665,15 @@ const Stack = (function () {
   // canActivate(object) (owner 2026-12-18, Prisoner's lock): an engine rule asked before every activation; a player = its index
   const canActivate = (st, p, x) => Engine.truthy(Engine.call({ state: st, controller: p }, 'canActivate', [x]));
   R('canActivate', () => 1);
-  // resolves(x, object) (owner 2026-12-19): an engine rule asked when a stack object would resolve (after its stack HP), first with
+  // canResolve(x, object) (owner 2026-12-19): an engine rule asked when a stack object would resolve (after its stack HP), first with
   // x = the object, then with x = its controller (a map on a player covers its stack objects to come: Deep Sea Shark). 1 by
   // default; 0 = countered (it leaves the stack and does nothing; a card goes to the GY by rule). Asked once per resolution
-  R('resolves', () => 1);
+  R('canResolve', () => 1);
   const resolves = (st, o) => {
     const c = { state: st, controller: o.controller };
     return (
-      Engine.truthy(Engine.call(c, 'resolves', [o.id, o.id])) &&
-      Engine.truthy(Engine.call(c, 'resolves', [o.controller, o.id]))
+      Engine.truthy(Engine.call(c, 'canResolve', [o.id, o.id])) &&
+      Engine.truthy(Engine.call(c, 'canResolve', [o.controller, o.id]))
     );
   };
   // roleOf(what): the role of a Value / Combat / Passing spell ("value", "combat", "passing"), "" for anything else
@@ -682,9 +682,9 @@ const Stack = (function () {
       o = x == null ? null : ctx.state.objs[x];
     return (o && o.role) || '';
   });
-  // roleSpells(who, role, when): how many times this turn the player's spell of that role was put on the stack ("put") or resolved
+  // roleSpellCount(who, role, when): how many times this turn the player's spell of that role was put on the stack ("put") or resolved
   // ("resolved"), from the history (owner 2026-12-19, Deep Sea Shark: "for the first time this turn")
-  R('roleSpells', (ctx, a) => {
+  R('roleSpellCount', (ctx, a) => {
     const st = ctx.state,
       ps = set(ctx, a[0]),
       role = ctx.ev(a[1]),
@@ -728,9 +728,9 @@ const Stack = (function () {
     }
     return k;
   });
-  // eventSource(): the stack object whose resolution the event happened in (the nearest resolving frame around it), or nothing
+  // eventSpell(): the stack object whose resolution the event happened in (the nearest resolving frame around it), or nothing
   // (owner 2026-12-19, Gravekeeper's Trap: the cards drawn by the foe's Value spell)
-  R('eventSource', ctx => {
+  R('eventSpell', ctx => {
     const st = ctx.state;
     let p = ctx.event ? ctx.event.parent : null;
     while (p != null) {

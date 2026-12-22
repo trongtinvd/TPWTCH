@@ -52,9 +52,9 @@ Tests.add('engine-attach', () => {
         effect: [
           [
             'passiveMap',
-            ['except', ['summons', 'any', 'board', 'main'], self],
+            ['except', ['summons', 'any', 'main'], self],
             'spellsOf',
-            ['except', ['prev'], ['spellsOfKind', ['summons', 'any', 'board', 'main'], 'passive']],
+            ['except', ['previousValue'], ['spellsOfKind', ['summons', 'any', 'main'], 'passive']],
           ],
         ],
       }),

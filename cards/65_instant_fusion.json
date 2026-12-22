@@ -16,22 +16,28 @@
     "params": [],
     "effect": [
       [
-        "any",
+        "forPicked",
         "me",
         ["filter", ["cards", ["player", "me"], "extra"], ["isFrame", ["it"], "extraDeckUnit"]],
         ["value", 1],
         [
-          "Then",
+          "then",
           ["move", ["it"], "board"],
-          ["addMap", ["it"], "spellsOf", ["union", ["prev"], ["printedSpells", "66_instant_fusion_limit"]], "leaves"]
+          [
+            "addMap",
+            ["it"],
+            "spellsOf",
+            ["union", ["previousValue"], ["printedSpells", "66_instant_fusion_limit"]],
+            "leaves"
+          ]
         ],
         "Summon an extra deck unit card from your extra deck"
       ]
     ],
     "desc": {
       "text": "2 AP; summon an extra deck unit card from your extra deck onto the board. It can’t attack, and when your Passing spell is put on the stack it is sent to the GY.",
-      "of": "ab8251b3",
-      "caps": {"66_instant_fusion_limit": "3f49d631"}
+      "of": "4be0dba5",
+      "caps": {"66_instant_fusion_limit": "b6472591"}
     }
   },
   "activate": [],

@@ -65,7 +65,7 @@ Tests.add('engine-pool2', () => {
   const hp = (st, id) => run(st, ['hp', ['$v', id]]);
   const power = (st, id) => run(st, ['power', ['$v', id]]);
   const at = (st, id) => Board.placeName(st.objs[id].place);
-  const mains = (st, p) => run(st, ['summons', 'me', 'board', 'main'], p);
+  const mains = (st, p) => run(st, ['summons', 'me', 'main'], p);
   // a summon of a pool card put by the rules (no stack), in a zone
   const put = (st, cardId, p, zone) => {
     const s = Board.summon(Engine.ctx({ state: st, controller: p }), cardId, p, p, zone, 'main');
@@ -116,7 +116,7 @@ Tests.add('engine-pool2', () => {
     'Shieldguard: the covered summon did not leave the board',
     !w.g.events.slice(evs0).some(e => e.type === 'move' && e.what === w.mine && e.to.at !== 'board')
   );
-  eq('Shieldguard: covered = the summon it was put on', run(w.g, ['covered', ['$v', [guard]]]), [w.mine]);
+  eq('Shieldguard: covered = the summon it was put on', run(w.g, ['summonedOnTopOf', ['$v', [guard]]]), [w.mine]);
   eq('Shieldguard: enters mid-combat with no attack counter', attackCtr(w.g, guard), 0);
   const hp0 = hp(w.g, w.a);
   pass2(w.g); // the attack resolves
@@ -129,7 +129,7 @@ Tests.add('engine-pool2', () => {
   eq('Shieldguard: Retaliate deals its power (5) to the attacker', hp(w.g, w.a), hp0 - 5);
   // the cover: Shieldguard leaves, the Archer rises with its damage and statuses, and does not enter
   run(w.g, ['addCounter', ['$v', [w.mine]], ['string', 'mark'], num(1)]);
-  const low = run(w.g, ['SummonLesserUnit', '19_drummer', null], 0); // (an unrelated summon: the board goes on)
+  const low = run(w.g, ['summonLesserUnit', '19_drummer', null], 0); // (an unrelated summon: the board goes on)
   check('Shieldguard fixture: a Drummer', !!low);
   const evs1 = w.g.events.length;
   run(w.g, ['move', ['$v', [guard]], 'gy']);
@@ -235,7 +235,7 @@ Tests.add('engine-pool2', () => {
   settle(st);
   eq(
     'Shieldguard: cast: a 5/15 covering nothing',
-    mains(st, 0).map(x => [power(st, x), hp(st, x), run(st, ['covered', ['$v', [x]]])]),
+    mains(st, 0).map(x => [power(st, x), hp(st, x), run(st, ['summonedOnTopOf', ['$v', [x]]])]),
     [[5, 15, []]]
   );
 
@@ -273,7 +273,13 @@ Tests.add('engine-pool2', () => {
   Engine.run(['dealDamage', ['$v', [third]], num(1), 'normal'], { state: f.g, controller: 1, self: f.d });
   eq('Avatar: an infected summon infects what it damages', spellNames(f.g, third), AVATAR);
   // spells granted after the infection work (newest map wins); another infection wipes them
-  run(f.g, ['addMap', ['$v', [third]], 'spellsOf', ['union', ['prev'], ['printedSpells', '4_archer']], 'leaves']);
+  run(f.g, [
+    'addMap',
+    ['$v', [third]],
+    'spellsOf',
+    ['union', ['previousValue'], ['printedSpells', '4_archer']],
+    'leaves',
+  ]);
   eq('Avatar: a spell granted after it is kept', spellNames(f.g, third), ['Volley'].concat(AVATAR));
   Engine.run(['dealDamage', ['$v', [third]], num(0), 'normal'], { state: f.g, controller: 1, self: f.d });
   eq(
@@ -290,7 +296,7 @@ Tests.add('engine-pool2', () => {
   f.hit();
   eq('Avatar: an attack of 0 infects', [spellNames(f.g, f.d), hp(f.g, f.d)], [AVATAR, 20]);
   f = fight('32_avatar_of_rabies', 'brute');
-  run(f.g, ['addMap', ['$v', [f.d]], 'damageTo', num(0), 'passingResolved']);
+  run(f.g, ['addMap', ['$v', [f.d]], 'damageTo', num(0), 'turnEnd']);
   f.hit();
   eq('Avatar: denied damage (0 dealt) infects', [spellNames(f.g, f.d), hp(f.g, f.d)], [AVATAR, 20]);
   [st] = game();
@@ -397,7 +403,7 @@ Tests.add('engine-pool2', () => {
       hy = Board.addCard(g, 'hydra', 0, 'extra');
     return { g, h: h[0], hy };
   };
-  const ruleMet = (g, hy, from) => run(g, ['extraDeckRule', ['$v', [hy]], from], 0);
+  const ruleMet = (g, hy, from) => run(g, ['summonRuleMet', ['$v', [hy]], from], 0);
   const myGY = ['cards', ['player', 'me'], 'gy']; // (owner 2026-12-13: Underworld Fusion takes its materials from the GY's cards)
   let u = fuGame(['29_underworld_fusion']);
   const a1 = die(u.g, '4_archer', 0),
@@ -470,7 +476,7 @@ Tests.add('engine-pool2', () => {
   // Undo Fusion (owner 2026-12-12): cost = exile this; target a fusion summon you control: at resolution it is sacrificed, then its
   // card goes from the GY back to the extra deck and its materials to the hand (sacrificed at resolution: a target the cost moved
   // would be illegal when rechecked). Since owner 2026-12-13 the materials are cards: the Scouts come back from exile to the hand
-  eq('sourceCard: a summoned card is its own card', run(u.g, ['sourceCard', ['$v', [hyd]]]), [u.hy]);
+  eq('cardOf: a summoned card is its own card', run(u.g, ['cardOf', ['$v', [hyd]]]), [u.hy]);
   eq(
     'Undo Fusion: activated (Hydra the only target): this exiled, Hydra still there',
     [go(u.g, 0, 'activate', { obj: u.h[0], i: 0 }), at(u.g, u.h[0]), at(u.g, hyd)],

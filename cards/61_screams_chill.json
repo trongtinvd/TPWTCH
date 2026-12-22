@@ -23,9 +23,9 @@
     {
       "name": "Scream’s Chill",
       "kind": "passive",
-      "effect": [["buff", ["filter", ["summons", "me", "board", "all"], ["isUnit", ["it"]]], "power", ["value", -1]]],
+      "effect": [["buff", ["filter", ["summons", "me", "all"], ["isUnit", ["it"]]], "power", ["value", -1]]],
       "in": ["hand"],
-      "desc": {"text": "Your units get -1 power.", "of": "98025295"}
+      "desc": {"text": "Your units get -1 power.", "of": "9b994759"}
     }
   ]
 }

@@ -14,10 +14,10 @@
     "cond": null,
     "cost": [],
     "params": [{"name": "x", "value": ["self"]}],
-    "effect": [["sameText", ["movedBy", ["param", "x"]], ["string", "effect"]]],
+    "effect": [["sameText", ["howMoved", ["param", "x"]], ["string", "effect"]]],
     "desc": {
       "text": "The card was last moved by a spell (an effect): not paid as a cost, not by a game rule.",
-      "of": "911e1232"
+      "of": "cfcf6075"
     }
   },
   "activate": [],

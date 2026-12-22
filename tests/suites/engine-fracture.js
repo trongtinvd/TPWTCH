@@ -1,5 +1,5 @@
 // engine-fracture.js - the nodes added for the MTG: Reality Fracture test cards (owner 2026-12-12) and those cards, played
-// through real commands: player spells, gainedLife / onGainLife, history unitDeaths / toGy, indestructible, attacksDirectly,
+// through real commands: player spells, whenLifeGained / onGainLife, history unitDeaths / toGy, indestructible, attacksDirectly,
 // summonAs, +1/+1 counters, a card's ability capsuling its own default spell, capsule-only cards.
 Tests.add('engine-fracture', () => {
   const { eq, check } = Tests.ctx;
@@ -26,7 +26,7 @@ Tests.add('engine-fracture', () => {
   boon.passive = [
     Object.assign(C.newSpell('passive', 'spell'), {
       name: 'Boon Might',
-      effect: [['buff', ['summons', 'me', 'board', 'main'], 'power', num(1)]],
+      effect: [['buff', ['summons', 'me', 'main'], 'power', num(1)]],
     }),
   ];
   // amass X Y with any name (owner 2026-12-12): a spell that amasses Goblin 3
@@ -89,7 +89,7 @@ Tests.add('engine-fracture', () => {
     return s;
   };
   const giveAP = (st, p, n) => run(st, ['gainAP', ['$v', p], num(n)], p);
-  const mains = (st, p) => run(st, ['summons', 'me', 'board', 'main'], p);
+  const mains = (st, p) => run(st, ['summons', 'me', 'main'], p);
   const nameOf = (st, id) => st.objs[id].printed.name;
   // the next turn of p: end turns until p's main step
   const toTurn = (st, p, pick) => {
@@ -107,7 +107,7 @@ Tests.add('engine-fracture', () => {
   // ======== engine: player spells (owner 2026-12-12) ========
   let [st] = game();
   const grant = (st, p, id) =>
-    run(st, ['addMap', ['$v', p], 'spellsOf', ['union', ['prev'], ['printedSpells', id]], 'never'], p);
+    run(st, ['addMap', ['$v', p], 'spellsOf', ['union', ['previousValue'], ['printedSpells', id]], 'never'], p);
   const u0 = put(st, 'pup', 0, 'z0f0');
   // (every player starts with its avatar's spells: the test hero's Value spell and Combat rules)
   const names = (p, k) => Stats.spellsOf(st, st.players[p], k).map(e => e.sp.name);
@@ -148,17 +148,17 @@ Tests.add('engine-fracture', () => {
     EngineNarrate.events(st, 0).some(l => /Boon Draw/.test(l))
   );
 
-  // ======== engine: gainedLife (instant) and onGainLife (trigger) ========
+  // ======== engine: whenLifeGained (instant) and onGainLife (trigger) ========
   [st] = game();
   const ajaniR = put(st, '36_ajani_resolute', 0, 'z0f1');
   run(st, ['gainLife', ['$v', 0], num(3)]);
   eq(
-    'gainedLife: Ajani Resolute counts the life at once (no stack)',
+    'whenLifeGained: Ajani Resolute counts the life at once (no stack)',
     [ctr(st, ajaniR, 'life'), st.stack.length],
     [3, 0]
   );
   run(st, ['gainLife', ['$v', 1], num(5)]);
-  eq('gainedLife: the foe’s life does not count', ctr(st, ajaniR, 'life'), 3);
+  eq('whenLifeGained: the foe’s life does not count', ctr(st, ajaniR, 'life'), 3);
   eq(
     'onGainLife: matches the player, eventAmount = the life gained',
     [
@@ -196,7 +196,7 @@ Tests.add('engine-fracture', () => {
   const tough = put(st, 'pup', 0, 'z0f2');
   run(st, ['addCounter', ['$v', [tough]], ['string', '+1/+1'], num(2)]);
   eq('+1/+1 counters: each adds 1 power and 1 HP', [power(st, tough), hp(st, tough)], [3, 3]);
-  run(st, ['addMap', ['$v', [tough]], 'power', num(7), 'passingResolved']);
+  run(st, ['addMap', ['$v', [tough]], 'power', num(7), 'turnEnd']);
   eq('+1/+1 counters: they are base stats, a later map still wins', power(st, tough), 7);
 
   // ======== the cards ========
@@ -442,10 +442,10 @@ Tests.add('engine-fracture', () => {
     [life(st, 1), hp(st, bruteId)],
     [lD - 4, bHp]
   );
-  run(st, ['SummonLesserUnit', '45_amass_token', null], 1);
+  run(st, ['summonLesserUnit', '45_amass_token', null], 1);
   check(
     'Draconic Visitor: the foe’s summons are their own',
-    run(st, ['summons', 'foe', 'board', 'main'], 0).some(id => nameOf(st, id) === 'Army')
+    run(st, ['summons', 'foe', 'main'], 0).some(id => nameOf(st, id) === 'Army')
   );
 
   // ---- Avacyn: hope = your summons do not die at HP -1; horror = the player gets "Back in 1 turn"

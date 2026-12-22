@@ -2,7 +2,7 @@
 // a game whose two players have avatars plays the new turn. Turn start -> the Value spell is the first spell put on the stack ->
 // main phase (the only phase) -> the Passing spell resolves -> the turn ends at once (triggers it set off are dropped). No point per
 // turn by rule, no draw step, no combat phase, no End turn / Draw (debug options only); attacks at the speed attackSpeed gives;
-// strike back on by default (canStrikeBack); until values passingPut / passingResolved; counters with an until.
+// strike back on by default (canStrikeBack); until values passingPut / turnEnd; counters with an until.
 Tests.add('engine-avatar-turn', () => {
   const { eq, check } = Tests.ctx;
   const C = NodeCatalog;
@@ -10,7 +10,7 @@ Tests.add('engine-avatar-turn', () => {
   const me = ['player', 'me'],
     num = x => ['value', x],
     v = x => ['$v', x],
-    mine = ['summons', 'me', 'board', 'main'];
+    mine = ['summons', 'me', 'main'];
   const role = (kind, r, effect, more) =>
     Object.assign(C.newSpell(kind, 'character'), { name: r, role: r, effect, hp: 0 }, more);
   const passive = effect => Object.assign(C.newSpell('passive', 'character'), { effect });
@@ -20,7 +20,7 @@ Tests.add('engine-avatar-turn', () => {
       race: { distance: 0, speed: 1, acceleration: 0 },
       trigger: [role('trigger', 'value', [['gainAP', me, num(1)]], { when: ['onTurnStart', me], may: false })],
       activate: [
-        role('activate', 'combat', [['addCounter', mine, ['string', 'attack'], num(1), 'passingResolved']], {
+        role('activate', 'combat', [['addCounter', mine, ['string', 'attack'], num(1), 'turnEnd']], {
           cost: [['spendAP', me, num(1)]],
         }),
         role('activate', 'passing', [
@@ -47,13 +47,13 @@ Tests.add('engine-avatar-turn', () => {
     speed: 'Quick',
     effect: [
       ['addMap', ['players', 'me'], 'canActivate', num(1), 'passingPut'],
-      ['addMap', ['players', 'me'], 'canStrikeBack', num(1), 'passingResolved'],
+      ['addMap', ['players', 'me'], 'canStrikeBack', num(1), 'turnEnd'],
     ],
   });
   const nostrike = card('nostrike', 'spell', { spellHp: 0 });
   Object.assign(nostrike.defaultSpell, {
     speed: 'Quick',
-    effect: [['addMap', ['summons', 'foe', 'board', 'main'], 'canStrikeBack', num(0), 'never']],
+    effect: [['addMap', ['summons', 'foe', 'main'], 'canStrikeBack', num(0), 'never']],
   });
   const quick = card('quick', 'spell', { spellHp: 0 });
   Object.assign(quick.defaultSpell, { speed: 'Quick', effect: [['gainLife', me, num(0)]] });
@@ -122,7 +122,7 @@ Tests.add('engine-avatar-turn', () => {
   );
 
   // ---- the Passing spell: passingPut ends when it is put on the stack, the turn ends when it resolves, triggers it sets off are
-  // dropped, passingResolved statuses end
+  // dropped, turnEnd statuses end
   st = game(['slowpoke', 'slowpoke']);
   passAll(st);
   put(st, 'drawwatch', 0, 0);
@@ -130,7 +130,7 @@ Tests.add('engine-avatar-turn', () => {
   go(st, 0, 'cast', { card: t1 });
   passAll(st);
   const maps = () => st.players[0].statuses.filter(s => s.kind === 'map' && s.name !== 'spellsOf').map(s => s.until);
-  check('passing: both maps are on', maps().includes('passingPut') && maps().includes('passingResolved'));
+  check('passing: both maps are on', maps().includes('passingPut') && maps().includes('turnEnd'));
   eq(
     'passing: the Passing spell is a Slow activate of the player',
     go(st, 0, 'activate', { obj: 'player', i: 1 }),
@@ -153,7 +153,7 @@ Tests.add('engine-avatar-turn', () => {
     'passing: ... and logged',
     st.events.some(e => e.type === 'triggerFailed' && e.why === 'tooLate')
   );
-  eq('passing: the passingResolved map ended with the turn', maps(), []);
+  eq('passing: the turnEnd map ended with the turn', maps(), []);
 
   // ---- attacks: no speed = no attack; slow = own main phase, empty stack; counters from the Combat spell
   st = game(['pacifist', 'pacifist']);
@@ -352,7 +352,7 @@ Tests.add('engine-avatar-chars', () => {
   const role = st.stack[0];
   eq(
     'Shielded Action: the Passing spell is not a legal target',
-    Engine.call({ state: st, controller: 1 }, 'legalTarget', [role, null, null, 1]),
+    Engine.call({ state: st, controller: 1 }, 'canBeTargeted', [role, null, null, 1]),
     0
   );
 });

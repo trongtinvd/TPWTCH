@@ -15,7 +15,7 @@
     "params": [],
     "effect": [
       [
-        "any",
+        "forPicked",
         "me",
         ["filter", ["cards", ["player", "me"], "deck"], ["hasType", ["it"], "Field"]],
         ["value", 1],
@@ -23,7 +23,7 @@
         "Add a Field card from your deck to your hand"
       ]
     ],
-    "desc": {"text": "Add a Field card from your deck to your hand.", "of": "c961ca5f"}
+    "desc": {"text": "Add a Field card from your deck to your hand.", "of": "7e92d004"}
   },
   "activate": [],
   "trigger": [],

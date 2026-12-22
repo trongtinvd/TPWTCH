@@ -15,7 +15,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [
     {
@@ -27,7 +27,7 @@
         "count",
         [
           "filter",
-          ["summons", "foe", "board", "main"],
+          ["summons", "foe", "main"],
           ["and", ["isUnit", ["it"]], ["equal", ["column", ["it"]], ["column", ["self"]]]]
         ]
       ],
@@ -38,8 +38,8 @@
           "dealDamage",
           [
             "filter",
-            ["summons", "foe", "board", "main"],
-            ["and", ["isUnit", ["it"]], ["equal", ["column", ["it"]], ["fix", ["column", ["self"]]]]]
+            ["summons", "foe", "main"],
+            ["and", ["isUnit", ["it"]], ["equal", ["column", ["it"]], ["readWhenPut", ["column", ["self"]]]]]
           ],
           ["value", 3],
           "normal"
@@ -49,7 +49,7 @@
       "in": ["board"],
       "desc": {
         "text": "If a foe unit is in this column:\nCost: put this summon into the GY.\nDeal 3 damage to each foe unit in that column.",
-        "of": "b0851848"
+        "of": "8be43346"
       }
     }
   ],

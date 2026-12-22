@@ -351,7 +351,7 @@ const EngineClient = (function () {
             s.kind === 'counter' &&
             s.name === 'attack' &&
             s.amount > 0 &&
-            (s.until === 'passingPut' || s.until === 'passingResolved')
+            (s.until === 'passingPut' || s.until === 'turnEnd')
         )
       );
     }).length;
@@ -397,7 +397,7 @@ const EngineClient = (function () {
   // a status as words; null = nothing a player needs to read
   function status(v, s) {
     const until =
-        s.until === 'passingResolved'
+        s.until === 'turnEnd'
           ? ' (until end of turn)'
           : s.until === 'passingPut'
             ? ' (until the Passing spell is put on the stack)'
@@ -426,30 +426,30 @@ const EngineClient = (function () {
   const MAP_NAMES = {
     power: 'Power',
     maxHp: 'Max HP',
-    affects: 'Affected by effects',
+    canBeAffected: 'Affected by effects',
     attackSpeed: 'Attack speed',
     canActivate: 'Activate spells usable',
     canArrive: 'Can arrive on the board',
     canMove: 'Can move',
     canStrikeBack: 'Can strike back',
-    cardDest: 'Where cards go',
+    whereCardGoes: 'Where cards go',
     damageTo: 'Damage taken',
-    dealtDamage: 'Damage dealt',
+    whenDamageDealt: 'Damage dealt',
     diesAtLethal: 'Dies at lethal damage',
     gainLife: 'Life gain',
-    gainedLife: 'Life gained',
-    legalTarget: 'Can be targeted',
-    mainLeft: 'Main summon left',
-    materialFits: 'Fits as material',
-    resolves: 'Resolves',
+    whenLifeGained: 'Life gained',
+    canBeTargeted: 'Can be targeted',
+    whenMainLeaves: 'Main summon left',
+    canFillSlot: 'Fits as material',
+    canResolve: 'Resolves',
     spellsOf: 'Spells',
-    castControl: 'Controller once cast',
-    spellsUsable: 'Spells usable',
+    controllerAfterCast: 'Controller once cast',
+    canUseSpells: 'Spells usable',
     stackHp: 'HP on the stack',
     summonAs: 'Summoned as',
     typesOf: 'Types',
     visibleTo: 'Seen by',
-    zoneUsable: 'Zone usable',
+    canUseZone: 'Zone usable',
   };
   // a map without a name of its own: its words split ("someMap" -> "Some map")
   const mapName = m =>
@@ -459,7 +459,7 @@ const EngineClient = (function () {
       .toLowerCase()
       .replace(/^./, c => c.toUpperCase());
   const UNTIL = {
-    passingResolved: 'until end of turn',
+    turnEnd: 'until end of turn',
     passingPut: 'until the Passing spell is put on the stack',
     leaves: 'until it leaves',
     never: 'permanent', // owner 2026-12-19: "for good" read as nothing

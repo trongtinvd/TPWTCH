@@ -45,7 +45,7 @@ Tests.add('engine-client-pick', () => {
 
   // ---- milled cards ----
   const a = EngineView.see(st, 0);
-  Engine.run(['Combine', ['mill', me, n(2)], ['mill', ['player', 'foe'], n(1)]], { state: st, controller: 0 });
+  Engine.run(['combine', ['mill', me, n(2)], ['mill', ['player', 'foe'], n(1)]], { state: st, controller: 0 });
   const h = st.hand[0][0];
   Board.move({ state: st, controller: 0 }, h, 'gy'); // a discard: no mill
   const b = EngineView.see(st, 0);

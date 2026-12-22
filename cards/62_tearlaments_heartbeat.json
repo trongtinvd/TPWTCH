@@ -19,7 +19,7 @@
         "value": [
           "target",
           "me",
-          ["filter", ["summons", "any", "board", "main"], ["isEnchantment", ["it"]]],
+          ["filter", ["summons", "any", "main"], ["isEnchantment", ["it"]]],
           ["value", 1],
           "required",
           "Choose an enchantment main summon to shuffle into its owner’s deck"
@@ -28,10 +28,10 @@
     ],
     "effect": [
       [
-        "Then",
+        "then",
         ["move", ["param", "t"], "deckTop"],
         [
-          "Combine",
+          "combine",
           ["if", ["isIn", ["param", "t"], "deck"], ["shuffle", ["owner", ["param", "t"]]], null],
           ["discard", ["player", "me"], ["value", 1]]
         ]
@@ -39,7 +39,7 @@
     ],
     "desc": {
       "text": "Target an enchantment main summon; shuffle it into its owner’s deck, then discard a card.",
-      "of": "f3769a38"
+      "of": "33ee2744"
     }
   },
   "activate": [],
@@ -75,7 +75,7 @@
       "desc": {
         "text": "If this card is sent to the GY by a spell: you may target a Tearlaments Trap card in your GY; add it to your hand.",
         "of": "c109a5a5",
-        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
+        "caps": {"67_sent_to_the_gy_by_a_spell": "a92c46ad"}
       }
     }
   ],

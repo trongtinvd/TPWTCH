@@ -7,8 +7,8 @@ Tests.add('engine-text', () => {
   const me = ['player', 'me'],
     foe = ['player', 'foe'],
     v = n => ['value', n],
-    foeS = ['summons', 'foe', 'board', 'all'],
-    myS = ['summons', 'me', 'board', 'all'],
+    foeS = ['summons', 'foe', 'all'],
+    myS = ['summons', 'me', 'all'],
     tgt = (n, need) => ['target', 'me', foeS, v(n), need || 'required'];
   const card = (frame, o) => Object.assign(C.setFrame(C.emptyCard(), frame), { id: 't', name: 'Test' }, o);
   const sp = (kind, effect, o) => Object.assign(C.newSpell(kind), { effect }, o);
@@ -64,7 +64,7 @@ Tests.add('engine-text', () => {
   eq('text: cards in a pile', ex(['move', ['cards', me, 'gy'], 'exile']), 'Exile each card in your GY');
   eq(
     'text: summons on the board to the deck (a bounce, owner 2026-12-13)',
-    ex(['move', ['summons', 'foe', 'board', 'main'], 'deckTop']),
+    ex(['move', ['summons', 'foe', 'main'], 'deckTop']),
     "Put each foe main summon on top of its owner's deck"
   );
   eq(
@@ -72,20 +72,20 @@ Tests.add('engine-text', () => {
     ex(['move', ['pick', 'foe', ['cards', foe, 'hand'], v(1)], 'gy']),
     "Put 1 card in your foe's hand of your foe's choice into its owner's GY"
   );
-  eq('text: default summon zone', ex(['SummonUnit', null, 'main']), 'Summon this unit in an empty front zone');
+  eq('text: default summon zone', ex(['summonUnit', null, 'main']), 'Summon this unit in an empty front zone');
   eq(
     'text: summon in a zone set, as support',
-    ex(['SummonUnit', ['zones', 'foe', 'front', 'empty'], 'support']),
+    ex(['summonUnit', ['zones', 'foe', 'front', 'empty'], 'support']),
     "Summon this unit as a support summon in an empty front zone on your foe's side"
   );
   eq(
     'text: Lesser Summon by name from the pool',
-    ex(['SummonLesserUnit', 'wolf', null], { pool: [{ id: 'wolf', name: 'Wolf' }] }),
+    ex(['summonLesserUnit', 'wolf', null], { pool: [{ id: 'wolf', name: 'Wolf' }] }),
     'Summon a Lesser Wolf in an empty front zone'
   );
   eq(
     'text: Lesser Summon without a pool shows the id',
-    ex(['SummonLesserEnchantment', 'fog', null]),
+    ex(['summonLesserEnchantment', 'fog', null]),
     'Summon a Lesser fog in an empty back zone'
   );
   eq(
@@ -102,7 +102,6 @@ Tests.add('engine-text', () => {
     ex(['buff', ['self'], 'hp', v(-2)], { self: 'summon' }),
     'This summon gets -2 HP'
   );
-  eq('text: disabled spells', ex(['disableSpells', foeS, 'trigger']), 'The trigger spells of foe summons do nothing');
 
   // numbers: a non-literal amount goes in brackets; nested math too
   eq(
@@ -120,8 +119,8 @@ Tests.add('engine-text', () => {
   );
 
   // flow
-  eq('text: Then', ex(['Then', ['payLife', me, v(3)], ['draw', me, v(2)]]), 'Pay 3 life. Then draw 2 cards');
-  eq('text: Combine', ex(['Combine', ['draw', me, v(1)], ['draw', foe, v(1)]]), 'Draw 1 card. Your foe draws 1 card');
+  eq('text: Then', ex(['then', ['payLife', me, v(3)], ['draw', me, v(2)]]), 'Pay 3 life. Then draw 2 cards');
+  eq('text: combine', ex(['combine', ['draw', me, v(1)], ['draw', foe, v(1)]]), 'Draw 1 card. Your foe draws 1 card');
   eq(
     'text: if / otherwise',
     ex(['if', ['lessThan', ['life', me], v(10)], ['gainLife', me, v(3)], ['draw', me, v(1)]]),
@@ -129,19 +128,19 @@ Tests.add('engine-text', () => {
   );
   eq(
     'text: all with it',
-    ex(['all', foeS, ['dealDamage', ['it'], ['power', ['it']], 'normal']]),
+    ex(['forEach', foeS, ['dealDamage', ['it'], ['power', ['it']], 'normal']]),
     'For each foe summon: deal (its power) damage to it'
   );
   eq('text: repeat', ex(['repeat', v(3), ['draw', me, v(1)]]), 'Repeat 3 times: draw 1 card');
   eq(
-    'text: force in a Then',
-    ex(['Then', ['payLife', me, v(1)], ['force', ['draw', me, v(1)]]]),
+    'text: force in a then',
+    ex(['then', ['payLife', me, v(1)], ['force', ['draw', me, v(1)]]]),
     'Pay 1 life. Then, in any case, draw 1 card'
   );
-  eq('text: a note prints nothing', ex(['Then', ['note', 'designer only'], ['draw', me, v(1)]]), 'Draw 1 card');
+  eq('text: a note prints nothing', ex(['then', ['note', 'designer only'], ['draw', me, v(1)]]), 'Draw 1 card');
   eq(
     'text: addMap with prev',
-    ex(['addMap', foeS, 'power', ['multiply', ['prev'], v(2)], 'passingResolved']),
+    ex(['addMap', foeS, 'power', ['multiply', ['previousValue'], v(2)], 'turnEnd']),
     'Until end of turn, the power of each foe summon becomes the previous value × 2'
   );
   eq('text: map', ex(['map', 'add', 'subtract', ['gainLife', me, v(3)]]), 'Gain 3 life (with add read as subtract)');
@@ -150,7 +149,7 @@ Tests.add('engine-text', () => {
   const bolt = card('spell', {
     id: 'bolt',
     name: 'Bolt',
-    defaultSpell: sp('default', [['dealDamage', ['fallback', ['param', 'target'], me], v(3), 'normal']], {
+    defaultSpell: sp('default', [['dealDamage', ['orElse', ['param', 'target'], me], v(3), 'normal']], {
       params: [{ name: 'target', value: null }],
     }),
   });
@@ -184,7 +183,7 @@ Tests.add('engine-text', () => {
   const shark = card('spell', {
     name: 'Shark',
     spellHp: 1,
-    defaultSpell: sp('default', [['Then', ['dealDamage', tgt(1), v(3), 'normal'], ['draw', me, v(1)]]], {
+    defaultSpell: sp('default', [['then', ['dealDamage', tgt(1), v(3), 'normal'], ['draw', me, v(1)]]], {
       speed: 'Quick',
       cost: [['draw', foe, v(5)]],
     }),
@@ -263,25 +262,20 @@ Tests.add('engine-text', () => {
   );
   // a target parameter is written in full once; value steps of Then read as "If .."
   const once = sp('default', [
-    ['Then', ['count', ['param', 'x']], ['move', ['param', 'x'], 'exile'], ['gainLife', me, v(1)]],
+    ['then', ['count', ['param', 'x']], ['move', ['param', 'x'], 'exile'], ['gainLife', me, v(1)]],
   ]);
-  once.params = [{ name: 'x', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], v(1), 'required'] }];
+  once.params = [{ name: 'x', value: ['target', 'me', ['summons', 'foe', 'main'], v(1), 'required'] }];
   eq(
     'text: a target parameter in full once, then "that summon"; a value step = If',
     EngineText.spell(once, card('spell')).text,
     'If target foe main summon is still legal, exile that summon. Then gain 1 life.'
   );
   eq('text: turn events', ex(['onTurnStart', foe]), "At the start of your foe's turn");
-  eq(
-    'text: replacement',
-    ex(['replacement', ['onDies', ['self']], ['move', ['self'], 'exile']], { self: 'summon' }),
-    'If this summon would die, instead exile this summon'
-  );
   const fusion = card('extraDeckUnit', {
     name: 'Fusion',
     summonPower: 5,
     summonHp: 5,
-    defaultSpell: sp('default', [['SummonUnit', null, 'main']]),
+    defaultSpell: sp('default', [['summonUnit', null, 'main']]),
     summonRule: Object.assign(C.newSpell('rule'), {
       condition: ['greaterThan', ['history', me, 'draws', 'game'], v(7)],
       materials: [{ name: 'a', where: ['and', ['isSummon', ['param', 'a']], ['isIn', ['param', 'a'], 'gy']] }],

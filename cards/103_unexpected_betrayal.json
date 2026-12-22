@@ -15,7 +15,7 @@
     "params": [],
     "effect": [
       [
-        "Combine",
+        "combine",
         ["reveal", ["cards", ["player", "foe"], "hand"]],
         [
           "secretly",
@@ -29,7 +29,7 @@
               ["value", 1],
               "Choose a card in secret: you control it when it is cast"
             ],
-            "castControl",
+            "controllerAfterCast",
             ["player", "me"],
             "never"
           ]
@@ -38,7 +38,7 @@
     ],
     "desc": {
       "text": "1 AP. Reveal your foe’s hand; choose one of those cards in secret. When your foe casts it, you control it.",
-      "of": "1f6dfe8e"
+      "of": "e69cef13"
     }
   },
   "activate": [],

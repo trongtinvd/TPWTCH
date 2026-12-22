@@ -42,11 +42,11 @@
   R('or', (ctx, a) => +a.some(x => t(ctx.ev(x)))); // stops at the first truthy one
   R('not', (ctx, a) => +!t(ctx.ev(a[0])));
   R('sameText', (ctx, a) => +(String(ctx.ev(a[0])) === String(ctx.ev(a[1]))));
-  R('bit', (ctx, a) => {
-    const i = n(ctx.ev(a[1]));
+  R('stepWorked', (ctx, a) => {
+    const i = n(ctx.ev(a[1])) - 1;
     return i < 0 || i > 30 ? 0 : (n(ctx.ev(a[0])) >> i) & 1;
   });
-  R('countBits', (ctx, a) => {
+  R('stepsWorked', (ctx, a) => {
     let m = n(ctx.ev(a[0])) >>> 0,
       c = 0;
     for (; m; m >>>= 1) c += m & 1;

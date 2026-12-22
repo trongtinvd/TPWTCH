@@ -26,7 +26,7 @@
         "hand"
       ],
       [
-        "castFree",
+        "castCards",
         [
           "pick",
           "me",
@@ -52,7 +52,7 @@
         "hand"
       ],
       [
-        "castFree",
+        "castCards",
         [
           "pick",
           "foe",
@@ -70,7 +70,7 @@
     ],
     "desc": {
       "text": "Cost: spend 1 action point.\nYou draw 2 cards, return 2 cards from your GY to your hand, then cast 2 summon cards from your hand for free.\nThen your foe returns 2 cards from their GY to their hand, casts 2 summon cards from their GY for free, and draws 2 cards.",
-      "of": "bc4c5ea9"
+      "of": "9ce18e1f"
     }
   },
   "activate": [],

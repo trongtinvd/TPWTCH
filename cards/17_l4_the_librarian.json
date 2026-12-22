@@ -31,7 +31,7 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [],
   "trigger": [
@@ -66,15 +66,15 @@
         [
           "loop",
           [
-            "all",
-            ["nth", ["cards", ["player", "foe"], "deck"], ["count", ["cards", ["player", "foe"], "deck"]]],
+            "forEach",
+            ["nthOldest", ["cards", ["player", "foe"], "deck"], ["count", ["cards", ["player", "foe"], "deck"]]],
             [
-              "Then",
+              "then",
               ["declareName", ["player", "me"]],
               ["revealTo", ["player", "me"], ["it"]],
               ["sameText", ["name", ["it"]], ["declaredName"]],
               ["sayYes", ["player", "me"], "Cast it for free?"],
-              ["castFreeBy", ["player", "me"], ["it"], "both"]
+              ["castCardsAs", ["player", "me"], ["it"], "both"]
             ]
           ]
         ]
@@ -84,7 +84,7 @@
       "in": ["board"],
       "desc": {
         "text": "When this enters:\nDeclare a card name, then look at the top card of your foe’s deck. If it has that name, you may cast it for free, then repeat this.",
-        "of": "e0f89bd5"
+        "of": "29309333"
       }
     },
     {

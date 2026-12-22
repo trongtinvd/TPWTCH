@@ -18,12 +18,12 @@
     "cost": [],
     "params": [],
     "effect": [
-      ["SummonUnit", null, "main"],
+      ["summonUnit", null, "main"],
       [
         "if",
         ["isIn", ["self"], "board"],
         [
-          "any",
+          "forPicked",
           "me",
           [
             "filter",
@@ -49,7 +49,7 @@
     "oneOrMore": true,
     "desc": {
       "text": "When one or more cards are sent from your foe’s deck or hand to the GY, you may cast this card: summon this card, then summon a Fairy unit card from your GY.",
-      "of": "1c579f89"
+      "of": "c0486cc0"
     }
   },
   "activate": [],
@@ -65,7 +65,7 @@
       "cost": [],
       "params": [],
       "effect": [
-        ["Combine", ["mill", ["player", "me"], ["value", 5]], ["mill", ["player", "foe"], ["value", 5]]],
+        ["combine", ["mill", ["player", "me"], ["value", 5]], ["mill", ["player", "foe"], ["value", 5]]],
         [
           "if",
           [
@@ -97,7 +97,7 @@
       "in": ["gy"],
       "desc": {
         "text": "If this card is sent from your deck to the GY: each player sends the top 5 cards of their deck to the GY, then if a card named \"Exchange of the Spirit\" is in your GY, choose a player: they send 5 more cards from their deck to the GY.",
-        "of": "fdced0a4"
+        "of": "e11a9f44"
       }
     }
   ],

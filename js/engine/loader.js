@@ -2,13 +2,13 @@
 // every capsule (Docs/CARD_DATA.md "Capsules"), so the engine and the log only see flat spells. The result is frozen.
 // A capsule copies the capsuled card's default spell: its parameters become parameters of the outer spell, renamed
 // "<id>#<n>.<name>" (n counts the capsules of the outer spell), so each copy has its own; an arg sets one, an unpassed one keeps
-// the capsuled spell's own value (or stays empty). One statement is inlined as itself, several as one Combine. The capsuled
+// the capsuled spell's own value (or stays empty). One statement is inlined as itself, several as one combine. The capsuled
 // spell's condition and cost are not part of it (only its effect runs).
 const EngineLoader = (function () {
   const COMBINE_MAX = NodeCatalog.COMBINE_MAX;
   // does a tree use one of these nodes
   const reads = (t, ids) => Array.isArray(t) && (ids.includes(t[0]) || t.some((x, i) => i > 0 && reads(x, ids)));
-  const asks = t => reads(t, ['target', 'pick', 'choose', 'mode', 'sayYes', 'fix']);
+  const asks = t => reads(t, ['target', 'pick', 'choose', 'mode', 'sayYes', 'readWhenPut']);
   function loadError(msg) {
     const e = new Error(msg);
     e.loadError = true;
@@ -109,7 +109,7 @@ const EngineLoader = (function () {
         });
       const body = (spell.effect || []).map(x => inl(rename(clone(x), declared, prefix), inner, st));
       if (body.length > COMBINE_MAX) loadError('capsule ' + id + ' has more than ' + COMBINE_MAX + ' statements');
-      return limitCheck(body.length === 1 ? body[0] : ['Combine'].concat(body));
+      return limitCheck(body.length === 1 ? body[0] : ['combine'].concat(body));
     }
     // check(id, args): a value capsule (owner 2026-12-15): the one statement of that card's default spell, a value that never changes
     // the game, put in place of the node. A parameter is replaced by the tree passed for it (read in the outer spell, where the
@@ -141,14 +141,14 @@ const EngineLoader = (function () {
         if (t[0] === 'param' && declared.includes(t[1])) {
           if (seen.includes(t[1])) loadError('check ' + id + ': parameter ' + t[1] + ' reads itself');
           if (t[1] in passed) {
-            if (inside && reads(passed[t[1]], ['it', 'outer']))
+            if (inside && reads(passed[t[1]], ['it', 'outerIt']))
               loadError('check ' + id + ': parameter ' + t[1] + ' is read inside a filter, pass it without it / outer');
             return clone(passed[t[1]]);
           }
           const p = params.find(x => x.name === t[1]);
           return p.value == null ? t : sub(clone(p.value), seen.concat(t[1]), inside);
         }
-        const binds = ['filter', 'all', 'any'].includes(t[0]);
+        const binds = ['filter', 'forEach', 'forPicked'].includes(t[0]);
         return t.map((x, i) => (i === 0 ? x : sub(x, seen, inside || (binds && i > 1))));
       };
       return limitCheck(inl(sub(clone(body[0]), [], false), path.concat(id), st));

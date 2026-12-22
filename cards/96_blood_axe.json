@@ -12,15 +12,15 @@
     "name": "",
     "kind": "default",
     "speed": "Quick",
-    "cond": ["count", ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]]],
+    "cond": ["count", ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]]],
     "cost": [],
     "params": [],
     "effect": [
-      ["SummonEnchantment", ["zoneOf", ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]]], "support"]
+      ["summonEnchantment", ["zoneOf", ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]]], "support"]
     ],
     "desc": {
       "text": "If you control a unit: summon this card as a support attached to a unit you control.",
-      "of": "5eece7ca"
+      "of": "b5a1bb3e"
     }
   },
   "activate": [],
@@ -38,12 +38,12 @@
           "spellsOf",
           [
             "union",
-            ["prev"],
+            ["previousValue"],
             [
               "spellsOfKind",
               [
                 "filter",
-                ["except", ["summons", "any", "board", "main"], ["summonsIn", ["zoneOf", ["self"]], "main"]],
+                ["except", ["summons", "any", "main"], ["summonsIn", ["zoneOf", ["self"]], "main"]],
                 ["isUnit", ["it"]]
               ],
               "passive"
@@ -54,7 +54,7 @@
       "in": ["support"],
       "desc": {
         "text": "The unit this card is attached to gets +3/+3 and has the passive spells of every other unit on the board.",
-        "of": "e3120680"
+        "of": "b88e860b"
       }
     }
   ]

@@ -1,6 +1,6 @@
 // engine-ygo-engine.js - the engine work for the "YGO: Tearlaments Ishizu" pack (owner 2026-12-14): moves made while paying a
-// cost are logged as costs; movedBy / arrivedFrom read history; once per turn on triggers (and activates) read from history;
-// an activate / trigger moved off the stack vanishes; spellContains; shuffled; materialFits / namedSlot / include; damageOn.
+// cost are logged as costs; howMoved / enteredFrom read history; once per turn on triggers (and activates) read from history;
+// an activate / trigger moved off the stack vanishes; spellUses; shuffled; canFillSlot / slotNeedsName / include; damageOn.
 Tests.add('engine-ygo-engine', () => {
   const { eq } = Tests.ctx;
   const num = x => ['value', x],
@@ -39,7 +39,7 @@ Tests.add('engine-ygo-engine', () => {
       effect: [['gainLife', me, num(1)]],
     }),
   ];
-  // spellContains fixtures: a capsule-only card that mills, a spell that capsules it
+  // spellUses fixtures: a capsule-only card that mills, a spell that capsules it
   const millcap = card('millcap', 'spell', { name: 'Millcap', capsule: true });
   millcap.defaultSpell.effect = [['mill', me, num(1)]];
   const wrap = card('wrap', 'spell', { name: 'Wrap' });
@@ -62,26 +62,31 @@ Tests.add('engine-ygo-engine', () => {
       name: 'Substitute',
       in: everywhere,
       effect: [
-        ['passiveMap', ['self'], 'materialFits', ['or', ['prev'], ['namedSlot', ['callArg', 2], ['callArg', 3]]]],
+        [
+          'passiveMap',
+          ['self'],
+          'canFillSlot',
+          ['or', ['previousValue'], ['slotNeedsName', ['callArg', 'card'], ['callArg', 'slot']]],
+        ],
       ],
     }),
   ];
   const aloof = card('aloof', 'summonUnit', { name: 'Aloof', summonPower: 5, summonHp: 5 });
   aloof.passive = [
-    spell('passive', { name: 'Aloof', in: everywhere, effect: [['passiveMap', ['self'], 'materialFits', num(0)]] }),
+    spell('passive', { name: 'Aloof', in: everywhere, effect: [['passiveMap', ['self'], 'canFillSlot', num(0)]] }),
   ];
   // grave: gains 1 life when it dies, if a spell killed it (its event's condition reads the move being matched, the look before)
   const grave = card('grave', 'summonUnit', { name: 'Grave', summonPower: 1, summonHp: 1 });
   grave.trigger = [
     spell('trigger', {
       name: 'Grave',
-      when: ['onDies', ['self'], ['sameText', ['movedBy', ['self']], str('effect')]],
+      when: ['onDies', ['self'], ['sameText', ['howMoved', ['self']], str('effect')]],
       may: false,
       in: ['board'],
       effect: [['gainLife', me, num(1)]],
     }),
   ];
-  // spellContains with a word, castsSummon: a spell that moves a card to the hand, one that moves one onto the board, one that
+  // spellUses with a word, wouldCastSummon: a spell that moves a card to the hand, one that moves one onto the board, one that
   // casts the spell cards of its hand for free, one that casts the unit cards of its hand for free (owner 2026-12-14, Rulkallos)
   const mk = (id, eff) => {
     const c = card(id, 'spell', { name: id });
@@ -90,24 +95,24 @@ Tests.add('engine-ygo-engine', () => {
   };
   const toHand = mk('toHand', ['move', ['cards', me, 'gy'], 'hand']),
     // a spell moving summons from the board to the GY: "board" is in its set, not an argument of the move (owner 2026-12-15)
-    offBoard = mk('offBoard', ['move', ['summons', 'any', 'board', 'main'], 'gy']),
+    offBoard = mk('offBoard', ['move', ['summons', 'any', 'main'], 'gy']),
     toBoard = mk('toBoard', ['move', ['cards', me, 'gy'], 'board']),
     freeSpells = mk('freeSpells', [
-      'all',
+      'forEach',
       ['filter', ['cards', me, 'hand'], ['isFrame', ['it'], 'spell']],
-      ['castFree', ['it'], 'both'],
+      ['castCards', ['it'], 'both'],
     ]),
     freeUnits = mk('freeUnits', [
-      'any',
+      'forPicked',
       'me',
       ['filter', ['cards', me, 'hand'], ['isFrame', ['it'], 'summonUnit']],
       num(1),
-      ['castFree', ['it'], 'both'],
+      ['castCards', ['it'], 'both'],
     ]);
   // shy: never a material, but only while it is in a GY (its passive's "in" names the GY only)
   const shy = card('shy', 'summonUnit', { name: 'Shy', summonPower: 2, summonHp: 2 });
   shy.passive = [
-    spell('passive', { name: 'Shy', in: ['gy'], effect: [['passiveMap', ['self'], 'materialFits', num(0)]] }),
+    spell('passive', { name: 'Shy', in: ['gy'], effect: [['passiveMap', ['self'], 'canFillSlot', num(0)]] }),
   ];
   // watchers (owner 2026-12-15, Perlereino): a once per turn trigger set off by each of your GY cards going into your deck; it
   // gains life equal to the printed power of the card that set it off. One optional, one mandatory
@@ -143,18 +148,14 @@ Tests.add('engine-ygo-engine', () => {
   isBig.defaultSpell.effect = [['greaterThan', ['power', ['param', 'x']], num(3)]];
   const bigCount = card('bigCount', 'spell', { name: 'Big Count' });
   bigCount.defaultSpell.effect = [
-    [
-      'gainLife',
-      me,
-      ['count', ['filter', ['summons', 'any', 'board', 'all'], ['check', 'isBig', ['arg', 'x', ['it']]]]],
-    ],
+    ['gainLife', me, ['count', ['filter', ['summons', 'any', 'all'], ['check', 'isBig', ['arg', 'x', ['it']]]]]],
   ];
   const bigWatch = card('bigWatch', 'summonUnit', { name: 'Big Watch', summonPower: 0, summonHp: 5 });
   bigWatch.trigger = [
     spell('trigger', {
       name: 'Big Watch',
       in: ['board'],
-      when: ['onEnter', ['summons', 'any', 'board', 'all'], ['check', 'isBig', ['arg', 'x', ['eventObj', 'subject']]]],
+      when: ['onEnter', ['summons', 'any', 'all'], ['check', 'isBig', ['arg', 'x', ['eventObj', 'subject']]]],
       effect: [['gainLife', me, num(10)]],
     }),
   ];
@@ -215,12 +216,12 @@ Tests.add('engine-ygo-engine', () => {
     Turn.flow(st);
     return s;
   };
-  const movedBy = (st, id) => run(st, ['movedBy', v([id])]);
-  const arrivedFrom = (st, id) => run(st, ['arrivedFrom', v([id])]);
+  const howMoved = (st, id) => run(st, ['howMoved', v([id])]);
+  const enteredFrom = (st, id) => run(st, ['enteredFrom', v([id])]);
   const life = (st, p) => run(st, ['life', v(p)]);
   const at = (st, id) => st.objs[id].place.at;
 
-  // ======== E1 + E2: costs are logged as costs; movedBy reads the cause of the latest move ========
+  // ======== E1 + E2: costs are logged as costs; howMoved reads the cause of the latest move ========
   let st = game();
   const pay = add(st, 'payer', 0, 'hand');
   const toss = add(st, 'pup', 0, 'hand');
@@ -235,13 +236,13 @@ Tests.add('engine-ygo-engine', () => {
     [
       st.events.find(e => e.type === 'move' && e.what === toss && e.to.at === 'gy').by,
       milled.length,
-      movedBy(st, milled[0]),
+      howMoved(st, milled[0]),
     ],
     ['cost', 1, 'effect']
   );
-  eq('movedBy: the cost move reads "cost"', movedBy(st, toss), 'cost');
-  eq('movedBy: a card that never moved reads ""', movedBy(st, st.deck[1][0]), '');
-  eq('movedBy: the spell itself went to the GY by rule after resolving', movedBy(st, pay), 'rule');
+  eq('howMoved: the cost move reads "cost"', howMoved(st, toss), 'cost');
+  eq('howMoved: a card that never moved reads ""', howMoved(st, st.deck[1][0]), '');
+  eq('howMoved: the spell itself went to the GY by rule after resolving', howMoved(st, pay), 'rule');
   eq('cost: the hand had the card first (fixture)', hand0.includes(toss), true);
 
   // deaths: one step back to the damage that killed it
@@ -252,10 +253,10 @@ Tests.add('engine-ygo-engine', () => {
   run(st, ['dealDamage', v([a]), num(3), 'normal']);
   run(st, ['dealDamage', v([b]), num(3), 'combat']);
   Damage.check(st);
-  eq('movedBy: a summon killed by a spell’s damage reads "effect"', movedBy(st, a), 'effect');
-  eq('movedBy: a summon killed by combat damage reads "combat"', movedBy(st, b), 'combat');
+  eq('howMoved: a summon killed by a spell’s damage reads "effect"', howMoved(st, a), 'effect');
+  eq('howMoved: a summon killed by combat damage reads "combat"', howMoved(st, b), 'combat');
   run(st, ['move', v([c]), 'gy']);
-  eq('movedBy: a summon moved to the GY by a spell reads "effect"', movedBy(st, c), 'effect');
+  eq('howMoved: a summon moved to the GY by a spell reads "effect"', howMoved(st, c), 'effect');
   {
     // the seat view says how a card in a GY died lately, for the client's death animations (owner 2026-12-14)
     const sv = EngineView.see(st, 0);
@@ -269,39 +270,39 @@ Tests.add('engine-ygo-engine', () => {
   run(st, ['move', v([a]), 'board']);
   run(st, ['dealDamage', v([a]), num(3), 'combat']);
   Damage.check(st);
-  eq('movedBy: only damage since it last entered the board counts', movedBy(st, a), 'combat');
+  eq('howMoved: only damage since it last entered the board counts', howMoved(st, a), 'combat');
   // a support dying with its main: by rule
   st = game();
   const top = put(st, 'brute', 0, 'z0f0');
   const under = Board.summon(Engine.ctx({ state: st, controller: 0 }), 'pup', 0, 0, 'z0f0', 'support');
   run(st, ['move', v([top]), 'gy']);
   eq(
-    'movedBy: a support that died with its main reads "rule"',
-    [st.objs[under].place.at, movedBy(st, under)],
+    'howMoved: a support that died with its main reads "rule"',
+    [st.objs[under].place.at, howMoved(st, under)],
     ['gy', 'rule']
   );
   eq(
-    'movedBy: several objects = the first one; none = ""',
-    [run(st, ['movedBy', v([top, under])]), run(st, ['movedBy', v([])])],
+    'howMoved: several objects = the first one; none = ""',
+    [run(st, ['howMoved', v([top, under])]), run(st, ['howMoved', v([])])],
     ['effect', '']
   );
 
-  // a cardDest map (Reinoheart: exiled when it leaves the board) also holds when it dies or dies with its main
+  // a whereCardGoes map (Reinoheart: exiled when it leaves the board) also holds when it dies or dies with its main
   st = game();
   const ex = put(st, 'pup', 1, 'z1f0'),
     exTop = put(st, 'brute', 1, 'z1f1'),
     exSup = Board.summon(Engine.ctx({ state: st, controller: 1 }), 'pup', 1, 1, 'z1f1', 'support');
-  for (const x of [ex, exSup]) run(st, ['addMap', v([x]), 'cardDest', str('exile'), 'leaves'], 1);
+  for (const x of [ex, exSup]) run(st, ['addMap', v([x]), 'whereCardGoes', str('exile'), 'leaves'], 1);
   run(st, ['dealDamage', v([ex]), num(3), 'normal']);
   Damage.check(st);
   run(st, ['move', v([exTop]), 'gy']);
   eq(
-    'cardDest map: a summon that dies or dies with its main goes where the map says (exile), not counted as a death',
+    'whereCardGoes map: a summon that dies or dies with its main goes where the map says (exile), not counted as a death',
     [st.objs[ex].place.at, st.objs[exSup].place.at, run(st, ['history', ['players', 'any'], 'deaths', 'game'])],
     ['exile', 'exile', 1]
   );
 
-  // an event's condition at the look before a death: movedBy sees the death being matched (owner 2026-12-14)
+  // an event's condition at the look before a death: howMoved sees the death being matched (owner 2026-12-14)
   st = game();
   const g1 = put(st, 'grave', 0, 'z0f0'),
     g2 = put(st, 'grave', 0, 'z0f1');
@@ -324,22 +325,22 @@ Tests.add('engine-ygo-engine', () => {
     );
   }
 
-  // ======== E3: arrivedFrom ========
+  // ======== E3: enteredFrom ========
   st = game();
   const cub = add(st, 'pup', 0, 'hand');
   go(st, 0, 'cast', { card: cub });
   settle(st);
   if (st.choice) settle(st);
   eq(
-    'arrivedFrom: a unit cast from the hand entered from the stack',
-    [st.objs[cub].place.at, arrivedFrom(st, cub)],
+    'enteredFrom: a unit cast from the hand entered from the stack',
+    [st.objs[cub].place.at, enteredFrom(st, cub)],
     ['board', 'stack']
   );
   run(st, ['move', v([cub]), 'gy']);
-  eq('arrivedFrom: still the stack after it left the board (its latest arrival)', arrivedFrom(st, cub), 'stack');
+  eq('enteredFrom: still the stack after it left the board (its latest arrival)', enteredFrom(st, cub), 'stack');
   run(st, ['move', v([cub]), 'board']);
-  eq('arrivedFrom: moved GY -> board reads "gy"', arrivedFrom(st, cub), 'gy');
-  eq('arrivedFrom: a card never on the board reads ""', arrivedFrom(st, st.deck[0][0]), '');
+  eq('enteredFrom: moved GY -> board reads "gy"', enteredFrom(st, cub), 'gy');
+  eq('enteredFrom: a card never on the board reads ""', enteredFrom(st, st.deck[0][0]), '');
 
   // ======== E4: once per turn, read from history ========
   st = game();
@@ -394,37 +395,35 @@ Tests.add('engine-ygo-engine', () => {
     [false, 'none', 'hand']
   );
 
-  eq('sourceCard: an activate that vanished still names its card (history object)', run(st, ['sourceCard', v([ab])]), [
-    tw2,
-  ]);
+  eq('cardOf: an activate that vanished still names its card (history object)', run(st, ['cardOf', v([ab])]), [tw2]);
   st = game();
   const tw4 = put(st, 'twice', 0, 'z0f0');
   go(st, 0, 'activate', { obj: tw4, i: 0 });
   eq(
-    'sourceCard: an activate on the stack = the card of its source summon',
-    run(st, ['sourceCard', ['stackObjects', 'ability']]),
+    'cardOf: an activate on the stack = the card of its source summon',
+    run(st, ['cardOf', ['stackObjects', 'ability']]),
     [tw4]
   );
   settle(st);
 
-  // ======== E6: spellContains ========
+  // ======== E6: spellUses ========
   st = game();
   const pc = add(st, 'pup', 0, 'hand'),
     fl = add(st, 'filler', 0, 'hand'),
     wr = add(st, 'wrap', 0, 'hand');
   eq(
-    'spellContains: a unit card’s spells use SummonUnit; a draw spell does not',
-    [run(st, ['spellContains', v([pc]), str('SummonUnit')]), run(st, ['spellContains', v([fl]), str('SummonUnit')])],
+    'spellUses: a unit card’s spells use summonUnit; a draw spell does not',
+    [run(st, ['spellUses', v([pc]), str('summonUnit')]), run(st, ['spellUses', v([fl]), str('summonUnit')])],
     [1, 0]
   );
-  eq('spellContains: the draw spell uses draw', run(st, ['spellContains', v([fl]), str('draw')]), 1);
-  eq('spellContains: looks inside the capsules a spell calls', run(st, ['spellContains', v([wr]), str('mill')]), 1);
+  eq('spellUses: the draw spell uses draw', run(st, ['spellUses', v([fl]), str('draw')]), 1);
+  eq('spellUses: looks inside the capsules a spell calls', run(st, ['spellUses', v([wr]), str('mill')]), 1);
   go(st, 0, 'cast', { card: wr });
   eq(
-    'spellContains: a card on the stack = the spell it was cast with',
+    'spellUses: a card on the stack = the spell it was cast with',
     [
-      run(st, ['spellContains', ['stackObjects', 'spell'], str('mill')]),
-      run(st, ['spellContains', ['stackObjects', 'spell'], str('draw')]),
+      run(st, ['spellUses', ['stackObjects', 'spell'], str('mill')]),
+      run(st, ['spellUses', ['stackObjects', 'spell'], str('draw')]),
     ],
     [1, 0]
   );
@@ -432,47 +431,47 @@ Tests.add('engine-ygo-engine', () => {
   const tw3 = add(st, 'twice', 0, 'hand');
   go(st, 0, 'activate', { obj: tw3, i: 0 });
   eq(
-    'spellContains: an activate on the stack = its own spell only (not the card’s default spell)',
+    'spellUses: an activate on the stack = its own spell only (not the card’s default spell)',
     [
-      run(st, ['spellContains', ['stackObjects', 'ability'], str('gainLife')]),
-      run(st, ['spellContains', ['stackObjects', 'ability'], str('SummonUnit')]),
+      run(st, ['spellUses', ['stackObjects', 'ability'], str('gainLife')]),
+      run(st, ['spellUses', ['stackObjects', 'ability'], str('summonUnit')]),
     ],
     [1, 0]
   );
   eq(
-    'spellContains: an unknown node name or nothing = 0',
-    [run(st, ['spellContains', v([pc]), str('nope')]), run(st, ['spellContains', v([]), str('draw')])],
+    'spellUses: an unknown node name or nothing = 0',
+    [run(st, ['spellUses', v([pc]), str('nope')]), run(st, ['spellUses', v([]), str('draw')])],
     [0, 0]
   );
 
-  // a word that must be among the node's own arguments; castsSummon reads what a castFree would cast, now
+  // a word that must be among the node's own arguments; wouldCastSummon reads what a castCards would cast, now
   st = game();
   const th = add(st, 'toHand', 0, 'hand'),
     tb = add(st, 'toBoard', 0, 'hand'),
     fs = add(st, 'freeSpells', 0, 'hand'),
     fu = add(st, 'freeUnits', 0, 'hand');
-  const sc = (x, ...w) => run(st, ['spellContains', v([x])].concat(w.map(str)));
+  const sc = (x, ...w) => run(st, ['spellUses', v([x])].concat(w.map(str)));
   eq(
-    'spellContains with: move onto the board, not any move',
+    'spellUses with: move onto the board, not any move',
     [sc(th, 'move'), sc(th, 'move', 'board'), sc(tb, 'move', 'board')],
     [1, 0, 1]
   );
   const ob = add(st, 'offBoard', 0, 'hand');
   eq(
-    'spellContains with: a move from the board to the GY is no move onto the board (owner 2026-12-15)',
+    'spellUses with: a move from the board to the GY is no move onto the board (owner 2026-12-15)',
     [sc(ob, 'move'), sc(ob, 'move', 'board')],
     [1, 0]
   );
-  const cs = x => run(st, ['castsSummon', v([x])]);
-  eq('castsSummon: no unit card in the hand to cast = 0', cs(fu), 0);
+  const cs = x => run(st, ['wouldCastSummon', v([x])]);
+  eq('wouldCastSummon: no unit card in the hand to cast = 0', cs(fu), 0);
   add(st, 'pup', 0, 'hand');
   const rngAt = st.rng;
   eq(
-    'castsSummon: a unit card it would cast = 1; one that casts spell cards = 0; no castFree = 0',
+    'wouldCastSummon: a unit card it would cast = 1; one that casts spell cards = 0; no castCards = 0',
     [cs(fu), cs(fs), cs(th)],
     [1, 0, 0]
   );
-  eq('castsSummon: asks nothing and uses no randomness', [st.choice, st.rng], [null, rngAt]);
+  eq('wouldCastSummon: asks nothing and uses no randomness', [st.choice, st.rng], [null, rngAt]);
 
   // ======== E7: shuffled ========
   st = game();
@@ -489,7 +488,7 @@ Tests.add('engine-ygo-engine', () => {
     three.slice().sort()
   );
 
-  // ======== E8: materialFits, namedSlot, include ========
+  // ======== E8: canFillSlot, slotNeedsName, include ========
   st = game();
   const dx = add(st, 'duo', 0, 'extra');
   const gp = add(st, 'pup', 0, 'gy'),
@@ -497,39 +496,39 @@ Tests.add('engine-ygo-engine', () => {
     gk = add(st, 'king', 0, 'gy'),
     ga = add(st, 'aloof', 0, 'gy'),
     gf = add(st, 'filler', 0, 'gy');
-  const rule = (from, inc) => run(st, ['extraDeckRule', v([dx]), v(from)].concat(inc ? [v(inc)] : []));
+  const rule = (from, inc) => run(st, ['summonRuleMet', v([dx]), v(from)].concat(inc ? [v(inc)] : []));
   eq(
-    'namedSlot: slot 1 names a card, slot 2 does not, no slot 3',
+    'slotNeedsName: slot 1 names a card, slot 2 does not, no slot 3',
     [
-      run(st, ['namedSlot', v([dx]), num(1)]),
-      run(st, ['namedSlot', v([dx]), num(2)]),
-      run(st, ['namedSlot', v([dx]), num(3)]),
+      run(st, ['slotNeedsName', v([dx]), num(1)]),
+      run(st, ['slotNeedsName', v([dx]), num(2)]),
+      run(st, ['slotNeedsName', v([dx]), num(3)]),
     ],
     [1, 0, 0]
   );
   eq(
-    'materialFits: the base meaning is the slot’s own check',
+    'canFillSlot: the base meaning is the slot’s own check',
     [
-      run(st, ['materialFits', v([gp]), v([dx]), num(1)]),
-      run(st, ['materialFits', v([gb]), v([dx]), num(1)]),
-      run(st, ['materialFits', v([gb]), v([dx]), num(2)]),
+      run(st, ['canFillSlot', v([gp]), v([dx]), num(1)]),
+      run(st, ['canFillSlot', v([gb]), v([dx]), num(1)]),
+      run(st, ['canFillSlot', v([gb]), v([dx]), num(2)]),
     ],
     [1, 0, 1]
   );
   eq('materials: Pup + Brute meet the rule; Brute alone does not', [rule([gp, gb]), rule([gb])], [1, 0]);
   eq(
-    'materialFits map (King): counts for the slot that names a card',
-    [rule([gk, gb]), run(st, ['materialFits', v([gk]), v([dx]), num(1)])],
+    'canFillSlot map (King): counts for the slot that names a card',
+    [rule([gk, gb]), run(st, ['canFillSlot', v([gk]), v([dx]), num(1)])],
     [1, 1]
   );
   eq(
-    'materialFits map (King): still fits a slot it fits anyway (a unit)',
-    run(st, ['materialFits', v([gk]), v([dx]), num(2)]),
+    'canFillSlot map (King): still fits a slot it fits anyway (a unit)',
+    run(st, ['canFillSlot', v([gk]), v([dx]), num(2)]),
     1
   );
   eq(
-    'materialFits map (Aloof): never a material',
-    [rule([gp, ga]), run(st, ['materialFits', v([ga]), v([dx]), num(2)])],
+    'canFillSlot map (Aloof): never a material',
+    [rule([gp, ga]), run(st, ['canFillSlot', v([ga]), v([dx]), num(2)])],
     [0, 0]
   );
   eq(
@@ -542,7 +541,7 @@ Tests.add('engine-ygo-engine', () => {
   eq('passive off the board: not in a place its "in" does not name (Shy in hand is a material)', rule([gp, hs]), 1);
   run(st, ['move', v([hs]), 'gy']);
   eq('passive off the board: works where its "in" names the place (Shy in the GY is not)', rule([gp, hs]), 0);
-  const picked = run(st, ['materials', 'me', v([dx]), v([gp, gb, gk]), v([gk])]);
+  const picked = run(st, ['pickMaterials', 'me', v([dx]), v([gp, gb, gk]), v([gk])]);
   eq('materials with include: the included one is among the picks', [picked.length, picked.includes(gk)], [2, true]);
 
   // ======== E9: damageOn ========
@@ -570,8 +569,8 @@ Tests.add('engine-ygo-engine', () => {
         'addMap',
         v([x]),
         'diesAtLethal',
-        ['lessThan', ['add', ['hp', ['callArg', 1]], ['damageOn', ['callArg', 1], 'combat', 'any']], num(0)],
-        'passingResolved',
+        ['lessThan', ['add', ['hp', ['callArg', 'what']], ['damageOn', ['callArg', 'what'], 'combat', 'any']], num(0)],
+        'turnEnd',
       ],
       1
     );

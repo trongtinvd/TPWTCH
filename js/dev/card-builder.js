@@ -30,6 +30,14 @@ const CardBuilder = (function () {
   // ---- data helpers
   const getAt = (o, path) => path.reduce((x, k) => (x == null ? x : x[k]), o);
   const spell = () => (sel ? getAt(card, sel) : null);
+  // the function mapped by the nearest addMap / passiveMap whose "to" holds this path, '' for none
+  function mappedAround(sp, path) {
+    for (let k = path.length - 1; k > 0; k--) {
+      const n = path[k] === 3 && getAt(sp, path.slice(0, k));
+      if (Array.isArray(n) && (n[0] === 'addMap' || n[0] === 'passiveMap')) return n[2] || '';
+    }
+    return '';
+  }
   const kindOf = s => C.SPELL_KINDS[s.kind];
   const key = p => p.join('.');
   const samePath = (a, b) => !!a && !!b && key(a) === key(b);
@@ -442,7 +450,7 @@ const CardBuilder = (function () {
           'Token (Lesser Summon, not deckable)',
           card.token,
           v => (card.token = v),
-          'Looked up by SummonLesserUnit / SummonLesserEnchantment with this id'
+          'Looked up by summonLesserUnit / summonLesserEnchantment with this id'
         )
       );
     b.appendChild(
@@ -766,8 +774,11 @@ const CardBuilder = (function () {
         const a = C.argAt(d, i);
         if (!a || a.kind === 'slot') continue;
         const at = path.concat(i);
-        if (a.kind === 'enum') {
-          const s = select(a.opts, node[i], v => (getAt(sp, path)[i] = v));
+        // callArg: one of the arguments of the function that is mapped around it (owner 2026-12-22)
+        const names = node[0] === 'callArg' ? C.argNames(mappedAround(sp, path)) : [],
+          opts = a.kind === 'enum' ? a.opts : names.length ? [...new Set(names.concat(node[i] || []))] : null;
+        if (opts) {
+          const s = select(opts, node[i], v => (getAt(sp, path)[i] = v));
           s.title = a.n;
           r.appendChild(s);
         } else {

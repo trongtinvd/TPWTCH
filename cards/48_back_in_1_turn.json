@@ -42,23 +42,23 @@
       "params": [],
       "effect": [
         [
-          "all",
+          "forEach",
           [
             "filter",
             ["cards", ["player", "me"], "gy"],
             ["greaterThan", ["counters", ["it"], ["string", "back in 1 turn"]], ["value", 0]]
           ],
           [
-            "Combine",
+            "combine",
             ["removeCounter", ["it"], ["string", "back in 1 turn"], ["value", 1]],
-            ["Then", ["sayYes", ["player", "me"], "Return it to the board?"], ["move", ["it"], "board"]]
+            ["then", ["sayYes", ["player", "me"], "Return it to the board?"], ["move", ["it"], "board"]]
           ]
         ]
       ],
       "in": ["hand"],
       "desc": {
         "text": "When your Value spell resolves: for each card in your GY with a \"back in 1 turn\" counter, remove that counter, then you may return that card to the board.",
-        "of": "1f804495"
+        "of": "fc046d7a"
       }
     }
   ],

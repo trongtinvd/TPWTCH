@@ -29,11 +29,11 @@
       "cond": null,
       "cost": [],
       "params": [],
-      "effect": [["addMap", ["eventObj", "subject"], "spellsOf", ["noObjects"], "passingResolved"]],
+      "effect": [["addMap", ["eventObj", "subject"], "spellsOf", ["noObjects"], "turnEnd"]],
       "in": ["hand"],
       "desc": {
         "text": "When an enchantment enters this zone: it loses all its spells until the end of the turn.",
-        "of": "075aa973"
+        "of": "31a865a4"
       }
     }
   ],

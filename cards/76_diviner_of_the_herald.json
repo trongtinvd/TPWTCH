@@ -17,8 +17,8 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "Summon this card.", "of": "d5c0e36f"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "Summon this card.", "of": "9681604f"}
   },
   "activate": [],
   "trigger": [
@@ -34,7 +34,7 @@
       "params": [],
       "effect": [
         [
-          "any",
+          "forPicked",
           "me",
           [
             "filter",
@@ -53,7 +53,7 @@
       "in": ["board"],
       "desc": {
         "text": "When this card enters the board: you may send a Fairy unit card from your deck or extra deck to the GY. Once per turn.",
-        "of": "736f2b9e"
+        "of": "c2e132fd"
       }
     },
     {
@@ -61,14 +61,14 @@
       "kind": "trigger",
       "hp": 0,
       "oncePerTurn": false,
-      "when": ["onMove", ["self"], "board", "gy", ["sameText", ["movedBy", ["self"]], ["string", "cost"]]],
+      "when": ["onMove", ["self"], "board", "gy", ["sameText", ["howMoved", ["self"]], ["string", "cost"]]],
       "may": true,
       "cond": null,
       "cost": [],
       "params": [],
       "effect": [
         [
-          "any",
+          "forPicked",
           "me",
           [
             "filter",
@@ -87,7 +87,7 @@
       "in": ["gy"],
       "desc": {
         "text": "When this summon is sent from the board to the GY to pay a cost: you may add a Fairy unit card from your deck to your hand.",
-        "of": "63c1c55c"
+        "of": "4d66908e"
       }
     }
   ],

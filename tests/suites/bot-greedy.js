@@ -20,7 +20,7 @@ Tests.add('bot-greedy', () => {
       spell('heal', [['gainLife', me, num(6)]]),
       spell('finish', [['dealDamage', ['players', 'foe'], num(5), 'normal']], [['spendAP', me, num(1)]]),
       spell('zap', [
-        ['dealDamage', ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'], num(3), 'normal'],
+        ['dealDamage', ['target', 'me', ['summons', 'foe', 'main'], num(1), 'required'], num(3), 'normal'],
       ]),
       spell('shock', [['dealDamage', ['players', 'foe'], num(2), 'normal']]),
       unit('big', 4, 2),
@@ -254,7 +254,7 @@ Tests.add('bot-greedy-search', () => {
   const { eq, check } = Tests.ctx;
   const C = NodeCatalog,
     num = x => ['value', x],
-    foes = ['summons', 'foe', 'board', 'main'],
+    foes = ['summons', 'foe', 'main'],
     pick = ['pick', 'me', foes, num(1)];
   const card = (id, frame, more) => Object.assign(C.setFrame(C.emptyCard(), frame), { id, name: id }, more);
   const AP = [['spendAP', ['player', 'me'], num(1)]];

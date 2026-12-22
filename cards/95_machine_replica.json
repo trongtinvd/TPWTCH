@@ -16,8 +16,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "1 AP. Summon this card.", "of": "76ba0d07"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "1 AP. Summon this card.", "of": "8971efe7"}
   },
   "activate": [],
   "trigger": [
@@ -66,7 +66,7 @@
           "spellsOf",
           [
             "union",
-            ["prev"],
+            ["previousValue"],
             ["spellsOfKind", ["summonsIn", ["zoneOf", ["self"]], "support"], "activate"],
             ["spellsOfKind", ["summonsIn", ["zoneOf", ["self"]], "support"], "trigger"]
           ]
@@ -75,7 +75,7 @@
       "in": ["board"],
       "desc": {
         "text": "This summon has the activate and trigger spells of every card attached to it.",
-        "of": "55febd72"
+        "of": "1b35bbc5"
       }
     }
   ]

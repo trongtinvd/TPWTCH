@@ -16,8 +16,8 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["SummonEnchantment", null, "main"]],
-    "desc": {"text": "Summon this card.", "of": "61b69aec"}
+    "effect": [["summonEnchantment", null, "main"]],
+    "desc": {"text": "Summon this card.", "of": "7817764c"}
   },
   "activate": [],
   "trigger": [
@@ -28,20 +28,12 @@
       "oncePerTurn": true,
       "when": [
         "onEnter",
-        [
-          "filter",
-          ["union", ["summons", "any", "board", "main"], ["summons", "any", "board", "lesser"]],
-          ["isUnit", ["it"]]
-        ],
+        ["filter", ["union", ["summons", "any", "main"], ["summons", "any", "lesser"]], ["isUnit", ["it"]]],
         [
           "greaterThan",
           [
             "count",
-            [
-              "filter",
-              ["summons", "me", "board", "main"],
-              ["and", ["isUnit", ["it"]], ["hasType", ["it"], "Tearlaments"]]
-            ]
+            ["filter", ["summons", "me", "main"], ["and", ["isUnit", ["it"]], ["hasType", ["it"], "Tearlaments"]]]
           ],
           ["value", 0]
         ]
@@ -52,22 +44,22 @@
       "params": [],
       "effect": [
         [
-          "Then",
+          "then",
           ["mill", ["player", "me"], ["value", 3]],
           [
             "addMap",
             ["player", "foe"],
             "spellsOf",
-            ["union", ["prev"], ["printedSpells", "61_screams_chill"]],
-            "passingResolved"
+            ["union", ["previousValue"], ["printedSpells", "61_screams_chill"]],
+            "turnEnd"
           ]
         ]
       ],
       "in": ["board"],
       "desc": {
         "text": "When a unit enters the board on either side, if you control a Tearlaments unit: you may send the top 3 cards of your deck to the GY, then until end of turn your foe’s units get -1 power.",
-        "of": "10dd6780",
-        "caps": {"61_screams_chill": "2d692110"}
+        "of": "3f7e682a",
+        "caps": {"61_screams_chill": "95585470"}
       }
     },
     {
@@ -82,7 +74,7 @@
       "params": [],
       "effect": [
         [
-          "any",
+          "forPicked",
           "me",
           [
             "filter",
@@ -97,8 +89,8 @@
       "in": ["gy"],
       "desc": {
         "text": "If this card is sent to the GY by a spell: you may add a Tearlaments Trap card from your deck to your hand.",
-        "of": "478ea3f4",
-        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
+        "of": "60cbb0db",
+        "caps": {"67_sent_to_the_gy_by_a_spell": "a92c46ad"}
       }
     }
   ],

@@ -16,8 +16,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonEnchantment", null, "main"]],
-    "desc": {"text": "1 AP; summon this card.", "of": "4bc69784"}
+    "effect": [["summonEnchantment", null, "main"]],
+    "desc": {"text": "1 AP; summon this card.", "of": "ed1741e4"}
   },
   "activate": [],
   "trigger": [
@@ -26,14 +26,14 @@
       "kind": "trigger",
       "hp": 2,
       "oncePerTurn": false,
-      "when": ["onEnter", ["self"], ["sameText", ["arrivedFrom", ["self"]], ["string", "stack"]]],
+      "when": ["onEnter", ["self"], ["sameText", ["enteredFrom", ["self"]], ["string", "stack"]]],
       "may": true,
       "cond": null,
       "cost": [],
       "params": [],
       "effect": [
         [
-          "any",
+          "forPicked",
           "me",
           [
             "filter",
@@ -48,7 +48,7 @@
       "in": ["board"],
       "desc": {
         "text": "When this card is cast onto the board: you may add a Tearlaments unit card from your deck to your hand.",
-        "of": "5e0cc73d"
+        "of": "e3f3ba80"
       }
     },
     {
@@ -64,7 +64,7 @@
             "union",
             [
               "filter",
-              ["summons", "any", "board", "all"],
+              ["summons", "any", "all"],
               ["and", ["hasType", ["it"], "Tearlaments"], ["equal", ["owner", ["it"]], ["player", "me"]]]
             ],
             ["filter", ["cards", ["player", "me"], "gy"], ["hasType", ["it"], "Tearlaments"]]
@@ -78,7 +78,7 @@
             "union",
             [
               "filter",
-              ["summons", "any", "board", "all"],
+              ["summons", "any", "all"],
               ["and", ["hasType", ["it"], "Tearlaments"], ["equal", ["owner", ["it"]], ["player", "me"]]]
             ],
             ["filter", ["cards", ["player", "me"], "gy"], ["hasType", ["it"], "Tearlaments"]]
@@ -96,7 +96,7 @@
           "value": [
             "target",
             "me",
-            ["summons", "any", "board", "main"],
+            ["summons", "any", "main"],
             ["value", 1],
             "required",
             "Choose a main summon to deal damage to"
@@ -107,7 +107,7 @@
       "in": ["board"],
       "desc": {
         "text": "When one of your Tearlaments cards goes from the board or your GY into your deck or extra deck: you may target a main summon; deal damage to it equal to that card’s printed power.",
-        "of": "2d0da1f1"
+        "of": "dbdccec5"
       }
     }
   ],
@@ -120,7 +120,7 @@
           "buff",
           [
             "filter",
-            ["summons", "me", "board", "main"],
+            ["summons", "me", "main"],
             ["or", ["isFrame", ["it"], "extraDeckUnit"], ["hasType", ["it"], "Tearlaments"]]
           ],
           "power",
@@ -128,7 +128,7 @@
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "Your main summons that are extra deck units or Tearlaments get +1 power.", "of": "03a3aa02"}
+      "desc": {"text": "Your main summons that are extra deck units or Tearlaments get +1 power.", "of": "fcbe0d06"}
     }
   ]
 }

@@ -11,7 +11,7 @@ Tests.add('engine-capsule', () => {
     c.defaultSpell.params = params || [];
     return c;
   };
-  const fireBall = card('fireBall', [['fallback', ['param', 'target'], v(3)]], [{ name: 'target', value: null }]);
+  const fireBall = card('fireBall', [['orElse', ['param', 'target'], v(3)]], [{ name: 'target', value: null }]);
   const runId = (pool, id) => Engine.runSpell(pool.cards[id].defaultSpell).results;
   let pool = EngineLoader.load([fireBall, card('passTen', [['capsule', 'fireBall', ['arg', 'target', v(10)]]])]);
   eq('loader: no errors', pool.errors, []);
@@ -36,8 +36,8 @@ Tests.add('engine-capsule', () => {
   ]);
   eq('capsule: nested, an arg passed through a param', runId(pool, 'outer'), [7]);
   pool = EngineLoader.load([card('two', [v(1), v(0)]), card('useTwo', [['capsule', 'two']])]);
-  eq('capsule: several statements become one Combine', pool.cards.useTwo.defaultSpell.effect[0][0], 'Combine');
-  eq('capsule: its result is the Combine mask', runId(pool, 'useTwo'), [2]);
+  eq('capsule: several statements become one combine', pool.cards.useTwo.defaultSpell.effect[0][0], 'combine');
+  eq('capsule: its result is the combine mask', runId(pool, 'useTwo'), [1]);
   const errsOf = cards => EngineLoader.load(cards).errors;
   eq('loader: a cycle is refused', errsOf([card('a', [['capsule', 'b']]), card('b', [['capsule', 'a']])]), [
     'a: capsule cycle a -> b -> a',
@@ -150,7 +150,7 @@ Tests.add('engine-check', () => {
         card(
           'asks',
           [['count', ['param', 't']]],
-          [{ name: 't', value: ['target', 'me', ['summons', 'any', 'board', 'all'], v(1), 'required'] }]
+          [{ name: 't', value: ['target', 'me', ['summons', 'any', 'all'], v(1), 'required'] }]
         ),
         card('u2', [['check', 'asks']]),
       ],
@@ -171,18 +171,13 @@ Tests.add('engine-check', () => {
   );
   const inner = card(
     'inner',
-    [['count', ['filter', ['summons', 'any', 'board', 'all'], ['count', ['intersect', ['it'], ['param', 'x']]]]]],
+    [['count', ['filter', ['summons', 'any', 'all'], ['count', ['intersect', ['it'], ['param', 'x']]]]]],
     [{ name: 'x', value: ['self'] }]
   );
   check(
     'check: a passed tree reading it inside the check’s own filter is refused',
     refused(
-      [
-        inner,
-        card('u5', [
-          ['count', ['filter', ['summons', 'any', 'board', 'all'], ['check', 'inner', ['arg', 'x', ['it']]]]],
-        ]),
-      ],
+      [inner, card('u5', [['count', ['filter', ['summons', 'any', 'all'], ['check', 'inner', ['arg', 'x', ['it']]]]]])],
       /inside a filter/
     )
   );

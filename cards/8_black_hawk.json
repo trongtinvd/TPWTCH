@@ -15,7 +15,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [],
   "trigger": [
@@ -30,7 +30,7 @@
         [
           "repeat",
           ["value", 5],
-          ["addMap", ["self"], "power", ["multiply", ["prev"], ["value", 2]], "passingResolved"]
+          ["addMap", ["self"], "power", ["multiply", ["previousValue"], ["value", 2]], "turnEnd"]
         ]
       ],
       "when": ["onRoleSpell", ["player", "me"], "combat", "resolved"],
@@ -38,7 +38,7 @@
       "in": ["board"],
       "desc": {
         "text": "When your Combat spell resolves:\nDouble this summon’s power 5 times, until end of turn.",
-        "of": "6104ee91"
+        "of": "523447f9"
       }
     }
   ],

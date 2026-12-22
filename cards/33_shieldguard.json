@@ -15,7 +15,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [
     {
@@ -24,7 +24,7 @@
       "speed": "Fast",
       "hp": 1,
       "cond": null,
-      "cost": [["Combine", ["reveal", ["self"]], ["value", 1]]],
+      "cost": [["combine", ["reveal", ["self"]], ["value", 1]]],
       "params": [
         {
           "name": "mine",
@@ -33,7 +33,7 @@
             "me",
             [
               "filter",
-              ["summons", "me", "board", "main"],
+              ["summons", "me", "main"],
               [
                 "count",
                 [
@@ -42,7 +42,7 @@
                   [
                     "and",
                     ["equal", ["controller", ["it"]], ["player", "foe"]],
-                    ["equal", ["column", ["it"]], ["column", ["outer"]]]
+                    ["equal", ["column", ["it"]], ["column", ["outerIt"]]]
                   ]
                 ]
               ]
@@ -55,17 +55,17 @@
       ],
       "effect": [
         [
-          "Then",
+          "then",
           ["isIn", ["self"], "hand"],
           ["count", ["param", "mine"]],
-          ["SummonUnit", ["zoneOf", ["param", "mine"]], "top"]
+          ["summonUnit", ["zoneOf", ["param", "mine"]], "top"]
         ]
       ],
       "oncePerTurn": false,
       "in": ["hand"],
       "desc": {
         "text": "Reveal this card, target a main summon you control in the column of a foe’s attack.\nSummon this card on top of it.",
-        "of": "b5b095c3"
+        "of": "907fa32c"
       }
     }
   ],
@@ -91,11 +91,18 @@
     {
       "name": "Cover",
       "kind": "passive",
-      "effect": [["passiveMap", ["self"], "mainLeft", ["fallback", ["rise", ["covered", ["self"]]], ["prev"]]]],
+      "effect": [
+        [
+          "passiveMap",
+          ["self"],
+          "whenMainLeaves",
+          ["orElse", ["riseToMain", ["summonedOnTopOf", ["self"]]], ["previousValue"]]
+        ]
+      ],
       "in": ["board"],
       "desc": {
         "text": "When this leaves the board, the summon it covers becomes the main summon of the zone instead of dying.",
-        "of": "e55b8de3"
+        "of": "5f770c0e"
       }
     }
   ]

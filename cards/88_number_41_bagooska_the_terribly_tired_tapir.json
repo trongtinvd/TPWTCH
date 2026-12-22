@@ -28,31 +28,31 @@
     "name": "",
     "kind": "default",
     "speed": "Slow",
-    "cond": ["extraDeckRule", ["self"], ["summons", "me", "board", "main"]],
+    "cond": ["summonRuleMet", ["self"], ["summons", "me", "main"]],
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [
       {
         "name": "m",
         "value": [
-          "materials",
+          "pickMaterials",
           "me",
           ["self"],
-          ["filter", ["summons", "me", "board", "main"], ["not", ["castWithoutCost", ["self"]]]]
+          ["filter", ["summons", "me", "main"], ["not", ["castWithoutCost", ["self"]]]]
         ]
       }
     ],
     "effect": [
       [
-        "Then",
+        "then",
         ["or", ["castWithoutCost", ["self"]], ["equal", ["count", ["param", "m"]], ["value", 2]]],
-        ["SummonUnit", ["union", ["zones", "me", "front", "empty"], ["zoneOf", ["param", "m"]]], "top"]
+        ["summonUnit", ["union", ["zones", "me", "front", "empty"], ["zoneOf", ["param", "m"]]], "top"]
       ],
       ["putBeneath", ["param", "m"], ["self"]]
     ],
     "in": ["extra"],
     "desc": {
       "text": "Cast from your extra deck. 1 AP; summon this card in an empty zone or the zone of one of its materials, then put both materials beneath it (none when a spell casts it free).",
-      "of": "7393dba1"
+      "of": "0541e56c"
     }
   },
   "activate": [],
@@ -95,12 +95,12 @@
         [
           "passiveMap",
           ["self"],
-          "legalTarget",
-          ["and", ["prev"], ["not", ["count", ["intersect", ["callArg", 4], ["players", "foe"]]]]]
+          "canBeTargeted",
+          ["and", ["previousValue"], ["not", ["count", ["intersect", ["callArg", "player"], ["players", "foe"]]]]]
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "Your foe’s spells cannot target this summon.", "of": "a688bbe6"}
+      "desc": {"text": "Your foe’s spells cannot target this summon.", "of": "af167d8b"}
     },
     {
       "name": "Heavy Sleep",
@@ -112,20 +112,20 @@
           "canMove",
           [
             "and",
-            ["prev"],
+            ["previousValue"],
             [
               "not",
               [
                 "and",
-                ["sameText", ["callArg", 2], ["string", "gy"]],
-                ["count", ["intersect", ["callArg", 5], ["players", "foe"]]]
+                ["sameText", ["callArg", "to"], ["string", "gy"]],
+                ["count", ["intersect", ["callArg", "player"], ["players", "foe"]]]
               ]
             ]
           ]
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "Your foe’s spells cannot send this summon to the GY.", "of": "edf4b571"}
+      "desc": {"text": "Your foe’s spells cannot send this summon to the GY.", "of": "50421c8f"}
     },
     {
       "name": "Deep Sleep",
@@ -137,13 +137,13 @@
           "diesAtLethal",
           [
             "and",
-            ["prev"],
+            ["previousValue"],
             ["lessThan", ["add", ["hp", ["self"]], ["damageOn", ["self"], "spell", "foe"]], ["value", 0]]
           ]
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "Damage from your foe’s spells cannot kill this summon.", "of": "1c8cdccf"}
+      "desc": {"text": "Damage from your foe’s spells cannot kill this summon.", "of": "06fb926c"}
     },
     {
       "name": "Big Yawn",
@@ -158,7 +158,7 @@
               "count",
               [
                 "filter",
-                ["sourceCard", ["it"]],
+                ["cardOf", ["it"]],
                 ["and", ["isIn", ["it"], "board"], ["equal", ["controller", ["it"]], ["player", "foe"]]]
               ]
             ]
@@ -168,7 +168,7 @@
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "Activate and trigger spells of summons your foe controls have stack HP -1.", "of": "874529b1"}
+      "desc": {"text": "Activate and trigger spells of summons your foe controls have stack HP -1.", "of": "f2076279"}
     }
   ]
 }

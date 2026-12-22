@@ -52,10 +52,10 @@ Tests.add('engine-board', () => {
   );
   eq('adjacent: back row middle', run(st, ['adjacent', ['$v', ['z1b2']]]).sort(), ['z1b1', 'z1b3', 'z1f2']);
 
-  // ---- summoning (default spell = SummonUnit(empty, main))
+  // ---- summoning (default spell = summonUnit(empty, main))
   st = fresh();
   const w = cast(st, 'wolf', 0);
-  check('summon: SummonUnit returns the new summon', typeof w === 'string' && !!st.objs[w]);
+  check('summon: summonUnit returns the new summon', typeof w === 'string' && !!st.objs[w]);
   const wo = st.objs[w];
   eq(
     'summon: a unit goes to its controller’s first empty front zone',
@@ -93,25 +93,25 @@ Tests.add('engine-board', () => {
   eq('summon: an unusable zone is skipped', st.objs[cast(st, 'wolf', 0)].place.zone, 'z0f1');
   eq(
     'summon: an unusable zone picked by set fails',
-    run(st, ['SummonUnit', ['$v', ['z0f0']], 'main'], 0, { card: { cardId: 'wolf', owner: 0 } }),
+    run(st, ['summonUnit', ['$v', ['z0f0']], 'main'], 0, { card: { cardId: 'wolf', owner: 0 } }),
     0
   );
   // a zone named by the card: any row, either side (owner 2026-12-06, The Vine); the spell's controller controls it
   const sum = (node, cardId, zone) => run(st, [node, ['$v', [zone]], 'main'], 0, { card: { cardId, owner: 0 } });
   const zoneOf = id => id && st.objs[id].place.zone;
-  eq('summon: a named back zone takes a unit', zoneOf(sum('SummonUnit', 'wolf', 'z0b4')), 'z0b4');
-  eq('summon: a named front zone takes an enchantment', zoneOf(sum('SummonEnchantment', 'wall', 'z0f4')), 'z0f4');
-  const onFoe = sum('SummonUnit', 'wolf', 'z1f4');
+  eq('summon: a named back zone takes a unit', zoneOf(sum('summonUnit', 'wolf', 'z0b4')), 'z0b4');
+  eq('summon: a named front zone takes an enchantment', zoneOf(sum('summonEnchantment', 'wall', 'z0f4')), 'z0f4');
+  const onFoe = sum('summonUnit', 'wolf', 'z1f4');
   eq('summon: a named zone on the foe side, still yours', [zoneOf(onFoe), Board.ctl(st, onFoe)], ['z1f4', 0]);
-  eq('summon: a named occupied zone fails', sum('SummonUnit', 'wolf', 'z1f4'), 0);
+  eq('summon: a named occupied zone fails', sum('summonUnit', 'wolf', 'z1f4'), 0);
 
   // ---- supports
   st = fresh();
   const top = cast(st, 'wolf', 0);
   const ctxW = { card: { cardId: 'wolf', owner: 0 } };
-  eq('support: needs a main in the zone', run(st, ['SummonUnit', ['$v', ['z0f1']], 'support'], 0, ctxW), 0);
-  const s1 = run(st, ['SummonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW);
-  const s2 = run(st, ['SummonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW);
+  eq('support: needs a main in the zone', run(st, ['summonUnit', ['$v', ['z0f1']], 'support'], 0, ctxW), 0);
+  const s1 = run(st, ['summonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW);
+  const s2 = run(st, ['summonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW);
   eq('support: newest support on top (supports top first)', st.zones.z0f0.supports, [s2, s1]);
   eq('support: place', st.objs[s1].place, { at: 'board', zone: 'z0f0', role: 'support' });
   eq(
@@ -121,31 +121,31 @@ Tests.add('engine-board', () => {
   );
   eq(
     'support: an empty-set support picks an occupied own zone',
-    run(st, ['SummonUnit', null, 'support'], 0, ctxW) && st.zones.z0f0.supports.length,
+    run(st, ['summonUnit', null, 'support'], 0, ctxW) && st.zones.z0f0.supports.length,
     3
   );
 
   // ---- moves
   st = fresh();
   const a = cast(st, 'wolf', 0),
-    b = run(st, ['SummonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW),
-    lv = run(st, ['SummonLesserUnit', 'vine', null], 0);
+    b = run(st, ['summonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW),
+    lv = run(st, ['summonLesserUnit', 'vine', null], 0);
   eq(
-    'lesser: SummonLesserUnit makes a lesser unit in the front row',
+    'lesser: summonLesserUnit makes a lesser unit in the front row',
     [st.objs[lv].lesser, st.objs[lv].place.zone, st.objs[lv].source.cardId],
     [true, 'z0f1', 'vine']
   );
   {
     const s2 = fresh(),
-      lw = run(s2, ['SummonLesserUnit', 'wolf', null], 0);
+      lw = run(s2, ['summonLesserUnit', 'wolf', null], 0);
     eq(
       'lesser: a non-token Summon Unit card makes a Lesser copy of it (P4, owner 2026-12-05)',
       [s2.objs[lw].lesser, s2.objs[lw].source.cardId],
       [true, 'wolf']
     );
   }
-  eq('lesser: an unknown id fails', run(st, ['SummonLesserUnit', 'nope', null], 0), 0);
-  run(st, ['SummonUnit', ['$v', ['z0f1']], 'support'], 0, ctxW);
+  eq('lesser: an unknown id fails', run(st, ['summonLesserUnit', 'nope', null], 0), 0);
+  run(st, ['summonUnit', ['$v', ['z0f1']], 'support'], 0, ctxW);
   st.events.length = 0;
   Board.addStatus(st, a, { kind: 'buff' });
   eq('move: main to GY = 1', run(st, ['move', ['$v', [a]], 'gy']), 1);
@@ -196,7 +196,7 @@ Tests.add('engine-board', () => {
   // ---- board-to-board (Board.place: shift, main <-> support)
   st = fresh();
   const m = cast(st, 'wolf', 0),
-    sp = run(st, ['SummonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW);
+    sp = run(st, ['summonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW);
   st.events.length = 0;
   eq(
     'place: shift the main to an empty zone takes its supports? no: supports die',
@@ -207,7 +207,7 @@ Tests.add('engine-board', () => {
   eq('place: onto an occupied main fails', Board.place(st, cast(st, 'wolf', 0), 'z0f1', 'main', 'effect'), 0);
   st = fresh();
   const m2 = cast(st, 'wolf', 0),
-    s3 = run(st, ['SummonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW);
+    s3 = run(st, ['summonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW);
   eq(
     'place: a support becomes the main once the main left (Shieldguard style)',
     [Board.place(st, s3, 'z0f2', 'main', 'effect'), st.zones.z0f0.supports, st.objs[s3].place.zone],
@@ -222,10 +222,10 @@ Tests.add('engine-board', () => {
   // ---- the main-leaves rule is a dictionary function (an "instead" map can change it)
   st = fresh();
   const g = cast(st, 'wolf', 0),
-    g1 = run(st, ['SummonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW),
-    g2 = run(st, ['SummonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW);
+    g1 = run(st, ['summonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW),
+    g2 = run(st, ['summonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW);
   const shieldguard = Dict.extend(Dict.BASE, {
-    name: 'mainLeft',
+    name: 'whenMainLeaves',
     fn: (c, args) => {
       const z = c.state.zones[c.ev(args[0])[1]]; // [the main that left, its zone]
       return z.supports.length ? Board.place(c.state, z.supports[0], z.key, 'main', 'rule') : 0;
@@ -233,7 +233,7 @@ Tests.add('engine-board', () => {
   });
   run(st, ['move', ['$v', [g]], 'gy'], 0, { dict: shieldguard });
   eq(
-    'mainLeft map: the top support becomes the main, the other stays beneath',
+    'whenMainLeaves map: the top support becomes the main, the other stays beneath',
     [st.zones.z0f0.main, st.zones.z0f0.supports, st.objs[g2].place.role],
     [g2, [g1], 'main']
   );
@@ -241,28 +241,23 @@ Tests.add('engine-board', () => {
   // ---- sets and values
   st = fresh();
   const q = cast(st, 'wolf', 0),
-    qs = run(st, ['SummonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW),
+    qs = run(st, ['summonUnit', ['$v', ['z0f0']], 'support'], 0, ctxW),
     qe = cast(st, 'wall', 0),
-    ql = run(st, ['SummonLesserEnchantment', 'seed', null], 0),
+    ql = run(st, ['summonLesserEnchantment', 'seed', null], 0),
     qf = cast(st, 'wolf', 1);
   run(st, ['move', ['$v', [qe]], 'gy']);
-  eq('summons: mine on the board, all roles', run(st, ['summons', 'me', 'board', 'all']), [q, qs, ql]);
+  eq('summons: mine on the board, all roles', run(st, ['summons', 'me', 'all']), [q, qs, ql]);
   eq(
     'summons: main / support / lesser',
-    [
-      run(st, ['summons', 'me', 'board', 'main']),
-      run(st, ['summons', 'me', 'board', 'support']),
-      run(st, ['summons', 'any', 'any', 'lesser']),
-    ],
+    [run(st, ['summons', 'me', 'main']), run(st, ['summons', 'me', 'support']), run(st, ['summons', 'any', 'lesser'])],
     [[q, ql], [qs], [ql]]
   );
-  eq('summons: the foe’s, any place', run(st, ['summons', 'foe', 'any', 'all']), [qf]);
-  eq(
-    'summons: none in the GY (a summon that left the board is a card again, owner 2026-12-13)',
-    run(st, ['summons', 'me', 'gy', 'all']),
-    []
+  eq('summons: the foe’s, any place', run(st, ['summons', 'foe', 'all']), [qf]);
+  check(
+    'summons: none in the GY (a summon that left the board is a card again)',
+    !run(st, ['summons', 'me', 'all']).includes(qe)
   );
-  eq('summons: seen from player 1', run(st, ['summons', 'me', 'board', 'all'], 1), [qf]);
+  eq('summons: seen from player 1', run(st, ['summons', 'me', 'all'], 1), [qf]);
   eq('zones: my empty front', run(st, ['zones', 'me', 'front', 'empty']), ['z0f1', 'z0f2', 'z0f3', 'z0f4']);
   eq('zones: occupied, any side', run(st, ['zones', 'any', 'any', 'occupied']), ['z0f0', 'z0b1', 'z1f0']);
   eq(

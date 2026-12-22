@@ -13,18 +13,12 @@ Tests.add('engine-log', () => {
   Object.assign(fetch.defaultSpell, {
     params: [{ name: 'f', value: ['target', 'me', ['cards', me, 'hand'], num(1), 'required'] }],
     cost: [['move', ['param', 'f'], 'gy']],
-    effect: [['draw', me, ['fix', ['count', ['param', 'f']]]]],
+    effect: [['draw', me, ['readWhenPut', ['count', ['param', 'f']]]]],
   });
   // hush: target a foe summon, it loses its spells until the end of the turn
   const hush = card('hush', 'spell', { name: 'Hush' });
   hush.defaultSpell.effect = [
-    [
-      'addMap',
-      ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'],
-      'spellsOf',
-      ['noObjects'],
-      'passingResolved',
-    ],
+    ['addMap', ['target', 'me', ['summons', 'foe', 'main'], num(1), 'required'], 'spellsOf', ['noObjects'], 'turnEnd'],
   ];
   // grab: target a card in your foe's hand, put it into their GY
   const grab = card('grab', 'spell', { name: 'Grab' });
@@ -136,7 +130,7 @@ Tests.add('engine-log', () => {
     eq(
       'log: a map added: on what, which map, until, from what, the spell, its words',
       map && [map.on, map.map, map.until, map.source, map.spell, !!map.text],
-      [w, 'spellsOf', 'passingResolved', h, 'Hush', true]
+      [w, 'spellsOf', 'turnEnd', h, 'Hush', true]
     );
     eq(
       'log: the map line names what did it',
@@ -149,7 +143,7 @@ Tests.add('engine-log', () => {
     eq(
       'log: the map ends at the end of the turn',
       ended.map(e => [e.on, e.map, e.why]),
-      [[w, 'spellsOf', 'passingResolved']]
+      [[w, 'spellsOf', 'turnEnd']]
     );
     eq('log: the map-ended line', EngineNarrate.line(st, ended[0], 0), 'The effect of Hush on El Shaddoll Winda ends');
     const n3 = st.events.length;

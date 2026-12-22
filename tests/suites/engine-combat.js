@@ -27,9 +27,9 @@ Tests.add('engine-combat', () => {
   };
   const cards = [
     spell('filler', 'Slow', [['draw', me, num(1)]]),
-    spell('blast', 'Quick', [['hitStack', ['stackObjects', 'any'], num(5)]]),
+    spell('blast', 'Quick', [['damageStack', ['stackObjects', 'any'], num(5)]]),
     spell('cancel', 'Quick', [['cancelAttack', ['stackObjects', 'attack']]]),
-    spell('again', 'Quick', [['attack', ['summons', 'me', 'board', 'main']]]),
+    spell('again', 'Quick', [['attack', ['summons', 'me', 'main']]]),
     unit('u1', 1, 3),
     unit('u3', 3, 3),
     unit('u4', 4, 3),
@@ -156,7 +156,7 @@ Tests.add('engine-combat', () => {
     [go(st, 0, 'attack', { obj: b }), pass2(st), life(st, 1)],
     [null, [null, null], 16]
   );
-  run(st, ['addCounter', v([late]), ['string', 'attack'], num(1), 'passingResolved']);
+  run(st, ['addCounter', v([late]), ['string', 'attack'], num(1), 'turnEnd']);
   eq(
     'combat: the counters last until the turn ends (the Passing spell resolves)',
     [Kit.endTurn(st, 0), counters(st, late)],
@@ -228,7 +228,7 @@ Tests.add('engine-combat', () => {
   // ---- zone HP is not hit by attacks (owner 2026-12-05)
   [st] = game();
   const zAtk = put(st, 'u3', 0, 'z0f3');
-  run(st, ['addMap', v(['z1f3']), 'hp', ['add', ['prev'], num(4)], 'never']);
+  run(st, ['addMap', v(['z1f3']), 'hp', ['add', ['previousValue'], num(4)], 'never']);
   combat(st);
   go(st, 0, 'attack', { obj: zAtk });
   pass2(st);
@@ -256,16 +256,16 @@ Tests.add('engine-combat', () => {
   combat(st);
   go(st, 0, 'attack', { obj: tough });
   const k2 = st.stack[0];
-  eq('hitStack: an attack is not hit (Blast cast in response)', go(st, 1, 'cast', { card: ids[1][0] }), null);
+  eq('damageStack: an attack is not hit (Blast cast in response)', go(st, 1, 'cast', { card: ids[1][0] }), null);
   pass2(st);
-  check('hitStack: no stackDamage status on the attack', !st.objs[k2].statuses.some(z => z.kind === 'stackDamage'));
+  check('damageStack: no stackDamage status on the attack', !st.objs[k2].statuses.some(z => z.kind === 'stackDamage'));
   eq(
-    'hitStack: the attack is still there and not countered',
+    'damageStack: the attack is still there and not countered',
     [st.stack, st.events.some(e => e.type === 'countered' && e.what === k2)],
     [[k2], false]
   );
   pass2(st);
-  eq('hitStack: it resolves normally', life(st, 1), 17);
+  eq('damageStack: it resolves normally', life(st, 1), 17);
 
   // ---- the attacker left the board: power 0, the bonus still lands down the column it stood in
   [st] = game();
@@ -343,7 +343,7 @@ Tests.add('engine-combat', () => {
   [st] = game();
   const tame = put(st, 'u3', 0, 'z0f1');
   combat(st);
-  run(st, ['addMap', v(tame), 'canAttack', num(0), 'passingResolved']);
+  run(st, ['addMap', v(tame), 'canAttack', num(0), 'turnEnd']);
   eq('canAttack: a map to 0 forbids the attack', go(st, 0, 'attack', { obj: tame }), 'cannot');
 
   // ---- strike back (on by default in a game, owner 2026-12-18; the kit turns it off with the debug option noStrikeBack): the

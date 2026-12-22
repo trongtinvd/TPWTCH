@@ -399,7 +399,7 @@ const EngineView = (function () {
       role: sp.role || null,
     }));
   // can summons stand on the zone (Infinity Wall: no)
-  const usable = (st, key) => Engine.truthy(Engine.call({ state: st }, 'zoneUsable', [key]));
+  const usable = (st, key) => Engine.truthy(Engine.call({ state: st }, 'canUseZone', [key]));
   // what a question is about, with the text of the triggers it names
   // what set a trigger off (owner 2026-12-15), named as this seat saw the move (a fusion material from a GY into a deck keeps its
   // name; a card drawn from a deck stays hidden): [{id, name}], ids made safe by scrub
@@ -653,13 +653,14 @@ const EngineView = (function () {
   function noRoomFor(st, seat, o, c) {
     const sp = c.defaultSpell;
     if (!sp || !['hand', 'extra'].includes(o.place.at)) return null;
-    const node = (sp.effect || []).find(x => Array.isArray(x) && /^Summon(Unit|Enchantment)$/.test(x[0])),
+    const node = (sp.effect || []).find(x => Array.isArray(x) && /^summon(Unit|Enchantment)$/.test(x[0])),
       pays = JSON.stringify([sp.cost || [], sp.params || []]);
-    if (!node || node[1] != null || (node[2] || 'main') !== 'main' || /"(materials|summons)"/.test(pays)) return null;
+    if (!node || node[1] != null || (node[2] || 'main') !== 'main' || /"(pickMaterials|summons)"/.test(pays))
+      return null;
     const ctx = Engine.ctx({ state: st, controller: seat }),
-      row = Board.rule(ctx, 'rowFor', node[0] === 'SummonEnchantment' ? 'enchantment' : 'unit');
+      row = Board.rule(ctx, 'rowFor', node[0] === 'summonEnchantment' ? 'enchantment' : 'unit');
     return Object.values(st.zones).some(
-      z => z.owner === seat && z.row === row && !z.main && Board.rule(ctx, 'zoneUsable', z.key)
+      z => z.owner === seat && z.row === row && !z.main && Board.rule(ctx, 'canUseZone', z.key)
     )
       ? null
       : row;

@@ -135,7 +135,7 @@ const Turn = (function () {
     for (const x of st.pending || [])
       log(st, { type: 'triggerFailed', why: 'tooLate', self: x.self, index: x.index, spell: x.spell });
     st.pending = [];
-    Board.expire(st, 'passingResolved');
+    Board.expire(st, 'turnEnd');
     log(st, { type: 'turnEnded', player: t.player });
     t.window = null;
     startTurn(st, nextPlayer(st, t.player));
@@ -184,10 +184,13 @@ const Turn = (function () {
       : [];
     if (av.length === 2) {
       av.forEach((ch, p) => {
-        Engine.run(['addMap', ['$v', [p]], 'spellsOf', ['union', ['prev'], ['printedSpells', ch.id]], 'never'], {
-          state: st,
-          controller: p,
-        });
+        Engine.run(
+          ['addMap', ['$v', [p]], 'spellsOf', ['union', ['previousValue'], ['printedSpells', ch.id]], 'never'],
+          {
+            state: st,
+            controller: p,
+          }
+        );
         if (c.life == null) st.players[p].life = ch.life;
       });
       if (!c.race && !c.noRace) st.race = av.map(ch => clone(ch.race));
@@ -223,9 +226,9 @@ const Turn = (function () {
     if (st.stack.length || t.priority !== p) return 'priority';
     return null;
   }
-  // slowTiming(player): could the player cast a Slow spell now (owner 2026-12-16, Gravekeeper's Trap: Fast for 1 AP, else 0 AP)?
+  // canCastSlow(player): could the player cast a Slow spell now (owner 2026-12-16, Gravekeeper's Trap: Fast for 1 AP, else 0 AP)?
   // Their main step, no window, their priority, an empty stack; the spell being cast (self, already on the stack) is not counted
-  Dict.register('slowTiming', (ctx, a) => {
+  Dict.register('canCastSlow', (ctx, a) => {
     const st = ctx.state,
       t = st && st.turn,
       v = ctx.ev(a[0]),

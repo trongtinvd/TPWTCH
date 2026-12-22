@@ -17,8 +17,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "1 AP; summon this card", "of": "76ba0d07"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "1 AP; summon this card", "of": "8971efe7"}
   },
   "activate": [],
   "trigger": [
@@ -34,7 +34,7 @@
       "params": [],
       "effect": [
         [
-          "any",
+          "forPicked",
           "me",
           [
             "filter",
@@ -47,7 +47,7 @@
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "When this card enter: send a \"Tearlaments\" unit from your deck to GY.", "of": "d44b78fb"}
+      "desc": {"text": "When this card enter: send a \"Tearlaments\" unit from your deck to GY.", "of": "ac8e9934"}
     },
     {
       "name": "Reinoheart Returns",
@@ -57,7 +57,7 @@
       "when": ["onMove", ["self"], "any", "gy", ["check", "67_sent_to_the_gy_by_a_spell"]],
       "may": true,
       "cond": null,
-      "cost": [["Combine", ["reveal", ["param", "r"]], ["value", 1]]],
+      "cost": [["combine", ["reveal", ["param", "r"]], ["value", 1]]],
       "params": [
         {
           "name": "r",
@@ -67,7 +67,7 @@
             [
               "union",
               ["filter", ["cards", ["player", "me"], "hand"], ["hasType", ["it"], "Tearlaments"]],
-              ["filter", ["summons", "me", "board", "main"], ["hasType", ["it"], "Tearlaments"]]
+              ["filter", ["summons", "me", "main"], ["hasType", ["it"], "Tearlaments"]]
             ],
             ["value", 1],
             "required",
@@ -77,10 +77,10 @@
       ],
       "effect": [
         [
-          "Then",
+          "then",
           ["isIn", ["self"], "gy"],
           ["move", ["self"], "board"],
-          ["addMap", ["self"], "cardDest", ["string", "exile"], "leaves"],
+          ["addMap", ["self"], "whereCardGoes", ["string", "exile"], "leaves"],
           [
             "if",
             [
@@ -91,7 +91,7 @@
                 [
                   "union",
                   ["filter", ["cards", ["player", "me"], "hand"], ["hasType", ["it"], "Tearlaments"]],
-                  ["filter", ["summons", "me", "board", "main"], ["hasType", ["it"], "Tearlaments"]]
+                  ["filter", ["summons", "me", "main"], ["hasType", ["it"], "Tearlaments"]]
                 ]
               ]
             ],
@@ -104,7 +104,7 @@
                 [
                   "union",
                   ["filter", ["cards", ["player", "me"], "hand"], ["hasType", ["it"], "Tearlaments"]],
-                  ["filter", ["summons", "me", "board", "main"], ["hasType", ["it"], "Tearlaments"]]
+                  ["filter", ["summons", "me", "main"], ["hasType", ["it"], "Tearlaments"]]
                 ],
                 ["value", 1],
                 "Send a Tearlaments card from your hand or board to the GY"
@@ -117,8 +117,8 @@
       "in": ["gy"],
       "desc": {
         "text": "If this card is sent to GY by a spell: reveal a \"Tearlaments\" card from your hand or board; you can revive this card (but exile it when it leaves the board), then send the revealed card to the GY. If it is no longer in your hand or board, send another \"Tearlaments\" from your hand or board instead (this card, if nothing else is left).",
-        "of": "9c55c102",
-        "caps": {"67_sent_to_the_gy_by_a_spell": "4a387874"}
+        "of": "55c001d3",
+        "caps": {"67_sent_to_the_gy_by_a_spell": "a92c46ad"}
       }
     }
   ],

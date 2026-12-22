@@ -50,8 +50,8 @@
     "cond": ["value", 0],
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "Mudragon of the Swamp cannot cast itself.", "of": "a66a4cd9"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "Mudragon of the Swamp cannot cast itself.", "of": "7f4e29b9"}
   },
   "activate": [
     {
@@ -65,19 +65,19 @@
       "params": [],
       "effect": [
         [
-          "Then",
+          "then",
           ["declareName", ["player", "me"], "type"],
           [
             "addMap",
             ["self"],
             "typesOf",
-            ["union", ["prev"], ["fallback", ["lastDeclared", ["callArg", 1]], ["noObjects"]]],
-            "passingResolved"
+            ["union", ["previousValue"], ["orElse", ["declaredThisTurn", ["callArg", "what"]], ["noObjects"]]],
+            "turnEnd"
           ]
         ]
       ],
       "in": ["board"],
-      "desc": {"text": "Declare a type: this summon gains it until the end of the turn.", "of": "916480e1"}
+      "desc": {"text": "Declare a type: this summon gains it until the end of the turn.", "of": "136e2467"}
     }
   ],
   "trigger": [],
@@ -90,21 +90,21 @@
           "passiveMap",
           [
             "filter",
-            ["summons", "me", "board", "main"],
+            ["summons", "me", "main"],
             [
               "or",
               ["sharesType", ["it"], ["self"]],
-              ["count", ["intersect", ["typesOf", ["it"]], ["fallback", ["lastDeclared", ["self"]], ["noObjects"]]]]
+              ["count", ["intersect", ["typesOf", ["it"]], ["orElse", ["declaredThisTurn", ["self"]], ["noObjects"]]]]
             ]
           ],
-          "legalTarget",
-          ["and", ["prev"], ["not", ["count", ["intersect", ["callArg", 4], ["players", "foe"]]]]]
+          "canBeTargeted",
+          ["and", ["previousValue"], ["not", ["count", ["intersect", ["callArg", "player"], ["players", "foe"]]]]]
         ]
       ],
       "in": ["board"],
       "desc": {
         "text": "Your foe’s spells cannot target your main summons that share a type with this summon.",
-        "of": "c0c44b99"
+        "of": "aed277a9"
       }
     }
   ]

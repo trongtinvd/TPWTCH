@@ -21,7 +21,11 @@ Tests.add('engine-ygo-phase5', () => {
           'passiveMap',
           ['players', 'any'],
           'canArrive',
-          ['and', ['prev'], ['not', ['greaterThan', ['history', ['callArg', 1], 'mainSummons', 'turn'], num(0)]]],
+          [
+            'and',
+            ['previousValue'],
+            ['not', ['greaterThan', ['history', ['callArg', 'player'], 'mainSummons', 'turn'], num(0)]],
+          ],
         ],
       ],
     }),
@@ -38,10 +42,10 @@ Tests.add('engine-ygo-phase5', () => {
           [
             'filter',
             ['stackObjects', 'any'],
-            ['greaterThan', ['counters', ['sourceCard', ['it']], ['string', 'prey']], num(0)],
+            ['greaterThan', ['counters', ['cardOf', ['it']], ['string', 'prey']], num(0)],
           ],
           'stackHp',
-          ['subtract', ['prev'], num(2)],
+          ['subtract', ['previousValue'], num(2)],
         ],
       ],
     }),
@@ -109,7 +113,7 @@ Tests.add('engine-ygo-phase5', () => {
     eq('canArrive: the foe had none: 1', run(st, ['canArrive', ['$v', [1]], ['$v', []]]), 1);
     const n0 = Object.keys(st.objs).length;
     asked = 0;
-    eq('canArrive: a Lesser Summon is refused', run(st, ['SummonLesserUnit', 'pup', ['$v', []]], 0), 0);
+    eq('canArrive: a Lesser Summon is refused', run(st, ['summonLesserUnit', 'pup', ['$v', []]], 0), 0);
     eq('canArrive: no object was made, no question asked', [Object.keys(st.objs).length, asked], [n0, 0]);
     const inGy = add(st, 'pup', 0, 'gy');
     eq('canArrive: a move to the board is refused', run(st, ['move', ['$v', [inGy]], 'board'], 0), 0);
@@ -117,8 +121,8 @@ Tests.add('engine-ygo-phase5', () => {
     eq('canArrive: Board.summon is refused too', put(st, 'pup', 0, 'z0f1'), null);
     eq('canArrive: a support is not asked', !!put(st, 'pup', 0, 'z0f0', 'support'), true);
     // the foe: the first arrival is allowed, the second refused
-    eq('canArrive: the foe’s first main summon arrives', !!run(st, ['SummonLesserUnit', 'pup', ['$v', []]], 1), true);
-    eq('canArrive: the foe’s second is refused', run(st, ['SummonLesserUnit', 'pup', ['$v', []]], 1), 0);
+    eq('canArrive: the foe’s first main summon arrives', !!run(st, ['summonLesserUnit', 'pup', ['$v', []]], 1), true);
+    eq('canArrive: the foe’s second is refused', run(st, ['summonLesserUnit', 'pup', ['$v', []]], 1), 0);
     // a cast whose summon is refused: the card goes to the GY
     const c = add(st, 'pup', 0, 'hand');
     eq('canArrive: the cast itself is allowed', !go(st, 0, 'cast', { card: c }), true);
@@ -128,7 +132,7 @@ Tests.add('engine-ygo-phase5', () => {
     Kit.endTurn(st, 0);
     passAll(st);
     eq('canArrive: a new turn starts the count again', run(st, ['canArrive', ['$v', [0]], ['$v', []]]), 1);
-    eq('canArrive: so a summon arrives', !!run(st, ['SummonLesserUnit', 'pup', ['$v', []]], 0), true);
+    eq('canArrive: so a summon arrives', !!run(st, ['summonLesserUnit', 'pup', ['$v', []]], 0), true);
   }
   {
     // without Gate: as many as wanted

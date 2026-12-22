@@ -16,7 +16,7 @@ const LogWords = (function () {
   };
   const PILES = { gy: 'GY', deck: 'deck', hand: 'hand', exile: 'exile', extra: 'extra deck' };
   const UNTIL = {
-    passingResolved: ' until the end of the turn',
+    turnEnd: ' until the end of the turn',
     passingPut: ' until the Passing spell is put on the stack',
     leaves: ' until it leaves the board',
     never: '',
@@ -140,7 +140,7 @@ const LogWords = (function () {
         );
       case 'unknown': // something the other player did in secret: the "secret" line says what this seat may know
         return null;
-      case 'castControl':
+      case 'controllerAfterCast':
         return W.Player(ev.player) + ' control' + W.s(ev.player) + ' ' + n(ev.what) + ' now';
       case 'copy':
         return (

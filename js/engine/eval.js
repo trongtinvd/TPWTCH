@@ -67,7 +67,7 @@ const Engine = (function () {
   function runSpell(spell, ctx) {
     const c = makeCtx(ctx);
     c.params = Object.assign({}, c.params);
-    // one run of a spell: what its nodes tell each other (materials -> move -> castFree, js/engine/nodes/fusion.js)
+    // one run of a spell: what its nodes tell each other (materials -> move -> castCards, js/engine/nodes/fusion.js)
     if (!c.job) c.job = { id: c.state && c.state.seq, materials: {} };
     for (const p of spell.params || [])
       c.params[p.name] = p.value == null ? null : ((c.stmt = p.value), ev(c, p.value));

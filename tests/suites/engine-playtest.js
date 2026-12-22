@@ -18,7 +18,7 @@ Tests.add('engine-playtest', () => {
   const search = quick('search', {
     effect: [['move', ['pick', 'me', ['cards', me, 'deck'], num(1), 'Take a card'], 'hand']],
   });
-  const wave = quick('wave', { effect: [['dealDamage', ['summons', 'any', 'board', 'main'], num(1), 'normal']] });
+  const wave = quick('wave', { effect: [['dealDamage', ['summons', 'any', 'main'], num(1), 'normal']] });
   const pool = EngineLoader.load(Kit.pool(EngineCards.all().concat([filler, pup, bell, search, wave])));
   eq('playtest: every card loads', pool.errors, []);
   const none = { opp: {}, own: {} };
@@ -180,14 +180,14 @@ Tests.add('engine-playtest', () => {
       'Pup is not summoned: you have no free front zone',
     ]);
     from = st.events.length;
-    run(st, ['SummonLesserUnit', '19_drummer', null], 0);
+    run(st, ['summonLesserUnit', '19_drummer', null], 0);
     eq('log: and for a Lesser Summon', lines(st, 0, from), ['Drummer is not summoned: you have no free front zone']);
   }
   {
     const st = game(),
       a = put(st, 'pup', 1, 'z1f0');
     put(st, 'pup', 1, 'z1f1');
-    run(st, ['addMap', ['$v', [a]], 'affects', num(0), 'leaves'], 1);
+    run(st, ['addMap', ['$v', [a]], 'canBeAffected', num(0), 'leaves'], 1);
     const from = st.events.length;
     go(st, 0, 'cast', { card: add(st, 'wave', 0, 'hand') });
     Kit.settle(st);
@@ -220,7 +220,7 @@ Tests.add('engine-playtest', () => {
         'addMap',
         ['$v', ['z1f1']],
         'spellsOf',
-        ['union', ['prev'], ['printedSpells', '100_zapping_ground_trap']],
+        ['union', ['previousValue'], ['printedSpells', '100_zapping_ground_trap']],
         'never',
       ],
       0
@@ -238,7 +238,7 @@ Tests.add('engine-playtest', () => {
   {
     const st = game(),
       a = put(st, 'pup', 0, 'z0f0');
-    run(st, ['addMap', ['$v', [a]], 'spellsOf', ['noObjects'], 'passingResolved'], 0, put(st, 'bell', 0, 'z0b0'));
+    run(st, ['addMap', ['$v', [a]], 'spellsOf', ['noObjects'], 'turnEnd'], 0, put(st, 'bell', 0, 'z0b0'));
     const from = st.events.length;
     Kit.endTurn(st, 0);
     const e = st.events.slice(from).find(x => x.type === 'mapEnded'),

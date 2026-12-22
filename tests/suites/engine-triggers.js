@@ -11,7 +11,7 @@ Tests.add('engine-triggers', () => {
   const trig = (frame, when, more) =>
     Object.assign(NodeCatalog.newSpell('trigger', frame), { when, effect: [['value', 1]], may: false }, more);
   const U = (when, more) => [trig('summonUnit', when, more)];
-  const anyMain = ['summons', 'any', 'board', 'main'];
+  const anyMain = ['summons', 'any', 'main'];
   const play = () => Object.assign(NodeCatalog.newSpell('default'), { effect: [['value', 1]] });
   const pool = EngineLoader.load([
     card('wolf', 'summonUnit', { summonPower: 3, summonHp: 2 }),
@@ -46,7 +46,7 @@ Tests.add('engine-triggers', () => {
   const first = (w, o, n) => o.slice(0, n);
   const opts = (st, p, id) => ({ state: st, controller: p, card: { cardId: id, owner: p }, choose: first });
   const unit = (st, id, p, zone, role) =>
-    Engine.run(['SummonUnit', zone ? ['$v', [zone]] : null, role || 'main'], opts(st, p || 0, id));
+    Engine.run(['summonUnit', zone ? ['$v', [zone]] : null, role || 'main'], opts(st, p || 0, id));
   const run = (st, tree, p) => Engine.run(tree, { state: st, controller: p || 0, choose: first });
   const v = x => ['$v', x];
   // the pending triggers as [self, spell index, event type, event subject], then cleared
@@ -90,7 +90,7 @@ Tests.add('engine-triggers', () => {
     []
   );
   st = fresh();
-  const im = run(st, ['SummonLesserUnit', 'imp', null], 0);
+  const im = run(st, ['summonLesserUnit', 'imp', null], 0);
   take(st);
   run(st, ['move', v(im), 'gy']);
   eq('onMove(self, board, vanish): a Lesser Summon vanishing', take(st), [[im, 0, 'move', im]]);

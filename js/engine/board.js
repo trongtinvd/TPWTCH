@@ -1,5 +1,5 @@
 // board.js - engine, stage 2 (Board): zones, Summon objects, card objects, piles, places and onMove (Docs/RULES.md "Board model").
-// The only writer of places: every place change (summons and cards) goes through moveTo and records one move event. Rules a card may change (zoneUsable, rowFor, mainLeft,
+// The only writer of places: every place change (summons and cards) goes through moveTo and records one move event. Rules a card may change (canUseZone, rowFor, whenMainLeaves,
 // adjacent) are dictionary functions, asked through rule(); the base meanings are registered here.
 const Board = (function () {
   const ROWS = ['front', 'back'];
@@ -115,9 +115,9 @@ const Board = (function () {
       wasMain = from.at === 'board' && from.role === 'main';
     to = ev.to;
     // look-back: what "the main left" means is looked up while the main is still there, so its own passive counts (Shieldguard)
-    const mainLeft =
+    const whenMainLeaves =
       wasMain && ev.as !== 'shift' && !(to.at === 'board' && to.zone === from.zone)
-        ? Dict.need(ctx.dict || Dict.BASE, 'mainLeft')
+        ? Dict.need(ctx.dict || Dict.BASE, 'whenMainLeaves')
         : null; // a shift takes its supports along
     if (!pre && T()) T().before(st, ev);
     const passivesBefore = Stats.workingPassives(st, o),
@@ -165,7 +165,7 @@ const Board = (function () {
     if (off.length) ev.passivesOff = off;
     st.events.push(stamp(st, ev));
     if (T()) T().after(st, ev);
-    if (mainLeft) mainLeft(ctx, [['$v', [o.id, from.zone]]]);
+    if (whenMainLeaves) whenMainLeaves(ctx, [['$v', [o.id, from.zone]]]);
     return 1;
   }
   const from0 = o => (o.place.at === 'stack' || o.place.at === 'none' ? null : o.place.at);
@@ -224,7 +224,7 @@ const Board = (function () {
   // a summon somewhere on the board. Role main: the zone has no main. Role support: the zone has a main (goes on top of the supports).
   function canStand(ctx, o, zoneKey, role) {
     const z = ctx.state.zones[zoneKey];
-    if (!z || !rule(ctx, 'zoneUsable', zoneKey)) return false;
+    if (!z || !rule(ctx, 'canUseZone', zoneKey)) return false;
     if (role === 'main' ? z.main : !z.main || z.main === o.id) return false;
     return true;
   }
@@ -259,8 +259,8 @@ const Board = (function () {
   // a move destination by name: gy, exile, hand, extra, stack, deckTop, deckBottom
   const dest = to =>
     to === 'deckTop' ? { at: 'deck', end: 'top' } : to === 'deckBottom' ? { at: 'deck', end: 'bottom' } : { at: to };
-  // move(what, to). A summoned card: any pile of its owner (owner 2026-12-13: it is a card; cardDest decides), never the stack.
-  // A Lesser Summon: any pile, it vanishes. A card: any pile of its owner, or the stack; where it really goes is the cardDest
+  // move(what, to). A summoned card: any pile of its owner (owner 2026-12-13: it is a card; whereCardGoes decides), never the stack.
+  // A Lesser Summon: any pile, it vanishes. A card: any pile of its owner, or the stack; where it really goes is the whereCardGoes
   // rule. Already there = 0. The board: the move node (js/engine/nodes/board.js)
   // canMove(x, to, source, running, player) (owner 2026-12-17, Bagooska): may an effect move x there (1 by default; a passiveMap on x
   // changes it). Asked by effect moves only (not costs, not rules such as deaths); to = the place asked for (gy, hand, deckTop ..)
@@ -286,7 +286,7 @@ const Board = (function () {
       if (to === 'stack' || to === 'board' || !(PILES.includes(to) || to === 'deckTop' || to === 'deckBottom'))
         return 0;
       if (o.lesser) return moveTo(ctx, o, { at: 'none' }, by || 'effect', as);
-      const d = rule(ctx, 'cardDest', id, to);
+      const d = rule(ctx, 'whereCardGoes', id, to);
       if (!d || d === 'stack' || !(PILES.includes(d) || d === 'deckTop' || d === 'deckBottom')) return 0;
       return moveTo(ctx, o, dest(d), by || 'effect', as);
     }
@@ -295,7 +295,7 @@ const Board = (function () {
     if ((o.type === 'ability' || o.type === 'trigger') && o.place.at === 'stack' && to !== 'stack')
       return moveTo(ctx, o, { at: 'none' }, by || 'effect', as) ? 1 : 0;
     if (!isCard(o)) return 0;
-    const d = rule(ctx, 'cardDest', id, to);
+    const d = rule(ctx, 'whereCardGoes', id, to);
     if (!d || !(PILES.includes(d) || d === 'stack' || d === 'deckTop' || d === 'deckBottom')) return 0;
     const t = dest(d);
     if (o.place.at === t.at) return 0;
@@ -304,10 +304,10 @@ const Board = (function () {
     return moveTo(ctx, o, t, by || 'effect', as);
   }
   // summons moved together (Damage.check: deaths at once): every "before" look sees the board before the whole batch
-  // where a summon moved by a rule really goes (a death, a support dying with its main): cardDest decides, as for any move to a
+  // where a summon moved by a rule really goes (a death, a support dying with its main): whereCardGoes decides, as for any move to a
   // pile (owner 2026-12-14: Reinoheart's "exile it when it leaves the board" map holds when it dies too)
   function ruleDest(ctx, o, to) {
-    const d = o.lesser ? to : rule(ctx, 'cardDest', o.id, to);
+    const d = o.lesser ? to : rule(ctx, 'whereCardGoes', o.id, to);
     return d && d !== 'stack' && d !== 'board' ? dest(d) : { at: to };
   }
   function moveAll(ctx, ids, to, by, as) {
@@ -361,7 +361,7 @@ const Board = (function () {
       return (
         (m === 'all' || (m === 'horizontal') === flat) &&
         !z.main &&
-        rule(ctx, 'zoneUsable', k) &&
+        rule(ctx, 'canUseZone', k) &&
         (!allowed || !allowed.length || allowed.includes(k))
       );
     });
@@ -450,7 +450,7 @@ const Board = (function () {
   // a new Summon object from a pool card; enters with one move from nowhere. null if the zone cannot take it
   // anyRow: a zone named by the card (summon nodes) may be in either row (owner 2026-12-06, The Vine)
   // role top (Shieldguard, owner 2026-12-09): the new summon is the main; a main already there goes beneath it, on top of the
-  // supports (as: cover; it does not leave the board, mainLeft is not run). The enter event keeps it as "over"
+  // supports (as: cover; it does not leave the board, whenMainLeaves is not run). The enter event keeps it as "over"
   // Not lesser (the summon rule, owner 2026-12-13): the card itself goes onto the board: the card object `self` (the card whose
   // spell runs) when it is that card, else a new card object of that card (put by the rules: tests, setups)
   function summon(ctx, cardId, owner, controller, zone, role, lesser, anyRow, self) {
@@ -483,7 +483,7 @@ const Board = (function () {
     if (top) role = 'main';
     if (!anyRow && role === 'main' && st.zones[zone] && st.zones[zone].row !== rule(ctx, 'rowFor', kind)) return null;
     const under = top && st.zones[zone] ? st.zones[zone].main : null;
-    if (under ? !rule(ctx, 'zoneUsable', zone) : !canStand(ctx, o, zone, role)) return null;
+    if (under ? !rule(ctx, 'canUseZone', zone) : !canStand(ctx, o, zone, role)) return null;
     if (role === 'main' && !mayArrive(ctx, controller, null, cardId)) return null;
     st.nextId++;
     st.objs[o.id] = o;
@@ -522,7 +522,7 @@ const Board = (function () {
     if (top) role = 'main';
     if (!anyRow && role === 'main' && st.zones[zone] && st.zones[zone].row !== rule(ctx, 'rowFor', kind)) return null;
     const under = top && st.zones[zone] ? st.zones[zone].main : null;
-    if (under ? !rule(ctx, 'zoneUsable', zone) : !canStand(ctx, o, zone, role)) return null;
+    if (under ? !rule(ctx, 'canUseZone', zone) : !canStand(ctx, o, zone, role)) return null;
     if (role === 'main' && !mayArrive(ctx, controller, st.objs[o.id] ? o.id : null, cardId)) return null;
     if (!st.objs[o.id]) {
       st.nextCard++;
@@ -624,7 +624,7 @@ const Board = (function () {
     st.zones[key].statuses.push(Object.assign({ seq: ++st.seq }, s));
     touch(st);
   }
-  // statuses with until = when (passingResolved) end on every object, zone and player; the number ended (the turn step calls it later)
+  // statuses with until = when (turnEnd) end on every object, zone and player; the number ended (the turn step calls it later)
   function expire(st, when) {
     let n = 0;
     const ended = [];
@@ -695,7 +695,7 @@ const Board = (function () {
   const R = Dict.register;
   // where a card sent to a pile really goes (owner ruling 2026-12-05): an extra deck unit sent to hand or deck goes to
   // the extra deck instead (Yu-Gi-Oh way); a card never goes to the extra deck unless it is an extra deck unit (0 = no move)
-  R('cardDest', (ctx, a) => {
+  R('whereCardGoes', (ctx, a) => {
     const o = obj(ctx.state, ctx.ev(a[0])),
       to = ctx.ev(a[1]),
       extra = o && o.printed.frame === 'extraDeckUnit';
@@ -707,12 +707,12 @@ const Board = (function () {
   // and whether a summon hit by an attack may strike back (Prisoner's Combat rules: not the foe's summons)
   R('attackSpeed', () => 'none');
   R('canStrikeBack', () => 1);
-  R('zoneUsable', (ctx, a) => !ctx.state.zones[ctx.ev(a[0])].statuses.some(s => s.kind === 'unusable'));
+  R('canUseZone', (ctx, a) => !ctx.state.zones[ctx.ev(a[0])].statuses.some(s => s.kind === 'unusable'));
   R('rowFor', (ctx, a) => (ctx.ev(a[0]) === 'enchantment' ? 'back' : 'front'));
   // the zone's main left (Q57): its supports die, top first (summons to the GY, Lesser Summons vanish). Called with one set: the
   // main that left and its zone, so a map on either changes it
   R('canMove', () => 1);
-  R('mainLeft', (ctx, a) => {
+  R('whenMainLeaves', (ctx, a) => {
     const st = ctx.state,
       z = st.zones[[].concat(ctx.ev(a[0])).find(x => isZone(st, x))];
     let n = 0;

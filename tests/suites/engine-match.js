@@ -106,7 +106,7 @@ Tests.add('engine-match', () => {
   eq('store: keeps the newest MAX', list.length, M.store.MAX);
   eq('store: newest first', list[0].date, 1000 + M.store.MAX + 1);
   eq('store: reads a replay back', Replay.check(M.store.load(list[0].id)), null);
-  eq('store: the entry keeps the replay version (2: the avatar turn)', [list[0].version, Replay.VERSION], [2, 2]);
+  eq('store: the entry keeps the replay version', [list[0].version, Replay.VERSION], [3, 3]);
   M.store.remove(list[0].id);
   eq('store: remove', M.store.list().length, M.store.MAX - 1);
   // a replay of the old rules (version 1, owner 2026-12-19: the old turn is deleted) is refused with the reason

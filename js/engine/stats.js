@@ -29,7 +29,7 @@ const Stats = (function () {
     }, 0);
   };
   // ---- base stats (the sum for a set). maxHp = printed hp; hp (current) is in damage.js
-  // +1/+1 counters (owner 2026-12-12, a game rule): each one on a summon adds 1 to its base power and HP, so a setBase replaces them
+  // +1/+1 counters (owner 2026-12-12, a game rule): each one on a summon adds 1 to its base power and HP, so a setStat replaces them
   const PLUS = '+1/+1';
   const plus = o => o.statuses.reduce((s, x) => s + (x.kind === 'counter' && x.name === PLUS ? x.amount : 0), 0);
   const base = stat => (ctx, a) =>
@@ -78,7 +78,7 @@ const Stats = (function () {
         let got = false,
           v;
         const prevGet = () => (got ? v : ((got = true), (v = prev(c, args))));
-        return Engine.withFields(ctx, { prevGet, callArg: callArg(c, args), choose: c.choose }).ev(a[2]);
+        return Engine.withFields(ctx, { prevGet, callArg: callArg(c, args, name), choose: c.choose }).ev(a[2]);
       },
     };
   });
@@ -87,7 +87,7 @@ const Stats = (function () {
     statPassive((p, n) => p + n)
   );
   R(
-    'setBase',
+    'setStat',
     statPassive((p, n) => n)
   );
   // rename(what, name) / cantAttack(what): the name / canAttack of one of the objects (read live) while the passive works
@@ -107,10 +107,10 @@ const Stats = (function () {
     'cantAttack',
     onePassive('canAttack', () => 0)
   );
-  // indestructible(what): they do not die for having HP -1 or less (owner 2026-12-12, Avacyn: hope); attacksDirectly(what): their
+  // survivesLethal(what): they do not die for having HP -1 or less (owner 2026-12-12, Avacyn: hope); attacksDirectly(what): their
   // attacks skip both rows and hit the foe (Draconic Visitor)
   R(
-    'indestructible',
+    'survivesLethal',
     onePassive('diesAtLethal', () => 0)
   );
   R(
@@ -183,7 +183,7 @@ const Stats = (function () {
     return c.by[key];
   }
   // ---- spells granted by passives (owner 2026-12-22, Vigorous Champion / Machine Replica / Blood Axe):
-  // passiveMap(what, spellsOf, to) = while the passive works, those objects have the spells "to" gives (union(prev(), more) = theirs
+  // passiveMap(what, spellsOf, to) = while the passive works, those objects have the spells "to" gives (union(previousValue(), more) = theirs
   // and more). Which passives work depends on which spells an object has, so this is worked out before the game dictionary, in
   // rounds: each round reads the spells of the round before (the first: every object's own), until nothing changes (ROUNDS at
   // most, so two passives that undo each other cannot hang the game). These passives are read with the base dictionary: board
@@ -307,7 +307,7 @@ const Stats = (function () {
   const holderOf = (st, x) =>
     x === 0 || x === 1 ? st.players && st.players[x] : Board.isZone(st, x) ? st.zones[x] : Board.obj(st, x);
   // ---- addMap(what, name, to, until): a map status on each object / zone. "to" is an expression; prev = the value before it
-  const UNTIL = ['leaves', 'never', 'passingPut', 'passingResolved']; // the avatar update (owner 2026-12-18)
+  const UNTIL = ['leaves', 'never', 'passingPut', 'turnEnd']; // the avatar update (owner 2026-12-18)
   R('addMap', (ctx, a) => {
     const st = ctx.state,
       name = ctx.ev(a[1]),
@@ -359,9 +359,9 @@ const Stats = (function () {
     const id = JSON.stringify(String(ref).split(':')[0]);
     return spellMaps(h).filter(s => JSON.stringify(s.to).includes(id));
   };
-  // loseThis() (owner 2026-12-22, Zapping Ground's trap): the object loses the granted spell that is running (the map that gave
+  // loseThisSpell() (owner 2026-12-22, Zapping Ground's trap): the object loses the granted spell that is running (the map that gave
   // it, the one that set this trigger off when a zone holds several); 0 when it has no such map (any more)
-  R('loseThis', ctx => {
+  R('loseThisSpell', ctx => {
     const st = ctx.state,
       run = st.objs[ctx.putting != null ? ctx.putting : ctx.resolving],
       h = holderOf(st, ctx.self);
@@ -418,12 +418,15 @@ const Stats = (function () {
   }
   // prev = the older meaning, worked out only when the map reads it: a map that never reads prev replaces the call (a rule map
   // like Deep Sea Shark's skips the combat, owner 2026-12-06)
-  R('prev', ctx => (ctx.prevGet ? ctx.prevGet() : ctx.prevValue === undefined ? null : ctx.prevValue));
-  // callArg(i): inside a map's "to": argument i (1 = the first) of the call being changed
-  const callArg = (c, args) => i => (args[i - 1] === undefined ? null : c.ev(args[i - 1]));
+  R('previousValue', ctx => (ctx.prevGet ? ctx.prevGet() : ctx.prevValue === undefined ? null : ctx.prevValue));
+  // callArg(name): inside a map's "to": an argument of the call being changed, by its name (NodeCatalog.argNames)
+  const callArg = (c, args, fn) => name => {
+    const i = NodeCatalog.argNames(fn).indexOf(name);
+    return i < 0 || args[i] === undefined ? null : c.ev(args[i]);
+  };
   R('callArg', (ctx, a) => (ctx.callArg ? ctx.callArg(ctx.ev(a[0])) : null));
-  // unmap(): inside a map's "to": removes that map status (it ends itself); 1 if removed
-  R('unmap', ctx => {
+  // endThisMap(): inside a map's "to": removes that map status (it ends itself); 1 if removed
+  R('endThisMap', ctx => {
     const m = ctx.mapStatus,
       st = ctx.state;
     if (!m || !st) return 0;
@@ -453,7 +456,7 @@ const Stats = (function () {
           controller: s.controller,
           params: s.params,
           prevGet,
-          callArg: callArg(c, args),
+          callArg: callArg(c, args, s.name),
           mapStatus: { holder, s },
         });
       },
@@ -619,16 +622,16 @@ const Stats = (function () {
   // the live game dictionary: always the dictionary of the state as it is now, so a spell that changes the board mid-way reads
   // the new passives and statuses (inline maps and capsule maps sit on top of it)
   const lives = new WeakMap();
-  // spellsUsable(object) (owner 2026-12-16, Gravekeeper's Trap: "cards in your foe's GY cannot be used"): a mappable engine rule,
+  // canUseSpells(object) (owner 2026-12-16, Gravekeeper's Trap: "cards in your foe's GY cannot be used"): a mappable engine rule,
   // 1 by default; 0 = the object's activate spells cannot be activated and its trigger spells (and a default spell cast as a
   // trigger) do not trigger. Its passives still work (a passive deciding which passives work would read itself)
   const USABLE = () => 1,
     usableFn = new WeakMap(); // state -> {ver, f}: the rule as the game dictionary has it now
-  R('spellsUsable', USABLE);
+  R('canUseSpells', USABLE);
   function usable(st, o) {
     if (!st || !st.zones || !o || o.id == null) return true;
     let m = usableFn.get(st);
-    if (!m || m.ver !== st.ver) usableFn.set(st, (m = { ver: st.ver, f: Dict.need(dict(st), 'spellsUsable') }));
+    if (!m || m.ver !== st.ver) usableFn.set(st, (m = { ver: st.ver, f: Dict.need(dict(st), 'canUseSpells') }));
     const f = m.f;
     if (f === USABLE) return true; // no map on it: the usual case, nothing to run
     return Engine.truthy(f(Engine.ctx({ state: st }), [['$v', [o.id]]]));

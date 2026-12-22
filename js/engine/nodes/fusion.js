@@ -19,10 +19,10 @@
     return c && c.frame === 'extraDeckUnit' && c.summonRule ? { id, rule: c.summonRule } : null;
   }
   const bind = (ctx, r, bound) => Engine.withFields(ctx, { self: r.id, params: bound });
-  // materialFits(candidate, extraCard, slot) (owner 2026-12-14): a mappable engine rule, the candidate first, so a passiveMap on a
+  // canFillSlot(candidate, extraCard, slot) (owner 2026-12-14): a mappable engine rule, the candidate first, so a passiveMap on a
   // card changes only the checks about that card (Kaleido-Heart: never a material; King of the Swamp: any slot that names a card).
   // Base meaning: the slot's own predicate (slot = 1 for the first), with the slots before it bound as picked (ctx.matBound)
-  R('materialFits', (ctx, a) => {
+  R('canFillSlot', (ctx, a) => {
     const x = set(ctx, a[0])[0],
       r = ruleOf(ctx, a[1]),
       slot = r && r.rule.materials[Math.floor(Engine.num(ctx.ev(a[2]))) - 1];
@@ -31,15 +31,15 @@
   });
   const fits = (ctx, r, i, bound, x) =>
     truthy(
-      Dict.need(ctx.dict, 'materialFits')(Engine.withFields(ctx, { matBound: bound }), [
+      Dict.need(ctx.dict, 'canFillSlot')(Engine.withFields(ctx, { matBound: bound }), [
         ['$v', [x]],
         ['$v', [r.id]],
         ['$v', i + 1],
       ])
     );
-  // namedSlot(extraCard, slot): 1 if that slot's predicate reads a card name (uses the name node): a "named" material
+  // slotNeedsName(extraCard, slot): 1 if that slot's predicate reads a card name (uses the name node): a "named" material
   const usesName = t => Array.isArray(t) && (t[0] === 'name' || t.some(usesName));
-  R('namedSlot', (ctx, a) => {
+  R('slotNeedsName', (ctx, a) => {
     const r = ruleOf(ctx, a[0]),
       slot = r && r.rule.materials[Math.floor(Engine.num(ctx.ev(a[1]))) - 1];
     return slot && usesName(slot.where) ? 1 : 0;
@@ -62,14 +62,14 @@
     (r.rule.condition == null || truthy(bind(ctx, r, {}).ev(r.rule.condition))) && fillable(ctx, r, from, 0, {}, inc);
   // the include slot: objects that must be among the materials (optional; none = [])
   const incOf = (ctx, x) => (x == null ? [] : [...new Set(set(ctx, x))]);
-  // extraDeckRule(card, from, include?): 1 when its condition holds and every slot can be filled from "from" (with "include")
-  R('extraDeckRule', (ctx, a) => {
+  // summonRuleMet(card, from, include?): 1 when its condition holds and every slot can be filled from "from" (with "include")
+  R('summonRuleMet', (ctx, a) => {
     const r = ruleOf(ctx, a[0]);
     return r && met(ctx, r, [...new Set(set(ctx, a[1]))], incOf(ctx, a[2])) ? 1 : 0;
   });
-  // materials(chooser, card, from, include?): the chooser picks one object per slot, in order (only picks that can still be
+  // pickMaterials(chooser, card, from, include?): the chooser picks one object per slot, in order (only picks that can still be
   // completed, the include slot too); empty when the rule is not met or a slot is left unanswered
-  R('materials', (ctx, a) => {
+  R('pickMaterials', (ctx, a) => {
     const w = ctx.ev(a[0]),
       p = w === 'foe' ? 1 - ctx.controller : ctx.controller,
       r = ruleOf(ctx, a[1]);
@@ -121,9 +121,9 @@
         .map(e => e.what);
     });
   });
-  // sourceCard(what): the card of each summon: a summoned card is its own card (the summon rule, owner 2026-12-13); a Lesser
+  // cardOf(what): the card of each summon: a summoned card is its own card (the summon rule, owner 2026-12-13); a Lesser
   // Summon: the card whose cast made it (its cast move), wherever that card is now; an activate / trigger: its source's card
-  R('sourceCard', (ctx, a) => {
+  R('cardOf', (ctx, a) => {
     const st = ctx.state,
       out = [];
     for (const x of set(ctx, a[0])) {

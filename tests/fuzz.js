@@ -30,7 +30,7 @@ const Fuzz = (function () {
   // ---- random cards. Only nodes with an engine implementation are used (new nodes join the fuzz by themselves).
   // Left out: param / arg (need declared parameters), prev / callArg (only inside a map's "to"), note (does nothing).
   // endTurn: only in a character's Passing spell; onTurnStart: only in its Value spell (owner 2026-12-19)
-  const SKIP = ['param', 'arg', 'prev', 'callArg', 'note', 'endTurn', 'onTurnStart'];
+  const SKIP = ['param', 'arg', 'previousValue', 'callArg', 'note', 'endTurn', 'onTurnStart'];
   const nodes = () => NodeCatalog.NODES.filter(n => Dict.BASE.table[n.id] && !SKIP.includes(n.id));
   // leaves: nodes with no required slot (what a slot gets once the tree is deep enough)
   // shallow: every required slot takes a type that has leaves (deep slots: actions, passives, events, args)
@@ -48,9 +48,9 @@ const Fuzz = (function () {
     let cands = nodes().filter(d => NodeCatalog.accepts(type, d.ret));
     if (type === 'action') cands = cands.filter(d => d.ret === 'action'); // statements are actions (a bare number is legal, dull)
     if (!ctx.trigger) cands = cands.filter(d => d.id !== 'eventObj' && d.id !== 'eventAmount');
-    if (!ctx.summons) cands = cands.filter(d => d.id !== 'SummonUnit' && d.id !== 'SummonEnchantment');
-    if (!ctx.tokens.unit) cands = cands.filter(d => d.id !== 'SummonLesserUnit');
-    if (!ctx.tokens.ench) cands = cands.filter(d => d.id !== 'SummonLesserEnchantment');
+    if (!ctx.summons) cands = cands.filter(d => d.id !== 'summonUnit' && d.id !== 'summonEnchantment');
+    if (!ctx.tokens.unit) cands = cands.filter(d => d.id !== 'summonLesserUnit');
+    if (!ctx.tokens.ench) cands = cands.filter(d => d.id !== 'summonLesserEnchantment');
     if (!ctx.spellIds.length) cands = cands.filter(d => d.id !== 'capsule');
     if (!(ctx.checkIds || []).length) cands = cands.filter(d => d.id !== 'check');
     if (depth >= MAX_DEPTH) {
@@ -70,7 +70,7 @@ const Fuzz = (function () {
   }
   function lit(r, d, a, ctx) {
     if (a.t === 'num') return r.int(-1, 4);
-    if (a.n === 'cardId') return r.pick(d.id === 'SummonLesserUnit' ? ctx.tokens.unit : ctx.tokens.ench);
+    if (a.n === 'cardId') return r.pick(d.id === 'summonLesserUnit' ? ctx.tokens.unit : ctx.tokens.ench);
     if (a.n === 'spellId') return r.pick(d.id === 'check' ? ctx.checkIds : ctx.spellIds);
     if (a.n === 'name' || a.n === 'to') return null; // a map pair, set by build
     if (a.n === 'kind') return 'charge';
@@ -82,7 +82,7 @@ const Fuzz = (function () {
     for (const a of d.args) {
       if (a.ask) break; // a question text (always last) is never run: left out, so a seed makes the same cards as before
       if (a.rest) {
-        const n = a.t === 'arg' ? 0 : depth >= MAX_DEPTH ? 1 : r.int(1, d.id === 'Combine' || d.id === 'Then' ? 3 : 2);
+        const n = a.t === 'arg' ? 0 : depth >= MAX_DEPTH ? 1 : r.int(1, d.id === 'combine' || d.id === 'then' ? 3 : 2);
         for (let i = 0; i < n; i++) out.push(gen(r, a.t, depth + 1, ctx));
         break;
       }

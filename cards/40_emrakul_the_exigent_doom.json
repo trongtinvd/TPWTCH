@@ -17,8 +17,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 3]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "Cost: 3 AP", "of": "1aa02145"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "Cost: 3 AP", "of": "8dc619a5"}
   },
   "activate": [
     {
@@ -50,11 +50,11 @@
       ],
       "cost": [],
       "params": [],
-      "effect": [["castFree", ["self"], "cost"]],
+      "effect": [["castCards", ["self"], "cost"]],
       "in": ["exile"],
       "desc": {
         "text": "if 5 turn had passed since this card become exile, you can play it ignoring the cost",
-        "of": "4d64d9c1"
+        "of": "96ea90aa"
       }
     }
   ],

@@ -16,8 +16,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "1 AP. Summon this card.", "of": "76ba0d07"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "1 AP. Summon this card.", "of": "8971efe7"}
   },
   "activate": [],
   "trigger": [
@@ -33,7 +33,7 @@
       "params": [],
       "effect": [
         [
-          "Combine",
+          "combine",
           ["addCounter", ["self"], ["string", "+1/+1"], ["damageOn", ["self"], "any", "any"]],
           ["removeDamage", ["self"], ["damageOn", ["self"], "any", "any"]]
         ]
@@ -41,7 +41,7 @@
       "in": ["board"],
       "desc": {
         "text": "When this summon takes damage:\nRemove all damage on it and put that many +1/+1 counters on it.",
-        "of": "f351445a"
+        "of": "c9994cfa"
       }
     },
     {
@@ -56,7 +56,7 @@
       "params": [],
       "effect": [
         [
-          "Then",
+          "then",
           ["isIn", ["self"], "gy"],
           [
             "putBeneath",
@@ -64,7 +64,7 @@
             [
               "pick",
               "me",
-              ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+              ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]],
               ["value", 1],
               "Choose a unit you control to attach this card to"
             ]
@@ -74,7 +74,7 @@
       "in": ["board"],
       "desc": {
         "text": "When this dies as a main unit:\nAttach this card as a support to a unit you control.",
-        "of": "2e1f896e"
+        "of": "cd18f0ae"
       }
     }
   ],
@@ -87,13 +87,13 @@
           "passiveMap",
           ["summonsIn", ["zoneOf", ["self"]], "main"],
           "spellsOf",
-          ["union", ["prev"], ["spellsOfKind", ["self"], "trigger", ["string", "Vigor"]]]
+          ["union", ["previousValue"], ["spellsOfKind", ["self"], "trigger", ["string", "Vigor"]]]
         ]
       ],
       "in": ["support"],
       "desc": {
         "text": "While this card is attached to a summon, that summon has this card’s Vigor trigger.",
-        "of": "c35b9db0"
+        "of": "f1e3b82d"
       }
     }
   ]

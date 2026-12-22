@@ -13,7 +13,7 @@ Tests.add('engine-stack-triggers', () => {
     foe = ['player', 'foe'],
     num = x => ['value', x],
     self = ['self'],
-    anyMain = ['summons', 'any', 'board', 'main'];
+    anyMain = ['summons', 'any', 'main'];
   const trig = (when, effect, more) =>
     Object.assign(NodeCatalog.newSpell('trigger', 'summonUnit'), { when, effect, may: false }, more);
   const unitCard = (id, trigger, hp) => card(id, 'summonUnit', { summonPower: 1, summonHp: hp || 3, trigger });
@@ -24,9 +24,9 @@ Tests.add('engine-stack-triggers', () => {
   };
   const cards = [
     spell('filler', 'Slow', [['draw', me, num(1)]]),
-    spell('ping', 'Quick', [['dealDamage', ['summons', 'foe', 'board', 'main'], num(1), 'normal']]),
+    spell('ping', 'Quick', [['dealDamage', ['summons', 'foe', 'main'], num(1), 'normal']]),
     spell('blast', 'Quick', [
-      ['hitStack', ['nth', ['stackObjects', 'any'], ['subtract', ['stackPos', self], num(1)]], num(2)],
+      ['damageStack', ['nthOldest', ['stackObjects', 'any'], ['subtract', ['stackPos', self], num(1)]], num(2)],
     ]),
     unitCard('herald', [trig(['onEnter', self], [['gainLife', me, num(1)]])]),
     unitCard('watcher', [trig(['onEnter', anyMain], [['gainLife', me, num(2)]])]),
@@ -42,7 +42,7 @@ Tests.add('engine-stack-triggers', () => {
     unitCard('aimer', [
       trig(
         ['onEnter', self],
-        [['dealDamage', ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'], num(2), 'normal']]
+        [['dealDamage', ['target', 'me', ['summons', 'foe', 'main'], num(1), 'required'], num(2), 'normal']]
       ),
     ]),
     unitCard('payer', [trig(['onEnter', self], [['draw', me, num(1)]], { cost: [['payLife', me, num(2)]] })]),

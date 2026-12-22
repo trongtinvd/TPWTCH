@@ -18,7 +18,7 @@
         [
           "target",
           "me",
-          ["union", ["summons", "any", "board", "main"], ["players", "any"]],
+          ["union", ["summons", "any", "main"], ["players", "any"]],
           ["value", 1],
           "required",
           "Choose a main summon or a player to deal 20 damage to"
@@ -29,7 +29,7 @@
     ],
     "desc": {
       "text": "Cost: spend 1 action point.\nDeal 20 damage to any target (a main summon or a player).",
-      "of": "6182c4b1"
+      "of": "5fd634b1"
     }
   },
   "activate": [],

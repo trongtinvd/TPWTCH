@@ -15,7 +15,7 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]]
+    "effect": [["summonUnit", null, "main"]]
   },
   "activate": [],
   "trigger": [
@@ -26,13 +26,13 @@
       "cond": null,
       "cost": [],
       "params": [],
-      "effect": [["repeat", ["value", 2], ["SummonLesserUnit", "9_shield_army", null]]],
+      "effect": [["repeat", ["value", 2], ["summonLesserUnit", "9_shield_army", null]]],
       "when": ["onEnter", ["self"], ["not", ["isLesser", ["self"]]]],
       "may": false,
       "in": ["board"],
       "desc": {
         "text": "When this enters:\nIf this is not a Lesser Summon:\nSummon 2 Lesser copies of it in empty front zones.",
-        "of": "0182d140"
+        "of": "03697660"
       }
     }
   ],

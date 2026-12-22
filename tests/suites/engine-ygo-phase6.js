@@ -1,6 +1,6 @@
 // engine-ygo-phase6.js - the engine work for phase 6 of the "YGO: Tearlaments Ishizu" pack (owner 2026-12-17): casts from the
 // place a default spell's "in" lists (an extra deck unit cast from the extra deck), the guarded extra deck default spell
-// Then(check, SummonUnit ..), castWithoutCost
+// then(check, summonUnit ..), castWithoutCost
 Tests.add('engine-ygo-phase6', () => {
   const { eq } = Tests.ctx;
   const num = x => ['value', x],
@@ -25,48 +25,48 @@ Tests.add('engine-ygo-phase6', () => {
   Object.assign(titan.defaultSpell, {
     in: ['extra'],
     cost: [['spendAP', me, num(1)]],
-    effect: [['Then', ['count', ['summons', 'me', 'board', 'main']], ['SummonUnit', null, 'main']]],
+    effect: [['then', ['count', ['summons', 'me', 'main']], ['summonUnit', null, 'main']]],
   });
   // old: an extra deck unit as before (no in): only other spells summon it
   const old = card('old', 'extraDeckUnit', { name: 'Old', summonPower: 1, summonHp: 1, summonRule: unitRule(['a']) });
   // free: casts free (cost skipped) the extra deck units of its controller
   const free = card('free', 'spell', { name: 'Free' });
-  free.defaultSpell.effect = [['castFree', ['cards', me, 'extra'], 'both']];
+  free.defaultSpell.effect = [['castCards', ['cards', me, 'extra'], 'both']];
   // asker: reads castWithoutCost of itself on resolution: gains that much life
   const asker = card('asker', 'summonUnit', { name: 'Asker', summonPower: 1, summonHp: 1 });
   // (a param runs at resolution before the effect, while the card is still on the stack: the Time Thief pattern)
   asker.defaultSpell.params = [{ name: 'w', value: ['castWithoutCost', ['self']] }];
   asker.defaultSpell.effect = [
-    ['SummonUnit', null, 'main'],
+    ['summonUnit', null, 'main'],
     ['gainLife', me, ['param', 'w']],
   ];
   const freeAsker = card('freeAsker', 'spell', { name: 'Free asker' });
-  freeAsker.defaultSpell.effect = [['castFree', ['cards', me, 'hand'], 'cost']];
-  // ---- putBeneath, legalTarget / affects / canMove maps, targetsOf, declareName type
+  freeAsker.defaultSpell.effect = [['castCards', ['cards', me, 'hand'], 'cost']];
+  // ---- putBeneath, canBeTargeted / affects / canMove maps, targetsOf, declareName type
   const pass = (name, effect) =>
     Object.assign(C.newSpell('passive', 'summonUnit'), { name, in: ['board'], effect: [effect] });
   const foeP = ['players', 'foe'];
-  const byFoe = k => ['count', ['intersect', ['callArg', k], foeP]];
+  const byFoe = ['count', ['intersect', ['callArg', 'player'], foeP]];
   // shell: the foe's spells cannot target it
   const shell = card('shell', 'summonUnit', { name: 'Shell', summonPower: 1, summonHp: 5, types: ['Rock'] });
-  shell.passive = [pass('Hard', ['passiveMap', ['self'], 'legalTarget', ['and', ['prev'], ['not', byFoe(4)]]])];
+  shell.passive = [pass('Hard', ['passiveMap', ['self'], 'canBeTargeted', ['and', ['previousValue'], ['not', byFoe]]])];
   // ghost: the foe's stack spells that do not target it do not touch it
   const ghost = card('ghost', 'summonUnit', { name: 'Ghost', summonPower: 1, summonHp: 5, types: ['Spirit'] });
   ghost.passive = [
     pass('Faint', [
       'passiveMap',
       ['self'],
-      'affects',
+      'canBeAffected',
       [
         'and',
-        ['prev'],
+        ['previousValue'],
         [
           'not',
           [
             'and',
-            ['count', ['callArg', 3]],
-            byFoe(4),
-            ['not', ['count', ['intersect', ['targetsOf', ['callArg', 3]], ['self']]]],
+            ['count', ['callArg', 'running']],
+            byFoe,
+            ['not', ['count', ['intersect', ['targetsOf', ['callArg', 'running']], ['self']]]],
           ],
         ],
       ],
@@ -79,16 +79,14 @@ Tests.add('engine-ygo-phase6', () => {
       'passiveMap',
       ['self'],
       'canMove',
-      ['and', ['prev'], ['not', ['and', ['sameText', ['callArg', 2], ['string', 'gy']], byFoe(5)]]],
+      ['and', ['previousValue'], ['not', ['and', ['sameText', ['callArg', 'to'], ['string', 'gy']], byFoe]]],
     ]),
   ];
   // zap: 1 damage to every foe main summon (no target); snipe: 1 damage to a targeted foe main summon
   const zap = card('zap', 'spell', { name: 'Zap' });
-  zap.defaultSpell.effect = [['dealDamage', ['summons', 'foe', 'board', 'main'], num(1), 'normal']];
+  zap.defaultSpell.effect = [['dealDamage', ['summons', 'foe', 'main'], num(1), 'normal']];
   const snipe = card('snipe', 'spell', { name: 'Snipe' });
-  snipe.defaultSpell.params = [
-    { name: 't', value: ['target', 'me', ['summons', 'foe', 'board', 'main'], num(1), 'required'] },
-  ];
+  snipe.defaultSpell.params = [{ name: 't', value: ['target', 'me', ['summons', 'foe', 'main'], num(1), 'required'] }];
   snipe.defaultSpell.effect = [['dealDamage', ['param', 't'], num(1), 'normal']];
   // gate: no main arrival for the foe while it is in its owner's hand (a hidden source) / on the board
   const gate = card('gate', 'summonUnit', { name: 'Gate', summonPower: 1, summonHp: 5 });
@@ -112,22 +110,22 @@ Tests.add('engine-ygo-phase6', () => {
       'addMap',
       ['zones', 'foe', 'front', 'any'],
       'spellsOf',
-      ['union', ['prev'], ['printedSpells', 'ward']],
-      'passingResolved',
+      ['union', ['previousValue'], ['printedSpells', 'ward']],
+      'turnEnd',
     ],
   ];
   // owner 2026-12-17 (playtest, Baronne de Fleur): a spell never targets itself. mirror (Quick spell) and glass's Fast activate
   // target any stack object
   const anyStack = ['target', 'me', ['stackObjects', 'any'], num(1), 'required'];
   const mirror = card('mirror', 'spell', { name: 'Mirror' });
-  Object.assign(mirror.defaultSpell, { speed: 'Quick', effect: [['hitStack', anyStack, num(1)]] });
+  Object.assign(mirror.defaultSpell, { speed: 'Quick', effect: [['damageStack', anyStack, num(1)]] });
   const glass = card('glass', 'summonUnit', { name: 'Glass', summonPower: 1, summonHp: 1 });
   glass.activate = [
     Object.assign(C.newSpell('activate', 'spell'), {
       name: 'Crack',
       speed: 'Fast',
       in: ['board'],
-      effect: [['hitStack', anyStack, num(1)]],
+      effect: [['damageStack', anyStack, num(1)]],
     }),
   ];
   const pool = EngineLoader.load(
@@ -253,7 +251,7 @@ Tests.add('engine-ygo-phase6', () => {
     go(st, 0, 'cast', { card: f });
     passAll(st);
     eq(
-      'castFree of an extra deck unit with in: extra: no AP paid, it arrives',
+      'castCards of an extra deck unit with in: extra: no AP paid, it arrives',
       [st.objs[t].place.at, apOf(st)],
       ['board', ap]
     );
@@ -285,10 +283,10 @@ Tests.add('engine-ygo-phase6', () => {
     );
     eq('putBeneath: the newest on top', st.zones.z0f0.supports, [sp, u]);
     eq('putBeneath: no main arrival counted', runAs(st, ['history', v(0), 'mainSummons', 'turn'], 0), 1);
-    eq('summons: the plain card is no summon', runAs(st, ['summons', 'any', 'board', 'support'], 0), [u]);
+    eq('summons: the plain card is no summon', runAs(st, ['summons', 'any', 'support'], 0), [u]);
     eq('summonsIn: the plain card counts as a support', runAs(st, ['summonsIn', v(['z0f0']), 'support'], 0), [sp, u]);
     eq('isFrame: reads the plain card’s frame', runAs(st, ['isFrame', v([sp]), 'spell'], 0), 1);
-    eq('rise: a plain card never rises', runAs(st, ['rise', v([sp])], 0), 0);
+    eq('rise: a plain card never rises', runAs(st, ['riseToMain', v([sp])], 0), 0);
     eq('putBeneath: already beneath it = 0', runAs(st, ['putBeneath', v([u]), v([m])], 0), 0);
     eq('putBeneath: the main itself = 0', runAs(st, ['putBeneath', v([m]), v([m])], 0), 0);
     // a shift takes the plain card along
@@ -327,17 +325,17 @@ Tests.add('engine-ygo-phase6', () => {
     eq('move: a spell card to the board is still refused', runAs(st, ['move', v([sp]), 'board'], 0), 0);
   }
 
-  // ======== legalTarget / affects / canMove: maps on the object ========
+  // ======== canBeTargeted / affects / canMove: maps on the object ========
   {
     const st = game();
     const sh = put(st, 'shell', 1, 'z1f0'),
       pu = put(st, 'pup', 1, 'z1f1');
     eq(
-      'legalTarget map: the foe cannot target Shell',
-      runAs(st, ['target', 'me', ['summons', 'foe', 'board', 'main'], num(2)], 0),
+      'canBeTargeted map: the foe cannot target Shell',
+      runAs(st, ['target', 'me', ['summons', 'foe', 'main'], num(2)], 0),
       [pu]
     );
-    eq('legalTarget map: its controller can', runAs(st, ['target', 'me', v([sh, pu]), num(2)], 1).length, 2);
+    eq('canBeTargeted map: its controller can', runAs(st, ['target', 'me', v([sh, pu]), num(2)], 1).length, 2);
   }
   {
     const st = game();
@@ -434,7 +432,7 @@ Tests.add('engine-ygo-phase6', () => {
       v0.refused.map(r => [r.name, r.source, r.spell]),
       [['Pup', g, 'Closed']]
     );
-    eq('refused: a Lesser Summon refused too', runAs(st, ['SummonLesserUnit', 'pup', v([])], 0), 0);
+    eq('refused: a Lesser Summon refused too', runAs(st, ['summonLesserUnit', 'pup', v([])], 0), 0);
     eq(
       'refused: its note has no object, the card id',
       [st.refusals.length, st.refusals[1].what, st.refusals[1].cardId],
@@ -445,7 +443,7 @@ Tests.add('engine-ygo-phase6', () => {
     // a source in its owner's hand: hidden from the other seat
     const st = game();
     const g = add(st, 'gate', 1, 'hand');
-    eq('refused (hidden): refused', runAs(st, ['SummonLesserUnit', 'pup', v([])], 0), 0);
+    eq('refused (hidden): refused', runAs(st, ['summonLesserUnit', 'pup', v([])], 0), 0);
     const e = st.refusals[0];
     eq('refused (hidden): the note has the real source', e.source, g);
     eq(
@@ -565,7 +563,7 @@ Tests.add('engine-ygo-phase6', () => {
     );
     eq(
       'typesOf map: gains a type',
-      runAs(st, ['addMap', v([sh]), 'typesOf', ['union', ['prev'], ['string', 'Spirit']], 'passingResolved'], 0),
+      runAs(st, ['addMap', v([sh]), 'typesOf', ['union', ['previousValue'], ['string', 'Spirit']], 'turnEnd'], 0),
       1
     );
     eq(
@@ -578,7 +576,7 @@ Tests.add('engine-ygo-phase6', () => {
       [1, 1, 1]
     );
     eq('sharesType: "summoned" never counts', runAs(st, ['sharesType', v([pu]), v([sh])], 0), 0);
-    Board.expire(st, 'passingResolved');
+    Board.expire(st, 'turnEnd');
     eq('typesOf map: gone at the end of the turn', runAs(st, ['sharesType', v([sh]), v([gh])], 0), 0);
   }
 });

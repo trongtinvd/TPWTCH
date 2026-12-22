@@ -17,8 +17,8 @@
     "cond": null,
     "cost": [],
     "params": [],
-    "effect": [["SummonUnit", null, "main"]],
-    "desc": {"text": "Summon this card.", "of": "d5c0e36f"}
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "Summon this card.", "of": "9681604f"}
   },
   "activate": [
     {
@@ -28,7 +28,7 @@
       "hp": 2,
       "oncePerTurn": false,
       "cond": null,
-      "cost": [["Combine", ["reveal", ["self"]], ["value", 1]], ["move", ["union", ["self"], ["param", "f"]], "gy"]],
+      "cost": [["combine", ["reveal", ["self"]], ["value", 1]], ["move", ["union", ["self"], ["param", "f"]], "gy"]],
       "params": [
         {
           "name": "t",
@@ -48,7 +48,7 @@
                       "count",
                       [
                         "filter",
-                        ["sourceCard", ["it"]],
+                        ["cardOf", ["it"]],
                         [
                           "or",
                           ["isUnit", ["it"]],
@@ -108,12 +108,12 @@
       ],
       "effect": [
         [
-          "Combine",
-          ["hitStack", ["param", "t"], ["value", 1]],
+          "combine",
+          ["damageStack", ["param", "t"], ["value", 1]],
           [
             "dealDamage",
-            ["filter", ["sourceCard", ["param", "t"]], ["isIn", ["it"], "board"]],
-            ["fix", ["printedPower", ["param", "f"]]],
+            ["filter", ["cardOf", ["param", "t"]], ["isIn", ["it"], "board"]],
+            ["readWhenPut", ["printedPower", ["param", "f"]]],
             "normal"
           ]
         ]
@@ -121,7 +121,7 @@
       "in": ["hand"],
       "desc": {
         "text": "Target an activate or trigger spell your foe controls that comes from a unit, or a unit card your foe cast as a trigger; send this card and another Fairy unit card from your hand to the GY: deal 1 damage to that target, and deal damage equal to the sent Fairy’s printed power to the summon it comes from.",
-        "of": "d47998ac"
+        "of": "4368bed4"
       }
     }
   ],

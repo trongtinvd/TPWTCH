@@ -28,31 +28,31 @@
     "name": "",
     "kind": "default",
     "speed": "Slow",
-    "cond": ["extraDeckRule", ["self"], ["summons", "me", "board", "main"]],
+    "cond": ["summonRuleMet", ["self"], ["summons", "me", "main"]],
     "cost": [],
     "params": [
       {
         "name": "m",
         "value": [
-          "materials",
+          "pickMaterials",
           "me",
           ["self"],
-          ["filter", ["summons", "me", "board", "main"], ["not", ["castWithoutCost", ["self"]]]]
+          ["filter", ["summons", "me", "main"], ["not", ["castWithoutCost", ["self"]]]]
         ]
       }
     ],
     "effect": [
       [
-        "Then",
+        "then",
         ["or", ["castWithoutCost", ["self"]], ["equal", ["count", ["param", "m"]], ["value", 2]]],
-        ["SummonUnit", ["union", ["zones", "me", "front", "empty"], ["zoneOf", ["param", "m"]]], "top"]
+        ["summonUnit", ["union", ["zones", "me", "front", "empty"], ["zoneOf", ["param", "m"]]], "top"]
       ],
       ["putBeneath", ["param", "m"], ["self"]]
     ],
     "in": ["extra"],
     "desc": {
       "text": "Cast from your extra deck. Summon this card in an empty zone or the zone of one of its materials, then put both materials beneath it (none when a spell casts it free).",
-      "of": "5345365b"
+      "of": "e47f9362"
     }
   },
   "activate": [
@@ -109,33 +109,33 @@
       ],
       "effect": [
         [
-          "Combine",
+          "combine",
           [
             "if",
-            ["fix", ["count", ["param", "u"]]],
+            ["readWhenPut", ["count", ["param", "u"]]],
             [
-              "Then",
+              "then",
               ["move", ["self"], "exile"],
               [
                 "addMap",
                 ["player", "me"],
                 "spellsOf",
-                ["union", ["prev"], ["printedSpells", "82_time_thiefs_return"]],
-                "passingResolved"
+                ["union", ["previousValue"], ["printedSpells", "82_time_thiefs_return"]],
+                "turnEnd"
               ]
             ],
             ["value", 0]
           ],
-          ["if", ["fix", ["count", ["param", "s"]]], ["draw", ["player", "me"], ["value", 1]], ["value", 0]],
+          ["if", ["readWhenPut", ["count", ["param", "s"]]], ["draw", ["player", "me"], ["value", 1]], ["value", 0]],
           [
             "if",
-            ["fix", ["count", ["param", "e"]]],
+            ["readWhenPut", ["count", ["param", "e"]]],
             [
               "move",
               [
                 "pick",
                 "me",
-                ["summons", "foe", "board", "main"],
+                ["summons", "foe", "main"],
                 ["value", 1],
                 "Choose a foe main summon to put on top of its owner’s deck"
               ],
@@ -148,7 +148,7 @@
       "in": ["board"],
       "desc": {
         "text": "Send up to 3 supports of this summon of different kinds to the GY. Unit: exile this summon until the end of the turn. Spell: draw 1 card. Enchantment: put a main summon your foe controls on top of its owner’s deck.",
-        "of": "c169675a",
+        "of": "4d7391aa",
         "caps": {"82_time_thiefs_return": "30b94c2d"}
       }
     }
@@ -167,14 +167,14 @@
       "effect": [
         [
           "putBeneath",
-          ["nth", ["cards", ["player", "foe"], "deck"], ["count", ["cards", ["player", "foe"], "deck"]]],
+          ["nthOldest", ["cards", ["player", "foe"], "deck"], ["count", ["cards", ["player", "foe"], "deck"]]],
           ["self"]
         ]
       ],
       "in": ["board"],
       "desc": {
         "text": "When your Value spell resolves: you may put the top card of your foe’s deck beneath this summon.",
-        "of": "9527200c"
+        "of": "2e460e5f"
       }
     }
   ],

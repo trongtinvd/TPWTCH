@@ -16,8 +16,8 @@
     "cond": null,
     "cost": [["spendAP", ["player", "me"], ["value", 1]]],
     "params": [],
-    "effect": [["SummonEnchantment", null, "main"]],
-    "desc": {"text": "Cost: 1 AP", "of": "4bc69784"}
+    "effect": [["summonEnchantment", null, "main"]],
+    "desc": {"text": "Cost: 1 AP", "of": "ed1741e4"}
   },
   "activate": [
     {
@@ -34,16 +34,16 @@
           "value": [
             "target",
             "me",
-            ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+            ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]],
             ["value", 1],
             "required",
             "Choose a unit you control to sacrifice"
           ]
         }
       ],
-      "effect": [["draw", ["player", "me"], ["fix", ["power", ["param", "victim"]]]]],
+      "effect": [["draw", ["player", "me"], ["readWhenPut", ["power", ["param", "victim"]]]]],
       "in": ["board"],
-      "desc": {"text": "sacrify a unit you control; draw card equal to its power", "of": "1206f11a"}
+      "desc": {"text": "sacrify a unit you control; draw card equal to its power", "of": "47b73338"}
     }
   ],
   "trigger": [
@@ -61,21 +61,21 @@
       "desc": {
         "text": "whenever you play a summon spell: 'amass' cadet 2",
         "of": "f9a8739f",
-        "caps": {"47_amass": "4e61f57b"}
+        "caps": {"47_amass": "edce7d1b"}
       }
     },
     {
       "name": "Enter and Strike",
       "kind": "trigger",
       "hp": 1,
-      "when": ["onEnter", ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]]],
+      "when": ["onEnter", ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]]],
       "may": false,
       "cond": null,
       "cost": [],
       "params": [],
       "effect": [["attack", ["eventObj", "subject"]]],
       "in": ["board"],
-      "desc": {"text": "units you control have 'enter and strike'", "of": "44b9d2dd"}
+      "desc": {"text": "units you control have 'enter and strike'", "of": "a4f16509"}
     }
   ],
   "passive": []
