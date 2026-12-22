@@ -28,7 +28,7 @@
       "effect": [
         [
           "all",
-          ["pick", "me", ["cards", ["player", "me"], "deck"], ["value", 5]],
+          ["pick", "me", ["cards", ["player", "me"], "deck"], ["value", 5], "Choose 5 cards in your deck to exile"],
           ["Combine", ["move", ["it"], "exile"], ["addCounter", ["self"], ["name", ["it"]], ["value", 1]]]
         ]
       ],
@@ -51,7 +51,8 @@
             "pick",
             "foe",
             ["filter", ["cards", ["player", "me"], "exile"], ["counters", ["self"], ["name", ["it"]]]],
-            ["value", 1]
+            ["value", 1],
+            "Choose an exiled card to put into its owner’s hand"
           ],
           ["Combine", ["move", ["it"], "hand"], ["removeCounter", ["self"], ["name", ["it"]], ["value", 1]]]
         ]

@@ -48,7 +48,8 @@
               ]
             ],
             ["value", 1],
-            "required"
+            "required",
+            "Choose a main summon you control in the column of a foe’s attack"
           ]
         }
       ],

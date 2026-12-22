@@ -21,7 +21,8 @@
           "me",
           ["union", ["summons", "any", "board", "main"], ["stackObjects", "any"]],
           ["value", 1],
-          "optional"
+          "optional",
+          "Choose a main summon or an object on the stack that takes no damage until end of turn (or none)"
         ],
         "damageTo",
         ["value", 0],
@@ -50,7 +51,8 @@
             "me",
             ["filter", ["stackObjects", "attack"], ["equal", ["controller", ["it"]], ["player", "foe"]]],
             ["value", 1],
-            "required"
+            "required",
+            "Choose a foe attack to cancel"
           ]
         ]
       ],

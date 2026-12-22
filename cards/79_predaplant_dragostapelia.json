@@ -46,7 +46,17 @@
       "cond": null,
       "cost": [],
       "params": [
-        {"name": "t", "value": ["target", "me", ["summons", "foe", "board", "main"], ["value", 1], "required"]}
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            ["summons", "foe", "board", "main"],
+            ["value", 1],
+            "required",
+            "Choose a foe main summon to put a predator counter on"
+          ]
+        }
       ],
       "effect": [["addCounter", ["param", "t"], ["string", "predator"], ["value", 1]]],
       "in": ["board"],

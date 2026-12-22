@@ -23,7 +23,8 @@
             ["extraDeckRule", ["it"], ["cards", ["player", "me"], "gy"]]
           ],
           ["value", 1],
-          "required"
+          "required",
+          "Choose a card in your extra deck to summon with materials from your GY"
         ]
       }
     ],
@@ -55,7 +56,8 @@
             "me",
             ["filter", ["summons", "me", "board", "main"], ["isFrame", ["sourceCard", ["it"]], "extraDeckUnit"]],
             ["value", 1],
-            "required"
+            "required",
+            "Choose a fusion summon you control to undo"
           ]
         }
       ],

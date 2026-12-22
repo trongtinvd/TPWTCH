@@ -51,7 +51,7 @@
           [
             "Combine",
             ["removeCounter", ["it"], ["string", "back in 1 turn"], ["value", 1]],
-            ["Then", ["sayYes", ["player", "me"]], ["move", ["it"], "board"]]
+            ["Then", ["sayYes", ["player", "me"], "Return it to the board?"], ["move", ["it"], "board"]]
           ]
         ]
       ],

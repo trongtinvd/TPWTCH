@@ -860,6 +860,14 @@ const NodeCatalog = (function () {
       'How much of it happened to the player this game / turn (several players: the sum). lifeLost = damage taken + life paid; the opening hand is not drawn.'
     ),
     N('life', 'value', 'num', 'life of', [S('who', 'player')], 'The player’s life.'),
+    N(
+      'actionPoints',
+      'value',
+      'num',
+      'action points of',
+      [S('who', 'player')],
+      'How many unspent action points the player has now. War Drum asks its yes / no only when there is one to spend.'
+    ),
     N('power', 'value', 'num', 'power of', [S('what', 'set')], 'Power (the sum for several), rounded down.'),
     N(
       'lastPower',
@@ -1025,8 +1033,8 @@ const NodeCatalog = (function () {
       'value',
       'num',
       'says yes',
-      [S('who', 'player')],
-      'The player answers yes (1) or no (0), when it is read.'
+      [S('who', 'player'), ASK()],
+      'The player answers yes (1) or no (0), when it is read. text (optional): what the question says, e.g. "Return it to the board?".'
     ),
     N(
       'hasWrapper',
@@ -1466,6 +1474,7 @@ const NodeCatalog = (function () {
       },
     },
     life: '{who:poss} life',
+    actionPoints: 'the number of {who:poss} unspent action points',
     stackPos: '{what:poss} stack position',
     counters: 'the number of {kind} counters on {what}',
     roleOf: 'the role of {what}',

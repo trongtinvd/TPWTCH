@@ -36,7 +36,8 @@
             "me",
             ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
             ["value", 1],
-            "required"
+            "required",
+            "Choose a unit you control to sacrifice"
           ]
         }
       ],

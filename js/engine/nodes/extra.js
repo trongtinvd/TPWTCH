@@ -21,6 +21,10 @@
     for (const p of ps) for (let i = 0; i < n; i++) Turn.gainAP(st, p);
     return 1;
   });
+  R('actionPoints', (ctx, a) => {
+    const st = ctx.state;
+    return st.ap && st.turn ? players(ctx, a[0]).reduce((n, p) => n + Turn.ap(st, p), 0) : 0;
+  });
   // spendAP: each player spends n (the oldest first); a player with fewer than n spends none, and the node is 0 (a cost not paid)
   R('spendAP', (ctx, a) => {
     const st = ctx.state,
@@ -38,7 +42,7 @@
     Board.decide(st, { winner: ps.length === 2 ? null : ps[0], why: 'effect' });
     return 1;
   });
-  // ---- sayYes(player): the player answers yes (1) or no (0); nobody to ask = yes
+  // ---- sayYes(player, text): the player answers yes (1) or no (0); nobody to ask = yes
   R('sayYes', (ctx, a) => {
     const p = players(ctx, a[0])[0];
     if (p == null) return 0;
@@ -47,8 +51,12 @@
       p,
       ['yes', 'no'],
       1,
-      ctx.it == null ? { kind: 'sayYes' } : { kind: 'sayYes', it: ctx.it }
-    ); // it: what it is about
+      Object.assign(
+        { kind: 'sayYes' },
+        ctx.it == null ? null : { it: ctx.it }, // it: what it is about
+        typeof a[1] === 'string' && a[1].trim() ? { prompt: a[1].trim() } : null // what the yes is for (owner 2026-12-22)
+      )
+    );
     return ans === 'yes' ? 1 : 0;
   });
   // ---- counters: a status {kind: counter, name, amount} per object (summons on the board, players, cards); it ends like any status

@@ -57,7 +57,8 @@
               ["count", ["intersect", ["adjacent", ["it"]], ["summons", "foe", "board", "main"]]]
             ],
             ["value", 1],
-            "required"
+            "required",
+            "Choose a foe main summon that has another one next to it"
           ]
         },
         {
@@ -67,11 +68,24 @@
             "me",
             ["intersect", ["adjacent", ["param", "x"]], ["summons", "foe", "board", "main"]],
             ["value", 1],
-            "required"
+            "required",
+            "Choose a second foe main summon next to it"
           ]
         }
       ],
-      "effect": [["move", ["pick", "foe", ["union", ["param", "x"], ["param", "y"]], ["value", 1]], "gy"]],
+      "effect": [
+        [
+          "move",
+          [
+            "pick",
+            "foe",
+            ["union", ["param", "x"], ["param", "y"]],
+            ["value", 1],
+            "Choose which of the two targeted summons goes to the GY"
+          ],
+          "gy"
+        ]
+      ],
       "when": ["onEnter", ["self"]],
       "may": false,
       "in": ["board"],
@@ -98,7 +112,8 @@
               ["count", ["intersect", ["adjacent", ["it"]], ["summons", "foe", "board", "main"]]]
             ],
             ["value", 1],
-            "required"
+            "required",
+            "Choose a foe main summon that has another one next to it"
           ]
         },
         {
@@ -108,11 +123,24 @@
             "me",
             ["intersect", ["adjacent", ["param", "x"]], ["summons", "foe", "board", "main"]],
             ["value", 1],
-            "required"
+            "required",
+            "Choose a second foe main summon next to it"
           ]
         }
       ],
-      "effect": [["move", ["pick", "foe", ["union", ["param", "x"], ["param", "y"]], ["value", 1]], "gy"]],
+      "effect": [
+        [
+          "move",
+          [
+            "pick",
+            "foe",
+            ["union", ["param", "x"], ["param", "y"]],
+            ["value", 1],
+            "Choose which of the two targeted summons goes to the GY"
+          ],
+          "gy"
+        ]
+      ],
       "when": ["onAttack", ["self"]],
       "may": false,
       "in": ["board"],
@@ -136,7 +164,8 @@
             "me",
             ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
             ["value", 1],
-            "required"
+            "required",
+            "Choose a unit you control: it attacks"
           ]
         ]
       ],

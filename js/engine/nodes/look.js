@@ -48,12 +48,13 @@
     st.ver++;
     return 1;
   });
-  // declareName(who): the player names any card of the pool (tokens are no cards); declaredName() = the last one named by this spell
+  // declareName(who): the player names any card of the game a deck can hold (no tokens, no capsule-only cards, no avatars, owner
+  // 2026-12-22); declaredName() = the last one named by this spell
   const names = st =>
     [
       ...new Set(
         Object.values(st.pool)
-          .filter(c => !c.token)
+          .filter(c => !c.token && !c.capsule && c.frame !== 'character')
           .map(c => c.name)
       ),
     ].sort();

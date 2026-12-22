@@ -37,7 +37,17 @@
               ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
               ["value", -1]
             ],
-            ["move", ["pick", "me", ["cards", ["player", "foe"], "hand"], ["value", 1]], "gy"],
+            [
+              "move",
+              [
+                "pick",
+                "me",
+                ["cards", ["player", "foe"], "hand"],
+                ["value", 1],
+                "Choose a card in your foe’s hand to put into the GY"
+              ],
+              "gy"
+            ],
             "0+: look at your foe’s hand and put a card from it into the GY."
           ],
           [
@@ -54,7 +64,8 @@
                 "me",
                 ["union", ["summons", "any", "board", "main"], ["players", "any"]],
                 ["value", 1],
-                "required"
+                "required",
+                "Choose a main summon or a player to deal 4 damage to"
               ],
               ["value", 4],
               "normal"
@@ -75,7 +86,8 @@
                 "me",
                 ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]],
                 ["value", 1],
-                "required"
+                "required",
+                "Choose a foe unit to take control of"
               ],
               ["player", "me"],
               "leaves"
@@ -89,7 +101,17 @@
               ["count", ["filter", ["summons", "foe", "board", "main"], ["isUnit", ["it"]]]],
               ["value", 2]
             ],
-            ["castFree", ["pick", "me", ["cards", ["player", "me"], "hand"], ["value", 1]], "cond"],
+            [
+              "castFree",
+              [
+                "pick",
+                "me",
+                ["cards", ["player", "me"], "hand"],
+                ["value", 1],
+                "Choose a card in your hand to cast, ignoring its condition"
+              ],
+              "cond"
+            ],
             "3+: cast a card from your hand, ignoring its condition."
           ],
           [

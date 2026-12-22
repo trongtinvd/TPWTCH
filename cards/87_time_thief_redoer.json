@@ -73,7 +73,7 @@
             [
               "filter",
               ["summonsIn", ["zoneOf", ["self"]], "support"],
-              ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+              ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"], ["isUnit", ["it"]]]
             ],
             ["value", 1],
             "optional",
@@ -99,7 +99,7 @@
             [
               "filter",
               ["summonsIn", ["zoneOf", ["self"]], "support"],
-              ["or", ["isFrame", ["it"], "summonEnchantment"]]
+              ["or", ["isFrame", ["it"], "summonEnchantment"], ["isEnchantment", ["it"]]]
             ],
             ["value", 1],
             "optional",
@@ -148,7 +148,7 @@
       "in": ["board"],
       "desc": {
         "text": "Send up to 3 supports of this summon of different kinds to the GY. Unit: exile this summon until the end of the turn. Spell: draw 1 card. Enchantment: put a main summon your foe controls on top of its owner’s deck.",
-        "of": "f37325b9",
+        "of": "c169675a",
         "caps": {"82_time_thiefs_return": "30b94c2d"}
       }
     }

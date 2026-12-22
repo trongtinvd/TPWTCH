@@ -42,7 +42,8 @@
             ["and", ["hasType", ["it"], "Tearlaments"], ["isFrame", ["it"], "summonUnit"]]
           ],
           ["value", 1],
-          ["move", ["it"], "gy"]
+          ["move", ["it"], "gy"],
+          "Choose a Tearlaments unit card in your deck to send to the GY"
         ]
       ],
       "in": ["board"],

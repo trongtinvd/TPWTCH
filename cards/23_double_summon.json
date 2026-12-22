@@ -23,7 +23,8 @@
             ["cards", ["player", "me"], "hand"],
             ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "summonEnchantment"]]
           ],
-          ["value", 2]
+          ["value", 2],
+          "Choose 2 summon cards in your hand to cast for free"
         ],
         "both"
       ]

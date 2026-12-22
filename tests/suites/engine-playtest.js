@@ -246,5 +246,107 @@ Tests.add('engine-playtest', () => {
     eq('log: an effect that ends has no engine word', LogWords.line(s, 0), 'The effect of bell on pup ends');
     check('log: the debug level still names the map', /spellsOf/.test(LogWords.debug(s, 0)));
   }
+  // ======== questions read as plain words ========
+  {
+    const ASKED = { target: 5, pick: 4, any: 5, sayYes: 2 },
+      empty = [],
+      odd = [];
+    for (const c of EngineCards.all()) {
+      const walk = t => {
+        if (!Array.isArray(t)) return;
+        const i = ASKED[t[0]];
+        if (i) {
+          const text = typeof t[i] === 'string' ? t[i].trim() : '';
+          if (!text) empty.push(c.name + ': ' + t[0]);
+          else if (/parameter|damageTo|spellsOf|\bmain summons\b|where it is|[{}#"]/.test(text))
+            odd.push(c.name + ': ' + text);
+        }
+        t.slice(1).forEach(walk);
+      };
+      for (const sp of [c.defaultSpell].concat(c.activate, c.trigger, c.passive).filter(Boolean)) {
+        (sp.params || []).forEach(x => walk(x.value));
+        (sp.cost || []).concat(sp.effect || []).forEach(walk);
+      }
+    }
+    eq('questions: every question of every card has a written text', empty, []);
+    eq('questions: none holds an engine word', odd, []);
+  }
+  {
+    // sayYes(player, text): the question says what the yes is for
+    const st = game();
+    let about = null;
+    Engine.run(['sayYes', me, 'Do it?'], {
+      state: st,
+      controller: 0,
+      choose: (p, o, n, a) => ((about = a), ['no']),
+    });
+    eq('sayYes: its text goes with the question', [about.kind, about.prompt], ['sayYes', 'Do it?']);
+    const v = { objs: { c1: { name: 'Pup' } }, zones: {}, seat: 0 };
+    eq(
+      'sayYes: the title',
+      EngineTableLogic.choiceTitle(v, { about: { kind: 'sayYes', prompt: 'Do it?' } }, 1),
+      'Do it?'
+    );
+    eq(
+      'sayYes: the title names what it is about',
+      EngineTableLogic.choiceTitle(v, { about: { kind: 'sayYes', it: 'c1', prompt: 'Do it?' } }, 1),
+      'Pup: Do it?'
+    );
+    eq(
+      'sayYes: no text: as before',
+      EngineTableLogic.choiceTitle(v, { about: { kind: 'sayYes', it: 'c1' } }, 1),
+      'Pup: yes or no?'
+    );
+  }
+  {
+    const st = game();
+    let o = null;
+    Engine.run(['declareName', me], { state: st, controller: 0, choose: (p, opts) => ((o = opts), [opts[0]]) });
+    const names = o.map(x => x.slice(5));
+    eq(
+      'declare a name: only cards a deck can hold',
+      names.filter(
+        n => !Object.values(st.pool).some(c => c.name === n && !c.token && !c.capsule && c.frame !== 'character')
+      ),
+      []
+    );
+    eq(
+      'declare a name: real cards and extra deck units are there',
+      ['Zap', 'L4: The Librarian'].map(n => names.includes(n)),
+      [true, true]
+    );
+  }
+  // ======== War Drum asks only when you can pay and have a unit to return ========
+  {
+    const drum = (ap, inGy) => {
+      const st = game();
+      run(st, ['spendAP', me, ['actionPoints', me]], 0);
+      run(st, ['gainAP', me, num(1 + ap)], 0);
+      if (inGy) add(st, 'pup', 0, 'gy');
+      const asked = [];
+      go(st, 0, 'cast', { card: add(st, '18_war_drum', 0, 'hand') });
+      Kit.settle(st, c => (c.about && asked.push(c.about.prompt && c.about.kind), null));
+      return [asked.includes('sayYes'), run(st, ['actionPoints', me], 0), st.objs[st.zones.z0f1.main || ''] ? 1 : 0];
+    };
+    eq('War Drum: no action point left: not asked', drum(0, true), [false, 0, 0]);
+    eq('War Drum: no unit in your GY: not asked', drum(1, false), [false, 1, 0]);
+    eq('War Drum: both: asked, paid, the unit is back', drum(1, true), [true, 0, 1]);
+  }
+  // ======== Time Thief Redoer: a Lesser unit beneath it is a unit support ========
+  {
+    const st = game(),
+      tt = put(st, '87_time_thief_redoer', 0, 'z0f0'),
+      s = Board.summon(Engine.ctx({ state: st, controller: 0 }), 'pup', 0, 0, 'z0f0', 'support', true);
+    st.pending = [];
+    eq('Time Thief: a Lesser Summon lies beneath it', st.zones.z0f0.supports, [s]);
+    let offered = null;
+    eq('Time Thief: Time Redo can be used', go(st, 0, 'activate', { obj: tt, i: 0 }), null);
+    Kit.settle(st, c => {
+      if (c.about && /unit support/.test(c.about.prompt || '')) return (offered = c.options.slice());
+      return null;
+    });
+    eq('Time Thief: the Lesser Summon is offered as a unit', offered, [s]);
+    eq('Time Thief: it vanishes, Time Thief is exiled', [st.objs[s].place.at, st.objs[tt].place.at], ['none', 'exile']);
+  }
   //#next
 });

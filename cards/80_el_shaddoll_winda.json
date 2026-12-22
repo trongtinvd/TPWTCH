@@ -78,7 +78,8 @@
               ]
             ],
             ["value", 1],
-            "required"
+            "required",
+            "Choose a Shaddoll card in your GY that is not a unit to add to your hand"
           ]
         }
       ],

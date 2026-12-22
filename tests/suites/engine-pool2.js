@@ -906,7 +906,7 @@ Tests.add('engine-pool2', () => {
     [q.g.choice.about.kind, qv.choice.shown.map(x => qv.objs[x].name)],
     ['sayYes', ['Archer']]
   );
-  eq('L4: the table asks about that card', EngineTableLogic.choiceTitle(qv, qv.choice, 1), 'Archer: yes or no?');
+  eq('L4: the table asks about that card', EngineTableLogic.choiceTitle(qv, qv.choice, 1), 'Archer: Cast it for free?');
   check('L4: the foe is not shown it', !JSON.stringify(EngineView.see(q.g, 1)).includes('"shown"'));
   go(q.g, 0, 'answer', { ids: ['yes'] });
   eq('L4: again: the next name', q.g.choice.about.kind, 'name');

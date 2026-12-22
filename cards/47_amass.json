@@ -42,7 +42,8 @@
             ["summons", "me", "board", "main"],
             ["and", ["isUnit", ["it"]], ["sameText", ["name", ["it"]], ["param", "name"]]]
           ],
-          ["value", 1]
+          ["value", 1],
+          "Choose a unit to put the +1/+1 counters on"
         ],
         ["string", "+1/+1"],
         ["param", "n"]

@@ -73,7 +73,7 @@
               ["declareName", ["player", "me"]],
               ["revealTo", ["player", "me"], ["it"]],
               ["sameText", ["name", ["it"]], ["declaredName"]],
-              ["sayYes", ["player", "me"]],
+              ["sayYes", ["player", "me"], "Cast it for free?"],
               ["castFreeBy", ["player", "me"], ["it"], "both"]
             ]
           ]

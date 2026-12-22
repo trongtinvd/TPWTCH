@@ -18,28 +18,49 @@
       ["SummonEnchantment", null, "main"],
       ["SummonLesserUnit", "19_drummer", null],
       [
-        "Then",
-        ["sayYes", ["player", "me"]],
-        ["spendAP", ["player", "me"], ["value", 1]],
+        "if",
         [
-          "all",
+          "and",
+          ["greaterThan", ["actionPoints", ["player", "me"]], ["value", 0]],
           [
-            "pick",
-            "me",
+            "greaterThan",
             [
-              "filter",
-              ["cards", ["player", "me"], "gy"],
-              ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+              "count",
+              [
+                "filter",
+                ["cards", ["player", "me"], "gy"],
+                ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+              ]
             ],
-            ["value", 1]
-          ],
-          ["Then", ["move", ["it"], "board"], ["attack", ["it"]]]
-        ]
+            ["value", 0]
+          ]
+        ],
+        [
+          "Then",
+          ["sayYes", ["player", "me"], "Spend 1 action point to return a unit from your GY to the board?"],
+          ["spendAP", ["player", "me"], ["value", 1]],
+          [
+            "all",
+            [
+              "pick",
+              "me",
+              [
+                "filter",
+                ["cards", ["player", "me"], "gy"],
+                ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+              ],
+              ["value", 1],
+              "Choose a unit card in your GY to return to the board"
+            ],
+            ["Then", ["move", ["it"], "board"], ["attack", ["it"]]]
+          ]
+        ],
+        null
       ]
     ],
     "desc": {
       "text": "Cost: spend 1 action point.\nSummon the described enchantment and a Lesser Drummer.\nYou may spend 1 action point: return a unit from your GY to the board, and it attacks at once.",
-      "of": "33864242"
+      "of": "40458503"
     }
   },
   "activate": [],

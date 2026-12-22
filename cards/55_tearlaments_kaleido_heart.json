@@ -84,7 +84,17 @@
       "cond": null,
       "cost": [],
       "params": [
-        {"name": "t", "value": ["target", "me", ["summons", "foe", "board", "main"], ["value", 1], "required"]}
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            ["summons", "foe", "board", "main"],
+            ["value", 1],
+            "required",
+            "Choose a foe main summon to shuffle into the deck"
+          ]
+        }
       ],
       "effect": [["Then", ["move", ["param", "t"], "deckTop"], ["shuffle", ["owner", ["param", "t"]]]]],
       "in": ["board"],
@@ -113,7 +123,8 @@
             "me",
             ["filter", ["cards", ["player", "me"], "deck"], ["hasType", ["it"], "Tearlaments"]],
             ["value", 1],
-            ["move", ["it"], "gy"]
+            ["move", ["it"], "gy"],
+            "Choose a Tearlaments card in your deck to send to the GY"
           ]
         ]
       ],

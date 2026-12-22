@@ -32,7 +32,8 @@
             ]
           ],
           ["value", 1],
-          "required"
+          "required",
+          "Choose a card in your extra deck to summon with materials from your hand, your deck and your summons"
         ]
       }
     ],

@@ -37,7 +37,8 @@
               ["extraDeckRule", ["it"], ["cards", ["player", "me"], "deck"]]
             ],
             ["value", 1],
-            "required"
+            "required",
+            "Choose a card in your extra deck whose materials are in your deck"
           ]
         }
       ],

@@ -33,7 +33,10 @@ const EngineTableLogic = (function () {
       case 'may':
         return 'Use this trigger?';
       case 'sayYes':
-        return (v.objs[a.it] && v.objs[a.it].name ? v.objs[a.it].name + ': yes' : 'Yes') + ' or no?';
+        // the written text says what the yes is for (owner 2026-12-22, War Drum)
+        return a.prompt
+          ? (v.objs[a.it] && v.objs[a.it].name ? v.objs[a.it].name + ': ' : '') + a.prompt
+          : (v.objs[a.it] && v.objs[a.it].name ? v.objs[a.it].name + ': yes' : 'Yes') + ' or no?';
       case 'mode':
         return 'Choose a mode';
       case 'pick':

@@ -29,7 +29,14 @@
       "effect": [
         [
           "dealDamage",
-          ["target", "me", ["summons", "any", "board", "main"], ["value", 1], "required"],
+          [
+            "target",
+            "me",
+            ["summons", "any", "board", "main"],
+            ["value", 1],
+            "required",
+            "Choose a main summon to deal 3 temporary non-lethal damage to"
+          ],
           ["value", 3],
           "temporaryNonLethal"
         ]

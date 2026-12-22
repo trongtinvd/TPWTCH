@@ -55,7 +55,8 @@
                   ]
                 ]
               ],
-              ["value", 1]
+              ["value", 1],
+              "Choose the closest zone to grow a Vine in"
             ],
             ["Combine", ["move", ["summonsIn", ["it"], "main"], "gy"], ["SummonLesserUnit", "27_vine_token", ["it"]]]
           ]
@@ -105,7 +106,8 @@
                   ]
                 ]
               ],
-              ["value", 1]
+              ["value", 1],
+              "Choose the closest zone to grow a Vine in"
             ],
             ["Combine", ["move", ["summonsIn", ["it"], "main"], "gy"], ["SummonLesserUnit", "27_vine_token", ["it"]]]
           ]

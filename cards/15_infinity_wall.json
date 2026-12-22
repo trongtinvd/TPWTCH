@@ -30,7 +30,8 @@
             ]
           ],
           ["value", 1],
-          "required"
+          "required",
+          "Choose a column whose 4 zones all hold a summon"
         ]
       }
     ],

@@ -29,7 +29,8 @@
             ]
           ],
           ["value", 1],
-          "required"
+          "required",
+          "Choose a player, a main summon or an object on the stack to deal 3 damage to"
         ]
       }
     ],

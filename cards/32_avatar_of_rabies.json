@@ -45,7 +45,14 @@
       "effect": [
         [
           "dealDamage",
-          ["target", "me", ["except", ["summons", "any", "board", "main"], ["self"]], ["value", 1], "required"],
+          [
+            "target",
+            "me",
+            ["except", ["summons", "any", "board", "main"], ["self"]],
+            ["value", 1],
+            "required",
+            "Choose another main summon to deal 1 damage to"
+          ],
           ["value", 1],
           "normal"
         ]

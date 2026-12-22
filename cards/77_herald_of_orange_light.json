@@ -78,7 +78,8 @@
               ["equal", ["controller", ["it"]], ["player", "foe"]]
             ],
             ["value", 1],
-            "required"
+            "required",
+            "Choose a foe spell on the stack that comes from a unit"
           ]
         },
         {

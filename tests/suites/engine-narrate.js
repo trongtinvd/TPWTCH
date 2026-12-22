@@ -109,7 +109,7 @@ Tests.add('engine-narrate', () => {
   const asked = N.events(st, from, 0).find(l => / asked/.test(l));
   check(
     'narrate: a question names what asks (the card being cast) and what it is for (owner 2026-12-17: its prompt)',
-    /^You are asked \(target\) for Throwing Bandages: Remove 7 damage from target main summon$/.test(asked || ''),
+    /^You are asked \(target\) for Throwing Bandages: Choose a main summon to remove 7 damage from$/.test(asked || ''),
     asked
   );
   check(

@@ -15,7 +15,14 @@
     "effect": [
       [
         "dealDamage",
-        ["target", "me", ["union", ["summons", "any", "board", "main"], ["players", "any"]], ["value", 1], "required"],
+        [
+          "target",
+          "me",
+          ["union", ["summons", "any", "board", "main"], ["players", "any"]],
+          ["value", 1],
+          "required",
+          "Choose a main summon or a player to deal 20 damage to"
+        ],
         ["value", 20],
         "normal"
       ]

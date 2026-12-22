@@ -33,7 +33,8 @@
             "pick",
             "me",
             ["filter", ["cards", ["player", "me"], "deck"], ["sameText", ["name", ["it"]], ["string", "Superbolt"]]],
-            ["value", 1]
+            ["value", 1],
+            "Choose a Superbolt in your deck to put into your hand"
           ],
           "hand"
         ]

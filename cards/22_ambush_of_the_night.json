@@ -14,7 +14,17 @@
     "params": [],
     "effect": [
       ["draw", ["player", "me"], ["value", 2]],
-      ["move", ["pick", "me", ["cards", ["player", "me"], "gy"], ["value", 2]], "hand"],
+      [
+        "move",
+        [
+          "pick",
+          "me",
+          ["cards", ["player", "me"], "gy"],
+          ["value", 2],
+          "Choose 2 cards in your GY to return to your hand"
+        ],
+        "hand"
+      ],
       [
         "castFree",
         [
@@ -25,11 +35,22 @@
             ["cards", ["player", "me"], "hand"],
             ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "summonEnchantment"]]
           ],
-          ["value", 2]
+          ["value", 2],
+          "Choose 2 summon cards in your hand to cast for free"
         ],
         "both"
       ],
-      ["move", ["pick", "foe", ["cards", ["player", "foe"], "gy"], ["value", 2]], "hand"],
+      [
+        "move",
+        [
+          "pick",
+          "foe",
+          ["cards", ["player", "foe"], "gy"],
+          ["value", 2],
+          "Choose 2 cards to return from the GY to the hand"
+        ],
+        "hand"
+      ],
       [
         "castFree",
         [
@@ -40,7 +61,8 @@
             ["cards", ["player", "foe"], "gy"],
             ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "summonEnchantment"]]
           ],
-          ["value", 2]
+          ["value", 2],
+          "Choose 2 summon cards in the GY to cast for free"
         ],
         "both"
       ],
