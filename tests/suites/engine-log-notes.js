@@ -44,9 +44,46 @@ Tests.add('engine-log-notes', () => {
   const dump = spell('dump', 'Dump', [['move', ['cards', me, 'hand'], 'gy']]);
   const act = spell('act', 'Act', [['Then', ['move', ['cards', me, 'exile'], 'gy'], ['draw', me, num(1)]]]);
   const pup = card('pup', 'summonUnit', { name: 'Pup', summonPower: 1, summonHp: 1 });
+  const able = (name, effect, more) =>
+    Object.assign(C.newSpell('activate', 'summonUnit'), { name, effect, speed: 'Fast' }, more);
+  const keeper = card('keeper', 'summonUnit', {
+    name: 'Keeper',
+    summonPower: 1,
+    summonHp: 1,
+    activate: [able('Hold', [['draw', me, num(1)]]), able('', [['draw', me, num(2)]])],
+  });
+  const spellpicker = spell('spellpicker', 'Spell Picker', [
+    ['any', 'me', ['spellsOfKind', ['cards', foe, 'gy'], 'activate'], num(1), ['gainLife', me, num(1)], 'Pick a spell'],
+  ]);
+  const pusher = card('pusher', 'summonUnit', {
+    name: 'Pusher',
+    summonPower: 1,
+    summonHp: 1,
+    activate: [
+      able('Push', [['gainLife', me, num(1)]], {
+        cost: [['any', 'me', ['stackObjects', 'any'], num(1), ['gainLife', me, num(1)], 'Pick from the stack']],
+      }),
+    ],
+  });
   const pool = EngineLoader.load(
     Kit.pool(
-      EngineCards.all().concat([filler, seeker, plain, aimer, miller, shuffler, gate, bar, act, dump, looper, pup])
+      EngineCards.all().concat([
+        filler,
+        seeker,
+        plain,
+        aimer,
+        miller,
+        shuffler,
+        gate,
+        bar,
+        act,
+        dump,
+        looper,
+        pup,
+        keeper,
+        spellpicker,
+        pusher,
+      ])
     )
   );
   eq('log notes: the fixture loads', pool.errors, []);
@@ -290,4 +327,44 @@ Tests.add('engine-log-notes', () => {
   settle(st);
   check('shuffle: the foe’s deck, as P1 sees it', lines(st, from, 0).includes("your foe's deck is shuffled"));
   check('shuffle: the same shuffle, as P2 sees it', lines(st, from, 1).includes('your deck is shuffled'));
+
+  // ---- picks without an object of their own (fuzz seeds 7306 / 7319, owner 2026-12-22): a spell reads by its name, not by its place
+  // in the card's file; something this same step put on the stack (it is gone again while the question waits) by its own name
+  st = game();
+  Board.addCard(st, 'keeper', 1, 'gy');
+  const toAsk = () => {
+    for (let i = 0; i < 20 && st.stack.length && !st.choice; i++) go(st, st.turn.priority, 'pass');
+  };
+  const sayAll = () => st.events.filter(e => e.type === 'answer').slice(-1)[0].say;
+  go(st, 0, 'cast', { card: add(st, 'spellpicker', 0, 'hand') });
+  toAsk();
+  eq('spell pick: asked', st.choice && st.choice.options, ['keeper:activate:0', 'keeper:activate:1']);
+  go(st, 0, 'answer', { ids: ['keeper:activate:0'] });
+  eq('spell pick: by its name', sayAll()[0], 'You pick Keeper: Hold for Spell Picker');
+  st = game();
+  Board.addCard(st, 'keeper', 1, 'gy');
+  go(st, 0, 'cast', { card: add(st, 'spellpicker', 0, 'hand') });
+  toAsk();
+  go(st, 0, 'answer', { ids: ['keeper:activate:1'] });
+  eq('spell pick: one without a name', sayAll()[0], 'You pick Keeper: ability for Spell Picker');
+  st = game();
+  const c0 = Board.summon(
+    Engine.ctx({ state: st, controller: 0 }),
+    'pusher',
+    0,
+    0,
+    Board.zoneKey(0, 'front', 0),
+    'main'
+  );
+  Turn.flow(st);
+  go(st, 0, 'cast', { card: add(st, 'filler', 0, 'hand') }); // something else to pick, so the question is asked
+  go(st, 1, 'pass');
+  eq('stack pick: the activation asks', [go(st, 0, 'activate', { obj: c0, i: 0 }), !!st.choice], [null, true]);
+  const gone = ((st.choice || {}).options || []).filter(x => !st.objs[x]);
+  eq('stack pick: the ability is on the stack only while the step runs', gone.length, 1);
+  go(st, 0, 'answer', { ids: gone });
+  eq('stack pick: by its name', sayAll().slice(0, 2), [
+    'You pick Pusher: Push for Pusher',
+    'Your foe picks Pusher: Push for Pusher',
+  ]);
 });

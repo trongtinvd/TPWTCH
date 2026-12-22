@@ -6,6 +6,7 @@
 // summon: EngineView.idFor); seat null: everything, players named P1 / P2 (a debug trace).
 const EngineNarrate = (function () {
   const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+  const SPELL_REF = /^\w+:(activate|trigger|passive|default)(?::\d+)?$/; // a spell by its place in its card's file (Stats.spellAt)
   function words(st, seat) {
     const player = p =>
       p !== 0 && p !== 1 ? String(p) : seat == null ? 'P' + (p + 1) : p === seat ? 'you' : 'your foe';
@@ -73,7 +74,8 @@ const EngineNarrate = (function () {
   // an answer in words, for one seat (null = all), from the state it was asked in (owner 2026-12-15): what it answers (the
   // question's kind and the object asking) and the picks as that seat saw them then: a card by name where it could see it, else
   // where it was ("a card in your foe's hand"); zones, yes / no, modes by their labels, the order question by the triggers' names
-  function answerWords(st, c, ids, p, seat) {
+  // asked: the state at the question, when a pick is something the step made (it is put back while the question waits: Stack.preview)
+  function answerWords(st, c, ids, p, seat, asked) {
     const W = words(st, seat),
       ab = c.about || {},
       s = c.step || {},
@@ -103,7 +105,15 @@ const EngineNarrate = (function () {
         return t ? W.name(t.self) + ': ' + ((sp && sp.name) || 'trigger') + (by ? ' (set off by ' + by + ')' : '') : id;
       }
       const o = st.objs[id];
-      if (!o) return W.name(id);
+      if (!o) {
+        const [, kind] = SPELL_REF.exec(id) || [],
+          sp = kind && Stats.spellAt(st, id);
+        if (sp) {
+          const word = { activate: 'ability', default: 'spell' }[kind] || kind;
+          return (Stats.spellCard(st, id) || {}).name + ': ' + (sp.name || word);
+        }
+        return asked && asked.objs[id] ? words(asked, seat).name(id) : W.name(id);
+      }
       const name = W.name(id);
       if (name !== 'a hidden card') {
         const pile = o.place && ((o.owner === seat && PILE[o.place.at]) || SEEN_PILE[o.place.at]);

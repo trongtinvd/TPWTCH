@@ -58,9 +58,10 @@ const Stack = (function () {
   // ---- the game in the middle of a resolution, while its question waits (L4, owner 2026-12-17): a state to show, never to play on.
   // null when no such question is open. Kept outside the state (a WeakMap), so it changes no replay
   const PREVIEW = new WeakMap();
-  function preview(st) {
+  // any: at a cast's or activation's question too (only to name what it put on the stack: the board shows it without)
+  function preview(st, any) {
     const p = PREVIEW.get(st);
-    if (!p || !st.choice || p.choice !== st.choice) return null;
+    if (!p || !st.choice || p.choice !== st.choice || (!any && st.choice.step.kind !== 'resolve')) return null;
     if (!p.state) {
       p.state = JSON.parse(p.json);
       p.state.pool = st.pool;
@@ -815,8 +816,7 @@ const Stack = (function () {
       const { told, ...need } = r.need;
       st.choice = Object.assign(need, { step: s, answers });
       // a question in the middle of a resolution: the seat views show the board as it is at the question (L4)
-      if (s.kind === 'resolve' && r.preview)
-        PREVIEW.set(st, { choice: st.choice, json: r.preview.json, events: r.preview.events });
+      if (r.preview) PREVIEW.set(st, { choice: st.choice, json: r.preview.json, events: r.preview.events });
       if (fixed || told || need.player !== s.p) st.choice.fixed = true; // no cancel from here on
       if (told) st.choice.told = true; // this question shows something its chooser could not know before the step (no back)
       // what the question is about (owner 2026-12-12: logs said only "a choice"): its kind and the object asking
@@ -898,10 +898,11 @@ const Stack = (function () {
       return r && undoable(c.step) ? null : r;
     },
     run(st, p, cmd) {
-      const c = st.choice;
+      const c = st.choice,
+        asked = cmd.ids.some(id => typeof id === 'string' && !st.objs[id]) ? preview(st, true) : null;
       st.choice = null;
       // worded now, in the state it was asked in (the picks may move or hide with the answer): one text per seat, and one for all
-      const say = [0, 1, null].map(seat => EngineNarrate.answerWords(st, c, cmd.ids, p, seat));
+      const say = [0, 1, null].map(seat => EngineNarrate.answerWords(st, c, cmd.ids, p, seat, asked));
       const hid = c.about && c.about.secret ? { secret: p } : null; // a secret pick: the other seat reads only that it was made
       log(st, Object.assign({ type: 'answer', player: p, ids: cmd.ids, say }, hid));
       const r = run(st, c.step, c.answers.concat([cmd.ids]), c.fixed);
