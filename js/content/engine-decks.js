@@ -94,6 +94,15 @@ const EngineDecks = (function () {
     if (cards.length > MAX) return 'A deck holds at most ' + MAX + ' cards';
     return null;
   }
+  // a small deck may be played, but the editor warns (owner 2026-12-22): drawing from an empty deck loses the game
+  const SMALL = 20;
+  function warning(cards) {
+    const n = cards.length;
+    if (n >= SMALL) return null;
+    return (
+      (n ? 'Only ' + n + (n > 1 ? ' cards' : ' card') : 'No cards') + ': drawing from an empty deck loses the game'
+    );
+  }
   // the deck as a game takes it (Replay decks in add order; a draw takes deck[0], so the editor's position 1 = the top), shuffled with rng
   // (Fuzz.rng shape: int(lo, hi)) or kept in order (null); extra deck cards first (they go to the extra deck, order kept)
   function listFor(deck, rng) {
@@ -127,5 +136,20 @@ const EngineDecks = (function () {
     if (deck && ok(deck.avatar)) return deck.avatar;
     return ok(DEFAULT_AVATAR) ? DEFAULT_AVATAR : null;
   }
-  return { MIN, MAX, EXTRA, DEFAULT_AVATAR, pool, defs, packs, byId, builtins, problem, listFor, avatars, avatarOf };
+  return {
+    MIN,
+    MAX,
+    EXTRA,
+    DEFAULT_AVATAR,
+    pool,
+    defs,
+    packs,
+    byId,
+    builtins,
+    problem,
+    warning,
+    listFor,
+    avatars,
+    avatarOf,
+  };
 })();

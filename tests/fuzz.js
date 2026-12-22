@@ -47,6 +47,7 @@ const Fuzz = (function () {
       return ['player', r.pick(['me', 'foe', 'active', 'nonActive'])];
     let cands = nodes().filter(d => NodeCatalog.accepts(type, d.ret));
     if (type === 'action') cands = cands.filter(d => d.ret === 'action'); // statements are actions (a bare number is legal, dull)
+    if (ctx.gainsAP) cands = cands.filter(d => d.id !== 'actionPoints'); // it would double at every use (seed 22096: 2 million)
     if (!ctx.trigger) cands = cands.filter(d => d.id !== 'eventObj' && d.id !== 'eventAmount');
     if (!ctx.summons) cands = cands.filter(d => d.id !== 'summonUnit' && d.id !== 'summonEnchantment');
     if (!ctx.tokens.unit) cands = cands.filter(d => d.id !== 'summonLesserUnit');
@@ -79,6 +80,7 @@ const Fuzz = (function () {
   }
   function build(r, d, depth, ctx) {
     const out = [d.id];
+    if (d.id === 'gainAP') ctx = Object.assign({}, ctx, { gainsAP: true });
     for (const a of d.args) {
       if (a.ask) break; // a question text (always last) is never run: left out, so a seed makes the same cards as before
       if (a.rest) {

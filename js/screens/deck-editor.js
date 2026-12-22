@@ -231,7 +231,7 @@ const DeckEditor = (function () {
     const p = problem();
     saveBtn.disabled = !!p;
     delBtn.disabled = !(S.loaded && !S.loaded.builtin); // only a saved deck can be deleted
-    msg.textContent = dirty() ? p || '' : '';
+    msg.textContent = (dirty() && p) || EngineDecks.warning(S.cards) || '';
   }
   function changed() {
     renderGrid();

@@ -66,7 +66,8 @@
       for (const t of (c.types || []).concat(c.typeKeys || []))
         if (t && !seen.has(String(t).toLowerCase())) seen.set(String(t).toLowerCase(), String(t));
     seen.delete('summoned');
-    return [...seen.values()].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase()));
+    // by their characters, not by a language's rules: the C++ engine must offer the same order
+    return [...seen.keys()].sort().map(k => seen.get(k));
   };
   R('declareName', (ctx, a) => {
     const st = ctx.state,
