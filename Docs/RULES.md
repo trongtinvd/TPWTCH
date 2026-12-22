@@ -206,6 +206,14 @@ Gaining life adds to a player's life (`gainLife`); paying life (`payLife`) is lo
 - Each seat gets only what it may see (`EngineView.see`): hidden cards are stubs whose ids are hashes of seed + seat + real id (stable while hidden); a question is detailed only for its chooser. Each seat has its own log, written with the ids that seat may name. The manager never sends hidden data to a client, so a modified client cannot read it.
 - What a player may try never tells them what is hidden ("Stack and priority").
 
+## Secrets (owner 2026-12-22)
+
+- `secretly(who, do)`: a map put on a card, summon or zone by `do` is known to that player only, and so is what they pick for it. The other player is told that a secret was made and by which card, and sees its **candidates**: what it may have been put on. A candidate is ruled out when a summon enters that zone, or that card is cast or enters the board, and nothing happens. The secret is public once it is used. The board shows your own secrets by name and the other player's candidates as "?"; the inspector says "Might have X". The bot does not know the foe's secrets.
+- **Zapping Ground:** when it enters and when your Value spell resolves, you choose an empty zone (either side) in secret at resolution. The next summon entering it (shifting in counts) sets off the trap (stack HP 2, its cost: the zone loses the trap): 1 damage to that summon. Traps stay when Zapping Ground leaves; two traps on one zone both work.
+- **Secret Twin:** cost: reveal your hand; your foe chooses one of the revealed cards in secret, it gains **Duplicate**.
+- **Duplicate:** a spell, when cast: a copy of it goes on the stack above it (if it is still there), controlled by you, nothing paid, modes and targets chosen anew. A copy is a spell but no card: it was not cast and vanishes when it leaves the stack. A unit or enchantment, when it enters the board from anywhere: a Lesser copy of it, without Duplicate. The status stays with the card in every pile and ends when it enters the board.
+- **Unexpected Betrayal:** the foe's hand is revealed, you choose a card of it in secret. When that card is cast, its caster chooses and pays everything as usual, then you control it (engine rule `castControl(card, player)`) and choose its modes and targets anew; with no legal target it does nothing. A unit or enchantment is summoned on your side. The owner stays the owner.
+
 ## Cards changed by the avatar update [avatar update]
 
 Built (owner 2026-12-19).
@@ -232,16 +240,12 @@ Built (owner 2026-12-19).
 
 ## Not built yet
 
-- **Secrets** (proposal and the old spec: project doc `claude/HANDOFF.md` "Secret cards"): Zapping Ground (traps on zones), Secret Twin, Unexpected Betrayal. The engine holds the truth; the other player only learns that a secret was placed and its candidates.
-- **Duplicate N** (Shield Army's copies are built with `SummonLesserUnit`; the keyword for spells waits for Secret Twin).
 - **Shields** (out of the engine plan; the owner adds them himself): Spirit of the Sand waits for them.
 - **Outfits / equipment** (C8, later) and the stat layers below. Power / Defense are avatar passives (maps on damage), starting life and the race stats come from the avatar's file ([avatar update]).
 - **Stat layers:** Original -> Base (persistent) -> Current (temporary + equipment).
 - **A cap on the game's history** (200 MB of logs and statuses ends the game as a draw).
-- **Real-time input** (Parriable): an input window asked by the engine.
 
 ## Open questions
 
 - Losing to an empty deck (not ruled; a map can add it).
 - The game's central skill identity (README "Central risk").
-- Cards not designed for the new system yet: Fracture Ground ("each zone": board zones only, or piles and the stack too?), The Seven Steves (damage per creature not given), Parriable (who owns simultaneous input windows, in what order).

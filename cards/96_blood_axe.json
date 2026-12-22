@@ -12,13 +12,16 @@
     "name": "",
     "kind": "default",
     "speed": "Quick",
-    "cond": null,
+    "cond": ["count", ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]]],
     "cost": [],
     "params": [],
     "effect": [
       ["SummonEnchantment", ["zoneOf", ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]]], "support"]
     ],
-    "desc": {"text": "Summon this card as a support attached to a unit you control.", "of": "03ecbfae"}
+    "desc": {
+      "text": "If you control a unit: summon this card as a support attached to a unit you control.",
+      "of": "5eece7ca"
+    }
   },
   "activate": [],
   "trigger": [],

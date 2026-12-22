@@ -1,0 +1,54 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "102_duplicate",
+  "name": "Duplicate",
+  "packs": ["beta"],
+  "art": "assets/3dModels/cards/102_duplicate.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["note", "Only holds spells for other cards; never cast"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Duplicate",
+      "kind": "trigger",
+      "hp": 0,
+      "oncePerTurn": false,
+      "when": ["onMove", ["self"], "any", "stack", ["isFrame", ["self"], "spell"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["copySpell", ["self"]]],
+      "in": ["stack"],
+      "desc": {
+        "text": "When this spell is cast:\nPut a copy of it on the stack for free, with its own targets.",
+        "of": "2d17f3a3"
+      }
+    },
+    {
+      "name": "Duplicate Summon",
+      "kind": "trigger",
+      "hp": 0,
+      "oncePerTurn": false,
+      "when": ["onEnter", ["self"], ["not", ["isFrame", ["self"], "spell"]]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["summonLesserCopy", ["self"]]],
+      "in": ["hand", "stack", "deck", "gy", "exile"],
+      "desc": {"text": "When this card enters the board:\nSummon a Lesser copy of it.", "of": "e82ba6d8"}
+    }
+  ],
+  "passive": []
+}

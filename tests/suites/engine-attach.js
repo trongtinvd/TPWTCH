@@ -201,10 +201,10 @@ Tests.add('engine-attach', () => {
   run(st, ['move', ['$v', [axe]], 'hand']);
   Damage.check(st);
   eq('Axe: when it leaves, the bonus goes: 7 damage on 5 HP kills', [at(st, a), at(st, axe)], ['gy', 'hand']);
-  // as written it has no condition: cast with no unit you control, it does nothing and goes to the GY (like any failed summon)
+  // no unit you control: refused (owner 2026-12-22)
   st = game();
   put(st, 'pup', 1, 'z1f1');
-  eq('Axe: no unit you control: it goes to the GY', at(st, cast(st, AX)), 'gy');
+  eq('Axe: no unit you control: the cast is refused', cast(st, AX), 'cond');
   // two Axes read each other's units
   st = game();
   const x = put(st, 'banner', 0, 'z0f0'),

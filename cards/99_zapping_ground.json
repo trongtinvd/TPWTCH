@@ -1,0 +1,85 @@
+{
+  "v": 2,
+  "frame": "summonEnchantment",
+  "id": "99_zapping_ground",
+  "name": "Zapping Ground",
+  "packs": ["beta"],
+  "art": "assets/3dModels/cards/99_zapping_ground.glb",
+  "spellHp": 2,
+  "summonHp": 6,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonEnchantment", null, "main"]],
+    "desc": {"text": "1 AP. Summon this card.", "of": "4bc69784"}
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Set Trap",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": false,
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "secretly",
+          "me",
+          [
+            "addMap",
+            ["pick", "me", ["zones", "any", "any", "empty"], ["value", 1], "Choose an empty zone to trap in secret"],
+            "spellsOf",
+            ["union", ["prev"], ["printedSpells", "100_zapping_ground_trap"]],
+            "never"
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "When this enters:\nIn secret, choose an empty zone; it gains “when a summon enters this zone: deal 1 damage to it”, once.",
+        "of": "b382a195",
+        "caps": {"100_zapping_ground_trap": "4bf6c6ed"}
+      }
+    },
+    {
+      "name": "Set Another Trap",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": false,
+      "when": ["onRoleSpell", ["player", "me"], "value", "resolved"],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "secretly",
+          "me",
+          [
+            "addMap",
+            ["pick", "me", ["zones", "any", "any", "empty"], ["value", 1], "Choose an empty zone to trap in secret"],
+            "spellsOf",
+            ["union", ["prev"], ["printedSpells", "100_zapping_ground_trap"]],
+            "never"
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "When your Value spell resolves:\nIn secret, choose an empty zone; it gains “when a summon enters this zone: deal 1 damage to it”, once.",
+        "of": "2fc9c037",
+        "caps": {"100_zapping_ground_trap": "4bf6c6ed"}
+      }
+    }
+  ],
+  "passive": []
+}

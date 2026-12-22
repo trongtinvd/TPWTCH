@@ -1,0 +1,47 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "103_unexpected_betrayal",
+  "name": "Unexpected Betrayal",
+  "packs": ["beta"],
+  "art": "assets/3dModels/cards/103_unexpected_betrayal.glb",
+  "spellHp": 1,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [
+      [
+        "Combine",
+        ["reveal", ["cards", ["player", "foe"], "hand"]],
+        [
+          "secretly",
+          "me",
+          [
+            "addMap",
+            [
+              "pick",
+              "me",
+              ["cards", ["player", "foe"], "hand"],
+              ["value", 1],
+              "Choose a card in secret: you control it when it is cast"
+            ],
+            "castControl",
+            ["player", "me"],
+            "never"
+          ]
+        ]
+      ]
+    ],
+    "desc": {
+      "text": "1 AP. Reveal your foe’s hand; choose one of those cards in secret. When your foe casts it, you control it.",
+      "of": "1f6dfe8e"
+    }
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

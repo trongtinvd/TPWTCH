@@ -29,6 +29,7 @@ Tests.add('engine-pool', () => {
       .filter(
         c =>
           !c.capsule &&
+          c.id !== '101_secret_twin' && // Slow, 0 AP as the owner wrote it
           c.frame !== 'character' && // a character has no default spell (owner 2026-12-18: its spells print their own costs)
           !(c.packs || []).some(p => p === 'MTG: Reality Fracture' || p === 'YGO: Tearlaments Ishizu')
       ) // those print their own costs (owner 2026-12-12; YGO pack: a "1 AP" cost only where the owner writes it, 2026-12-14)
@@ -769,11 +770,11 @@ Tests.add('engine-pool', () => {
   eq('clouds: a cast is offered the same whatever they hide', [offered(null), offered('4_archer')], [true, true]);
   // ---- packs (owner 2026-12-13): every card that had no pack went into "beta"
   eq(
-    'packs: the cards made before packs are all in "beta", and only those (91: Spirit of the Sand, an old card rebuilt 2026-12-17; 92 / 93: the test avatars Prisoner and Village Maiden, owner 2026-12-18; 94-96: Vigorous Champion, Machine Replica, Blood Axe, 2026-12-22)',
+    'packs: the cards made before packs are all in "beta", and only those (91: Spirit of the Sand, an old card rebuilt 2026-12-17; 92 / 93: the test avatars Prisoner and Village Maiden, owner 2026-12-18; 94-103: 2026-12-22)',
     EngineCards.all()
       .filter(c => (c.packs || []).includes('beta'))
       .map(c => Number(c.id.split('_')[0]))
       .sort((a, b) => a - b),
-    Array.from({ length: 34 }, (_, i) => i + 1).concat([91, 92, 93, 94, 95, 96])
+    Array.from({ length: 34 }, (_, i) => i + 1).concat([91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103])
   );
 });

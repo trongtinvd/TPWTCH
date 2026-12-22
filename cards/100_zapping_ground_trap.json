@@ -1,0 +1,40 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "100_zapping_ground_trap",
+  "name": "Zapping Ground’s Trap",
+  "packs": ["beta"],
+  "art": "assets/3dModels/cards/100_zapping_ground_trap.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["note", "Only holds spells for other cards; never cast"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Zap",
+      "kind": "trigger",
+      "hp": 2,
+      "oncePerTurn": false,
+      "when": ["onMove", ["summonsIn", ["self"], "all"], "any", "board"],
+      "may": false,
+      "cond": null,
+      "cost": [["loseThis"]],
+      "params": [],
+      "effect": [["dealDamage", ["eventObj", "subject"], ["value", 1], "normal"]],
+      "in": ["hand"],
+      "desc": {
+        "text": "When a summon enters this zone:\nCost: this zone loses this trap.\nDeal 1 damage to that summon.",
+        "of": "a28a299f"
+      }
+    }
+  ],
+  "passive": []
+}

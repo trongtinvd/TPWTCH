@@ -1,0 +1,43 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "98_iron_spike_porcupine",
+  "name": "Iron Spike Porcupine",
+  "packs": ["beta"],
+  "art": "assets/3dModels/cards/98_iron_spike_porcupine.glb",
+  "spellHp": 1,
+  "summonHp": 6,
+  "summonPower": 2,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "1 AP. Summon this card.", "of": "76ba0d07"}
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Iron Spikes",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": false,
+      "when": ["onDamaged", ["self"], "effect"],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["dealDamage", ["eventObj", "source"], ["lastPower", ["self"]], "normal"]],
+      "in": ["board"],
+      "desc": {
+        "text": "When this takes non-combat damage:\nIt deals damage equal to its power to the source of that spell.",
+        "of": "f10aecef"
+      }
+    }
+  ],
+  "passive": []
+}

@@ -1,0 +1,107 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "97_the_seven_steves",
+  "name": "The Seven Steves",
+  "packs": ["beta"],
+  "art": "assets/3dModels/cards/97_the_seven_steves.glb",
+  "spellHp": 7,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": [
+      "greaterThan",
+      [
+        "count",
+        [
+          "union",
+          ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+          [
+            "filter",
+            ["cards", ["player", "me"], "gy"],
+            ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+          ]
+        ]
+      ],
+      ["value", 6]
+    ],
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [
+      {
+        "name": "u",
+        "value": [
+          "target",
+          "me",
+          [
+            "union",
+            ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+            [
+              "filter",
+              ["cards", ["player", "me"], "gy"],
+              ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ]
+          ],
+          ["value", 7],
+          "required",
+          "Choose 7 units you control or unit cards in your GY to exile"
+        ]
+      },
+      {"name": "f", "value": ["filter", ["param", "u"], ["isIn", ["it"], "board"]]},
+      {"name": "g", "value": ["filter", ["param", "u"], ["isIn", ["it"], "gy"]]}
+    ],
+    "effect": [
+      [
+        "Combine",
+        ["move", ["param", "u"], "exile"],
+        [
+          "all",
+          ["param", "f"],
+          [
+            "dealDamage",
+            [
+              "pick",
+              "me",
+              [
+                "union",
+                ["summons", "any", "board", "main"],
+                ["filter", ["zones", "any", "any", "any"], ["greaterThan", ["hp", ["it"]], ["value", 0]]]
+              ],
+              ["value", 1],
+              "Choose what the next exiled unit deals its damage to"
+            ],
+            ["lastPower", ["it"]],
+            "normal"
+          ]
+        ],
+        [
+          "all",
+          ["param", "g"],
+          [
+            "dealDamage",
+            [
+              "pick",
+              "me",
+              [
+                "union",
+                ["summons", "any", "board", "main"],
+                ["filter", ["zones", "any", "any", "any"], ["greaterThan", ["hp", ["it"]], ["value", 0]]]
+              ],
+              ["value", 1],
+              "Choose what the next exiled unit deals its damage to"
+            ],
+            ["printedPower", ["it"]],
+            "normal"
+          ]
+        ]
+      ]
+    ],
+    "desc": {
+      "text": "1 AP. Target 7 units you control and / or unit cards in your GY: exile them. Each deals damage equal to its power (printed power from the GY) to a main summon of your choice.",
+      "of": "bedc2556"
+    }
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}
