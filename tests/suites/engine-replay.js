@@ -50,4 +50,56 @@ Tests.add('engine-replay', () => {
     [/^[0-9a-f]{8}$/.test(rep.end.hash), Replay.hash(Replay.play(rep).state)],
     [true, rep.end.hash]
   );
+
+  // ---- the hash reads what the game is, not how it was made (before the C++ engine, owner 2026-12-22)
+  const st = Replay.play(rep).state;
+  const turned = x => {
+    if (Array.isArray(x)) return x.map(turned);
+    if (!x || typeof x !== 'object') return x;
+    return Object.fromEntries(
+      Object.keys(x)
+        .reverse()
+        .map(k => [k, turned(x[k])])
+    );
+  };
+  const same = turned(Object.assign({}, st, { pool: null })),
+    h0 = Replay.hash(st);
+  check(
+    'hash: the copy really has another key order',
+    JSON.stringify(same) !== JSON.stringify(Object.assign({}, st, { pool: null }))
+  );
+  eq('hash: the order of the keys does not matter', Replay.hash(same), h0);
+  const but = f => {
+    const c = JSON.parse(JSON.stringify(same));
+    f(c);
+    return Replay.hash(c);
+  };
+  eq(
+    'hash: the state version counter is left out',
+    but(c => (c.ver += 5)),
+    h0
+  );
+  eq(
+    'hash: the words of the log are left out',
+    but(c => Object.assign(c.events[0], { text: 'a', say: ['b'], prompt: 'c', prompt1: 'd', desc: 'e' })),
+    h0
+  );
+  eq('hash: a key without a value is no key', Replay.hash(Object.assign({}, same, { none: undefined })), h0);
+  check('hash: a change of life counts', but(c => (c.players[0].life -= 1)) !== h0);
+  check('hash: the order of a deck counts', st.deck[0].length > 1 && but(c => c.deck[0].reverse()) !== h0);
+  check('hash: the random generator counts', but(c => (c.rng += 1)) !== h0);
+  // the written form, so another language can give the same digits: keys in order, no spaces, FNV-1a over the UTF-8 bytes
+  eq(
+    'hash: the form',
+    Replay.canon({ b: [1, null, true], a: { d: 'é"', c: -2 }, ver: 3 }),
+    '{"a":{"c":-2,"d":"é\\""},"b":[1,null,true]}'
+  );
+  eq('hash: known digits', [Replay.fnv(''), Replay.fnv('a'), Replay.fnv('é')], ['811c9dc5', 'e40c292c', '1e9de8c1']);
+  // a replay sealed before this has a hash of the old kind: its commands, problem and result are compared, the hash is not
+  const old = JSON.parse(JSON.stringify(rep));
+  delete old.end.form;
+  old.end.hash = '00000000';
+  eq('replay: an older hash is not compared', Replay.check(old), null);
+  old.end.result = { winner: 1, why: 'life' };
+  check('replay: ... but the result is', /result/.test(Replay.check(old) || ''), Replay.check(old));
 });

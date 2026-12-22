@@ -114,7 +114,15 @@ if (flag('--replay')) {
   console.log(
     (r.why
       ? 'MISMATCH ' + file + ': ' + r.why
-      : 'replay ok: ' + file + ', ' + e.steps + ' commands in ' + r.ms + ' ms, end ' + e.hash) +
+      : 'replay ok: ' +
+        file +
+        ', ' +
+        e.steps +
+        ' commands in ' +
+        r.ms +
+        ' ms, end ' +
+        e.hash +
+        (e.form ? '' : ' (an older hash: not compared)')) +
       (e.result ? '\nresult: ' + JSON.stringify(e.result) : '') +
       (r.meta && r.meta.problem ? '\nrecorded problem: ' + r.meta.problem : '')
   );

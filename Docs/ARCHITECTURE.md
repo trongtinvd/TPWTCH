@@ -76,7 +76,7 @@ While a question waits only `answer`, `cancel`, `setStop`, `surrender`, `leave`,
 
 A question (`st.choice`): `player`, `options`, `min`, `n` (the most), `about`, `shown`; the seat view adds `cancel`. `min` = `n` except optional targets and fusion materials (0).
 
-**For the C++ port** (the Godot version runs the engine as a C++ dll): the state, requests and events stay plain JSON data (no functions, no references between objects but ids); no clock, no `Math.random`, no browser call in a rule; integers wherever `CARD_DATA.md` says so. Recorded replays are the test of a port: the same commands must give the same game. Still to settle for it: `Replay.hash` depends on JavaScript's key order, and the 10 s load limit reads a clock.
+**For the C++ port** (the Godot version runs the engine as a C++ dll): the state, requests and events stay plain JSON data (no functions, no references between objects but ids); no clock, no `Math.random`, no browser call in a rule; integers wherever `CARD_DATA.md` says so. Recorded replays are the test of a port: the same commands must give the same game. **The state hash** (`Replay.hash`, `Replay.canon`, `Replay.fnv`; owner 2026-12-22): FNV-1a (32 bits, 8 hex digits) over the UTF-8 bytes of the state's canonical text = JSON without spaces, every object's keys in the order of their characters, a key without a value left out. Not in it, at any depth: `pool`, `ver`, the log's bookkeeping (`cmdN`, `parent`, `frames`, `cmds`, `cmdAt`) and the log's words (`text`, `say`, `prompt`, `prompt1`, `desc`). A sealed replay notes the kind of hash (`end.form` 2); one without it is compared by its commands, problem and result only. Still to settle for the port: the 10 s load limit reads a clock.
 
 ## Card engine
 

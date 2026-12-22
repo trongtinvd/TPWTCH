@@ -9,23 +9,39 @@ const Replay = (function () {
   // turn), which is deleted: it cannot be played any more (the replay list marks it and refuses it)
   const FORMAT = 'tpwtch-replay',
     VERSION = 2;
-  // FNV-1a 32-bit over the state as JSON (without the pool: the frozen card data), as 8 hex digits
-  const SKIP = new Set(['cmdN', 'parent', 'frames', 'cmds', 'cmdAt']);
-  function hash(st) {
-    const pool = st.pool;
-    st.pool = null;
-    let s;
-    try {
-      // the log's bookkeeping (owner 2026-12-17: cmdN / parent on events, frames, the command count) is left out: it changes no play,
-      // so older replays still match
-      s = JSON.stringify(st, (k, v) => (SKIP.has(k) ? undefined : v));
-    } finally {
-      st.pool = pool;
-    }
+  // ---- the hash of a state (owner 2026-12-22, before the C++ engine: another language must give the same digits). FNV-1a, 32 bits,
+  // over the UTF-8 bytes of the state's canonical text, as 8 hex digits. Canonical text = JSON without spaces, the keys of every
+  // object in the order of their characters (it was the order they were made in), a key without a value left out.
+  // SKIP: what changes no play is not in it, at any depth: the frozen card data, the log's bookkeeping, the state version (it counts
+  // changes, to know when a cached value is old) and the words of the log (a better wording is still the same game)
+  const SKIP = new Set(
+    ['pool', 'ver', 'cmdN', 'parent', 'frames', 'cmds', 'cmdAt'].concat(['text', 'say', 'prompt', 'prompt1', 'desc'])
+  );
+  function canon(x) {
+    if (Array.isArray(x)) return '[' + x.map(y => (y === undefined ? 'null' : canon(y))).join(',') + ']';
+    if (!x || typeof x !== 'object') return JSON.stringify(x);
+    const out = [];
+    for (const k of Object.keys(x).sort())
+      if (x[k] !== undefined && !SKIP.has(k)) out.push(JSON.stringify(k) + ':' + canon(x[k]));
+    return '{' + out.join(',') + '}';
+  }
+  function fnv(text) {
     let h = 0x811c9dc5;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+    const byte = b => (h = Math.imul(h ^ b, 0x01000193));
+    for (const ch of text) {
+      const c = ch.codePointAt(0);
+      if (c < 0x80) byte(c);
+      else {
+        const more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3; // the bytes after the first
+        byte([0, 0xc0, 0xe0, 0xf0][more] | (c >> (6 * more)));
+        for (let i = more - 1; i >= 0; i--) byte(0x80 | ((c >> (6 * i)) & 63));
+      }
+    }
     return (h >>> 0).toString(16).padStart(8, '0');
   }
+  const hash = st => fnv(canon(st));
+  // which kind of hash a sealed replay has (end.form); one without it was sealed with the old hash, which is not compared
+  const FORM = 2;
   // o: {cards: source cards, cfg, decks: [[ids], [ids]], cmds: [{p, cmd}], limits?, meta?, types?: the type vocabularies the
   // cards were loaded with (kept so the replay plays the same after the files change; an old replay has none)}
   const make = o => ({
@@ -148,7 +164,7 @@ const Replay = (function () {
   // play it and record the end on the replay (hash of the state, commands played, the first problem, the result); returns the replay
   function seal(rep, opts) {
     const r = play(rep, opts);
-    rep.end = { steps: r.steps, hash: hash(r.state), problem: r.problem, result: r.state.result || null };
+    rep.end = { steps: r.steps, form: FORM, hash: hash(r.state), problem: r.problem, result: r.state.result || null };
     return rep;
   }
   // play it again and compare with rep.end: null when it matches, else the reason
@@ -162,8 +178,12 @@ const Replay = (function () {
       return r.problem
         ? 'command ' + r.problem.step + ' ' + JSON.stringify(r.problem.cmd) + ': ' + r.problem.why
         : 'recorded problem at command ' + was.step + ' is gone';
+    const won = canon(r.state.result || null),
+      then = canon(rep.end.result || null);
+    if (won !== then) return 'the result differs (' + won + ', recorded ' + then + ')';
+    if (rep.end.form !== FORM) return null;
     const h = hash(r.state);
     return h === rep.end.hash ? null : 'end state differs (hash ' + h + ', recorded ' + rep.end.hash + ')';
   }
-  return { FORMAT, VERSION, hash, make, bad, load, setup, play, seal, check, trace };
+  return { FORMAT, VERSION, hash, canon, fnv, make, bad, load, setup, play, seal, check, trace };
 })();
