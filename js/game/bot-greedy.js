@@ -228,6 +228,68 @@ const GreedyBot = (function () {
     return out;
   }
 
+  // ---- words for the reasoning notes (owner 2026-12-22): names as the players know them, never ids
+  const said = (s, c, ids) => EngineNarrate.answerWords(s, c, ids, c.player, null).replace(/^P\d /, '');
+  function told(s, p, cmd) {
+    const W = EngineNarrate.words(s, null);
+    if (cmd.t === 'answer') return said(s, s.choice, cmd.ids);
+    if (cmd.t === 'cast') return 'cast ' + W.name(cmd.card);
+    if (cmd.t === 'attack') return 'attack with ' + W.name(cmd.obj);
+    if (cmd.t !== 'activate') return cmd.t;
+    const own = cmd.obj === 'player',
+      a = Stats.spellsOf(s, own ? s.players[p] : s.objs[cmd.obj], 'activate')[cmd.i],
+      n = (a && a.sp.name) || 'ability';
+    return own ? 'use the ' + n : 'activate ' + W.name(cmd.obj) + ': ' + n;
+  }
+  // the main summons of a board as text, [player 1's, player 2's]: "Tearlaments Rulkallos 5/4"
+  const boardOf = s =>
+    [0, 1].map(p =>
+      Object.values(s.zones)
+        .filter(z => z.main && s.objs[z.main] && Board.ctl(s, z.main) === p)
+        .map(z => {
+          const id = z.main,
+            hp = run(s, ['hp', ['$v', id]]);
+          return (
+            EngineNarrate.words(s, null).name(id) +
+            ' ' +
+            (Stats.hasStat(s, id, 'power') ? run(s, ['power', ['$v', id]]) + '/' : 'HP ') +
+            hp
+          );
+        })
+    );
+  // an expected answer without the spell that asks it (the note lists them in order): "picks Havnis for Merrli: Fusion" -> "picks Havnis"
+  const brief = t => (/^picks material/.test(t) || !t.includes(' for ') ? t : t.slice(0, t.lastIndexOf(' for ')));
+  const NOTED = 5; // options kept in a note (plus the chosen one when it is not among them)
+  // a decision as plain data for the replay: {base: the score of doing nothing (null at a question), ms, moves, endings, capped, cut,
+  // top: [{do, v, then: the answers it expects to give later, life, hand, board, chosen?}], best first}. null: nothing to decide
+  function note(out, chosen, base, p, ms) {
+    if (out.moves.length < 2 || !chosen) return null;
+    const round = x => Math.round(x * 10) / 10,
+      all = out.moves.slice().sort((a, b) => b.end.v - a.end.v || (b === chosen) - (a === chosen)),
+      top = all.filter((m, i) => i < NOTED || m === chosen);
+    return {
+      base: base == null ? null : round(base),
+      ms,
+      moves: out.moves.length,
+      endings: out.endings,
+      capped: out.capped,
+      cut: out.cut,
+      top: top.map(m =>
+        Object.assign(
+          {
+            do: m.seq.map(x => x.text).join(', '),
+            v: round(m.end.v),
+            then: m.end.line.map(x => brief(x.text)),
+            life: [0, 1].map(q => Damage.life(m.end.s, q)),
+            hand: m.end.s.hand[p].length,
+            board: boardOf(m.end.s),
+          },
+          m === chosen ? { chosen: true } : null
+        )
+      ),
+    };
+  }
+
   // ---- a play-out: both players pass until the stack is empty again, the turn ends or the game ends. The foe's questions take the
   // first option; the bot's own take the expected answer (hint: sig -> ids) or the first option, and every other answer is kept on
   // m.open to be tried later. A generator (it yields after each command); changes s; returns {v, s, line: the bot's answers}
@@ -254,7 +316,7 @@ const GreedyBot = (function () {
           for (const x of sets)
             if (JSON.stringify(x) !== took) opened.push({ s: base, ids: x, key, line, i: i + 1, zone, v: 0 });
         }
-        if (own) line = line.concat([{ key, ids }]);
+        if (own) line = line.concat([{ key, ids, text: said(s, c, ids) }]);
       } else if (s.stack.length || s.turn.window) {
         const why = act(s, s.turn.priority, { t: 'pass' });
         yield;
@@ -266,7 +328,7 @@ const GreedyBot = (function () {
       o.v = v;
       m.open.push(o);
     }
-    if (!m.end || v > m.end.v) m.end = { v, line };
+    if (!m.end || v > m.end.v) m.end = { v, line, s };
   }
   // the next answer to try for a move: zone picks last, then the one branching off the best ending, then the oldest
   function nextOpen(m) {
@@ -289,7 +351,13 @@ const GreedyBot = (function () {
           if (why) continue;
           left--;
           out.endings++;
-          yield* playout(s, m, o.line.concat([{ key: o.key, ids: o.ids }]), o.i, search);
+          yield* playout(
+            s,
+            m,
+            o.line.concat([{ key: o.key, ids: o.ids, text: said(o.s, o.s.choice, o.ids) }]),
+            o.i,
+            search
+          );
           break;
         }
       }
@@ -338,7 +406,7 @@ const GreedyBot = (function () {
           cmd = { t: 'answer', ids };
         const why = act(s, p, cmd);
         yield;
-        if (!why) yield* first([{ cmd }], s, 'answer');
+        if (!why) yield* first([{ cmd, text: told(eye, p, cmd) }], s, 'answer');
       }
       yield* deepen(ctx, out);
       return;
@@ -362,7 +430,7 @@ const GreedyBot = (function () {
               asked = start ? null : sig(f.s.choice);
             const why = act(s, p, cmd);
             yield;
-            if (!why) next.push({ s, seq: f.seq.concat([{ cmd, asked }]) });
+            if (!why) next.push({ s, seq: f.seq.concat([{ cmd, asked, text: told(f.s, p, cmd) }]) });
           }
         }
         start = false;
@@ -426,6 +494,7 @@ const GreedyBot = (function () {
         cut: out.cut,
         score: best ? best.end.v : null,
         base,
+        note: note(out, chosen, base, p, ms),
       };
     }
     function think(st, p) {

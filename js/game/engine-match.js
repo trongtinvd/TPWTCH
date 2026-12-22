@@ -99,8 +99,15 @@ const EngineMatch = (function () {
         b.think(host, null);
         const res = job.result;
         job = null;
+        const n = host.rep.cmds.length;
         for (const cmd of res.ranked)
           if (!host.send(p, cmd)) {
+            // the reasoning goes into the replay (owner 2026-12-22): rep.think, by the command's place. Only decisions between moves
+            // and planned answers get a note; refused: the chosen command was refused and the next best one was sent
+            if (res.note || res.planned)
+              (host.rep.think = host.rep.think || []).push(
+                Object.assign({ n, p }, res.note || { planned: true }, cmd !== res.cmd ? { refused: true } : null)
+              );
             b.last = { cmd, ms: res.ms, tried: res.tried, cut: res.cut, planned: !!res.planned };
             return true;
           }
@@ -146,7 +153,44 @@ const EngineMatch = (function () {
       const why = h.send(rep.cmds[i].p, rep.cmds[i].cmd);
       if (why) throw new Error('replay command ' + i + ' refused: ' + why);
     }
+    if (rep.think) h.rep.think = rep.think.filter(t => t.n < n);
     return h;
+  }
+  // a bot's note (rep.think) as lines, for the replay viewer and --trace: a header, then the options best first ('>' = chosen)
+  function thinkLines(t) {
+    if (!t) return [];
+    if (!t.top) return ['BOT: answered as planned with its last move'];
+    const out = [
+      'BOT: ' +
+        t.moves +
+        ' options, ' +
+        t.endings +
+        ' endings tried in ' +
+        t.ms +
+        ' ms' +
+        (t.capped ? ', search limit reached' : '') +
+        (t.cut ? ', STOPPED AT THE DEADLINE' : '') +
+        (t.base != null ? '; doing nothing scores ' + t.base : '') +
+        (t.refused ? '; the chosen command was refused, the next best was sent' : ''),
+    ];
+    for (const o of t.top) {
+      out.push((o.chosen ? '> ' : '  ') + o.v + '  ' + o.do);
+      if (o.then.length) out.push('      then: ' + o.then.join('; '));
+      out.push(
+        '      ends with: P1 (' +
+          o.life[0] +
+          ' life) ' +
+          (o.board[0].join(', ') || 'no summons') +
+          ' | P2 (' +
+          o.life[1] +
+          ' life) ' +
+          (o.board[1].join(', ') || 'no summons') +
+          ' | ' +
+          o.hand +
+          ' cards in its hand'
+      );
+    }
+    return out;
   }
   // ---- saved replays: one entry per replay (tpw_erp_<id>, plain JSON) and a small list entry (tpw_erpm_<id>)
   const store = (function () {
@@ -183,7 +227,12 @@ const EngineMatch = (function () {
         bots: m.bots || null, // which bot played each seat (owner 2026-12-22, G8; shown only; older replays: none)
         version: rep.version, // an entry without it (or 1) is a replay of the old rules (Replay.VERSION, owner 2026-12-19)
       };
-      if (!Store.set(PD + id, JSON.stringify(rep))) return null;
+      // storage full: tried again without the bots' reasoning (the game matters more)
+      if (
+        !Store.set(PD + id, JSON.stringify(rep)) &&
+        !(rep.think && Store.set(PD + id, JSON.stringify(Object.assign({}, rep, { think: undefined }))))
+      )
+        return null;
       Store.set(PM + id, JSON.stringify(entry));
       list()
         .slice(MAX)
@@ -200,5 +249,5 @@ const EngineMatch = (function () {
     const clear = () => list().forEach(e => remove(e.id));
     return { MAX, list, save, load, remove, clear };
   })();
-  return { create, BOT_KINDS, bot, step, runBots, at, store };
+  return { create, BOT_KINDS, bot, step, runBots, at, thinkLines, store };
 })();

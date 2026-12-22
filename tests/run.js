@@ -92,7 +92,8 @@ if (flag('--trace')) {
   const r = JSON.parse(
     vm.runInContext(
       `(() => { const bad = Replay.bad(REPLAY); if (bad) return JSON.stringify({ lines: ['not a replay: ' + bad] });
-         const t = Replay.trace(REPLAY); return JSON.stringify({ lines: t.lines, problem: t.problem }); })()`,
+         const by = new Map((REPLAY.think || []).map(t => [t.n, t]));
+         const t = Replay.trace(REPLAY, { note: i => EngineMatch.thinkLines(by.get(i)) }); return JSON.stringify({ lines: t.lines, problem: t.problem }); })()`,
       sandbox
     )
   );

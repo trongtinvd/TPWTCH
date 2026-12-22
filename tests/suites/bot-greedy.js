@@ -378,28 +378,97 @@ Tests.add('bot-greedy-search', () => {
   ]);
 });
 
+// ---- the bot's reasoning in the replay (owner 2026-12-22): rep.think, one note per bot decision
+Tests.add('bot-greedy-think', () => {
+  const { eq, check } = Tests.ctx;
+  const full = EngineDecks.builtins()[0];
+  const make = () =>
+    EngineMatch.create({ mode: 'botbot', seed: 4, decks: [full, full], shuffle: true, bots: ['greedy', 'random'] });
+  const h = make();
+  EngineMatch.runBots(h, Fuzz.rng(1), 30, [EngineMatch.bot('greedy', 9), EngineMatch.bot('random', 10)]);
+  const rep = h.replay(),
+    T = rep.think || [];
+  check('notes: the replay holds some', T.length > 0);
+  eq('notes: only on the greedy seat’s commands', T.filter(t => rep.cmds[t.n].p !== 0 || t.p !== 0).length, 0);
+  eq('notes: at most one per command', new Set(T.map(t => t.n)).size, T.length);
+  const real = T.filter(t => t.top);
+  check('notes: a decision between moves lists them', real.length > 0);
+  eq(
+    'notes: 2 to 6 options (the top 5 and the chosen one)',
+    real.filter(t => t.top.length < 2 || t.top.length > 6).length,
+    0
+  );
+  eq('notes: exactly one is the chosen one', real.filter(t => t.top.filter(o => o.chosen).length !== 1).length, 0);
+  eq('notes: best first', real.filter(t => t.top.some((o, i) => i && o.v > t.top[i - 1].v)).length, 0);
+  check(
+    'notes: words, scores and the board',
+    real.every(t => t.top.every(o => o.do && typeof o.v === 'number' && Array.isArray(o.then) && o.board.length === 2))
+  );
+  check('notes: no raw object ids', !/\b[ca]\d+\b|\bz[01][fb]\d\b|\bmode\d/.test(JSON.stringify(real)));
+  // the game itself is the same with or without the notes
+  eq('replay: checks', Replay.check(rep), null);
+  const bare = JSON.parse(JSON.stringify(rep));
+  delete bare.think;
+  eq('replay: an older one without notes checks too', Replay.check(bare), null);
+  // Take over / the viewer: a host at step k keeps the notes of the commands before k
+  const k = T[Math.min(2, T.length - 1)].n;
+  eq(
+    'at(k): the notes before k',
+    (EngineMatch.at(rep, k).rep.think || []).map(t => t.n),
+    T.map(t => t.n).filter(n => n < k)
+  );
+  // the words of a note, for the viewer and --trace
+  const lines = EngineMatch.thinkLines(real[0]);
+  check('lines: a header and a line per option', lines.length > real[0].top.length && /^BOT/.test(lines[0]));
+  check(
+    'lines: the chosen one is marked',
+    lines.some(l => l.startsWith('>'))
+  );
+  eq('lines: none for no note', EngineMatch.thinkLines(null), []);
+  check(
+    'trace: prints them',
+    Replay.trace(rep, { note: i => EngineMatch.thinkLines(T.find(t => t.n === i)) })
+      .lines.join('\n')
+      .includes(lines[0])
+  );
+  // storage: a replay too big with its notes is saved without them rather than lost
+  const set = Store.set;
+  Store.set = (key, v) => (key.startsWith('tpw_erp_') && v.includes('"think"') ? false : set.call(Store, key, v));
+  let e;
+  try {
+    e = EngineMatch.store.save(rep);
+  } finally {
+    Store.set = set;
+  }
+  check('store: saved without the notes when they do not fit', !!e && !EngineMatch.store.load(e.id).think);
+  if (e) EngineMatch.store.remove(e.id);
+  const e2 = EngineMatch.store.save(rep);
+  eq('store: normally kept', EngineMatch.store.load(e2.id).think.length, T.length);
+  EngineMatch.store.remove(e2.id);
+});
+
 // ---- the full greedy-vs-greedy game (G12): only with node tests/run.js --bot-game[=seed] (minutes, not in the normal run)
 if (typeof BOT_GAME !== 'undefined')
   Tests.add('bot-game', () => {
     const { eq } = Tests.ctx;
     const d = EngineDecks.builtins()[0]; // Full Pool (the Bot vs Bot default)
     const seed = BOT_GAME.seed || 29;
-    const host = EngineMatch.create({ mode: 'botbot', seed, decks: [d, d], shuffle: true });
-    const bots = [GreedyBot.create({ seed: seed * 2 + 1 }), GreedyBot.create({ seed: seed * 2 + 2 })];
+    const host = EngineMatch.create({ mode: 'botbot', seed, decks: [d, d], shuffle: true, bots: ['greedy', 'greedy'] });
+    const bots = [0, 1].map(p => EngineMatch.bot('greedy', seed * 2 + p + 1)); // as in the menu's games (notes in the replay)
     const t0 = Date.now(),
       stats = { decisions: 0, cut: 0, slowest: 0, planned: 0 };
     let stuck = null;
     while (host.waitingFor() != null && host.rep.cmds.length < (BOT_GAME.max || 1500)) {
-      const p = host.waitingFor(),
-        res = bots[p].choose(host.state, p);
+      const p = host.waitingFor();
+      if (!bots[p].send(host)) {
+        stuck = 'seat ' + p + ' at command ' + host.rep.cmds.length;
+        break;
+      }
+      const res = bots[p].last;
       stats.decisions++;
       if (res.cut) stats.cut++;
       if (res.planned) stats.planned++;
       stats.slowest = Math.max(stats.slowest, res.ms);
-      if (!res.ranked.some(cmd => !host.send(p, cmd))) {
-        stuck = 'seat ' + p + ' at command ' + host.rep.cmds.length;
-        break;
-      }
     }
     const st = host.state,
       ms = Date.now() - t0;

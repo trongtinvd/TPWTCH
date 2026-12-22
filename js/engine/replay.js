@@ -4,6 +4,7 @@
 // at the end checks that the same commands still give the same game (an engine change that alters it shows as a mismatch).
 // Plain JSON: write it to a file, read it back, play it in Node (node tests/run.js --replay=file.json) or, later, the replay viewer.
 const Replay = (function () {
+  // rep.think (optional, owner 2026-12-22): the bots' reasoning by command (EngineMatch.bot), shown only: no play or check reads it
   // version 2 (owner 2026-12-19): the avatar turn. A version 1 replay was played with the old turn (draw step, combat phase, End
   // turn), which is deleted: it cannot be played any more (the replay list marks it and refuses it)
   const FORMAT = 'tpwtch-replay',
@@ -127,6 +128,8 @@ const Replay = (function () {
           ' ' +
           JSON.stringify(m.cmd)
       );
+      // extra lines for this command (opts.note(i) -> lines): the bots' reasoning, worded outside the engine
+      if (opts && opts.note) for (const l of opts.note(i)) lines.push('    ' + l);
       let why;
       try {
         why = Turn.act(st, m.p, m.cmd);

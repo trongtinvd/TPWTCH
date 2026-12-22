@@ -37,6 +37,7 @@ const EngineVs = (function () {
   // script, card file and model again, ~10 s of empty scene on GitHub Pages); ready stays true for a kept frame
   let root = null,
     bar = null,
+    think = null, // the bots' reasoning panel (watch mode)
     live = false, // a game or replay is shown (root and bar are kept, hidden, when it closes)
     pool = [null, null], // the kept frames, seat 0 and 1
     frames = [null, null], // per seat: the frame of its client in this game (null: a bot, or not used)
@@ -320,6 +321,16 @@ const EngineVs = (function () {
         () => ((rp.speed = (rp.speed + 1) % SPEEDS.length), drawBar(), watchTick())
       ),
       b('Seen as ' + names[rp.seat], watchSeat, 'Show the other player’s view'),
+      ...(rp.rep.think
+        ? [
+            b(
+              'Bot reasoning',
+              () => (Settings.set('replayThink', !Settings.get('replayThink')), drawBar()),
+              'What the bot weighed for the command just played',
+              Settings.get('replayThink') ? 'on' : ''
+            ),
+          ]
+        : []),
       more(
         b('Take over vs Bot', () => takeOver('bot')),
         b('Take over vs Self', () => takeOver('self')),
@@ -337,6 +348,35 @@ const EngineVs = (function () {
       ),
       b('Exit', () => (close(), MenuUI.show()))
     );
+    drawThink();
+  }
+  // the bots' reasoning (owner 2026-12-22): the note of the command just played (rep.think, EngineMatch.thinkLines)
+  function drawThink() {
+    const on = !!(rp && mode === 'watch' && rp.rep.think && Settings.get('replayThink'));
+    think.hidden = !on;
+    if (!on) return;
+    const n = rp.k - 1,
+      note = rp.rep.think.find(t => t.n === n),
+      names = mgr.game.names,
+      line = (text, cls) => {
+        const d = mkDiv(cls);
+        d.textContent = text;
+        return d;
+      };
+    think.replaceChildren(
+      line(
+        n < 0 ? 'Step forward to see the bot’s reasoning' : 'Command ' + rp.k + ' · ' + names[rp.rep.cmds[n].p],
+        'vsThinkHead'
+      )
+    );
+    if (n < 0) return;
+    const lines = EngineMatch.thinkLines(note);
+    if (!lines.length)
+      return void think.append(line('No choice to make here: one legal move, or not a Greedy bot.', ''));
+    lines.forEach(l =>
+      think.append(line(l.trim(), l[0] === '>' ? 'vsThinkPick' : /^ {6}/.test(l) ? 'vsThinkSub' : ''))
+    );
+    think.scrollTop = 0;
   }
   // the less used buttons behind "More ▾" (owner 2026-12-12: on a phone the bar wrapped to four rows over the board); the bar is
   // redrawn at every replay step, so whether the menu is open lives in rp.more
@@ -397,6 +437,15 @@ const EngineVs = (function () {
     #engineVsBar .vsInfo { box-sizing: border-box; height: 28px; display: inline-flex; align-items: center; white-space: nowrap;
       font: 600 12px var(--ui-font, sans-serif); color: var(--fg, #eee); padding: 0 8px; border-radius: 6px;
       background: rgba(20, 24, 36, .85); }
+    /* the bots' reasoning beside a replay */
+    #engineVsThink { position: fixed; z-index: 40; left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      box-sizing: border-box; width: min(420px, calc(100vw - 16px)); max-height: 42vh; overflow: auto; padding: 8px 10px; border-radius: 8px;
+      background: rgba(12, 16, 28, .94); border: 1px solid var(--gold, #c9a24a); color: var(--fg, #eee); font: 12px/1.45 var(--ui-font, sans-serif); }
+    #engineVsThink[hidden] { display: none; }
+    #engineVsThink > div { margin-top: 4px; overflow-wrap: anywhere; }
+    #engineVsThink .vsThinkHead { margin-top: 0; font-weight: 600; color: var(--gold, #c9a24a); }
+    #engineVsThink .vsThinkPick { font-weight: 600; color: #f0c85a; }
+    #engineVsThink .vsThinkSub { margin-top: 0; padding-left: 14px; opacity: .85; }
     #engineVsBar button.on { background: rgba(201, 162, 74, .35); }
     #engineVsBar button.flash { animation: vsFlash .8s ease-in-out infinite alternate; }
     @keyframes vsFlash { from { background: rgba(20, 24, 36, .85); } to { background: rgba(240, 200, 90, .75); color: #111; } }`;
@@ -431,7 +480,10 @@ const EngineVs = (function () {
       },
       'Show by itself the player who must act'
     );
-    document.body.append(root, bar);
+    think = mkDiv(); // the bots' reasoning (watch mode only)
+    think.id = 'engineVsThink';
+    think.hidden = true;
+    document.body.append(root, bar, think);
   }
   // o: {mode: 'bot' | 'self', make: () => EngineHost (a new game: the first one and every rematch), bot?: 'greedy' | 'random' (Vs Bot,
   //    default greedy), onClose?: () => .. (closed, any way)}
@@ -483,7 +535,7 @@ const EngineVs = (function () {
     for (const s of [0, 1]) if (pool[s] && ready[s]) post2(pool[s], { tpw: 'ui', t: 'stop' });
     live = false;
     root.hidden = true;
-    bar.hidden = true;
+    bar.hidden = think.hidden = true;
     mgr = null;
     frames = [null, null];
     closing = false;
