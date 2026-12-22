@@ -338,7 +338,7 @@ Tests.add('cardbuilder', () => {
     'there is no "on" any more: "in" alone says where a spell works',
   ]);
   eq('cb: in must name zones', at([], 'spell'), [
-    'in must list some of hand / board / support / gy / exile / deck / extra',
+    'in must list some of hand / board / support / gy / exile / deck / extra / stack',
   ]);
   // ---- the frames
   for (const f of C.FRAMES) eq('cb: an empty ' + f + ' card has no error', errs(C.validateCard(card(f))), []);

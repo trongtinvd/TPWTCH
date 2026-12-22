@@ -120,7 +120,35 @@ const EngineView = (function () {
       return Object.fromEntries(Object.entries(x).map(([k, y]) => [k, scrub(st, seat, all, y)]));
     return x;
   }
-  const statusesOf = (st, seat, all, o) => scrub(st, seat, all, clone(o.statuses || []));
+  const statusesOf = (st, seat, all, o) =>
+    scrub(st, seat, all, clone((o.statuses || []).filter(s => all || Board.knows(st, s, seat))));
+  // the secrets still unused (owner 2026-12-22), as this seat may know them: {id, by, name, cands, on}. on = where it is, only for the
+  // player who made it. cands: what the other player cannot rule out: a zone something entered since, or a card played or put on
+  // the board since, without the secret being used, is ruled out
+  function secretsOf(st, seat, all) {
+    return (st.secrets || [])
+      .filter(r => r.open)
+      .map(r => {
+        const mine = all || seat === r.by,
+          out = new Set();
+        if (!mine)
+          for (let i = st.events.length - 1; i >= 0 && st.events[i].seq > r.seq; i--) {
+            const e = st.events[i];
+            if (e.type !== 'move') continue;
+            if (e.to.at === 'board' && e.to.zone !== e.from.zone && !clouded(st, seat, false, e.to.zone))
+              out.add(e.to.zone);
+            if (e.to.at === 'board' || (e.to.at === 'stack' && e.as === 'cast')) out.add(e.what);
+          }
+        const id = x => (typeof x === 'string' && st.objs[x] ? ref(st, seat, all, x) : x);
+        return {
+          id: r.id,
+          by: r.by,
+          name: r.name,
+          on: mine ? id(r.on) : null,
+          cands: mine ? [] : r.cands.filter(x => !out.has(x)).map(id),
+        };
+      });
+  }
   // the declared targets of a stack object, with hidden ids as stubs
   const targetsOf = (st, seat, all, o) =>
     o.stackObj && o.stackObj.decl ? o.stackObj.decl.map(ids => ids.map(x => ref(st, seat, all, x))) : [];
@@ -194,7 +222,8 @@ const EngineView = (function () {
     }
   }
   function mapsOf(st, seat, all, x) {
-    return Stats.maps(st, x).map(r =>
+    const list = Stats.maps(st, x).filter(r => all || !r.status || Board.knows(st, r.status, seat));
+    return list.map(r =>
       sourceHidden(st, seat, all, r.source)
         ? { seq: r.seq, kind: r.kind, map: r.map, hidden: true, after: r.after }
         : {
@@ -299,6 +328,7 @@ const EngineView = (function () {
       hid = src && src.type === 'summon' && src.place.at === 'board' && clouded(st, seat, all, src.id),
       shown = byPlayer || byZone || (src && !hid), // the stack is public: an ability used from hand or deck says which card it is
       v = { id: o.id, type: o.type, owner: o.owner, controller: o.controller, source: sv, index: o.index, place };
+    if (o.copy) v.copy = o.copy;
     const zoneWords = () => {
       const s = EngineNarrate.words(st, seat === 0 || seat === 1 ? seat : null).name(o.source);
       return s[0].toUpperCase() + s.slice(1);
@@ -450,6 +480,7 @@ const EngineView = (function () {
       t = st.turn || {};
     const view = {
       seat,
+      secrets: secretsOf(st, seat, all),
       ver: st.ver,
       turn: {
         n: t.n,

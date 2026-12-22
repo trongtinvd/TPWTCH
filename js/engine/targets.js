@@ -17,6 +17,11 @@ const Targets = (function () {
   const asksForced = ctx => !!(ctx.state && ctx.state.cfg && ctx.state.cfg.askForced === true);
   function choose(ctx, chooser, options, n, about, min) {
     options = [...new Set(options)];
+    if (ctx.secret) {
+      // a secret pick (secretly): its options are what the other player cannot rule out; the answer is not told (Board.newSecret)
+      ctx.secret.cands = options.slice();
+      about = Object.assign({}, about, { secret: 1 });
+    }
     if (n <= 0 || !options.length) return [];
     if (!ctx.choose || (options.length <= n && !asksForced(ctx))) return options.slice(0, n);
     const k = Math.min(n, options.length),
@@ -191,7 +196,8 @@ const Targets = (function () {
   const pick = (ctx, w, from, n, node, text) => {
     const p = who(ctx, ctx.ev(w)),
       k = Math.floor(Engine.num(ctx.ev(n))),
-      opts = set(ctx, from);
+      real = set(ctx, from),
+      opts = ctx.secret ? offer(ctx, p, from, real) : real; // zones under a cloud are offered too: no option tells what one hides
     if (k > 0 && !opts.length) {
       // a written text is card text, public: both seats get it, in quotes (written from its owner's side, owner 2026-12-17);
       // generated wording is worded from each seat's side
@@ -206,6 +212,12 @@ const Targets = (function () {
     }
     return choose(ctx, p, opts, k, askAbout(ctx, 'pick', node, text, p));
   };
+  // secretly(who, do) (owner 2026-12-22): the maps "do" puts on something are known to that player only, and what they pick in it is
+  // not told to the other one, until the map is used
+  R('secretly', (ctx, a) => {
+    const by = who(ctx, ctx.ev(a[0]));
+    return by === 0 || by === 1 ? Engine.withFields(ctx, { secret: { by, cands: [] } }).ev(a[1]) : 0;
+  });
   R('pick', (ctx, a) => pick(ctx, a[0], a[1], a[2], ctx.node, a[3]));
   R('any', (ctx, a) => {
     const node = ctx.node;

@@ -31,6 +31,7 @@ const EngineBoard = (function () {
     .tby { font-size: 11px; font-weight: 600; line-height: 1.3; margin-top: 2px; }
     .tby .mine { color: #8db8f5; } .tby .foe { color: #f0a09c; }
     .tby.small { font-size: 10px; }
+    .tby .sec { color: #d9b3ff; }
     #tbyTags { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
     .tby.board { position: fixed; left: 0; top: 0; white-space: nowrap; padding: 2px 6px; border-radius: 6px;
       background: rgba(5, 8, 22, 0.82); box-shadow: 0 0 0 1px rgba(201, 165, 74, 0.5); }
@@ -755,12 +756,18 @@ const EngineBoard = (function () {
   function drawTags() {
     const want = new Map();
     if (v) tbyOf(null); // refreshes the cache for this view
-    if (v)
-      for (const id of tbyCache.map.keys()) {
+    if (v) {
+      for (const id of new Set([...tbyCache.map.keys(), ...tbyCache.sec.keys()])) {
         const o = v.objs[id];
-        if (!o || !o.place || !['board', 'hand'].includes(o.place.at) || !S.cards.get(id)) continue;
+        if (
+          v.zones[id]
+            ? !secOf(id).length
+            : !o || !o.place || !['board', 'hand'].includes(o.place.at) || !S.cards.get(id)
+        )
+          continue;
         want.set(id, tbyOf(id));
       }
+    }
     for (const [id, d] of tags)
       if (!want.has(id)) {
         d.remove();
@@ -768,7 +775,12 @@ const EngineBoard = (function () {
       }
     for (const [id, list] of want) {
       let d = tags.get(id);
-      const key = list.map(t => t.id).join(',');
+      const key =
+        list.map(t => t.id).join(',') +
+        '|' +
+        secOf(id)
+          .map(t => C.secretWords(t))
+          .join(',');
       if (!d || d.dataset.k !== key) {
         if (d) d.remove();
         d = tbyBlock(id, 'board');
@@ -778,7 +790,9 @@ const EngineBoard = (function () {
       }
       const p = at(id);
       d.hidden = !p;
-      if (p) d.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y + 26) + 'px) translateX(-50%)';
+      if (p)
+        d.style.transform =
+          'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y + (v.zones[id] ? 0 : 26)) + 'px) translateX(-50%)';
     }
   }
   // a card flies from where it was to the stack panel (decoration: nothing waits for it but the bot and the automatic pass)
@@ -1732,6 +1746,8 @@ const EngineBoard = (function () {
       d.append(el('b', '', 'Statuses'), ...t.reverse().map(x => el('div', '', '• ' + x)));
       out.push(d);
     }
+    const sec = tbyBlock(z.key);
+    if (sec) out.push(sec);
     const m = mapsBlock(z);
     if (m) out.push(m);
     return out;
@@ -1903,16 +1919,23 @@ const EngineBoard = (function () {
   }
   // ---- "Targeted by" (owner 2026-12-16): under a card in the piles, the pick lists, the inspector and on the table, each stack object
   // that targets it, in the log colour of its controller (mine blue, the foe's red). Cached per view
-  let tbyCache = { v: null, map: new Map() };
+  let tbyCache = { v: null, map: new Map(), sec: new Map() };
   const tbyOf = id => {
-    if (tbyCache.v !== v) tbyCache = { v, map: v ? C.targetedBy(v) : new Map() };
+    if (tbyCache.v !== v) tbyCache = { v, map: v ? C.targetedBy(v) : new Map(), sec: v ? C.secretsBy(v) : new Map() };
     return tbyCache.map.get(id) || [];
   };
+  // the secrets on it, or that may be on it (owner 2026-12-22)
+  const secOf = id => (tbyOf(id), tbyCache.sec.get(id) || []);
   function tbyBlock(id, cls) {
-    const list = tbyOf(id);
-    if (!list.length) return '';
+    const list = tbyOf(id),
+      secs = secOf(id);
+    if (!list.length && !secs.length) return '';
     const d = el('div', 'tby' + (cls ? ' ' + cls : ''));
     list.forEach(t => d.appendChild(el('div', t.mine ? 'mine' : 'foe', '◎ Targeted by ' + t.name)));
+    // on the table a "might have" is only a question mark (it may be on every zone); the inspector says it in full
+    const maybe = cls === 'board' ? secs.filter(t => !t.sure) : [];
+    if (maybe.length) d.appendChild(el('div', 'sec', '?'));
+    for (const t of secs) if (!maybe.includes(t)) d.appendChild(el('div', 'sec', C.secretWords(t)));
     return d;
   }
   // a stack object's declared targets, with where each one is (owner 2026-12-16: a click on Mudora shows what it targets)

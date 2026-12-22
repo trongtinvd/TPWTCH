@@ -329,16 +329,21 @@ const Stats = (function () {
       if (sp && sp.name) s.spell = sp.name;
       if (sp && sp.desc && sp.desc.text) s.desc = sp.desc.text;
       if (until === 'never') s.keep = true;
+      if (!Board.isZone(st, x) && !((x === 0 || x === 1) && st.players)) {
+        const o = Board.obj(st, x);
+        if (!o || o.place.at === 'none') continue;
+      }
+      if (ctx.secret) s.secret = Board.newSecret(ctx, x, s, s.spell); // secretly(who, ..), owner 2026-12-22
       if (Board.isZone(st, x)) Board.addZoneStatus(st, x, s);
       else if ((x === 0 || x === 1) && st.players) {
         st.players[x].statuses.push(Object.assign({ seq: ++st.seq }, s)); // a map on a player (Deep Sea Shark: resolves)
         st.ver++;
-      } else if (Board.obj(st, x) && Board.obj(st, x).place.at !== 'none') Board.addStatus(st, x, s);
-      else continue;
+      } else Board.addStatus(st, x, s);
       n++;
       // logged (owner 2026-12-17: a map changed the game without a line): on what, which map, from what, and the statement in words
       Board.note(st, {
         type: 'map',
+        ...(s.secret ? { secret: ctx.secret.by } : null),
         on: x,
         map: name,
         until,
@@ -348,6 +353,27 @@ const Stats = (function () {
       });
     }
     return n ? 1 : 0;
+  });
+  // the maps on something that grant it that spell (their "to" names its card)
+  const grantedBy = (h, ref) => {
+    const id = JSON.stringify(String(ref).split(':')[0]);
+    return spellMaps(h).filter(s => JSON.stringify(s.to).includes(id));
+  };
+  // loseThis() (owner 2026-12-22, Zapping Ground's trap): the object loses the granted spell that is running (the map that gave
+  // it, the one that set this trigger off when a zone holds several); 0 when it has no such map (any more)
+  R('loseThis', ctx => {
+    const st = ctx.state,
+      run = st.objs[ctx.putting != null ? ctx.putting : ctx.resolving],
+      h = holderOf(st, ctx.self);
+    if (!run || !run.spell || !h) return 0;
+    const list = grantedBy(h, run.spell),
+      s = ctx.grant != null ? list.find(x => x.seq === ctx.grant) : list[list.length - 1];
+    if (!s) return 0;
+    Board.openSecrets(st, [s]);
+    h.statuses.splice(h.statuses.indexOf(s), 1);
+    st.ver++;
+    Board.note(st, { type: 'mapEnded', on: ctx.self, map: s.name, source: s.source, why: 'used' });
+    return 1;
   });
   // the spell a stack object runs (an ability / trigger: its spell; a card: its default spell), or null
   function spellOfObj(st, id) {
@@ -503,6 +529,7 @@ const Stats = (function () {
             kind: L.s ? 'status' : 'passive',
             map: e.map,
             source: L.s ? (L.s.source == null ? null : L.s.source) : L.o ? L.o.id : L.p,
+            status: L.s || null, // who may know it (a secret, Board.knows)
             spell: L.sp ? L.sp.name || null : L.s.spell || null,
             desc: L.sp ? (L.sp.desc && L.sp.desc.text) || null : L.s.desc || null, // owner 2026-12-19
             until: L.s ? L.s.until || null : null,
@@ -546,6 +573,7 @@ const Stats = (function () {
               kind: r.kind,
               map: r.map,
               source: r.source,
+              status: r.status,
               spell: r.spell,
               desc: r.desc,
               until: r.until,
@@ -624,6 +652,7 @@ const Stats = (function () {
     spellAt,
     spellCard,
     spellMaps,
+    grantedBy,
     spellsChanged,
     keyOf,
     usable,

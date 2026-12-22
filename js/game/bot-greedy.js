@@ -82,6 +82,10 @@ const GreedyBot = (function () {
       s[pile][q][i] = dealt[k];
       s.objs[dealt[k]].place = { at: pile };
     });
+    // the foe's secrets (owner 2026-12-22): the bot may not know where they are, so its copy has none
+    if (s.secrets)
+      for (const h of [...Object.values(s.objs), ...Object.values(s.zones), ...s.players])
+        h.statuses = h.statuses.filter(x => Board.knows(st, x, p));
     s.rng = Math.floor(rng() * 4294967296) >>> 0; // the bot's own random numbers, not the game's future ones
     return s;
   }

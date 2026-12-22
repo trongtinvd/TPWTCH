@@ -520,6 +520,38 @@ const NodeCatalog = (function () {
       'Each card is cast by its owner from where it is, on top of the stack (it can be answered), ignoring its cost and / or condition.'
     ),
     N(
+      'secretly',
+      'function',
+      'action',
+      'secretly',
+      [E('who', ['me', 'foe']), S('do', 'action')],
+      'Does "do" in secret: a map it puts on a card, summon or zone is known only to that player (who should be the one picking), and what they pick is not told to the other one, who sees only which cards or zones it may be on. It is revealed when it is used.'
+    ),
+    N(
+      'loseThis',
+      'effect',
+      'action',
+      'lose this spell',
+      [],
+      'The object loses the granted spell that is running now (a spell an addMap on spellsOf gave it): a trap that works once. As a cost it cannot be paid twice.'
+    ),
+    N(
+      'copySpell',
+      'effect',
+      'action',
+      'copy spell',
+      [S('what', 'set')],
+      'For each card on the stack: a copy of its spell goes on the stack above it, under this spell’s controller. Nothing is paid, its targets are chosen anew. The copy was not cast and vanishes when it leaves the stack.'
+    ),
+    N(
+      'summonLesserCopy',
+      'summon',
+      'action',
+      'summon a Lesser copy of',
+      [S('what', 'set')],
+      'A Lesser Summon of each object’s card, as printed, in an empty zone of its row that you pick.'
+    ),
+    N(
       'castFreeBy',
       'effect',
       'action',
@@ -1001,7 +1033,7 @@ const NodeCatalog = (function () {
       'value',
       'num',
       'has wrapper',
-      [S('what', 'set'), E('kind', ['damage', 'paid', 'life', 'map', 'counter'])],
+      [S('what', 'set'), E('kind', ['damage', 'paid', 'life', 'map', 'counter', 'revealed'])],
       '1 if one of the objects or players holds a status of that kind (damage = was dealt damage, paid = paid life).'
     ),
     N('owner', 'value', 'player', 'owner of', [S('what', 'obj')], 'The object’s owner.'),
@@ -1312,8 +1344,20 @@ const NodeCatalog = (function () {
     },
     hasWrapper: {
       t: '{what} [have|has] {kind}',
-      words: { kind: { damage: 'damage', paid: 'paid life', life: 'gained life', map: 'a map', counter: 'a counter' } },
+      words: {
+        kind: {
+          damage: 'damage',
+          paid: 'paid life',
+          life: 'gained life',
+          map: 'a map',
+          counter: 'a counter',
+          revealed: 'been revealed',
+        },
+      },
     },
+    loseThis: 'Lose this spell',
+    copySpell: 'Put a copy of {what:each} on the stack',
+    summonLesserCopy: 'Summon a Lesser copy of {what:each}',
     hitStack: 'Reduce the stack HP of {what:each} by {n}',
     attack: 'Make {attacker:each} attack',
     cancelAttack: 'Cancel {what:each}',
@@ -1331,7 +1375,7 @@ const NodeCatalog = (function () {
           passingPut: 'Until the Passing spell is put on the stack, ',
           passingResolved: 'Until end of turn, ',
         },
-        name: { visibleTo: 'visibility' },
+        name: { visibleTo: 'visibility', castControl: 'controller (once cast)' },
       },
     },
     win: '{who} [win|wins] the game',
@@ -1346,6 +1390,7 @@ const NodeCatalog = (function () {
           attackSpeed: 'the speed their units attack at',
           canStrikeBack: 'whether it can strike back',
           resolves: 'whether their spells on the stack resolve',
+          castControl: 'who controls it once it is cast',
         },
       },
     },
@@ -1512,6 +1557,7 @@ const NodeCatalog = (function () {
     'resolveTarget',
     'dealtDamage',
     'spellsOf',
+    'castControl', // owner 2026-12-22: (card, player) who controls a card once it was cast (Unexpected Betrayal)
     'gainedLife', // owner 2026-12-12: called after a player gains life (Ajani Resolute)
     'summonAs', // what a unit summon of a player makes (Draconic Visitor)
     'diesAtLethal', // indestructible maps it
@@ -1629,7 +1675,7 @@ const NodeCatalog = (function () {
     POWER_FRAMES = ['summonUnit', 'extraDeckUnit'],
     TOKEN_FRAMES = ['summonEnchantment', 'summonUnit'], // a token frame = a Lesser Summon, not deckable
     LOCKED = { summonEnchantment: 'SummonEnchantment', summonUnit: 'SummonUnit', extraDeckUnit: 'SummonUnit' }, // the default spell is locked to this node
-    IN = ['hand', 'board', 'support', 'gy', 'exile', 'deck', 'extra']; // support = under a zone's main summon (suspended there)
+    IN = ['hand', 'board', 'support', 'gy', 'exile', 'deck', 'extra', 'stack']; // support = under a zone's main summon (suspended there)
   // where a frame's array spells work by default (summon frame: on the board; spell frame: in hand). Every spell is the card's: a
   // summoned card is the card itself (the summon rule, owner 2026-12-13), so "in" alone says where a spell works (no "on")
   const whereFor = frame =>

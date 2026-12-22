@@ -87,7 +87,8 @@
     const id = ctx.ev(a[0]),
       st = ctx.state,
       c = st.pool[id],
-      name = a[2] == null ? '' : String(ctx.ev(a[2]) || '');
+      given = a[2] == null ? '' : ctx.ev(a[2]),
+      name = given && !Array.isArray(given) ? String(given) : ''; // a set of objects is no name
     if (!c || c.frame !== 'summonUnit') return 0;
     const s = unitInto(ctx, id, set(ctx, a[1]), 'main', true),
       o = s && st.objs[s];
@@ -98,6 +99,21 @@
     return s;
   });
   R('SummonLesserEnchantment', lesser('summonEnchantment'));
+  // summonLesserCopy(what) (owner 2026-12-22, Duplicate): a Lesser Summon of each object's card (a unit, enchantment or extra deck
+  // unit), as printed, in an empty zone of its row the controller picks. 1 if any was made
+  R('summonLesserCopy', (ctx, a) => {
+    const st = ctx.state;
+    let k = 0;
+    for (const x of set(ctx, a[0])) {
+      const o = Board.obj(st, x),
+        id = o && (o.cardId || (o.source && o.source.cardId)),
+        c = id && st.pool[id];
+      if (!c || c.frame === 'spell' || c.frame === 'character') continue;
+      if (c.frame === 'summonEnchantment' ? summonInto(ctx, id, [], 'main', true) : unitInto(ctx, id, [], 'main', true))
+        k = 1;
+    }
+    return k;
+  });
   // move: 1 if anything moved (summons and cards; the stack is not a move target of a card text; extra: extra deck units only)
   const MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'board', 'extra'];
   // to board: a unit, enchantment or extra deck unit card from any pile (not the stack) is summoned (owner 2026-12-13: any arrival
@@ -198,7 +214,7 @@
   R('stackObjects', (ctx, a) => {
     const kind = ctx.ev(a[0]),
       st = ctx.state,
-      kindOf = id => (Board.isCard(st.objs[id]) ? 'spell' : st.objs[id].type);
+      kindOf = id => (Board.isCard(st.objs[id]) || st.objs[id].copy ? 'spell' : st.objs[id].type);
     return st.stack.filter(id => kind === 'any' || kindOf(id) === kind);
   });
   R('mill', fromTop('gy', 'mill'));

@@ -60,6 +60,11 @@ const EngineEvents = (function () {
   }
   // one event for one seat (null = everything, a debug trace)
   function forSeat(st, ev, seat) {
+    // a secret (owner 2026-12-22): the other player reads only that it was made, never what or where
+    if (ev.secret != null && (seat === 0 || seat === 1) && ev.secret !== seat)
+      return ev.type === 'answer'
+        ? { type: 'answer', seq: ev.seq, cmdN: ev.cmdN, parent: ev.parent, player: ev.player, secret: ev.secret }
+        : { type: 'unknown', seq: ev.seq, cmdN: ev.cmdN, parent: ev.parent };
     const s = seat === 0 || seat === 1 ? seat : null,
       W = EngineNarrate.words(st, s),
       out = clone(ev),
@@ -71,7 +76,9 @@ const EngineEvents = (function () {
       out.what = ref(ev.what, W.moved(ev));
       out.from = placeOf(st, W, s, ev.from, own);
       out.to = placeOf(st, W, s, ev.to, own);
-      if (ev.mapsEnded) out.mapsEnded = ev.mapsEnded.map(m => ({ map: m.map, source: ref(m.source) }));
+      const ended = (ev.mapsEnded || []).filter(m => m.secret == null || s == null || m.secret === s);
+      delete out.mapsEnded;
+      if (ended.length) out.mapsEnded = ended.map(m => ({ map: m.map, source: ref(m.source) }));
       return out;
     }
     for (const k of OBJ_KEYS) if (k in ev && ev[k] != null && typeof ev[k] !== 'object') out[k] = ref(ev[k]);

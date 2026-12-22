@@ -122,6 +122,36 @@ const LogWords = (function () {
           (UNTIL[ev.until] || '')
         );
       }
+      case 'secret':
+        return (
+          W.Player(ev.player) +
+          ' make' +
+          W.s(ev.player) +
+          ' a secret choice with ' +
+          (ev.name || 'an effect') +
+          (ev.cands > 1 ? ' (one of ' + ev.cands + ')' : '')
+        );
+      case 'secretRevealed':
+        return (
+          'The secret of ' +
+          (ev.name || 'an effect') +
+          ' is revealed' +
+          (ev.on != null ? ': it was on ' + n(ev.on) : '')
+        );
+      case 'unknown': // something the other player did in secret: the "secret" line says what this seat may know
+        return null;
+      case 'castControl':
+        return W.Player(ev.player) + ' control' + W.s(ev.player) + ' ' + n(ev.what) + ' now';
+      case 'copy':
+        return (
+          'A copy of ' +
+          n(ev.card) +
+          ' goes on the stack (' +
+          W.player(ev.player) +
+          ' control' +
+          W.s(ev.player) +
+          ' it)'
+        );
       case 'mapEnded':
         return (
           (ev.source ? 'The effect of ' + n(ev.source) : 'An effect') + ' on ' + n(ev.on) + ' ends (' + ev.map + ')'
@@ -216,6 +246,7 @@ const LogWords = (function () {
         );
       case 'answer':
         if (ev.say) return ev.say;
+        if (ev.secret != null && !ev.ids) return null; // the "secret" line says it
         return W.Player(ev.player) + ' answer' + W.s(ev.player) + ': ' + W.list(ev.ids);
       case 'back':
         return W.Player(ev.player) + ' take' + W.s(ev.player) + ' the last answer back';

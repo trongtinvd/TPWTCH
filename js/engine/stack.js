@@ -125,6 +125,7 @@ const Stack = (function () {
     // what it resolves with nothing to work with is logged (Targets: foundNothing, owner 2026-12-16)
     Object.assign(ctx, { resolving: o.id, nothing: new Set() });
     if (Board.isCard(self)) ctx.card = { cardId: self.cardId, owner: self.owner };
+    if (o.copy) Object.assign(ctx, { self: o.id, card: { cardId: o.copy, owner: o.owner } }); // a copy is not the card it copies
     if (o.stackObj && o.stackObj.cast) ctx.cast = o.stackObj.cast; // its summons remember it (materialsOf)
     if (o.stackObj && o.stackObj.matJob != null) ctx.castJob = o.stackObj.matJob; // materials paid in its own cost
     if (o.stackObj && o.stackObj.event) ctx.event = o.stackObj.event; // a trigger reads the event it matched
@@ -166,6 +167,7 @@ const Stack = (function () {
   function baseHp(st, o) {
     if (noHp(o)) return 0;
     if (Board.isCard(o)) return cardOf(st, o).spellHp || 0;
+    if (o.copy) return (Stats.spellCard(st, o.spell) || {}).spellHp || 0; // a copy of a card's spell (copySpell)
     return spellOf(st, o).hp || 0;
   }
   const onStack = o => !!o && o.place.at === 'stack';
@@ -319,6 +321,7 @@ const Stack = (function () {
     if (type === 'cast') so.cast = castSeq(st, o.id);
     if (sp.role) o.role = sp.role; // a role spell (the avatar update): no HP, its events
     log(st, { type, what: o.id, player: p });
+    if (type === 'cast') switchControl(st, p, o, sp, ctx);
     if (o.role === 'passing') Board.expire(st, 'passingPut'); // statuses until the Passing spell is put on the stack end now
     if (o.role) Triggers.emit(st, { type: 'roleSpell', player: p, role: o.role, when: 'put', what: o.id });
     check(st);
@@ -326,6 +329,81 @@ const Stack = (function () {
     if (type !== 'trigger' && !ctx.event) Turn.added(st, p);
     return null;
   }
+  // castControl(card, player) (owner 2026-12-22, Unexpected Betrayal): an engine rule asked once a card was cast and everything about it
+  // was chosen and paid: who controls it (the caster by default). Another player: they control it from now on and choose its modes
+  // and targets anew (nothing is paid again); with no legal target it stays on the stack and does nothing. The caster's own
+  // choices come first, so nothing tells them before that. The map that did it is no secret any more
+  R('castControl', (ctx, a) => ctx.ev(a[1]));
+  function switchControl(st, p, o, sp, ctx) {
+    const q = [].concat(Engine.call({ state: st, controller: p }, 'castControl', [o.id, p]))[0];
+    if ((q !== 0 && q !== 1) || q === p) return;
+    o.controller = q;
+    st.ver++;
+    Board.openSecrets(
+      st,
+      o.statuses.filter(s => s.kind === 'map' && s.name === 'castControl')
+    );
+    log(st, { type: 'castControl', what: o.id, player: q });
+    const was = o.stackObj,
+      cx = {
+        state: st,
+        controller: q,
+        self: o.id,
+        putting: o.id,
+        card: { cardId: o.cardId, owner: o.owner },
+        choose: ctx.choose,
+      };
+    if (ctx.event) cx.event = ctx.event;
+    if (ctx.events) cx.events = ctx.events;
+    const so = Board.frame(st, { type: 'putting', what: o.id, kind: 'cast', player: q, free: 1 }, () =>
+      settle(sp, cx, IGNORE.both)
+    );
+    if (typeof so === 'string') return void (was.fizzles = true);
+    for (const k of ['cast', 'matJob', 'fizzles']) if (was[k] != null) so[k] = was[k];
+    o.stackObj = so;
+  }
+  // copySpell(what) (owner 2026-12-22, Duplicate): for each card on the stack, a copy of the spell it was cast with goes on top of the
+  // stack, controlled by the player whose spell this is: nothing paid, no condition, its own modes and targets chosen now. A copy
+  // is a spell but no card: it was not cast and it vanishes when it leaves the stack. 1 if any copy was made
+  R('copySpell', (ctx, a) => {
+    const st = ctx.state,
+      p = ctx.controller;
+    let k = 0;
+    for (const x of Targets.touch(ctx, set(ctx, a[0]))) {
+      const o = Board.obj(st, x);
+      if (!onStack(o) || !Board.isCard(o) || !cardOf(st, o).defaultSpell || (p !== 0 && p !== 1)) continue;
+      const id = Board.addAbility(
+          Engine.ctx({ state: st, controller: p }),
+          x,
+          -1,
+          p,
+          'ability',
+          o.cardId + ':default',
+          'copy'
+        ),
+        c = st.objs[id];
+      c.copy = o.cardId;
+      const cx = {
+          state: st,
+          controller: p,
+          self: id,
+          putting: id,
+          card: { cardId: o.cardId, owner: p },
+          choose: ctx.choose,
+        },
+        so = Board.frame(st, { type: 'putting', what: id, kind: 'copy', player: p, free: 1 }, () =>
+          settle(cardOf(st, o).defaultSpell, cx, IGNORE.both)
+        );
+      if (typeof so === 'string') {
+        Board.vanish(Engine.ctx({ state: st, controller: p }), id);
+        continue;
+      }
+      c.stackObj = so;
+      log(st, { type: 'copy', what: id, card: x, player: p });
+      k = 1;
+    }
+    return k;
+  });
   // castFree(cards, ignore): each card is cast by its owner from where it is (no timing, no action point), its condition and / or
   // costs ignored; it goes on top of the stack and counts as a cast (owner P7). Settled before the card moves (a resolving spell
   // cannot be undone mid-way): a card whose cond / mode / target / cost fails stays where it was (costs paid before the failing
@@ -374,6 +452,7 @@ const Stack = (function () {
       o.stackObj = so;
       so.cast = castSeq(st, id);
       log(st, { type: 'cast', what: id, player: p, free: true });
+      switchControl(st, p, o, c.defaultSpell, cx);
       k = 1;
     }
     return k;
@@ -411,6 +490,7 @@ const Stack = (function () {
       s = snap(st),
       ctx = { state: st, controller: t.controller, self: t.self, event: t.event, choose };
     if (t.events) ctx.events = t.events;
+    if (t.grant != null) ctx.grant = t.grant; // the map that gave the zone this trigger (loseThis)
     if (Board.isCard(src)) ctx.card = { cardId: src.cardId, owner: src.owner };
     if (t.kind === 'cast') {
       // a default spell cast as a trigger (owner 2026-12-16): the card itself goes on the stack from where it is (its "in"), as a
@@ -822,7 +902,8 @@ const Stack = (function () {
       st.choice = null;
       // worded now, in the state it was asked in (the picks may move or hide with the answer): one text per seat, and one for all
       const say = [0, 1, null].map(seat => EngineNarrate.answerWords(st, c, cmd.ids, p, seat));
-      log(st, { type: 'answer', player: p, ids: cmd.ids, say });
+      const hid = c.about && c.about.secret ? { secret: p } : null; // a secret pick: the other seat reads only that it was made
+      log(st, Object.assign({ type: 'answer', player: p, ids: cmd.ids, say }, hid));
       const r = run(st, c.step, c.answers.concat([cmd.ids]), c.fixed);
       if (r)
         log(st, {

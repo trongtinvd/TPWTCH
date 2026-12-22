@@ -66,6 +66,7 @@ const Triggers = (function () {
         if (!Engine.truthy(Engine.run(sp.when, ctx))) return;
         if (!Stats.usable(st, o)) return; // spellsUsable (Gravekeeper's Trap): read only once the event matched (it is costly)
         done.add(key);
+        if (st.secrets) Board.openSecrets(st, Stats.grantedBy(o, ref)); // a secret spell that triggers is no secret any more
         add(st, sp, { kind: 'trigger', self: o.id, index, spell: ref, controller: c, event: ev });
       });
       // a default spell cast as a trigger (owner 2026-12-16, Kelbek / Agido): its "when" works where its "in" says (default: the
@@ -81,18 +82,25 @@ const Triggers = (function () {
       }
     }
     // a zone's triggers (granted by spellsOf maps, owner 2026-12-17, Infinite Impermanence): self = the zone, controlled by the
-    // player who granted them (the newest spellsOf map's)
+    // player who granted them. One trigger per map that grants it (owner 2026-12-22: two Zapping Ground traps on a zone both work),
+    // grant = that map (its seq)
     for (const z of Object.values(st.zones || {})) {
       const maps = Stats.spellMaps(z);
       if (!maps.length) continue;
       const c = maps[maps.length - 1].controller;
       if (c !== 0 && c !== 1) continue;
       Stats.spellsOf(st, z, 'trigger').forEach(({ ref, sp }, index) => {
-        const key = z.key + '#' + ref;
-        if (!sp.when || done.has(key)) return;
-        if (!Engine.truthy(Engine.run(sp.when, { state: st, controller: c, self: z.key, event: ev }))) return;
-        done.add(key);
-        add(st, sp, { kind: 'trigger', self: z.key, index, spell: ref, controller: c, event: ev });
+        const by = Stats.grantedBy(z, ref);
+        for (const m of by.length ? by : [{ controller: c }]) {
+          const key = z.key + '#' + ref + (m.seq ? '#' + m.seq : ''),
+            who = m.controller === 0 || m.controller === 1 ? m.controller : c;
+          if (!sp.when || done.has(key)) continue;
+          if (!Engine.truthy(Engine.run(sp.when, { state: st, controller: who, self: z.key, event: ev }))) continue;
+          done.add(key);
+          if (st.secrets && m.seq) Board.openSecrets(st, [m]);
+          const t = { kind: 'trigger', self: z.key, index, spell: ref, controller: who, event: ev };
+          add(st, sp, m.seq ? Object.assign(t, { grant: m.seq }) : t);
+        }
       });
     }
     // a player's triggers (granted by spellsOf maps, owner 2026-12-12): they work wherever its cards are; self = the player

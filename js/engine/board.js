@@ -151,7 +151,12 @@ const Board = (function () {
     // what the move started or ended (owner 2026-12-17: the log shows every change): maps that ended with it, passives that
     // started or stopped working
     const kept = new Set(o.statuses),
-      dropped = mapsBefore.filter(s => !kept.has(s)).map(s => ({ map: s.name, source: s.source }));
+      dropped = mapsBefore
+        .filter(s => !kept.has(s))
+        .map(s => {
+          const r = secretOf(st, s);
+          return Object.assign({ map: s.name, source: s.source }, r && r.open ? { secret: r.by } : null);
+        });
     if (dropped.length) ev.mapsEnded = dropped;
     const passivesAfter = Stats.workingPassives(st, o),
       on = passivesAfter.filter(x => !passivesBefore.includes(x)),
@@ -583,7 +588,8 @@ const Board = (function () {
   // stage 10b: an activated ability as a stack object (ids a1..); it exists only on the stack and vanishes when it leaves
   // an activated ability (type ability) or a trigger (type trigger, stage 10c) as a stack object a1, a2 ...
   // spell = the reference of its spell (Stats.spellsOf)
-  function addAbility(ctx, source, index, controller, type, spell) {
+  // as: what the move is called in the history (default: activate / trigger / attack; copySpell: copy)
+  function addAbility(ctx, source, index, controller, type, spell, as) {
     const st = ctx.state,
       t = type || 'ability',
       o = {
@@ -602,7 +608,7 @@ const Board = (function () {
     const so = st.objs[source];
     if (so && so.place) o.srcAt = Object.assign({}, so.place);
     st.objs[o.id] = o;
-    moveTo(ctx, o, { at: 'stack' }, 'rule', t === 'ability' ? 'activate' : t);
+    moveTo(ctx, o, { at: 'stack' }, 'rule', as || (t === 'ability' ? 'activate' : t));
     return o.id;
   }
   const vanish = (ctx, id) => {
@@ -626,7 +632,8 @@ const Board = (function () {
       list.filter(s => {
         if (s.until !== when) return true;
         n++;
-        if (s.kind === 'map') ended.push({ type: 'mapEnded', on, map: s.name, source: s.source, why: when });
+        if (s.kind === 'map' && knows(st, s, -1))
+          ended.push({ type: 'mapEnded', on, map: s.name, source: s.source, why: when });
         return false;
       });
     for (const o of Object.values(st.objs)) o.statuses = cut(o.statuses, o.id);
@@ -635,6 +642,46 @@ const Board = (function () {
     for (const e of ended) note(st, e); // owner 2026-12-17: an effect ending is logged too
     if (n) touch(st);
     return n;
+  }
+  // ---- secrets (owner 2026-12-22: Zapping Ground, Secret Twin, Unexpected Betrayal). A map put on something by secretly(who, ..)
+  // is known to that player only: the status has secret = the id of its record in st.secrets, {id, by, source, name, spell, what:
+  // the function mapped, on, cands: what it may have been put on (the options of the secret pick), seq, open}. The other player
+  // is told that a secret was made and its candidates (EngineView.secretsOf), never which one, until it is used (reveal)
+  function newSecret(ctx, x, s, spell) {
+    const st = ctx.state,
+      list = st.secrets || (st.secrets = []),
+      cands = ctx.secret.cands.includes(x) ? ctx.secret.cands.slice() : [x],
+      rec = {
+        id: list.length + 1,
+        by: ctx.secret.by,
+        source: s.source,
+        name: label(st.objs[s.source]) || null,
+        spell: spell || null,
+        what: s.name,
+        on: x,
+        cands,
+        seq: st.seq,
+        open: true,
+      };
+    list.push(rec);
+    note(st, { type: 'secret', player: rec.by, name: rec.name, source: rec.source, cands: cands.length });
+    return rec.id;
+  }
+  const secretOf = (st, s) => (s && s.secret != null && st.secrets ? st.secrets[s.secret - 1] || null : null);
+  // may this seat know the status? seat null = everything
+  const knows = (st, s, seat) => {
+    const r = seat == null ? null : secretOf(st, s);
+    return !r || !r.open || r.by === seat;
+  };
+  // a secret that is used is public from now on
+  function openSecrets(st, statuses) {
+    for (const s of statuses) {
+      const r = secretOf(st, s);
+      if (!r || !r.open) continue;
+      r.open = false;
+      st.ver++;
+      note(st, { type: 'secretRevealed', player: r.by, name: r.name, on: r.on });
+    }
   }
   // the grid the old rules used: rows top to bottom = P1 back, P1 front, P0 front, P0 back; adjacent = distance 1 (both players)
   const gridRow = z => (z.owner === 0 ? (z.row === 'front' ? 2 : 3) : z.row === 'front' ? 1 : 0);
@@ -766,6 +813,9 @@ const Board = (function () {
     label,
     reveal,
     lastMove,
+    newSecret,
+    knows,
+    openSecrets,
     addCard,
     fromTop,
     addStatus,

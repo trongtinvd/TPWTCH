@@ -212,9 +212,13 @@ Tests.add('engine-rollback-time', () => {
   check('time: an expired run keeps throwing after a swallowed error', /^time limit/.test(again || ''));
 
   // the host: the command is refused as an engine error, the game put back
-  const h = EngineHost.fuzz(7),
-    r = Fuzz.rng(4);
-  for (let i = 0; i < 20 && h.waitingFor() != null; i++) h.randomStep(h.waitingFor(), r);
+  // (a random game may be over or at a question by then: the first seed with a command to play)
+  let h = null;
+  for (let seed = 7; !h || h.waitingFor() == null || !h.actions(h.waitingFor()).length; seed++) {
+    h = EngineHost.fuzz(seed);
+    const r = Fuzz.rng(4);
+    for (let i = 0; i < 20 && h.waitingFor() != null; i++) h.randomStep(h.waitingFor(), r);
+  }
   const hash = Replay.hash(h.state),
     cmds = h.rep.cmds.length,
     p = h.waitingFor(),

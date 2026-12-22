@@ -225,6 +225,24 @@ const EngineClient = (function () {
     }
     return out;
   }
+  // the secrets this seat reads on a card, summon or zone (owner 2026-12-22): id -> [{name, sure, mine}]. Its own: where it is (sure);
+  // the other player's: every card or zone it may still be on. One line per name (n = how many of them it may be)
+  function secretsBy(v) {
+    const out = new Map();
+    for (const r of v.secrets || [])
+      for (const x of r.on != null ? [r.on] : r.cands) {
+        if (!out.has(x)) out.set(x, []);
+        const list = out.get(x),
+          had = list.find(t => t.name === r.name && t.sure === (r.on != null));
+        if (had) had.n++;
+        else list.push({ name: r.name || 'an effect', sure: r.on != null, mine: r.by === v.seat, n: 1 });
+      }
+    return out;
+  }
+  const secretWords = t =>
+    t.sure
+      ? 'Secret: ' + t.name + (t.n > 1 ? ' ×' + t.n : '')
+      : 'Might have ' + (t.n > 1 ? 'up to ' + t.n + ' ' : '') + t.name;
   // questions with only one answer (owner 2026-12-15): the engine asks them; the client may answer them by itself, a setting per
   // kind (Settings 'engineAutoOne': {target, pick, material, zone, mode, other}; off = the player answers). Never an order (the
   // order is the answer) or a yes / no
@@ -412,6 +430,7 @@ const EngineClient = (function () {
     materialFits: 'Fits as material',
     resolves: 'Resolves',
     spellsOf: 'Spells',
+    castControl: 'Controller once cast',
     spellsUsable: 'Spells usable',
     stackHp: 'HP on the stack',
     summonAs: 'Summoned as',
@@ -532,5 +551,7 @@ const EngineClient = (function () {
     orderAnswer,
     orderGreyed,
     targetedBy,
+    secretsBy,
+    secretWords,
   };
 })();

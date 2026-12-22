@@ -544,6 +544,9 @@ const EngineText = (function () {
         times = N.lit != null ? N.lit + ' time' + (N.lit === 1 ? '' : 's') : '(' + text(N) + ') times';
       return { sents: ['Repeat ' + times + ': ' + body(stmts([n[2]], ctx))] };
     },
+    secretly: (n, ctx) => ({
+      sents: ['In secret (only ' + (n[1] === 'foe' ? 'your foe knows' : 'you know') + '): ' + body(stmts([n[2]], ctx))],
+    }),
     loop: (n, ctx) => ({ sents: [up(body(stmts([n[1]], ctx))) + '; if all of that happened, repeat this'] }),
     force: (n, ctx) => {
       const ss = stmts([n[1]], ctx);
@@ -657,6 +660,7 @@ const EngineText = (function () {
     gy: 'in the GY',
     exile: 'in exile',
     deck: 'in the deck',
+    stack: 'on the stack',
   };
   const KIND = { activate: 'Activate', trigger: 'Trigger', passive: 'Passive' };
   // the untouched Summon node a summon frame's default spell starts with
