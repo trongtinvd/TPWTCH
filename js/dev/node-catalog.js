@@ -635,7 +635,7 @@ const NodeCatalog = (function () {
       'set',
       'shuffled',
       [S('set', 'set')],
-      'The same objects in a random order. With move(.., deckBottom): put cards on the bottom of the deck in random order.'
+      'The same objects in a random order. With move(.., deckBottom): put cards on the bottom of the deck in random order. Only where it runs once: not in a condition, a trigger event, a passive or the "to" of a map.'
     ),
     N(
       'materialsOf',
@@ -1616,6 +1616,10 @@ const NodeCatalog = (function () {
           msg: d.id + ': an outside map cannot remap ' + node[2] + ' (Math, Flow and Meta only inside map)',
         });
     }
+    if (d.id === 'addMap' && !mapActs(node[2]))
+      walk(node[3], path.concat(3), (x, xp) => {
+        if (RANDOM.includes(x[0])) notRandom(xp, x[0], 'the "to" of a map', out);
+      });
     if (d.id === 'map') {
       const why = mapProblem(node[1], node[2]);
       if (why) out.push({ path, level: 'error', msg: 'map: ' + why });
@@ -1651,8 +1655,14 @@ const NodeCatalog = (function () {
   // it runs when the game calls that function, not when the passive is read (Shieldguard, Avatar of Rabies, owner 2026-12-10)
   const ACTS = ['mainLeft', 'dealtDamage', 'gainedLife'];
   const runsLater = (n, d, a) =>
-    (LATER[d.id] || []).includes(a.n) ||
-    (d.id === 'passiveMap' && a.n === 'to' && (ACTS.includes(n[2]) || (byId[n[2]] || {}).ret === 'action'));
+    (LATER[d.id] || []).includes(a.n) || (d.id === 'passiveMap' && a.n === 'to' && mapActs(n[2]));
+  // a random order is made once, by a spell that runs (owner 2026-12-22, fuzz seeds 4038 / 5177): what the game reads again and
+  // again would get another one each time, and reading would move the seeded generator. So none of these nodes in a condition, a
+  // trigger event, a passive or the "to" of a map, unless the map is on a function that acts (it runs when the game calls it)
+  const RANDOM = ['shuffled'];
+  const notRandom = (path, id, what, out) =>
+    out.push({ path, level: 'error', msg: what + ' is read again and again, so it can’t use a random order: ' + id });
+  const mapActs = name => ACTS.includes(name) || (byId[name] || {}).ret === 'action';
   function checkPure(node, path, out, what) {
     const visit = (n, p) => {
       if (!Array.isArray(n) || typeof n[0] !== 'string') return;
@@ -1660,6 +1670,7 @@ const NodeCatalog = (function () {
       if (!d) return;
       if (d.ret === 'action')
         out.push({ path: p, level: 'error', msg: (what || 'a condition') + ' can’t change the game: ' + d.id });
+      if (RANDOM.includes(d.id)) notRandom(p, d.id, what || 'a condition', out);
       for (let i = 1; i < n.length; i++) {
         const a = argAt(d, i);
         if (a && a.kind === 'slot' && !runsLater(n, d, a)) visit(n[i], p.concat(i));

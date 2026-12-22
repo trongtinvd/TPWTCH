@@ -2,7 +2,7 @@
 // resolves(x, object) (asked of the stack object, then of its controller; 0 = countered: Deep Sea Shark), roleOf(what),
 // roleSpells(who, role, when), activateRole(who, role) (a free Combat / Passing spell: cost not paid, once per turn ignored) and
 // eventSource() (the stack object an event happened in: Gravekeeper's Trap). Also: asking whether a command is legal never moves
-// the seeded random generator (a passive read on the way may shuffle).
+// the seeded random generator (a cost may shuffle), and nothing the game reads again and again may use a random order.
 Tests.add('engine-avatar-nodes', () => {
   const { eq, check } = Tests.ctx;
   const C = NodeCatalog;
@@ -60,10 +60,13 @@ Tests.add('engine-avatar-nodes', () => {
     quickSpell('drawone', [['draw', me, num(1)]]),
     quickSpell('filler', [['gainLife', me, num(0)]]),
     unit('u3', 3, 4),
+    // its cost reads your units in a random order: working out whether it can be paid shuffles
     unit('shuffler', 1, 9, {
-      passive: [
-        Object.assign(C.newSpell('passive', 'summonUnit'), {
-          effect: [['passiveMap', ['shuffled', mine], 'power', ['prev']]],
+      activate: [
+        Object.assign(C.newSpell('activate', 'summonUnit'), {
+          speed: 'Fast',
+          cost: [['dealDamage', ['shuffled', mine], num(1), 'normal']],
+          effect: [['gainLife', me, num(1)]],
         }),
       ],
     }),
@@ -225,13 +228,53 @@ Tests.add('engine-avatar-nodes', () => {
   eq('eventSource: the draw of the Value spell sets it off', life0(), l + 5);
   eq('eventSource: outside any resolution: nothing', run(st, ['count', ['eventSource']]), 0);
 
-  // ---- asking changes nothing: a passive that shuffles does not move the random generator during Turn.why
+  // ---- asking changes nothing: a cost that shuffles does not move the random generator during Turn.why, paying it does
   st = game(['plain', 'plain']);
   passAll(st);
   a = put(st, 'shuffler', 0, 0);
-  combat(st, 0);
-  passAll(st);
+  put(st, 'u3', 0, 1);
   const before = st.rng;
-  Turn.why(st, 0, { t: 'attack', obj: a });
+  eq('why: the ability may be activated', Turn.why(st, 0, { t: 'activate', obj: a, i: 0 }), null);
   eq('why: the random generator is unchanged', st.rng, before);
+  eq('... activating it', go(st, 0, 'activate', { obj: a, i: 0 }), null);
+  check('... moves the generator', st.rng !== before);
+
+  // ---- a random order is made once, by a spell that runs (owner 2026-12-22, fuzz seeds 4038 / 5177): what the game reads again and
+  // again (a passive, a condition, a trigger's event, a map's "to") would get another order each time, and reading would change the
+  // game. The card check refuses it there
+  const errs = c => C.validateCard(c).filter(e => e.level === 'error' && /shuffled/.test(e.msg));
+  const rnd = ['shuffled', mine],
+    countRnd = ['count', rnd];
+  const passiveOf = effect =>
+    unit('x', 1, 1, { passive: [Object.assign(C.newSpell('passive', 'summonUnit'), { effect })] });
+  eq('shuffled: refused in a passive (what)', errs(passiveOf([['passiveMap', rnd, 'power', ['prev']]])).length, 1);
+  eq('shuffled: refused in a passive (to)', errs(passiveOf([['passiveMap', mine, 'power', countRnd]])).length, 1);
+  eq(
+    'shuffled: refused in a trigger event',
+    errs(unit('x', 1, 1, { trigger: [trig(['onDraw', me, countRnd], [['gainLife', me, num(1)]])] })).length,
+    1
+  );
+  const cond = quickSpell('x', [['gainLife', me, num(1)]]);
+  cond.defaultSpell.cond = countRnd;
+  eq('shuffled: refused in a condition', errs(cond).length, 1);
+  eq(
+    'shuffled: refused in the "to" of a map on a value',
+    errs(quickSpell('x', [['addMap', mine, 'power', countRnd, 'never']])).length,
+    1
+  );
+  // allowed where it runs once: an effect, the objects a map is put on, a map on a function that acts itself
+  eq('shuffled: fine in an effect', errs(quickSpell('x', [['move', rnd, 'deckBottom']])).length, 0);
+  eq(
+    'shuffled: fine as what a map is put on',
+    errs(quickSpell('x', [['addMap', rnd, 'power', ['prev'], 'never']])).length,
+    0
+  );
+  eq(
+    'shuffled: fine in a map on a function that acts',
+    [
+      errs(quickSpell('x', [['addMap', me, 'draw', ['move', rnd, 'deckBottom'], 'never']])).length,
+      errs(passiveOf([['passiveMap', me, 'draw', ['move', rnd, 'deckBottom']]])).length,
+    ],
+    [0, 0]
+  );
 });
