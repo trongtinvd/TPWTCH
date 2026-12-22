@@ -285,7 +285,7 @@ const EngineView = (function () {
       v.abilities = abilitiesOf(st, o);
       v.power = main && o.printed.kind === 'unit' ? run(st, ['power', ['$v', o.id]]) : null;
       v.hp = main ? run(st, ['hp', ['$v', o.id]]) : null;
-      const changed = Stats.spellMaps(o).length > 0;
+      const changed = Stats.spellsChanged(st, o);
       v.text = changed ? changedText(st, o) : textOf(st, o.source.cardId);
       if (changed) v.boxes = spellsNow(st, o).flatMap(r => boxesOf(st, r)); // else its card's (view.cards)
       return v;
@@ -602,7 +602,7 @@ const EngineView = (function () {
     const c = st.pool[Board.isCard(o) ? o.cardId : o.source.cardId];
     if (!c) return null;
     const list =
-      Board.isSummon(o) && Stats.spellMaps(o).length
+      Board.isSummon(o) && Stats.spellsChanged(st, o)
         ? spellsNow(st, o).map(r => Stats.spellAt(st, r))
         : EngineText.spellList(c);
     const marks = list.flatMap(sp =>

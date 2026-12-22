@@ -352,6 +352,13 @@ const EngineText = (function () {
     },
     covered: (n, ctx) => one('the summon covered by ' + fmt(R(n[1], ctx), 'each'), null, 'summon'),
     printedSpells: (n, ctx) => one('the spells of ' + cardName(ctx, n[1]), null, 'spell'),
+    spellsOfKind: (n, ctx) => {
+      const k = n[2] === 'all' ? '' : n[2] + ' ',
+        named = Array.isArray(n[3]) && n[3][0] === 'string' ? ' "' + n[3][1] + '"' : '';
+      return named
+        ? one('the ' + k + 'spell' + named + ' of ' + fmt(R(n[1], ctx), 'each'), null, 'spell')
+        : one('the ' + k + 'spells of ' + fmt(R(n[1], ctx), 'pl'), null, 'spell');
+    },
     noObjects: () => one('nothing', null, 'object'),
     eventSource: () => one('the spell it happened in', null, 'object'),
     callArg: (n, ctx) =>
@@ -392,6 +399,8 @@ const EngineText = (function () {
     },
     // a map on something the game does: what happens then ("as usual" = the older meaning)
     passiveMap: (n, ctx) => {
+      // spells granted while the passive works (owner 2026-12-22): worded like addMap's
+      if (n[2] === 'spellsOf') return CODE.addMap(['addMap', n[1], 'spellsOf', n[3], 'never'], ctx);
       if (n[2] === 'summonAs') {
         const id = Array.isArray(n[3]) && n[3][0] === 'string' ? n[3][1] : null;
         return {

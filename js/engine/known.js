@@ -14,7 +14,7 @@ const Known = (function () {
     return Board.onBoard(o) && !Targets.sees(st, o.id, p);
   }
   const READS =
-    /^(name|hasType|typesOf|sharesType|isFrame|printedPower|printedHp|spellsOf|power|lastPower|hp|maxHp|isUnit|isEnchantment|isLesser|counters|hasWrapper|row|column)$/;
+    /^(name|hasType|typesOf|sharesType|isFrame|printedPower|printedHp|spellsOf|spellsOfKind|power|lastPower|hp|maxHp|isUnit|isEnchantment|isLesser|counters|hasWrapper|row|column)$/;
   function note(w, tree, out, ctx) {
     const st = ctx.state,
       p = w.player,

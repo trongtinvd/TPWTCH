@@ -150,14 +150,19 @@ const Stats = (function () {
   const spellCard = (st, ref) => st.pool[String(ref).split(':')[0]] || null;
   const spellMaps = o => o.statuses.filter(s => s.kind === 'map' && s.name === 'spellsOf');
   const mapped = new WeakMap(); // state -> {ver, by: id -> {activate, trigger, passive}}
-  // the spells of one kind an object has now: [{ref, sp}]. Only the maps on the object itself count (never a passive: which
-  // passives there are depends on it)
+  // the spells of one kind an object has now: [{ref, sp, seq?}]: its own (the maps on the object itself), and what passives grant it
+  // (granted, below; seq = since when it has a granted one)
   // a player has spells too (owner 2026-12-12): none printed, only the ones a spellsOf map gives it (Avacyn: Back in 1 turn)
   // a zone has spells too (owner 2026-12-17, Infinite Impermanence): only the ones a spellsOf map gives it; its key names it
   const keyOf = (st, o) => (o.id != null ? o.id : o.key != null ? o.key : st.players ? st.players.indexOf(o) : -1);
   function spellsOf(st, o, kind) {
+    const by = granted(st),
+      now = by && by.get(keyOf(st, o));
+    return now ? now[kind] : ownSpells(st, o)[kind];
+  }
+  function ownSpells(st, o) {
     const maps = spellMaps(o);
-    if (!maps.length) return printedOf(st, cardIdOf(o))[kind];
+    if (!maps.length) return printedOf(st, cardIdOf(o));
     let c = mapped.get(st);
     if (!c || c.ver !== st.ver) mapped.set(st, (c = { ver: st.ver, by: {} }));
     const key = keyOf(st, o);
@@ -175,8 +180,130 @@ const Stats = (function () {
       }
       c.by[key] = out;
     }
-    return c.by[key][kind];
+    return c.by[key];
   }
+  // ---- spells granted by passives (owner 2026-12-22, Vigorous Champion / Machine Replica / Blood Axe):
+  // passiveMap(what, spellsOf, to) = while the passive works, those objects have the spells "to" gives (union(prev(), more) = theirs
+  // and more). Which passives work depends on which spells an object has, so this is worked out before the game dictionary, in
+  // rounds: each round reads the spells of the round before (the first: every object's own), until nothing changes (ROUNDS at
+  // most, so two passives that undo each other cannot hang the game). These passives are read with the base dictionary: board
+  // places and printed values, no other map. On one object the maps and the granting passives fold in time order, newest wins
+  const ROUNDS = 8;
+  const granters = new WeakMap(); // pool -> Set of the passive spells that hold such a map
+  function grantersOf(pool) {
+    if (!granters.has(pool)) {
+      const has = t => Array.isArray(t) && ((t[0] === 'passiveMap' && t[2] === 'spellsOf') || t.some(has));
+      granters.set(pool, new Set(Object.values(pool).flatMap(c => (c.passive || []).filter(sp => has(sp.effect)))));
+    }
+    return granters.get(pool);
+  }
+  const grants = new WeakMap(); // state -> {ver, by: null | Map holder -> {activate, trigger, passive}}
+  function granted(st) {
+    if (!st || !st.zones || !st.pool) return null;
+    const G = grantersOf(st.pool);
+    if (!G.size) return null;
+    let c = grants.get(st);
+    if (c && c.ver === st.ver) return c.by; // also while it is being worked out: the round before
+    grants.set(st, (c = { ver: st.ver, by: null }));
+    const was = building;
+    building = st; // nothing here may ask for the game dictionary: it needs this first
+    try {
+      let sign = '';
+      for (let r = 0; r < ROUNDS; r++) {
+        const by = grantRound(st, G),
+          s = by ? JSON.stringify([...by].map(([k, v]) => [k, LISTS.map(l => v[l].map(e => [e.ref, e.seq]))])) : '';
+        if (s === sign) break;
+        sign = s;
+        c.by = by;
+      }
+    } catch (e) {
+      grants.delete(st); // never a half worked out answer
+      throw e;
+    } finally {
+      building = was;
+    }
+    return c.by;
+  }
+  function grantRound(st, G) {
+    const layers = [];
+    for (const o of Object.values(st.objs)) {
+      const w = Triggers.where(o.place);
+      if (!w || !(Board.isCard(o) || Board.isSummon(o))) continue;
+      for (const { sp, seq } of spellsOf(st, o, 'passive')) {
+        if (!G.has(sp) || !(w === 'board' ? works(sp) : sp.in && sp.in.includes(w))) continue;
+        const move = Board.lastMove(st, o.id, () => true);
+        layers.push({ seq: seq || (move && move.seq) || o.seq || 0, o, sp });
+      }
+    }
+    if (!layers.length) return null;
+    layers.sort((x, y) => x.seq - y.seq);
+    const of = new Map(); // holder -> its granting maps, oldest first
+    for (const L of layers)
+      for (const e of Engine.runSpell(L.sp, {
+        state: st,
+        dict: Dict.BASE,
+        controller: L.o.controller,
+        self: L.o.id,
+        card: { cardId: cardIdOf(L.o), owner: L.o.owner },
+      }).results)
+        if (e && e.map === 'spellsOf' && e.fn)
+          for (const x of new Set([].concat(e.held() || []))) {
+            if (!of.has(x)) of.set(x, []);
+            of.get(x).push({ seq: L.seq, fn: e.fn });
+          }
+    const by = new Map();
+    for (const [x, list] of of) {
+      const h = holderOf(st, x);
+      if (h) by.set(x, foldSpells(st, x, h, list));
+    }
+    return by;
+  }
+  // an object's spells with the maps on it and the granting passives folded in time order
+  function foldSpells(st, x, h, list) {
+    const all = spellMaps(h)
+      .map(s => ({ seq: s.seq, s }))
+      .concat(list)
+      .sort((a, b) => a.seq - b.seq);
+    let d = Dict.BASE,
+      since = new Map(); // reference -> when a passive granted it (undefined: its own)
+    const read = () => new Set([].concat(Engine.run(['spellsOf', ['$v', [x]]], { state: st, dict: d }) || []));
+    for (const ref of read()) since.set(ref, undefined);
+    for (const L of all) {
+      const e = L.s ? statusEntry(st, x, L.s, d) : { map: 'spellsOf', fn: L.fn };
+      d = Dict.extend(d, { name: e.map, fn: e.fn });
+      const old = since;
+      since = new Map();
+      for (const ref of read()) since.set(ref, old.has(ref) ? old.get(ref) : L.s ? undefined : L.seq);
+    }
+    const out = { activate: [], trigger: [], passive: [] };
+    for (const [ref, seq] of since) {
+      const sp = spellAt(st, ref),
+        k = String(ref).split(':')[1];
+      if (sp && out[k]) out[k].push(seq === undefined ? { ref, sp } : { ref, sp, seq });
+    }
+    return out;
+  }
+  // does the object have other spells than its printed ones (a map on it, or a passive that grants some)?
+  function spellsChanged(st, o) {
+    const by = granted(st);
+    return spellMaps(o).length > 0 || !!(by && by.has(keyOf(st, o)));
+  }
+  // spellsOfKind(what, kind, name?) (owner 2026-12-22): the spells the objects have now, of one kind (all = every kind), only those
+  // with that name when one is given: references, for a map on spellsOf
+  R('spellsOfKind', (ctx, a) => {
+    const st = ctx.state,
+      kind = ctx.ev(a[1]),
+      name = a[2] == null ? '' : String(ctx.ev(a[2]) || ''),
+      out = new Set();
+    for (const x of set(ctx, a[0])) {
+      const o = holderOf(st, x);
+      if (!o) continue;
+      for (const k of LISTS)
+        if (kind === 'all' || kind === k)
+          for (const { ref, sp } of spellsOf(st, o, k)) if (!name || sp.name === name) out.add(ref);
+    }
+    return [...out];
+  });
   const holderOf = (st, x) =>
     x === 0 || x === 1 ? st.players && st.players[x] : Board.isZone(st, x) ? st.zones[x] : Board.obj(st, x);
   // ---- addMap(what, name, to, until): a map status on each object / zone. "to" is an expression; prev = the value before it
@@ -321,7 +448,8 @@ const Stats = (function () {
         const o = st.objs[z.main];
         const maps = spellMaps(o),
           seq = maps.length ? maps[maps.length - 1].seq : o.seq; // spells gained later are newer
-        for (const { sp } of spellsOf(st, o, 'passive')) if (works(sp)) layers.push({ seq, o, sp });
+        for (const { sp, seq: since } of spellsOf(st, o, 'passive'))
+          if (works(sp)) layers.push({ seq: since || seq, o, sp });
       }
       for (const s of z.statuses) if (s.kind === 'map') layers.push({ seq: s.seq, holder: z.key, s });
     }
@@ -334,13 +462,13 @@ const Stats = (function () {
     for (const o of Object.values(st.objs)) {
       const w = Triggers.where(o.place);
       if (!w || w === 'board' || !(Board.isCard(o) || Board.isSummon(o))) continue;
-      for (const { sp } of spellsOf(st, o, 'passive')) {
+      for (const { sp, seq } of spellsOf(st, o, 'passive')) {
         if (!sp.in || !sp.in.includes(w)) continue;
         if (!arrived) {
           arrived = {};
           for (const e of st.events) if (e.type === 'move') arrived[e.what] = e.seq;
         }
-        layers.push({ seq: arrived[o.id] || 0, o, sp });
+        layers.push({ seq: seq || arrived[o.id] || 0, o, sp });
       }
     }
     if (st.players)
@@ -496,6 +624,7 @@ const Stats = (function () {
     spellAt,
     spellCard,
     spellMaps,
+    spellsChanged,
     keyOf,
     usable,
   };

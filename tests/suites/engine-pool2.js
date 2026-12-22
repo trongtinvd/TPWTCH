@@ -367,7 +367,7 @@ Tests.add('engine-pool2', () => {
     [null, 'gy']
   );
   check(
-    'validator: a passive may not map spellsOf; a map on a value may not act',
+    'validator: a map on a value may not act (a passive may map spellsOf since 2026-12-22: engine-attach)',
     ['spellsOf', 'visibleTo'].every(fn =>
       NodeCatalog.validateCard(
         Object.assign(NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'summonUnit'), {
@@ -375,14 +375,7 @@ Tests.add('engine-pool2', () => {
           name: 'x',
           passive: [
             Object.assign(NodeCatalog.newSpell('passive', 'summonUnit'), {
-              effect: [
-                [
-                  'passiveMap',
-                  ['self'],
-                  fn,
-                  fn === 'spellsOf' ? ['printedSpells', 'x'] : ['draw', ['player', 'me'], num(1)],
-                ],
-              ],
+              effect: [['passiveMap', ['self'], fn, ['draw', ['player', 'me'], num(1)]]],
             }),
           ],
         })

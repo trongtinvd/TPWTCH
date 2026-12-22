@@ -578,6 +578,18 @@ const NodeCatalog = (function () {
       'The printed activate, trigger and passive spells of the card with this id (for a map on spellsOf; union with the previous value = add them).'
     ),
     N(
+      'spellsOfKind',
+      'set',
+      'set',
+      'spells of',
+      [
+        S('what', 'set'),
+        E('kind', ['all', 'activate', 'trigger', 'passive']),
+        S('name', 'str', { opt: true, tail: true }),
+      ],
+      'The activate, trigger or passive spells the objects have now (name, optional: only the spell with that name), for a map on spellsOf: passiveMap(x, spellsOf, union(prev(), spellsOfKind(y, trigger))) = x also has the triggers of y while the passive works.'
+    ),
+    N(
       'materials',
       'set',
       'set',
@@ -1549,9 +1561,6 @@ const NodeCatalog = (function () {
           msg: d.id + ': an outside map cannot remap ' + node[2] + ' (Math, Flow and Meta only inside map)',
         });
     }
-    // which passives work depends on spellsOf: a passive cannot change it (a status can: addMap)
-    if (d.id === 'passiveMap' && node[2] === 'spellsOf')
-      out.push({ path, level: 'error', msg: 'passiveMap: spellsOf can only be changed by addMap' });
     if (d.id === 'map') {
       const why = mapProblem(node[1], node[2]);
       if (why) out.push({ path, level: 'error', msg: 'map: ' + why });
