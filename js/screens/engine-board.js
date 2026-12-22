@@ -2552,9 +2552,13 @@ const EngineBoard = (function () {
         if (!open_() || l !== link || !v.result) return;
         const r = v.result,
           why =
-            { life: 'no life left', surrender: 'surrender', left: 'the other player left', effect: 'a card effect' }[
-              r.why
-            ] || r.why;
+            {
+              life: 'no life left',
+              deck: 'a draw from an empty deck',
+              surrender: 'surrender',
+              left: 'the other player left',
+              effect: 'a card effect',
+            }[r.why] || r.why;
         endBox = modal((box, close) => {
           const row_ = el('div', 'mrow');
           box.append(

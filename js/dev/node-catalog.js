@@ -1623,6 +1623,7 @@ const NodeCatalog = (function () {
     whenDamageDealt: ['source', 'to', 'n'],
     spellsOf: ['what'],
     controllerAfterCast: ['card', 'player'], // owner 2026-12-22: (card, player) who controls a card once it was cast (Unexpected Betrayal)
+    whenCannotDraw: ['player', 'n'], // owner 2026-12-22: n cards to draw are missing, the deck is empty (the player loses)
     whenLifeGained: ['player', 'n'], // owner 2026-12-12: called after a player gains life (Ajani Resolute)
     summonAs: ['player', 'card'], // what a unit summon of a player makes (Draconic Visitor)
     diesAtLethal: ['what'], // indestructible maps it
@@ -1813,7 +1814,7 @@ const NodeCatalog = (function () {
   const LATER = { replaceSpell: ['with'] };
   // ... and the "to" of a passiveMap on a function that acts itself (an action node, or an engine function that does something):
   // it runs when the game calls that function, not when the passive is read (Shieldguard, Avatar of Rabies, owner 2026-12-10)
-  const ACTS = ['whenMainLeaves', 'whenDamageDealt', 'whenLifeGained'];
+  const ACTS = ['whenMainLeaves', 'whenDamageDealt', 'whenLifeGained', 'whenCannotDraw'];
   const runsLater = (n, d, a) =>
     (LATER[d.id] || []).includes(a.n) || (d.id === 'passiveMap' && a.n === 'to' && mapActs(n[2]));
   // a random order is made once, by a spell that runs (owner 2026-12-22, fuzz seeds 4038 / 5177): what the game reads again and

@@ -363,7 +363,9 @@ const EngineText = (function () {
         ? one(n[1] === 'source' ? 'the source' : 'the damaged object', null, 'object')
         : ctx.acts === 'whenLifeGained' && n[1] === 'n'
           ? num('the life gained', { simple: true })
-          : num(n[1] + ' (call argument)', { simple: true }),
+          : ctx.acts === 'whenCannotDraw' && n[1] === 'n'
+            ? num('the number of cards missing', { simple: true })
+            : num(n[1] + ' (call argument)', { simple: true }),
     addMap: (n, ctx) => {
       if (n[2] !== 'spellsOf') return viaTemplate(n, ctx);
       const until =
@@ -417,9 +419,16 @@ const EngineText = (function () {
         whenMainLeaves: 'When {} leaves the board: ',
         whenDamageDealt: 'Whenever {} deals damage (even 0): ',
         whenLifeGained: 'Whenever {} gains life (at once, not on the stack): ',
+        whenCannotDraw: 'If {} would draw from an empty deck, instead of losing: ',
       }[n[2]];
       if (!lead) return viaTemplate(n, ctx);
       const subj = fmt(R(n[1], ctx), 'each');
+      if (n[2] === 'whenCannotDraw' && JSON.stringify(n[3]) === '["value",0]')
+        return {
+          sents: [
+            (/^you$/i.test(subj) ? "You don't lose" : cap(subj) + " doesn't lose") + ' by drawing from an empty deck',
+          ],
+        };
       if (n[2] === 'whenLifeGained' && /^you$/i.test(subj)) {
         const ph = R(n[3], Object.assign({}, ctx, { acts: n[2] }));
         return { sents: ['Whenever you gain life (at once, not on the stack): ' + body(sents(ph))] };

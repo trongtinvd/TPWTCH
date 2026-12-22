@@ -100,12 +100,11 @@ Tests.add('engine-turn', () => {
     [null, 7, 1]
   );
   eq('draw: not your turn = illegal', act(st, 1, 'draw'), 'turn');
-  st = Kit.toMain(game({ drawAction: 2 }, 6));
-  act(st, 0, 'draw');
+  st = Kit.toMain(game({ drawAction: 2 }, 5));
   eq(
-    'draw: an empty deck is still legal (draws what is left, no loss)',
+    'draw: an empty deck is still legal, and loses the game (owner 2026-12-22)',
     [act(st, 0, 'draw'), st.deck[0].length, st.result],
-    [null, 0, null]
+    [null, 0, { winner: 1, why: 'deck' }]
   );
   st = game({ drawPhase: 2 });
   eq(

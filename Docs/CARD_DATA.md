@@ -119,6 +119,7 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 | `spellsOf(x)`, `spellWorks(spell, zone)`                          | lose / gain / copy spells, where a spell works (`addMap(x, spellsOf, noObjects, ..)` = no spells; `noObjects` is the empty set) |
 | `whenDamageDealt(source, to, n)`                                      | after each damage, 0 included (Avatar of Rabies)                                              |
 | `whenLifeGained(player, n)`                                         | right after a player gains life, at once (Ajani Resolute's passive)                           |
+| `whenCannotDraw(player, n)` | a player has to draw n more cards than their deck holds: they lose the game at the next check (owner 2026-12-22); a map may replace it, `win(me)` included |
 | `summonAs(player, cardId)`                                      | what a unit summon of that player makes; another id = a Lesser Summon of it (Draconic Visitor) |
 | `diesAtLethal(summon)`, `attackIsDirect(summon)`                | the `survivesLethal` / `attacksDirectly` passives                                             |
 | `canFillSlot(candidate, extraCard, slot)`                      | can this object fill this material slot (Kaleido-Heart: never; King of the Swamp: named slots) |

@@ -364,7 +364,20 @@ Tests.add('engine-avatar-decks', () => {
     ['92_prisoner', '93_village_maiden']
   );
   check('decks: a character is never a deck card', !EngineDecks.defs().some(d => d.id === '92_prisoner'));
-  const deck = av => Object.assign({ cards: ['2_heal', '3_zap'], extra: [] }, av ? { avatar: av } : {});
+  // enough cards to draw from: an empty deck loses
+  const deck = av =>
+    Object.assign(
+      {
+        cards: ['2_heal', '3_zap'].concat(
+          EngineDecks.defs()
+            .filter(d => d.type === 'spell' && !['2_heal', '3_zap'].includes(d.id))
+            .map(d => d.id)
+            .slice(0, 30)
+        ),
+        extra: [],
+      },
+      av ? { avatar: av } : {}
+    );
   const h = EngineMatch.create({ mode: 'self', seed: 3, decks: [deck('92_prisoner'), deck('93_village_maiden')] });
   eq(
     'decks: a game from two decks gets their avatars (their Value spells start the turn)',

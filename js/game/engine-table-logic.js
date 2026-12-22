@@ -161,7 +161,7 @@ const EngineTableLogic = (function () {
       return (
         'Game over: ' +
         (v.result.winner == null ? 'draw' : who(v.result.winner) + ' won') +
-        (v.result.why ? ' (' + v.result.why + ')' : '')
+        (v.result.why ? ' (' + (v.result.why === 'deck' ? 'empty deck' : v.result.why) + ')' : '')
       );
     return (
       'Turn ' +

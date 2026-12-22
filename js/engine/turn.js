@@ -96,6 +96,7 @@ const Turn = (function () {
   const due = (st, kind) => (st.turn.due = kind);
   function draw(st, p, n, as, how) {
     Board.fromTop({ state: st, controller: p }, p, n, 'hand', as, 'rule', how);
+    if (as === 'draw') Damage.check(st); // an empty deck loses (whenCannotDraw)
   }
   // opens the due window if a player wants it: the non-turn player's opp stop first, else the turn player's own stop
   function openDue(st) {

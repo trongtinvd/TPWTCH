@@ -410,7 +410,7 @@ const LogWords = (function () {
         return (
           'Game over: ' +
           (ev.winner == null ? 'a draw' : W.player(ev.winner) + ' won') +
-          (ev.why ? ' (' + ev.why + ')' : '')
+          (ev.why ? ' (' + (ev.why === 'deck' ? 'empty deck' : ev.why) + ')' : '')
         );
       default: {
         const c = Object.assign({}, ev);

@@ -446,6 +446,7 @@ const EngineClient = (function () {
     diesAtLethal: 'Dies at lethal damage',
     gainLife: 'Life gain',
     whenLifeGained: 'Life gained',
+    whenCannotDraw: 'Empty deck',
     canBeTargeted: 'Can be targeted',
     whenMainLeaves: 'Main summon left',
     canFillSlot: 'Fits as material',

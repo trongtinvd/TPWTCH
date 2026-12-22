@@ -6,7 +6,17 @@
 Tests.add('engine-avatar-client', () => {
   const { eq, check } = Tests.ctx;
   const C = EngineClient;
-  const deck = av => ({ cards: ['2_heal', '3_zap', '4_archer'], extra: [], avatar: av });
+  // enough cards to draw from: an empty deck loses
+  const deck = av => ({
+    cards: ['2_heal', '3_zap', '4_archer'].concat(
+      EngineDecks.defs()
+        .filter(d => d.type === 'spell' && !['2_heal', '3_zap'].includes(d.id))
+        .map(d => d.id)
+        .slice(0, 30)
+    ),
+    extra: [],
+    avatar: av,
+  });
   const game = (a0, a1) => EngineMatch.create({ mode: 'self', seed: 3, decks: [deck(a0), deck(a1)], shuffle: false });
   const view = (h, p) => h.view(p);
   const acts = (h, p) => h.actions(p);

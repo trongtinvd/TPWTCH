@@ -151,9 +151,8 @@ Tests.add('engine-log-notes', () => {
   );
 
   // ---- an empty deck: the Draw action and the rule draw say nothing came; a mill says it ran short
-  st = game(1, DEBUG);
-  Kit.endTurn(st, 0);
-  Kit.endTurn(st, 1); // P1 draws its last card by the rule draw
+  st = game(10, DEBUG);
+  for (const id of st.deck[0].slice()) Board.move({ state: st, controller: 0 }, id, 'exile');
   from = st.events.length;
   go(st, 0, 'draw');
   check(

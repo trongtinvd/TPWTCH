@@ -202,7 +202,8 @@ const Damage = (function () {
   // rule: a spell can still move it to the GY
   R('diesAtLethal', () => 1);
   // ---- the state-based check: main summons at HP -1 or less die together (to the GY, Lesser Summons vanish), again until none
-  // dies; then a player at life -1 or less loses (both = a draw). The result is set once. Returns how many died.
+  // dies; then a player at life -1 or less, or who had to draw from an empty deck (whenCannotDraw), loses (both = a draw). The
+  // result is set once. Returns how many died.
   function check(st) {
     let died = 0;
     for (;;) {
@@ -219,9 +220,15 @@ const Damage = (function () {
       died += Board.moveAll({ state: st }, dying, 'gy', 'rule', 'dies'); // together: triggers look at the board before them all
     }
     if (!st.result) {
-      const lost = [0, 1].filter(p => life(st, p) <= -1 && !held(st.players[p]));
-      if (lost.length) Board.decide(st, { winner: lost.length === 2 ? null : 1 - lost[0], why: 'life' });
+      const dead = p => life(st, p) <= -1 && !held(st.players[p]),
+        lost = [0, 1].filter(p => dead(p) || st.players[p].deckOut);
+      if (lost.length)
+        Board.decide(st, {
+          winner: lost.length === 2 ? null : 1 - lost[0],
+          why: lost.every(dead) ? 'life' : 'deck',
+        });
     }
+    for (const pl of st.players) delete pl.deckOut;
     return died;
   }
   return { damageTo, FLAGS, check, life, startLife };

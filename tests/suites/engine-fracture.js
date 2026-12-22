@@ -49,9 +49,9 @@ Tests.add('engine-fracture', () => {
   // the avatar turn (owner 2026-12-19: the cards changed by the avatar update are tested in avatar games): two Village Maidens
   // (Value: gain 2 AP; Combat, Slow, 1 AP: an attack counter on each summoned unit; Passing: draw 2, end the turn)
   const MAIDEN = '93_village_maiden';
-  const agame = (hand0, hand1) => {
+  const agame = (hand0, hand1, deck) => {
     const st = Board.newState(pool.cards, { stops: [none, none], avatars: [MAIDEN, MAIDEN], noRace: true, first: 0 });
-    for (const p of [0, 1]) for (let i = 0; i < 12; i++) Board.addCard(st, 'filler', p, 'deck');
+    for (const p of [0, 1]) for (let i = 0; i < (deck || 12); i++) Board.addCard(st, 'filler', p, 'deck');
     Turn.begin(st);
     settle(st); // the Value spell
     for (const p of [0, 1]) for (const id of st.hand[p].slice()) Board.move({ state: st, controller: p }, id, 'gy');
@@ -351,7 +351,7 @@ Tests.add('engine-fracture', () => {
   );
 
   // ---- Emrakul: exile from hand, 5 of your turns (each time your Value spell resolves), then cast free from exile
-  [st, ids] = agame(['40_emrakul_the_exigent_doom']);
+  [st, ids] = agame(['40_emrakul_the_exigent_doom'], [], 40);
   const em = ids[0][0];
   eq('Emrakul: Exigent Exile', go(st, 0, 'activate', { obj: em, i: 0 }), null);
   eq('Emrakul: exiled as the cost', at(st, em), 'exile');

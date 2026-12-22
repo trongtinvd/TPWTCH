@@ -422,10 +422,13 @@ const Board = (function () {
   // how (owner 2026-12-16, a log that says how the cards were drawn): 'step' (the draw step), 'action' (the Draw action) or 'effect'
   // (a spell: source = its object). A draw always leaves a summary event (deckTop), a mill only when the deck ran short (nothing
   // moved silently); the opening hand (as: deal) none
+  // a draw with cards missing (the deck is empty before all n were drawn) asks the rule whenCannotDraw (owner 2026-12-22)
   function fromTop(ctx, p, n, to, as, by, how) {
+    if (!ctx.ev) ctx = Engine.withDict(ctx, ctx.dict || gameDict(ctx.state)); // the debug draws
     const st = ctx.state;
-    let k = 0;
-    for (let i = 0; i < n && st.deck[p] && st.deck[p].length; i++) {
+    let k = 0,
+      i = 0;
+    for (; i < n && st.deck[p] && st.deck[p].length; i++) {
       const id = st.deck[p][0];
       if (!move(ctx, id, to, by || 'effect', as)) continue;
       k++;
@@ -441,6 +444,7 @@ const Board = (function () {
         how: how || 'effect',
         source: ctx.self == null ? null : ctx.self,
       });
+    if (as === 'draw' && i < n) rule(ctx, 'whenCannotDraw', [p], n - i);
     return k;
   }
   // an event for the log only (no trigger reads it)
@@ -734,6 +738,14 @@ const Board = (function () {
     return extra && (to === 'hand' || to === 'deckTop' || to === 'deckBottom') ? 'extra' : to;
   });
   R('canArrive', () => 1);
+  // whenCannotDraw(player, n) (owner 2026-12-22): a player has to draw n more cards than their deck holds. Base: they lose the game at
+  // the next check (Damage.check: after the spell, so two players at once = a draw). A map gives another meaning (nothing, win instead)
+  R('whenCannotDraw', (ctx, a) => {
+    const p = [].concat(ctx.ev(a[0]))[0];
+    ctx.state.players[p].deckOut = true;
+    touch(ctx.state);
+    return 1;
+  });
   // the avatar update (owner 2026-12-18): when a player's summoned units may attack (the Combat rules passive maps it: slow / fast)
   // and whether a summon hit by an attack may strike back (Prisoner's Combat rules: not the foe's summons)
   R('attackSpeed', () => 'none');
