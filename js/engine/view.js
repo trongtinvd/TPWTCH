@@ -36,13 +36,11 @@ const EngineView = (function () {
   // a summon or zone on the board seat cannot see (visibleTo, King Eye's clouds, owner 2026-12-06)
   function clouded(st, seat, all, x) {
     if (all || !st.zones || Targets.noClouds(Engine.ctx({ state: st }))) return false;
-    let v;
     try {
-      v = Engine.call({ state: st }, 'visibleTo', [x]);
+      return !Targets.sees(st, x, seat);
     } catch (e) {
       return false;
     }
-    return !(Array.isArray(v) ? v : [v]).includes(seat);
   }
   const cloudStub = (st, seat, o) => ({
     id: 'h' + fnv(st.cfg.seed + ':' + seat + ':' + o.id),
@@ -52,6 +50,19 @@ const EngineView = (function () {
     owner: o.owner,
     place: { at: 'board' },
   });
+  // a list of ids with its deck cards sorted by name (ties by their stub-like hash, never by their place), everything else where it is
+  function byName(st, ids) {
+    const inDeck = x =>
+        typeof x === 'string' && !!st.objs[x] && st.objs[x].type === 'card' && st.objs[x].place.at === 'deck',
+      key = x => [Board.label(st.objs[x]), fnv(st.cfg.seed + ':name:' + x)],
+      sorted = ids
+        .filter(inDeck)
+        .map(x => [key(x), x])
+        .sort(([a], [b]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0))
+        .map(([, x]) => x);
+    let i = 0;
+    return ids.map(x => (inDeck(x) ? sorted[i++] : x));
+  }
   // card text, once per pool card (the pool is frozen): {text, typeLine, boxes (EngineText.boxes)}
   const texts = new WeakMap();
   function infoOf(st, cardId) {
@@ -437,15 +448,24 @@ const EngineView = (function () {
     const piles = {};
     for (const k of PILES) piles[k] = [0, 1].map(p => st[k][p].map(add));
     // deck cards this seat knows: pos = the place from the top (1 = the next draw), null when it only knows the card is in there
-    const known = [0, 1].map(p =>
-      st.deck[p].flatMap((id, i) => {
-        const o = st.objs[id];
-        if (!visible(o, seat, false)) return [];
-        return [
-          { id: add(id), pos: o.statuses.some(s => s.kind === 'revealed' && s.to.includes(seat)) ? i + 1 : null },
-        ];
-      })
-    );
+    // The ones with a known place come first, in deck order; the others by name (their order here told the deck's, owner 2026-12-22)
+    const known = [0, 1].map(p => {
+      const seen = st.deck[p]
+        .map((id, i) => ({ id, o: st.objs[id], pos: i + 1 }))
+        .filter(x => visible(x.o, seat, false))
+        .map(x => ({
+          id: x.id,
+          pos: x.o.statuses.some(s => s.kind === 'revealed' && s.to.includes(seat)) ? x.pos : null,
+        }));
+      const loose = byName(
+        st,
+        seen.filter(x => x.pos == null).map(x => x.id)
+      ).map(id => ({ id, pos: null }));
+      return seen
+        .filter(x => x.pos != null)
+        .concat(loose)
+        .map(x => ({ id: add(x.id), pos: x.pos }));
+    });
     if (all) piles.deck = [0, 1].map(p => st.deck[p].map(add));
     const zones = {};
     for (const z of Object.values(st.zones))
@@ -554,7 +574,9 @@ const EngineView = (function () {
         cancel: Stack.canCancel(st),
         cancelName: Stack.cancelName(st), // what Cancel takes back (owner 2026-12-19)
         back: Stack.canBack(st), // the last answer of this step can be taken back (owner 2026-12-15)
-        options: c.options.map(peek),
+        // a deck's order is known to nobody: the deck cards among the options are listed by name, whatever kind of question it is
+        // (owner 2026-12-22: a search listed the deck in its order, top first). An arrange question shows cards looked at in order
+        options: ((c.about || {}).kind === 'arrange' ? c.options : byName(st, c.options)).map(peek),
         about: scrub(st, seat, all, aboutOf(st, c, seat)),
         shown: (c.shown || []).map(peek),
       };

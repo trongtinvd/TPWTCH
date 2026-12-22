@@ -62,7 +62,15 @@ const Targets = (function () {
   R('visibleTo', SEEN_BY_ALL);
   // nothing maps visibleTo: everyone sees everything (the usual case, checked first: it is cheap)
   const noClouds = ctx => Dict.need(ctx.dict, 'visibleTo') === SEEN_BY_ALL;
+  // a player always sees a summon they control, and the zone it stands in (owner 2026-12-22: a unit taken from under the foe's
+  // cloud was hidden from its new controller, who could attack with it but not find it)
+  const ownThere = (st, x, p) => {
+    const o = Board.isZone(st, x) ? null : Board.obj(st, x),
+      z = st.zones && st.zones[o ? (o.place || {}).zone : x];
+    return (!!o && Board.onBoard(o) && Board.ctl(st, o.id) === p) || (!!z && !!z.main && Board.ctl(st, z.main) === p);
+  };
   const sees = (ctx, x, p) => {
+    if (ownThere(ctx.state, x, p)) return true;
     const v = Engine.call({ state: ctx.state, dict: ctx.dict }, 'visibleTo', [x]);
     return (Array.isArray(v) ? v : [v]).includes(p);
   };

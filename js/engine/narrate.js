@@ -45,8 +45,7 @@ const EngineNarrate = (function () {
     const inSight = zone => {
       if (seat == null || Targets.noClouds(Engine.ctx({ state: st }))) return true;
       try {
-        const v = Engine.call({ state: st }, 'visibleTo', [zone]);
-        return (Array.isArray(v) ? v : [v]).includes(seat);
+        return Targets.sees(st, zone, seat);
       } catch (e) {
         return false;
       }
