@@ -22,10 +22,11 @@ const EngineLoader = (function () {
     }
     return o;
   }
-  // every param(name) of a declared name becomes param(prefix + name)
+  // every param(name) of a declared name becomes param(prefix + name), and so does the remember(name) that makes one
   function rename(tree, names, prefix) {
     if (!Array.isArray(tree)) return tree;
     if (tree[0] === 'param' && names.includes(tree[1])) return ['param', prefix + tree[1]];
+    if (tree[0] === 'remember') return ['remember', prefix + tree[1], rename(tree[2], names, prefix)];
     return tree.map((x, i) => (i === 0 ? x : rename(x, names, prefix)));
   }
   // the type vocabularies (config/types/*.json, Docs/CARD_DATA.md "Type vocabularies") -> types => the words they answer to: a
@@ -95,6 +96,7 @@ const EngineLoader = (function () {
       if (!target) loadError('capsule of unknown card ' + id);
       const spell = target.defaultSpell,
         declared = (spell.params || []).map(p => p.name),
+        own = declared.concat(NodeCatalog.remembered(spell.effect)),
         passed = {};
       for (const a of tree.slice(2)) {
         if (!declared.includes(a[1])) loadError('capsule ' + id + ' has no parameter ' + a[1]);
@@ -105,9 +107,9 @@ const EngineLoader = (function () {
       for (const p of spell.params || [])
         st.extra.push({
           name: prefix + p.name,
-          value: p.name in passed ? passed[p.name] : inl(rename(clone(p.value), declared, prefix), inner, st),
+          value: p.name in passed ? passed[p.name] : inl(rename(clone(p.value), own, prefix), inner, st),
         });
-      const body = (spell.effect || []).map(x => inl(rename(clone(x), declared, prefix), inner, st));
+      const body = (spell.effect || []).map(x => inl(rename(clone(x), own, prefix), inner, st));
       if (body.length > COMBINE_MAX) loadError('capsule ' + id + ' has more than ' + COMBINE_MAX + ' statements');
       return limitCheck(body.length === 1 ? body[0] : ['combine'].concat(body));
     }

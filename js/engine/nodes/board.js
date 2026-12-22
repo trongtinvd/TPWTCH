@@ -129,7 +129,7 @@
     return k;
   });
   // move: 1 if anything moved (summons and cards; the stack is not a move target of a card text; extra: extra deck units only)
-  const MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'board', 'extra'];
+  const MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'exileFaceDown', 'board', 'extra'];
   // to board: a unit, enchantment or extra deck unit card from any pile (not the stack) is summoned (owner 2026-12-13: any arrival
   // on the board is a summon) as a main summon of the spell's controller, in an empty usable zone of its row (rowFor) the
   // controller picks; summons already on the board and spell cards do nothing
@@ -217,6 +217,11 @@
     const xs = Board.byAge(ctx.state, [...new Set(set(ctx, a[0]))]),
       n = Math.floor(Engine.num(ctx.ev(a[1])));
     return n >= 1 && n <= xs.length ? [xs[n - 1]] : [];
+  });
+  // isFaceDown(what) (owner 2026-12-22): every object is a card exiled face down
+  R('isFaceDown', (ctx, a) => {
+    const xs = set(ctx, a[0]);
+    return xs.length && xs.every(x => ((Board.obj(ctx.state, x) || {}).place || {}).down) ? 1 : 0;
   });
   // stackPos(what): the first object's position on the stack, bottom = 1; -1 if it is not there
   R('stackPos', (ctx, a) => {

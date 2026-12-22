@@ -73,6 +73,7 @@ const EngineTableLogic = (function () {
     cost: 'the cost cannot be paid',
     cond: 'its condition is not met',
     once: 'already used this turn',
+    forbidden: 'an effect forbids casting it',
     back: 'that answer can no longer be taken back',
     botError: 'the bot hit an engine error on every action it tried and stopped; export the log to report it',
   };

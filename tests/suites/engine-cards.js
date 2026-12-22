@@ -146,7 +146,11 @@ Tests.add('engine-cards', () => {
     [1, [], [k1], { at: 'gy' }]
   );
   eq('move: GY -> deck top', [run(st, ['move', v([k1]), 'deckTop']), st.deck[0]], [1, [k1, k2, k3]]);
-  eq('move: deck -> deck counts as already there (0)', run(st, ['move', v([k1]), 'deckBottom']), 0);
+  eq(
+    'move: a deck card to the other end of its deck',
+    [run(st, ['move', v([k1]), 'deckBottom']), st.deck[0]],
+    [1, [k2, k3, k1]]
+  );
   run(st, ['move', v([k1]), 'exile']);
   eq('move: exile -> deck bottom', [run(st, ['move', v([k1]), 'deckBottom']), st.deck[0]], [1, [k2, k3, k1]]);
   eq('move: the event keeps the deck end', moves(st).slice(-1)[0], [k1, 'exile', 'deck bottom', 'effect', '']);

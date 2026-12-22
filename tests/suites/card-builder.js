@@ -701,7 +701,7 @@ Tests.add('cardbuilder', () => {
   eq('callArg: an argument of the rule', argCheck('canMove', 'to'), []);
   eq('callArg: an argument of a mapped node', argCheck('gainLife', 'n'), []);
   eq('callArg: another name is refused', argCheck('canMove', 'zone'), [
-    'callArg: canMove has no argument "zone" (it has what, to, source, running, player)',
+    'callArg: canMove has no argument "zone" (it has what, to, source, running, player, how)',
   ]);
   // a node of the catalog the engine has no code for
   C.byId.notBuilt = { id: 'notBuilt', ret: 'action', cat: 'effect', args: [] };

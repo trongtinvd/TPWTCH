@@ -32,6 +32,7 @@ const EngineEvents = (function () {
     if (owner === 0 || owner === 1) p.owner = owner;
     if (pl.zone != null) p.zone = refOf(st, W, seat, pl.zone);
     if (pl.role) p.role = pl.role;
+    if (pl.down) p.down = true;
     return p;
   }
   // what a trigger does, after its name: its written description, else the generated text
@@ -82,6 +83,7 @@ const EngineEvents = (function () {
       return out;
     }
     for (const k of OBJ_KEYS) if (k in ev && ev[k] != null && typeof ev[k] !== 'object') out[k] = ref(ev[k]);
+    if (ev.insteadOf != null) out.insteadOf = ref(ev.insteadOf);
     switch (ev.type) {
       case 'apSpent':
         // a player's own spell (the Combat spell): self is the player, so the spell is the frame the point was spent in

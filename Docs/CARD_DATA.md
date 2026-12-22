@@ -49,7 +49,7 @@ Every spell has a structure; the builder shows only the fields of its kind.
   oneOrMore,        // optional, trigger (or a default spell cast as one): once for all its events until they go on the stack; eventObj = all
   cond,             // Condition: a number expression, no action nodes (not on triggers: a trigger's condition is its event's `if`)
   cost: [..],       // Cost; paid when put on the stack, kept if countered
-  params: [{name, value}],   // real parameters, e.g. target = target(me, summons(foe, board, all), value(1), required)
+  params: [{name, value}],   // real parameters, e.g. target = target(me, summons(foe, all), value(1), required)
   effect: [..],     // statements, read top to bottom
   in: [hand|board|support|gy|exile|deck] }   // activate, trigger, passive
 ```
@@ -112,7 +112,9 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 | `canAttack`                                                                            | can't attack                                                                                  |
 | `canBeTargeted(x, source, running, player)`, `targetStandsFor(x, from)` | can't be targeted (Mudragon, Bagooska, Spirit of the Sand's red shield), King Eye clouds passing effects. x first (owner 2026-12-17): a `passiveMap` on x changes only the checks about it; source = whose spell, running = the stack object resolving now (none while put on the stack, for a passive or a rule), player = who plays it |
 | `canBeAffected(x, source, running, player)`                                                  | what an effect may touch (every action skips the rest; a target it may not touch stays legal). Unaffected by the foe's stack spells that do not target it (Underworld Goddess, Spirit of the Sand's blue shield): refuse when `count(callArg(3))`, the foe plays it and x is not in `targetsOf(callArg(3))`; passives are never stack objects |
-| `canMove(x, to, source, running, player)`                                              | may an effect move x there (Bagooska: the foe's effects never move it to the GY); asked by effect moves only, not costs or rules (deaths) |
+| `canMove(x, to, source, running, player, how)`                                              | may an effect move x there (how: draw, mill, discard or empty; Raise Moon: only draws bring cards from the deck to the hand; Bagooska: the foe's effects never move it to the GY); asked by effect moves only, not costs or rules (deaths) |
+| `canCast(player, card)` | may that player cast that card now (Trirealm Rift Hollows) |
+| `damageGoesTo(what, n)` | who takes a damage, itself by default (Squeeze, the Full Moon) |
 | `canUseZone(zone)`, `rowFor(summon)`, `adjacent`                                       | unusable column, back-row units, Widow adjacency                                              |
 | `spellsOf(x)`, `spellWorks(spell, zone)`                          | lose / gain / copy spells, where a spell works (`addMap(x, spellsOf, noObjects, ..)` = no spells; `noObjects` is the empty set) |
 | `whenDamageDealt(source, to, n)`                                      | after each damage, 0 included (Avatar of Rabies)                                              |
@@ -158,10 +160,10 @@ How passives, transforms and modifiers work. Nothing is rewritten: every name is
 - **The game dictionary** = the base functions, then the passives and the map statuses, oldest to newest (newest wins). A passive works on the board for a main summon, and anywhere else only where its `in` names the place; its time is when its object entered the board, or its latest move off the board. A map status's time is its seq (the game clock shared with events). It is live: a spell reads the passives and statuses as they are at each step.
 - `power` / `hp` of a set = the sum; a stat map skips objects without that stat (enchantment power, supports). A passive's sets and numbers are read when asked (a summon entering later is buffed), in the dictionary below it. Stat maps (`buff`, `setStat`, an `addMap` on power / hp) apply per object; any other map applies when its call's first argument holds one of the map's objects (or zones, players).
 - `addMap(what, name, to, until: turnEnd|passingPut|leaves|never)` gives a map status: `to` is read where the map is, `previousValue` inside it is the value before the map (Black Hawk = `addMap(x, power, multiply(previousValue, 2), turnEnd)`). `map(name, to, expr)` (Meta) maps a name only inside `expr`. `orElse(a, b)`: a if truthy, else b.
-- The Passive nodes (`buff`, `setStat`, `rename`, `cantAttack`, `survivesLethal`, `attacksDirectly`, `passiveMap`) are friendly names for maps on the functions above. Not built yet: `replaceSpell`. A node without engine code is refused by the card check.
+- The Passive nodes (`buff`, `setStat`, `rename`, `cantAttack`, `survivesLethal`, `attacksDirectly`, `passiveMap`) are friendly names for maps on the functions above. `replaceSpell` puts other statements in a named spell (RULES). A node without engine code is refused by the card check.
 - **Triggers** (`js/engine/triggers.js`): every move is matched twice (before: the moved object at its old place, after: at its new one); other events (damage, life, turn start, combat start / end, attack ...) are matched once when they happen. A spell works where its `in` says (default: summon frame board, spell frame hand). Matches wait in `st.pending` until a player would get priority. Sets in `when` (and its `if`) are read at each look, so `onDies(summons(..))` sees the dying summon. `eventObj(subject)` = the event's object, `eventObj(source)` = what caused it; `eventAmount` = the damage / life amount, 1 for a move.
 - **Control and shift:** `Board.ctl(ctx or state, id)` reads `controller` in a dictionary (triggers, `onCast` and `summons(me / foe)` use the game dictionary; a passive gets its controller from the dictionary below it). `gainControl` skips summons off the board or already controlled by that player (none left: 0); `until` default `leaves`. `shift(what, zone, mode)`: only a main moves, with its supports; legal = adjacent (dictionary), no main, `canUseZone`, the summon's `rowFor` row, either side; the spell's controller picks; `whenMainLeaves` is not run. `closestZones(from, set)`: grid distance, all ties in set order.
-- **Hand and randomness:** `discard(who, n)`: each player picks n cards of their own hand (all if fewer), hand → GY `as: discard`. `shuffle(who)` and `shuffled(set)`: seeded (`cfg.seed`; generator state `st.rng`). `shuffled` works only where it runs once (an effect, a cost, a target's set, what an `addMap` is put on, a map on a function that acts): the card check refuses it in a condition, a trigger event, a passive and the "to" of a map on a value, which are read again and again (owner 2026-12-22). `nthOldest`: objects all in one pile (or the stack) by position; a mixed set by the move that put each one there. `stackObjects(any / spell / ability / trigger / attack)`.
+- **Hand and randomness:** `discard(who, n)`: each player picks n cards of their own hand (all if fewer), hand → GY `as: discard`. `shuffle(who)` and `shuffled(set)`: seeded (`cfg.seed`; generator state `st.rng`). `randomOf(set, n)` = n random objects, `rollDie(sides)` = 1 .. sides (the roll is in the log), both under the same rule as `shuffled`; `remember(name, value)` works a value out once while the effect runs and `param(name)` reads it, also in a map the effect leaves. `shuffled` works only where it runs once (an effect, a cost, a target's set, what an `addMap` is put on, a map on a function that acts): the card check refuses it in a condition, a trigger event, a passive and the "to" of a map on a value, which are read again and again (owner 2026-12-22). `nthOldest`: objects all in one pile (or the stack) by position; a mixed set by the move that put each one there. `stackObjects(any / spell / ability / trigger / attack)`.
 - **Zone HP:** a zone has `hp` only (no power); `maxHp` base 0 = no bar. Stat maps on a zone change its one shared bar; `dealDamage` / `removeDamage` act on a zone whose `maxHp` > 0. Nothing happens when it runs out (the effect that gave the bar decides); attacks do not hit it.
 - **Open:** a forced endless trigger loop nobody can stop (today only the 200 MB log cap would end it; MTG calls it a draw).
 - **Not built (owner 2026-12-16: skipped, probably unused): "unaffected by other spells and passives".** Newest wins means an older passive cannot undo a newer map, so it needs two things: an `original()` node in a map's "to" (the base meaning, like `previousValue()` but the bottom layer; `Dict.baseLookup`) and passives / map statuses dropping the objects that `canBeAffected(their source, x)` refuses, read below them. Then an `unaffected(what)` passive maps `canBeAffected` (refuse every other source) and every function about `what` to `original()`. Counters and damage are statuses, not maps, so they stay.
@@ -190,8 +192,8 @@ Enum choices are written `a/b`.
 | `removeDamage(from: set, n: num)` | action | Removes n damage from each object. |
 | `gainLife(who: player, n: num)` | action | The player gains n life. |
 | `payLife(who: player, n: num)` | action | The player pays n life. Paying to -1 loses the game. |
-| `move(what: set, to: gy/hand/deckTop/deckBottom/exile/board/extra)` | action | The only zone change (destroy / bounce / spin / exile are words for it). A summon sent to a pile is a card again there. A Lesser Summon that leaves the board vanishes. |
-| `addCounter(to: set, kind: str, n: num, until: never/passingPut/turnEnd)` | action | Puts n counters of a kind on each object; with until (optional) they end then (Prisoner’s attack counters, owner 2026-12-18). |
+| `move(what: set, to: gy/hand/deckTop/deckBottom/exile/exileFaceDown/board/extra)` | action | The only zone change (destroy / bounce / spin / exile are words for it). A summon sent to a pile is a card again there. A Lesser Summon that leaves the board vanishes. exileFaceDown: only its owner sees which card it is, and its spells do not work there. deckTop / deckBottom also moves a card that is in that deck already. |
+| `addCounter(to: set, kind: str, n: num, until: never/passingPut/turnEnd/myTurnEnd/foeTurnEnd)` | action | Puts n counters of a kind on each object; with until (optional) they end then (Prisoner’s attack counters, owner 2026-12-18). |
 | `removeCounter(from: set, kind: str, n: num)` | action | Removes up to n counters of a kind. |
 | `damageStack(what: set, n: num)` | action | Damages a stack object (HP 0 resolves, -1 countered). No effect on an Attack. |
 | `attack(attacker: set)` | action | Each summon makes an extra attack down its column (an Attack stack object, no attack counter needed). |
@@ -208,7 +210,8 @@ Enum choices are written `a/b`.
 | --------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------- |
 | `buff(what: set, stat: power/hp, n: num)` | passive | The objects get +n to the stat while this applies (added to the value it has). |
 | `setStat(what: set, stat: power/hp, n: num)` | passive | The objects have the stat equal to n, whatever changed it before; later changes still apply. |
-| `replaceSpell(what: set, spell: "str", with: action ..)` | passive | The named spell of the objects does these statements instead. |
+| `randomOf(set: set, n: num)` | set | n random objects of the set (all of them if there are fewer), e.g. discard a random card. Only where it runs once, like shuffled. |
+| `replaceSpell(what: set, spell: "str", with: action ..)` | passive | While this works, the activate or trigger spell of that name does these statements when it resolves, instead of its own (Darkness: your Value spell becomes "gain 3 AP"). me = the player who controls that spell. |
 | `rename(what: set, name: "str")` | passive | The objects’ name is this name. |
 | `cantAttack(what: set)` | passive | The objects can’t attack, by an effect neither. |
 | `survivesLethal(what: set)` | passive | The objects don’t die for having HP -1 or less (a spell can still move them to the GY). |
@@ -253,9 +256,11 @@ Enum choices are written `a/b`.
 | `pick(chooser: me/foe, from: set, n: num, text: "str")` | set | Chosen at resolution (the UI or bot answers). text (optional): what the question says, e.g. "Select two cards to return to your hand". |
 | `summons(of: me/foe/any, role: all/main/support/lesser)` | set | The summons on the board (mains, supports, Lesser Summons). Off the board a summoned card is a card again (use cards for a pile). |
 | `cards(whose: player, pile: hand/deck/gy/exile/extra)` | set | The cards in a player’s pile. A summoned card that left the board is one of them; one on the board is not. |
+| `drawnByThis()` | set | The cards this spell has drawn so far while it resolves, wherever they are now. |
 | `zones(of: me/foe/any, row: front/back/any, state: empty/occupied/any)` | set | Board zones. |
 | `stackObjects(kind: any/spell/ability/trigger/attack)` | set | Objects on the stack. |
 | `filter(set: set, where: num)` | set | The objects of the set for which "where" is non-zero ("it" = the object). |
+| `pickTotal(chooser: me/foe, from: set, worth: num, atLeast: num, names: any/different, text: "str")` | set | The chooser picks objects one by one until their worth ("it" = the object) adds up to atLeast or more, so that none of them could be left out. names different: no two with the same name. Nothing if that total can not be reached, or if they stop. text (optional): what the question says. |
 | `adjacent(what: set)` | set | Zones / summons next to the objects (both players). |
 | `eventObj(part: subject/source)` | set | In a trigger: the object of the event, or what caused it. |
 
@@ -270,10 +275,13 @@ Enum choices are written `a/b`.
 | `isSummon(what: set)` | num | 1 if every object is a Summon (not a card). |
 | `isLesser(what: set)` | num | 1 if every object is a Lesser Summon. |
 | `isIn(what: set, place: board/hand/deck/gy/exile/extra/stack)` | num | 1 if every object is there. |
+| `rollDie(sides: num)` | num | A random whole number from 1 to sides. Only where it runs once, like shuffled. Keep it with remember to read it more than once. |
+| `wasDrawn(what: set)` | num | 1 if the latest move of every object was a draw (the opening hand is not drawn; any other way from the deck to the hand is no draw); none = 0. In a trigger on a move to the hand it reads that move. |
+| `isFaceDown(what: set)` | num | 1 if every object is a card exiled face down (move to exileFaceDown); none = 0. |
 | `hasType(what: set, type: "str")` | num | 1 if every object has the type (any case; a type also counts as every group above it in the type vocabularies, and by their aliases: a Dog is a Mammal). |
 | `row(what: obj)` | num | Front 0, back 1. |
 | `column(what: obj)` | num | Column 0-4: thumb, index, middle, ring, pinky (each player’s right hand). The same for both players: same column = facing. |
-| `history(who: player, kind: draws/casts/summons/mainSummons/deaths/unitDeaths/toGy/damageDealt/damageTaken/lifeGained/lifePaid/lifeLost/mills/discards/attacks/moves, scope: game/turn)` | num | How much of it happened to the player this game / turn (several players: the sum). lifeLost = damage taken + life paid; the opening hand is not drawn. |
+| `history(who: player, kind: draws/casts/summons/mainSummons/deaths/unitDeaths/toGy/damageDealt/damageTaken/lifeGained/lifePaid/lifeLost/mills/discards/attacks/moves/addedFromDeck, scope: game/turn)` | num | How much of it happened to the player this game / turn (several players: the sum). lifeLost = damage taken + life paid; the opening hand is not drawn. |
 | `life(who: player)` | num | The player’s life. |
 | `actionPoints(who: player)` | num | How many unspent action points the player has now. War Drum asks its yes / no only when there is one to spend. |
 | `power(what: set)` | num | Power (the sum for several), rounded down. |
@@ -318,6 +326,7 @@ Enum choices are written `a/b`.
 | `check(spellId: "str", args: arg ..)` | any | Reads the value of the check card with this id (its default spell: one statement that only reads the game), with these parameters. Works in conditions and trigger events. Inlined at load; cycles are refused. |
 | `param(name: "str")` | any | A parameter of this spell (or a material slot of an extra deck unit). |
 | `force(do: action)` | action | Runs even if an earlier then step did not happen or the targets became illegal. |
+| `remember(name: "str", value: any)` | action | Works the value out now and keeps it under that name for the rest of this effect: param(name) reads it, also in a map this effect leaves behind. |
 | `readWhenPut(value: num)` | num | Reads the number when the spell is put on the stack. |
 | `note(text: "str")` | action | A comment for the designer. Does nothing. |
 

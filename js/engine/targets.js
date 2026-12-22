@@ -141,6 +141,31 @@ const Targets = (function () {
     }
     return out;
   });
+  // randomOf(set, n) (owner 2026-12-22): n random objects of the set, seeded like shuffled
+  R('randomOf', (ctx, a) => {
+    const from = set(ctx, a[0]).slice(),
+      n = Math.max(0, Math.floor(Engine.num(ctx.ev(a[1])))),
+      out = [];
+    while (ctx.state && out.length < n && from.length)
+      out.push(from.splice(Math.floor(Board.random(ctx.state) * from.length), 1)[0]);
+    return out;
+  });
+  // rollDie(sides) (owner 2026-12-22, Number 7: Lucky Straight): 1 .. sides, seeded; both players read the roll in the log
+  R('rollDie', (ctx, a) => {
+    const st = ctx.state,
+      sides = Math.floor(Engine.num(ctx.ev(a[0])));
+    if (!st || sides < 1) return 0;
+    const n = Math.floor(Board.random(st) * sides) + 1;
+    Board.note(st, { type: 'roll', player: ctx.controller == null ? null : ctx.controller, n, sides });
+    return n;
+  });
+  // remember(name, value) (owner 2026-12-22): the value worked out now, read with param(name) by the rest of this effect and by the
+  // maps it leaves (an addMap keeps the parameters it was made with). Always 1, so a then goes on
+  R('remember', (ctx, a) => {
+    const v = ctx.ev(a[1]);
+    ctx.params[ctx.ev(a[0])] = Array.isArray(v) ? v.slice() : v;
+    return 1;
+  });
   // noObjects: the empty set (owner 2026-12-15, Tearlaments Sulliek: a spellsOf map to it takes every spell away)
   R('noObjects', () => []);
   // except(a, b): the objects of a that are not in b (The Vine)
@@ -241,6 +266,75 @@ const Targets = (function () {
   R('forPicked', (ctx, a) => {
     const node = ctx.node;
     return pick(ctx, a[0], a[1], a[2], node, a[4]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[3])) ? 1 : k), 0);
+  });
+  // ---- pickTotal(chooser, from, worth, atLeast, names, text) (owner 2026-12-22, Amduat Zenet): objects whose worth adds up to atLeast
+  // or more while none of them could be left out (the total without the smallest one is below atLeast). Asked one object at a time,
+  // each time only the objects that can still lead to such a pick; stopping early = nothing. An object worth 0 or less never counts.
+  // canFinish: with total s and smallest worth m picked so far, is there a choice among the groups (one of each) that ends well?
+  // For each smallest worth v the end may have: only objects worth v or more, a total of need .. need + v - 1
+  function canFinish(s, m, need, groups) {
+    if (s >= need) return s - m < need;
+    const lows = [...new Set(groups.flat().filter(w => w < m))].concat(m === Infinity ? [] : [m]);
+    return lows.some(v => {
+      const top = need + v - 1;
+      let sums = new Set([s]);
+      for (const g of groups) {
+        const next = new Set(sums);
+        for (const t of sums) for (const w of g) if (w >= v && t + w <= top) next.add(t + w);
+        sums = next;
+      }
+      return [...sums].some(t => t >= need);
+    });
+  }
+  R('pickTotal', (ctx, a) => {
+    const node = ctx.node,
+      p = who(ctx, ctx.ev(a[0])),
+      need = Math.ceil(Engine.num(ctx.ev(a[3]))),
+      apart = ctx.ev(a[4]) === 'different',
+      worth = new Map(),
+      names = new Map();
+    for (const x of new Set(set(ctx, a[1]))) {
+      const w = Math.floor(Engine.num(each(ctx, x).ev(a[2])));
+      if (w > 0) worth.set(x, w);
+      if (apart) names.set(x, String(Engine.run(['name', ['$v', [x]]], { state: ctx.state })));
+    }
+    const out = [];
+    let sum = 0,
+      low = Infinity;
+    while (sum < need) {
+      const free = [...worth.keys()].filter(
+          x => !out.includes(x) && !(apart && out.some(y => names.get(y) === names.get(x)))
+        ),
+        known = new Map(), // the answer is the same for the same name and worth
+        opts = free.filter(x => {
+          const key = worth.get(x) + (apart ? ':' + names.get(x) : '');
+          if (!known.has(key)) {
+            const by = new Map();
+            for (const y of free)
+              if (y !== x && !(apart && names.get(y) === names.get(x)))
+                by.set(apart ? names.get(y) : y, (by.get(apart ? names.get(y) : y) || []).concat(worth.get(y)));
+            known.set(key, canFinish(sum + worth.get(x), Math.min(low, worth.get(x)), need, [...by.values()]));
+          }
+          return known.get(key);
+        });
+      if (!opts.length) {
+        nothing(ctx, 'pick', node, {
+          player: p,
+          quoted: !!written(a[5]),
+          prompt: written(a[5]),
+          prompt1: written(a[5]),
+        });
+        return [];
+      }
+      const about = askAbout(ctx, 'pick', node, a[5], p);
+      about.prompt = (about.prompt || 'Choose') + ' (' + sum + ' of ' + need + ')';
+      const [x] = choose(ctx, p, opts, 1, about, 0);
+      if (x == null) return [];
+      out.push(x);
+      sum += worth.get(x);
+      low = Math.min(low, worth.get(x));
+    }
+    return out;
   });
   const minOf = need => (need === 'optional' ? 0 : undefined);
   // target: declared on the stack = those still in "from" and legal; not declared (a test, a run without the stack) = chosen now

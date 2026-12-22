@@ -10,7 +10,7 @@ const Triggers = (function () {
   };
   // ---- where an object is, as a spell's "in" word: board (main), support, a pile, stack; null = nowhere (vanished)
   function where(place) {
-    if (!place || place.at === 'none') return null;
+    if (!place || place.at === 'none' || place.down) return null; // exiled face down: its spells work nowhere
     if (place.at === 'board') return place.role === 'main' ? 'board' : 'support';
     return place.at;
   }

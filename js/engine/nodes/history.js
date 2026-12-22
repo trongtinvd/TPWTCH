@@ -8,6 +8,16 @@
   // kind -> how much one event adds for player p
   const KINDS = {
     draws: moved('draw'), // the opening hand is dealt, not drawn
+    // owner 2026-12-22 (Raise Moon): cards of p put from a deck into a hand in any way that is no draw
+    addedFromDeck: (st, e, p) =>
+      e.type === 'move' &&
+      e.from.at === 'deck' &&
+      e.to.at === 'hand' &&
+      e.as !== 'draw' &&
+      e.as !== 'deal' &&
+      st.objs[e.what].owner === p
+        ? 1
+        : 0,
     mills: moved('mill'),
     discards: moved('discard'),
     casts: (st, e, p) => (e.type === 'cast' && e.player === p ? 1 : 0),
@@ -86,6 +96,21 @@
     }
     return '';
   });
+  // wasDrawn(what) (owner 2026-12-22, Cielo): 1 if the latest move of every object was a draw (the draw node or the debug draw)
+  Dict.register('wasDrawn', (ctx, a) => {
+    const v = ctx.ev(a[0]),
+      ids = Array.isArray(v) ? v : v == null || v === '' ? [] : [v],
+      evs = ctx.state ? eventsOf(ctx) : [];
+    return ids.length &&
+      ids.every(id => {
+        const e = evs.findLast(x => x.type === 'move' && x.what === id);
+        return !!e && e.as === 'draw';
+      })
+      ? 1
+      : 0;
+  });
+  // drawnByThis() (owner 2026-12-22, Squeeze, the Full Moon): the cards the running spell has drawn so far, wherever they are now
+  Dict.register('drawnByThis', ctx => ((ctx.job && ctx.job.drawn) || []).slice());
   // enteredFrom(what): where it came from the last time it entered the board (stack, hand, gy, exile, deck, extra; none = a
   // Lesser Summon made from nothing); never on the board = ''
   Dict.register('enteredFrom', (ctx, a) => {

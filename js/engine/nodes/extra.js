@@ -67,7 +67,7 @@
       n = count(ctx, a[2]),
       // until (optional, owner 2026-12-18): counters that end then are their own status (counted with the others)
       u = a[3] != null ? ctx.ev(a[3]) : null,
-      until = u && u !== 'never' ? u : null;
+      until = u && u !== 'never' ? Board.untilOf(ctx, u) : null;
     if (!name || n <= 0) return 0;
     let k = 0;
     for (const x of Targets.touch(ctx, set(ctx, a[0]))) {

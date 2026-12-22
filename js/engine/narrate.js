@@ -55,7 +55,8 @@ const EngineNarrate = (function () {
     // going into your deck read "a hidden card" in your own log)
     const seen = (p, own) =>
       !!p &&
-      (SEEN.includes(p.at) ||
+      ((SEEN.includes(p.at) && !p.down) ||
+        (p.down && seat != null && own === seat) ||
         (p.at === 'board' && inSight(p.zone)) ||
         (p.at === 'hand' && seat != null && own === seat));
     const moved = ev => {
@@ -88,7 +89,7 @@ const EngineNarrate = (function () {
             : null,
       who = W.Player(p),
       es = seat === p ? '' : 's';
-    const PILE = { hand: 'hand', deck: 'deck', extra: 'extra deck' },
+    const PILE = { hand: 'hand', deck: 'deck', extra: 'extra deck', exile: 'exile' },
       SEEN_PILE = { gy: 'GY', exile: 'exile' };
     const pick = id => {
       if (st.zones[id]) return W.zone(id);

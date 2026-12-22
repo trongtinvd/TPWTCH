@@ -171,6 +171,24 @@ Tests.add('bot-greedy', () => {
     [eye.hand[1].length, eye.hand[0], Fuzz.problems(eye, count(g.st))],
     [g.st.hand[1].length, g.st.hand[0], []]
   );
+  // cards exiled face down (owner 2026-12-22): the foe's are hidden like its hand; they stay in exile, face down
+  const down = pos().st;
+  for (const p of [0, 1]) Board.move({ state: down, controller: p }, down.deck[p][0], 'exileFaceDown');
+  const faces = new Set();
+  for (let i = 0; i < 12; i++) {
+    const e = GreedyBot.eyeCopy(down, 0, Fuzz.rng(i));
+    eq(
+      'eye copy: face-down exile keeps its place',
+      e.exile.flat().map(x => e.objs[x].place),
+      [
+        { at: 'exile', down: true },
+        { at: 'exile', down: true },
+      ]
+    );
+    eq('eye copy: its own face-down card is the real one', e.exile[0], down.exile[0]);
+    faces.add(e.exile[1][0]);
+  }
+  check('eye copy: the foe’s face-down card may be any hidden one', faces.size > 1);
   eq('eye copy: the real game is untouched', Fuzz.problems(g.st, count(g.st)), []);
 
   // ---- deterministic (G10): same game, same seed, same choices

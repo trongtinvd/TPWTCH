@@ -392,7 +392,8 @@ const EngineBoard = (function () {
           n = v.players[p].counts[k],
           list = pileIds(p, k),
           topO = k === 'deck' ? (v.known[p].find(x => x.pos === 1) || {}).id : list[0],
-          def = C.face(v.objs[topO]),
+          // exiled face down: a card back on the table for its owner too (the pile's list names it for them)
+          def = ((v.objs[topO] || {}).place || {}).down ? null : C.face(v.objs[topO]),
           mat = cardMat(def, !def, p ? Math.PI : 0);
         const held = pl.hold > performance.now(); // a mill animation shows the cards landing one by one (mill below)
         pl.badge.visible = n > 0;
@@ -1840,7 +1841,7 @@ const EngineBoard = (function () {
           {
             hand: 'In ' + nameOf(o.owner) + '’s hand',
             gy: 'In the graveyard',
-            exile: 'In exile',
+            exile: o.place && o.place.down ? 'In exile, face down' : 'In exile',
             extra: 'In the extra deck',
             deck: 'In the deck',
             stack: 'On the stack',
@@ -1998,7 +1999,11 @@ const EngineBoard = (function () {
         el('span', 'pos', pos),
         ra,
         nmw,
-        el('span', 'ty', def ? (o.type === 'summon' ? 'Summon' : TYPES[def.type].label) : '')
+        el(
+          'span',
+          'ty',
+          def ? (o.place && o.place.down ? 'face down' : o.type === 'summon' ? 'Summon' : TYPES[def.type].label) : ''
+        )
       );
       // an extra deck card whose condition is met is lit, its numbers beside it (the engine judges: o.ready, o.track)
       if (k === 'extra' && def && o.ready != null) {

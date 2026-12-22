@@ -370,6 +370,8 @@ const EngineText = (function () {
           turnEnd: ' until end of turn',
           passingPut: ' until the Passing spell is put on the stack',
           leaves: ' until it leaves the board',
+          myTurnEnd: ' until the end of your next turn',
+          foeTurnEnd: " until the end of your foe's next turn",
         }[n[4]] || '';
       // union(prev, more): it keeps its spells and gains more (owner 2026-12-12, Avacyn: Back in 1 turn)
       const to = n[3],
@@ -442,6 +444,29 @@ const EngineText = (function () {
         w = ' in a random order';
       return { sg: (S.sg || text(S)) + w, pl: (S.pl || text(S)) + w, noun: S.noun, single: S.single, noEach: true };
     },
+    randomOf: (n, ctx) => {
+      const S = R(n[1], ctx),
+        N = R(n[2], ctx);
+      if (N.lit === 1) return Object.assign(one('1 random ' + (S.sg || text(S)), null, S.noun), { noEach: true });
+      const t = fmt(N, 'num') + ' random ' + (S.pl || text(S));
+      return { sg: t, pl: t, noun: S.noun, single: false, noEach: true };
+    },
+    pickTotal: (n, ctx) => {
+      const [, chooser, from, worth, least, names] = n,
+        S = R(from, ctx),
+        t =
+          (S.pl || text(S)) +
+          (names === 'different' ? ' with different names' : '') +
+          ' of ' +
+          choice(chooser) +
+          ' choice, whose ' +
+          fmt(R(worth, Object.assign({}, ctx, { itPh: null })), 'bare') +
+          ' adds up to ' +
+          fmt(R(least, ctx), 'bare') +
+          ' or more (none that could be left out)';
+      return { sg: t, pl: t, noun: S.noun, single: false, noEach: true };
+    },
+    drawnByThis: () => set(['card', 'cards'], '', 'drawn this way'),
     materialsOf: (n, ctx) => set(['material', 'materials'], '', 'used to summon ' + fmt(R(n[1], ctx), 'each')),
     cardOf: (n, ctx) => set(['card', 'cards'], '', 'that summoned ' + fmt(R(n[1], ctx), 'each')),
     closestZones: (n, ctx) => {

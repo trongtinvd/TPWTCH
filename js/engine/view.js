@@ -17,7 +17,7 @@ const EngineView = (function () {
     type: 'card',
     hidden: true,
     owner: o.owner,
-    place: { at: o.place.at },
+    place: o.place.down ? { at: o.place.at, down: true } : { at: o.place.at },
   });
   // can seat see this object? Board, stack, GY, exile: yes. Hand, extra: the owner. Deck: nobody (counts only), except its owner
   // a card with a spell that works in the deck. A card revealed to the seat: yes, while it stays there
@@ -25,12 +25,12 @@ const EngineView = (function () {
     if (all) return true;
     const at = o.place.at;
     if (
-      (at === 'deck' || at === 'hand' || at === 'extra') &&
+      (at === 'deck' || at === 'hand' || at === 'extra' || o.place.down) &&
       o.statuses.some(s => s.kind === 'revealed' && s.to.includes(seat))
     )
       return true;
     if (at === 'deck') return !!o.fromDeck && o.owner === seat;
-    if (at === 'hand' || at === 'extra') return o.owner === seat;
+    if (at === 'hand' || at === 'extra' || o.place.down) return o.owner === seat; // down: exiled face down
     return true;
   }
   // a summon or zone on the board seat cannot see (visibleTo, King Eye's clouds, owner 2026-12-06)
@@ -556,7 +556,8 @@ const EngineView = (function () {
     const peek = x => {
       const r = ref(st, seat, all, x),
         o = typeof x === 'string' ? st.objs[x] : null;
-      if (o && o.type === 'card' && (!objs[r] || objs[r].hidden))
+      // a card exiled face down stays unknown to the other player, also when they pick it (owner 2026-12-22)
+      if (o && o.type === 'card' && (!objs[r] || objs[r].hidden) && !(o.place.down && o.owner !== seat))
         objs[r] = Object.assign(objView(st, seat, true, o), { id: r });
       return r;
     };

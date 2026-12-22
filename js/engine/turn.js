@@ -136,6 +136,7 @@ const Turn = (function () {
       log(st, { type: 'triggerFailed', why: 'tooLate', self: x.self, index: x.index, spell: x.spell });
     st.pending = [];
     Board.expire(st, 'turnEnd');
+    Board.expire(st, 'turnEnd:' + t.player); // until the end of that player's (next) turn
     log(st, { type: 'turnEnded', player: t.player });
     t.window = null;
     startTurn(st, nextPlayer(st, t.player));

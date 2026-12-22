@@ -60,17 +60,31 @@ const Damage = (function () {
     const p = playersOf(ctx, a[0])[0];
     return p === undefined ? 0 : life(ctx.state, p);
   });
-  // damageTo(what, n): how much of n damage (or stack damage) the object / player takes; a map changes it (Quick Intuition: 0)
+  // damageTo(what, n, mode) (mode, owner 2026-12-22: 'combat' = an attack's damage or a strike back, else 'spell'): how much of n damage (or stack damage) the object / player takes; a map changes it (Quick Intuition: 0)
   R('damageTo', (ctx, a) => Engine.num(ctx.ev(a[1])));
-  const damageTo = (ctx, x, n) =>
+  const damageTo = (ctx, x, n, mode) =>
     Math.floor(
       Engine.num(
         Dict.need(ctx.dict, 'damageTo')(ctx, [
           ['$v', [x]],
           ['$v', n],
+          ['$v', mode || 'spell'],
         ])
       )
     );
+  // damageGoesTo(what, n) (owner 2026-12-22, Squeeze, the Full Moon): who takes n damage dealt to it, itself by default; a map gives
+  // another object with HP or a player. Asked once for each damage, so two such maps cannot send it back and forth. The attack goes on
+  // down the column as if the summon in its way had taken it
+  R('damageGoesTo', (ctx, a) => ctx.ev(a[0]));
+  function takerOf(ctx, x, n) {
+    const y = [].concat(
+      Dict.need(ctx.dict, 'damageGoesTo')(ctx, [
+        ['$v', [x]],
+        ['$v', n],
+      ])
+    )[0];
+    return y != null && y !== x && holder(ctx, y) ? y : x;
+  }
   // whenDamageDealt(source, to, n): called right after each damage an object deals (nodes, attacks, strike backs), also when it was 0
   // (owner 2026-12-10); base = nothing. A passive maps it (Avatar of Rabies: Infect)
   R('whenDamageDealt', () => 0);
@@ -91,9 +105,10 @@ const Damage = (function () {
     let k = 0;
     // nothing here can take damage (a zone without an HP bar, a spell card): the log says so (owner 2026-12-22, Porcupine)
     if (to.length && !to.some(x => holder(ctx, x))) Targets.nothing(ctx, 'damage', ctx.node);
-    for (const x of to) {
-      const h = holder(ctx, x),
-        d = h && n > 0 ? Math.max(0, damageTo(ctx, x, n)) : 0;
+    for (const was of to) {
+      const x = n > 0 && holder(ctx, was) ? takerOf(ctx, was, n) : was,
+        h = holder(ctx, x),
+        d = h && n > 0 ? Math.max(0, damageTo(ctx, x, n, flags.includes('combat') ? 'combat' : 'spell')) : 0;
       if (!h) continue;
       if (d <= 0) {
         dealt(ctx, x, 0); // 0 damage: nothing is damaged, but it was dealt
@@ -110,6 +125,7 @@ const Damage = (function () {
         player: ctx.controller,
         flags,
         left: leftOf(ctx, x), // its HP after (the log: "20 → 15 HP", owner 2026-12-15)
+        ...(x === was ? null : { insteadOf: was }), // dealt to another object (damageGoesTo)
       });
       dealt(ctx, x, d);
       Triggers.lost(st, ev);

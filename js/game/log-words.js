@@ -13,7 +13,15 @@ const LogWords = (function () {
     mode: 'no mode can be chosen',
     may: 'its controller said no',
     once: 'already used this turn',
+    forbidden: 'an effect forbids it',
   };
+  // until a player's turn ends (owner 2026-12-22): turnEnd:0 / turnEnd:1 (Board.untilOf)
+  const untilWords = (u, seat) =>
+    /^turnEnd:[01]$/.test(u || '')
+      ? ' until ' +
+        (seat == null ? 'P' + (+u.slice(8) + 1) + "'s" : +u.slice(8) === seat ? 'your' : "your foe's") +
+        ' turn ends'
+      : UNTIL[u] || '';
   const PILES = { gy: 'GY', deck: 'deck', hand: 'hand', exile: 'exile', extra: 'extra deck' };
   const UNTIL = {
     turnEnd: ' until the end of the turn',
@@ -53,7 +61,8 @@ const LogWords = (function () {
       if (!pl) return '?';
       if (pl.at === 'board')
         return (pl.zone ? zone(pl.zone) : 'the board') + (pl.role && pl.role !== 'main' ? ' (' + pl.role + ')' : '');
-      if (PILES[pl.at] && (pl.owner === 0 || pl.owner === 1)) return poss(pl.owner) + ' ' + PILES[pl.at];
+      if (PILES[pl.at] && (pl.owner === 0 || pl.owner === 1))
+        return poss(pl.owner) + ' ' + PILES[pl.at] + (pl.down ? ' face down' : '');
       return { none: 'nowhere', stack: 'the stack' }[pl.at] || pl.at;
     }
     const list = rs => (rs && rs.length ? rs.map(name).join(', ') : 'nothing');
@@ -119,7 +128,7 @@ const LogWords = (function () {
           ' is affected by ' +
           (src || 'an effect') +
           (ev.spell && ev.spell !== src ? ' (' + ev.spell + ')' : '') +
-          (UNTIL[ev.until] || '')
+          untilWords(ev.until, seat)
         );
       }
       case 'secret':
@@ -201,6 +210,7 @@ const LogWords = (function () {
           ' ' +
           ev.n +
           ' damage' +
+          (ev.insteadOf ? ' instead of ' + n(ev.insteadOf) : '') +
           (ev.source ? ' from ' + n(ev.source) : '') +
           (ev.flags && ev.flags.length ? ' (' + ev.flags.join(', ') + ')' : '') +
           hpLeft(ev, -1)
@@ -316,6 +326,23 @@ const LogWords = (function () {
           ' deck' +
           (ev.bottom ? ' (' + ev.bottom + ' to the bottom)' : '')
         );
+      case 'restacked':
+        return (
+          up(n(ev.what)) +
+          ' is put ' +
+          (ev.end === 'top' ? 'on top' : 'at the bottom') +
+          ' of ' +
+          W.poss(ev.whose) +
+          ' deck'
+        );
+      case 'roll':
+        return (
+          (ev.player == null ? 'A die is rolled: ' : W.Player(ev.player) + ' roll' + W.s(ev.player) + ' ') +
+          ev.n +
+          (ev.sides === 6 ? '' : ' (die with ' + ev.sides + ' sides)')
+        );
+      case 'castRefused':
+        return up(n(ev.what)) + ' can not be cast: an effect forbids it';
       case 'shuffle':
         return W.poss(ev.who != null ? ev.who : ev.player != null ? ev.player : ev.whose) + ' deck is shuffled';
       case 'deckTop': {

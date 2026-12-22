@@ -73,14 +73,17 @@ const GreedyBot = (function () {
     const mine = hiddenSlots('deck', p),
       mixed = rng.shuffle(mine.map(([, id]) => id));
     mine.forEach(([i], k) => (s.deck[p][i] = mixed[k]));
-    // the foe's hidden hand and deck cards: pooled and dealt again into the same slots
+    // the foe's hidden hand, deck and face-down exiled cards: pooled and dealt again into the same slots
     const slots = hiddenSlots('hand', q)
         .map(x => ['hand', x[0], x[1]])
-        .concat(hiddenSlots('deck', q).map(x => ['deck', x[0], x[1]])),
+        .concat(
+          hiddenSlots('deck', q).map(x => ['deck', x[0], x[1]]),
+          hiddenSlots('exile', q).map(x => ['exile', x[0], x[1]])
+        ),
       dealt = rng.shuffle(slots.map(x => x[2]));
     slots.forEach(([pile, i], k) => {
       s[pile][q][i] = dealt[k];
-      s.objs[dealt[k]].place = { at: pile };
+      s.objs[dealt[k]].place = pile === 'exile' ? { at: pile, down: true } : { at: pile };
     });
     // the foe's secrets (owner 2026-12-22): the bot may not know where they are, so its copy has none
     if (s.secrets)

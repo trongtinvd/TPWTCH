@@ -351,7 +351,7 @@ const EngineClient = (function () {
             s.kind === 'counter' &&
             s.name === 'attack' &&
             s.amount > 0 &&
-            (s.until === 'passingPut' || s.until === 'turnEnd')
+            (s.until === 'passingPut' || s.until === 'turnEnd' || s.until === 'turnEnd:' + v.seat)
         )
       );
     }).length;
@@ -394,6 +394,9 @@ const EngineClient = (function () {
         };
       });
   }
+  // until a player's turn ends (turnEnd:0 / turnEnd:1), as this seat reads it; '' for any other until
+  const turnOf = (v, u) =>
+    /^turnEnd:[01]$/.test(u || '') ? 'until ' + (+u.slice(8) === v.seat ? 'your' : "your foe's") + ' turn ends' : '';
   // a status as words; null = nothing a player needs to read
   function status(v, s) {
     const until =
@@ -401,7 +404,9 @@ const EngineClient = (function () {
           ? ' (until end of turn)'
           : s.until === 'passingPut'
             ? ' (until the Passing spell is put on the stack)'
-            : '',
+            : turnOf(v, s.until)
+              ? ' (' + turnOf(v, s.until) + ')'
+              : '',
       src = s.source && v.objs[s.source] && v.objs[s.source].name ? ' from ' + v.objs[s.source].name : '';
     switch (s.kind) {
       case 'damage':
@@ -430,10 +435,13 @@ const EngineClient = (function () {
     attackSpeed: 'Attack speed',
     canActivate: 'Activate spells usable',
     canArrive: 'Can arrive on the board',
+    canCast: 'Can cast',
     canMove: 'Can move',
     canStrikeBack: 'Can strike back',
     whereCardGoes: 'Where cards go',
     damageTo: 'Damage taken',
+    damageGoesTo: 'Damage goes to',
+    spellEffect: 'Spell replaced',
     whenDamageDealt: 'Damage dealt',
     diesAtLethal: 'Dies at lethal damage',
     gainLife: 'Life gain',
@@ -478,7 +486,7 @@ const EngineClient = (function () {
     return (maps || []).map(r => ({
       key: r.seq + ':' + r.map,
       name: mapName(r.map),
-      tag: r.kind === 'status' ? UNTIL[r.until] || 'status' : 'passive',
+      tag: r.kind === 'status' ? UNTIL[r.until] || turnOf(v, r.until) || 'status' : 'passive',
       source: mapSource(v, r) + (r.spell && !r.hidden ? ' · ' + r.spell : ''),
       desc: r.hidden ? null : r.desc || null,
       text: r.hidden || !r.text ? null : r.kind === 'status' ? 'becomes: ' + r.text : r.text,

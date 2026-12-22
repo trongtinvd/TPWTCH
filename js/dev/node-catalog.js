@@ -45,7 +45,7 @@ const NodeCatalog = (function () {
   const R = (n, t) => ({ n, kind: 'slot', t, rest: true });
   const WHO = ['me', 'foe', 'any'],
     PILES = ['hand', 'deck', 'gy', 'exile', 'extra'],
-    MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'board', 'extra'],
+    MOVE_TO = ['gy', 'hand', 'deckTop', 'deckBottom', 'exile', 'exileFaceDown', 'board', 'extra'],
     STATS = ['power', 'hp'];
   const NODES = [
     // ---- Summon. The card is never the summon: these make a new Summon object
@@ -130,7 +130,7 @@ const NodeCatalog = (function () {
       'action',
       'Move',
       [S('what', 'set'), E('to', MOVE_TO)],
-      'The only zone change (destroy / bounce / spin / exile are words for it). A summon sent to a pile is a card again there. A Lesser Summon that leaves the board vanishes.'
+      'The only zone change (destroy / bounce / spin / exile are words for it). A summon sent to a pile is a card again there. A Lesser Summon that leaves the board vanishes. exileFaceDown: only its owner sees which card it is, and its spells do not work there. deckTop / deckBottom also moves a card that is in that deck already.'
     ),
     N(
       'shift',
@@ -169,7 +169,12 @@ const NodeCatalog = (function () {
       'effect',
       'action',
       'Add counter',
-      [S('to', 'set'), S('kind', 'str'), S('n', 'num'), E('until', ['never', 'passingPut', 'turnEnd'], { tail: true })],
+      [
+        S('to', 'set'),
+        S('kind', 'str'),
+        S('n', 'num'),
+        E('until', ['never', 'passingPut', 'turnEnd', 'myTurnEnd', 'foeTurnEnd'], { tail: true }),
+      ],
       'Puts n counters of a kind on each object; with until (optional) they end then (Prisoner’s attack counters, owner 2026-12-18).'
     ),
     N(
@@ -265,7 +270,7 @@ const NodeCatalog = (function () {
         S('what', 'set'),
         L('name', 'str', 'power'),
         S('to', 'any'),
-        E('until', ['turnEnd', 'leaves', 'never', 'passingPut']),
+        E('until', ['turnEnd', 'leaves', 'never', 'passingPut', 'myTurnEnd', 'foeTurnEnd']),
       ],
       'A status on each object or zone: the function "name" gives "to" for it ("previous value" = the value before). Newest wins.'
     ),
@@ -301,7 +306,7 @@ const NodeCatalog = (function () {
       'passive',
       'Replace spell',
       [S('what', 'set'), L('spell', 'str'), R('with', 'action')],
-      'The named spell of the objects does these statements instead.'
+      'While this works, the activate or trigger spell of that name does these statements when it resolves, instead of its own (Darkness: your Value spell becomes "gain 3 AP"). me = the player who controls that spell.'
     ),
     N(
       'rename',
@@ -601,6 +606,37 @@ const NodeCatalog = (function () {
       'The same objects in a random order. With move(.., deckBottom): put cards on the bottom of the deck in random order. Only where it runs once: not in a condition, a trigger event, a passive or the "to" of a map.'
     ),
     N(
+      'randomOf',
+      'set',
+      'set',
+      'random of',
+      [S('set', 'set'), S('n', 'num')],
+      'n random objects of the set (all of them if there are fewer), e.g. discard a random card. Only where it runs once, like shuffled.'
+    ),
+    N(
+      'pickTotal',
+      'set',
+      'set',
+      'pick a total',
+      [
+        E('chooser', ['me', 'foe']),
+        S('from', 'set'),
+        S('worth', 'num'),
+        S('atLeast', 'num'),
+        E('names', ['any', 'different']),
+        ASK(),
+      ],
+      'The chooser picks objects one by one until their worth ("it" = the object) adds up to atLeast or more, so that none of them could be left out. names different: no two with the same name. Nothing if that total can not be reached, or if they stop. text (optional): what the question says.'
+    ),
+    N(
+      'drawnByThis',
+      'set',
+      'set',
+      'drawn by this',
+      [],
+      'The cards this spell has drawn so far while it resolves, wherever they are now.'
+    ),
+    N(
       'materialsOf',
       'set',
       'set',
@@ -761,6 +797,30 @@ const NodeCatalog = (function () {
       '1 if every object is there.'
     ),
     N(
+      'isFaceDown',
+      'value',
+      'num',
+      'is face down',
+      [S('what', 'set')],
+      '1 if every object is a card exiled face down (move to exileFaceDown); none = 0.'
+    ),
+    N(
+      'wasDrawn',
+      'value',
+      'num',
+      'was drawn',
+      [S('what', 'set')],
+      '1 if the latest move of every object was a draw (the opening hand is not drawn; any other way from the deck to the hand is no draw); none = 0. In a trigger on a move to the hand it reads that move.'
+    ),
+    N(
+      'rollDie',
+      'value',
+      'num',
+      'roll a die',
+      [S('sides', 'num')],
+      'A random whole number from 1 to sides. Only where it runs once, like shuffled. Keep it with remember to read it more than once.'
+    ),
+    N(
       'hasType',
       'value',
       'num',
@@ -817,6 +877,7 @@ const NodeCatalog = (function () {
           'discards',
           'attacks',
           'moves',
+          'addedFromDeck',
         ]),
         E('scope', ['game', 'turn']),
       ],
@@ -1100,6 +1161,14 @@ const NodeCatalog = (function () {
       'Runs even if an earlier then step did not happen or the targets became illegal.'
     ),
     N(
+      'remember',
+      'meta',
+      'action',
+      'remember',
+      [L('name', 'str', 'x'), S('value', 'any')],
+      'Works the value out now and keeps it under that name for the rest of this effect: param(name) reads it, also in a map this effect leaves behind.'
+    ),
+    N(
       'orElse',
       'meta',
       'any',
@@ -1170,6 +1239,8 @@ const NodeCatalog = (function () {
     UNTIL = {
       leaves: '',
       turnEnd: ' until end of turn',
+      myTurnEnd: ' until the end of your next turn',
+      foeTurnEnd: " until the end of your foe's next turn",
       passingPut: ' until the Passing spell is put on the stack',
       never: '',
     },
@@ -1233,6 +1304,7 @@ const NodeCatalog = (function () {
         deckTop: "Put {what:each} on top of [their|its] owner's deck",
         deckBottom: "Put {what:each} on the bottom of [their|its] owner's deck",
         exile: 'Exile {what:each}',
+        exileFaceDown: 'Exile {what:each} face down',
         board: 'Return {what:each} to the board under your control',
         extra: "Return {what:each} to [their|its] owner's extra deck",
       },
@@ -1352,6 +1424,8 @@ const NodeCatalog = (function () {
           never: '',
           passingPut: 'Until the Passing spell is put on the stack, ',
           turnEnd: 'Until end of turn, ',
+          myTurnEnd: 'Until the end of your next turn, ',
+          foeTurnEnd: "Until the end of your foe's next turn, ",
         },
         name: { visibleTo: 'visibility', controllerAfterCast: 'controller (once cast)' },
       },
@@ -1374,7 +1448,7 @@ const NodeCatalog = (function () {
     },
     buff: { t: '{what} [get|gets] {n:signed} {stat}', words: { stat: STAT } },
     setStat: { t: '{what} [have|has] {stat} {n:bare}', words: { stat: STAT } },
-    replaceSpell: 'The "{spell}" spell of {what} does this instead: {with}',
+    replaceSpell: 'The "{spell}" of {what} does this instead: {with}',
     rename: '{what} [are|is] named "{name}"',
     cantAttack: "{what} can't attack",
     survivesLethal: "{what} [don't|doesn't] die for having HP below 0",
@@ -1432,6 +1506,7 @@ const NodeCatalog = (function () {
           discards: 'the number of cards discarded',
           attacks: 'the number of attacks',
           moves: 'the number of moves',
+          addedFromDeck: 'the number of cards put from the deck into the hand without a draw',
         },
       },
     },
@@ -1452,6 +1527,10 @@ const NodeCatalog = (function () {
       words: { role: { combat: 'Combat', passing: 'Passing' } },
     },
     canCastSlow: '{who} could cast a Slow spell now',
+    isFaceDown: '{what} [are|is] exiled face down',
+    wasDrawn: '{what} [were|was] just drawn',
+    remember: 'Note {value:bare} as {name}',
+    rollDie: 'the roll of a die with {sides} sides',
     mentions: '{what} [mention|mentions] "{name}"',
     count: 'the number of {set:pl}',
     name: '{what:poss} name',
@@ -1524,7 +1603,7 @@ const NodeCatalog = (function () {
     canUseZone: ['zone'],
     rowFor: ['kind'],
     whenMainLeaves: ['what'],
-    damageTo: ['what', 'n'],
+    damageTo: ['what', 'n', 'mode'],
     visibleTo: ['what', 'player'],
     targetStandsFor: ['what', 'from'],
     whenDamageDealt: ['source', 'to', 'n'],
@@ -1539,8 +1618,10 @@ const NodeCatalog = (function () {
     canArrive: ['player', 'card'], // owner 2026-12-16: can a main summon arrive on the board for this player (El Shaddoll Winda)
     canBeTargeted: ['what', 'source', 'running', 'player'], // owner 2026-12-17: (x, source, running, player) may x be targeted (Mudragon, Bagooska, Spirit of the Sand)
     canBeAffected: ['what', 'source', 'running', 'player'], // owner 2026-12-17: (x, source, running, player) may an action touch x (Underworld Goddess, Spirit of the Sand)
-    canMove: ['what', 'to', 'source', 'running', 'player'], // owner 2026-12-17: (x, to, source, running, player) may an effect move x there (Bagooska)
+    canMove: ['what', 'to', 'source', 'running', 'player', 'how'], // owner 2026-12-17: (x, to, source, running, player) may an effect move x there (Bagooska)
     // the avatar update (owner 2026-12-18)
+    canCast: ['player', 'card'], // owner 2026-12-22: may that player cast that card now (Trirealm Rift Hollows)
+    damageGoesTo: ['what', 'n'], // owner 2026-12-22: who takes damage dealt to it (Squeeze, the Full Moon)
     canActivate: ['what'], // (object): may its controller activate its activate spells now (Prisoner's lock while it attacks)
     attackSpeed: ['player'], // (player): none / slow / fast: when that player's summoned units may attack (the Combat rules passive)
     canStrikeBack: ['what', 'attacker'], // (summon, attacker): may a summon hit by an attack strike back (Prisoner's Combat rules: not the foe's)
@@ -1724,10 +1805,14 @@ const NodeCatalog = (function () {
   // a random order is made once, by a spell that runs (owner 2026-12-22, fuzz seeds 4038 / 5177): what the game reads again and
   // again would get another one each time, and reading would move the seeded generator. So none of these nodes in a condition, a
   // trigger event, a passive or the "to" of a map, unless the map is on a function that acts (it runs when the game calls it)
-  const RANDOM = ['shuffled'];
+  const RANDOM = ['shuffled', 'randomOf', 'rollDie'];
   const notRandom = (path, id, what, out) =>
     out.push({ path, level: 'error', msg: what + ' is read again and again, so it can’t use a random order: ' + id });
   const mapActs = name => ACTS.includes(name) || (byId[name] || {}).ret === 'action';
+  const remembered = x =>
+    !Array.isArray(x)
+      ? []
+      : (x[0] === 'remember' && typeof x[1] === 'string' ? [x[1]] : []).concat(...x.map(remembered));
   function argsOf(x, path, fn, out) {
     if (!Array.isArray(x)) return;
     if (x[0] === 'callArg' && typeof x[1] === 'string' && !argNames(fn).includes(x[1]))
@@ -1987,9 +2072,11 @@ const NodeCatalog = (function () {
         out.push({ path: path.concat(d), level: 'error', msg: 'a description is {text, of, caps?}' });
     const frame = (c && c.frame) || 'spell';
     const names = paramNames(c, s),
+      // the names the effect keeps with remember are parameters from there on
+      kept = remembered(s.effect),
       refs = (node, p) =>
         walk(node, p, (n, np) => {
-          if (n[0] === 'param' && typeof n[1] === 'string' && n[1] && !names.includes(n[1]))
+          if (n[0] === 'param' && typeof n[1] === 'string' && n[1] && !names.includes(n[1]) && !kept.includes(n[1]))
             out.push({ path: np, level: 'error', msg: 'unknown parameter "' + n[1] + '"' });
         });
     if (k.rule) {
@@ -2392,6 +2479,7 @@ const NodeCatalog = (function () {
     check,
     checkPure,
     argNames,
+    remembered,
     ENGINE_FNS,
     mapProblem,
     COMBINE_MAX,

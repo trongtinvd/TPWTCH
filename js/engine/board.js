@@ -258,13 +258,19 @@ const Board = (function () {
   }
   // a move destination by name: gy, exile, hand, extra, stack, deckTop, deckBottom
   const dest = to =>
-    to === 'deckTop' ? { at: 'deck', end: 'top' } : to === 'deckBottom' ? { at: 'deck', end: 'bottom' } : { at: to };
+    ({
+      deckTop: { at: 'deck', end: 'top' },
+      deckBottom: { at: 'deck', end: 'bottom' },
+      exileFaceDown: { at: 'exile', down: true }, // owner 2026-12-22: only its owner sees which card it is, its spells do not work
+    })[to] || { at: to };
+  const DESTS = PILES.concat('deckTop', 'deckBottom', 'exileFaceDown');
   // move(what, to). A summoned card: any pile of its owner (owner 2026-12-13: it is a card; whereCardGoes decides), never the stack.
   // A Lesser Summon: any pile, it vanishes. A card: any pile of its owner, or the stack; where it really goes is the whereCardGoes
   // rule. Already there = 0. The board: the move node (js/engine/nodes/board.js)
   // canMove(x, to, source, running, player) (owner 2026-12-17, Bagooska): may an effect move x there (1 by default; a passiveMap on x
   // changes it). Asked by effect moves only (not costs, not rules such as deaths); to = the place asked for (gy, hand, deckTop ..)
-  const mayMove = (ctx, id, to) =>
+  // how (owner 2026-12-22) = what the move is: 'draw', 'mill', 'discard' .., '' for a plain move
+  const mayMove = (ctx, id, to, how) =>
     Engine.truthy(
       rule(
         ctx,
@@ -273,21 +279,34 @@ const Board = (function () {
         to,
         ctx.self == null ? [] : ctx.self,
         ctx.resolving == null ? [] : ctx.resolving,
-        ctx.controller == null ? [] : [ctx.controller]
+        ctx.controller == null ? [] : [ctx.controller],
+        typeof how === 'string' ? how : (how && how.as) || ''
       )
     );
+  // a card of a deck put on top or at the bottom of it (owner 2026-12-22, Stars of Raise Moon): it changes no place, so it is no move
+  // (no onMove trigger, not in the history of moves); a card a seat could not follow gets a new stub id, as when it enters a deck
+  function restack(ctx, o, end) {
+    const st = ctx.state,
+      d = st.deck[o.owner];
+    d.splice(d.indexOf(o.id), 1);
+    if (end === 'top') d.unshift(o.id);
+    else d.push(o.id);
+    o.deckIn = (o.deckIn || 0) + 1;
+    touch(st);
+    note(st, { type: 'restacked', what: o.id, whose: o.owner, end });
+    return 1;
+  }
   function move(ctx, id, to, by, as) {
     if (!ctx.ev) ctx = Engine.withDict(ctx, ctx.dict || gameDict(ctx.state)); // called from outside with a plain {state, controller}
     const o = obj(ctx.state, id);
     if (!o || o.place.at === 'none') return 0;
-    if ((by || 'effect') === 'effect' && !ctx.paying && Dict.mapped(ctx.dict, 'canMove') && !mayMove(ctx, id, to))
+    if ((by || 'effect') === 'effect' && !ctx.paying && Dict.mapped(ctx.dict, 'canMove') && !mayMove(ctx, id, to, as))
       return 0;
     if (isSummon(o)) {
-      if (to === 'stack' || to === 'board' || !(PILES.includes(to) || to === 'deckTop' || to === 'deckBottom'))
-        return 0;
+      if (to === 'stack' || to === 'board' || !DESTS.includes(to)) return 0;
       if (o.lesser) return moveTo(ctx, o, { at: 'none' }, by || 'effect', as);
       const d = rule(ctx, 'whereCardGoes', id, to);
-      if (!d || d === 'stack' || !(PILES.includes(d) || d === 'deckTop' || d === 'deckBottom')) return 0;
+      if (!d || !DESTS.includes(d)) return 0;
       return moveTo(ctx, o, dest(d), by || 'effect', as);
     }
     // an activate or trigger moved off the stack vanishes, and that counts as moved (owner 2026-12-14, Tearlaments Cryme); attacks
@@ -296,8 +315,9 @@ const Board = (function () {
       return moveTo(ctx, o, { at: 'none' }, by || 'effect', as) ? 1 : 0;
     if (!isCard(o)) return 0;
     const d = rule(ctx, 'whereCardGoes', id, to);
-    if (!d || !(PILES.includes(d) || d === 'stack' || d === 'deckTop' || d === 'deckBottom')) return 0;
+    if (!d || !(DESTS.includes(d) || d === 'stack')) return 0;
     const t = dest(d);
+    if (o.place.at === 'deck' && t.end) return restack(ctx, o, t.end);
     if (o.place.at === t.at) return 0;
     if (t.at === 'stack') o.controller = ctx.controller == null ? o.owner : ctx.controller;
     else o.controller = o.owner;
@@ -405,8 +425,12 @@ const Board = (function () {
   function fromTop(ctx, p, n, to, as, by, how) {
     const st = ctx.state;
     let k = 0;
-    for (let i = 0; i < n && st.deck[p] && st.deck[p].length; i++)
-      k += move(ctx, st.deck[p][0], to, by || 'effect', as);
+    for (let i = 0; i < n && st.deck[p] && st.deck[p].length; i++) {
+      const id = st.deck[p][0];
+      if (!move(ctx, id, to, by || 'effect', as)) continue;
+      k++;
+      if (as === 'draw' && ctx.job) (ctx.job.drawn || (ctx.job.drawn = [])).push(id); // drawnByThis
+    }
     if (n > 0 && as !== 'deal' && (as === 'draw' || k < n))
       note(st, {
         type: 'deckTop',
@@ -624,6 +648,13 @@ const Board = (function () {
     st.zones[key].statuses.push(Object.assign({ seq: ++st.seq }, s));
     touch(st);
   }
+  // until myTurnEnd / foeTurnEnd (owner 2026-12-22): kept on the status as the turn of which player it ends with (turnEnd:0)
+  const untilOf = (ctx, until) =>
+    until === 'myTurnEnd'
+      ? 'turnEnd:' + ctx.controller
+      : until === 'foeTurnEnd'
+        ? 'turnEnd:' + (1 - ctx.controller)
+        : until;
   // statuses with until = when (turnEnd) end on every object, zone and player; the number ended (the turn step calls it later)
   function expire(st, when) {
     let n = 0;
@@ -821,6 +852,7 @@ const Board = (function () {
     addStatus,
     addZoneStatus,
     expire,
+    untilOf,
     neighbours,
   };
 })();

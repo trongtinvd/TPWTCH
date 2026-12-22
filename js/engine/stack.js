@@ -190,7 +190,7 @@ const Stack = (function () {
       ctx,
       set(ctx, a[0]).filter(x => onStack(Board.obj(st, x)) && !noHp(Board.obj(st, x)))
     )) {
-      const d = Damage.damageTo(ctx, id, n);
+      const d = Damage.damageTo(ctx, id, n, 'spell');
       if (d <= 0) continue;
       Board.addStatus(st, id, { kind: 'stackDamage', amount: d, source: ctx.self || null });
       Triggers.emit(st, { type: 'stackHit', what: id, n: d, source: ctx.self || null });
@@ -214,6 +214,10 @@ const Stack = (function () {
   // ---- cast: a card's default spell by its owner, from a place its "in" lists (default the hand; owner 2026-12-17: an extra deck
   // unit with in: ['extra'] is cast from the extra deck, the same rule as a default spell cast as a trigger)
   const castFrom = sp => (sp.in && sp.in.length ? sp.in : ['hand']);
+  // canCast(player, card) (owner 2026-12-22, Trirealm Rift Hollows): an engine rule asked before a card is cast by that player: from a
+  // command, as a trigger, or by a spell (castCards: the card stays where it is, castRefused in the log). A copy is not cast
+  R('canCast', () => 1);
+  const mayCast = (st, p, id) => Engine.truthy(Engine.call({ state: st, controller: p }, 'canCast', [[p], [id]]));
   function cast(st, p, cmd, choose) {
     const o = Board.obj(st, cmd.card),
       c = o && Board.isCard(o) && cardOf(st, o),
@@ -223,6 +227,7 @@ const Stack = (function () {
     if (sp.when) return 'trigger'; // cast only through its event (owner 2026-12-16, Kelbek / Agido): Stack.putTrigger
     const t = timing(st, p, sp);
     if (t) return t;
+    if (!mayCast(st, p, o.id)) return 'forbidden';
     const ctx = { state: st, controller: p, self: o.id, card: { cardId: o.cardId, owner: o.owner }, choose };
     if (!Board.move(ctx, o.id, 'stack', 'rule', 'cast') || o.place.at !== 'stack') return 'card';
     return onto(st, p, o, sp, ctx, 'cast');
@@ -425,8 +430,12 @@ const Stack = (function () {
       const o = Board.obj(st, id),
         c = o && Board.isCard(o) && cardOf(st, o);
       if (!c || o.place.at === 'stack' || o.place.at === 'none') continue;
-      const p = by == null ? o.owner : by,
-        cx = {
+      const p = by == null ? o.owner : by;
+      if (!mayCast(st, p, id)) {
+        log(st, { type: 'castRefused', what: id, player: p });
+        continue;
+      }
+      const cx = {
           state: st,
           controller: p,
           self: id,
@@ -497,7 +506,7 @@ const Stack = (function () {
       // a default spell cast as a trigger (owner 2026-12-16): the card itself goes on the stack from where it is (its "in"), as a
       // cast: condition, targets and costs now, like any cast but with no timing
       const w = Triggers.where(src.place);
-      let r = !w || !castFrom(sp).includes(w) ? 'place' : null;
+      let r = !w || !castFrom(sp).includes(w) ? 'place' : mayCast(st, t.controller, src.id) ? null : 'forbidden';
       if (!r && (!Board.move(ctx, src.id, 'stack', 'rule', { as: 'cast', trigger: 1 }) || src.place.at !== 'stack'))
         r = 'card'; // trigger: 1 = cast as a trigger (castAsTrigger)
       if (!r) r = onto(st, t.controller, src, sp, ctx, 'cast');
@@ -783,8 +792,9 @@ const Stack = (function () {
       if (o.type === 'attack')
         Combat.resolve(st, o); // combat.js
       else if (!fizzled) {
-        const sp = spellOf(st, o),
-          ctx = runCtx(st, o, choose);
+        const own = spellOf(st, o),
+          ctx = runCtx(st, o, choose),
+          sp = Stats.replaced(st, o, own); // replaceSpell: other statements, the same parameters
         const m = Targets.modes(sp, ctx, (o.stackObj && o.stackObj.modes) || [], (o.stackObj && o.stackObj.duds) || []);
         ctx.duds = m ? m.duds : [];
         ctx.modes = m ? m.modes : new Map();

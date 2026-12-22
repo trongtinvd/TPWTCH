@@ -107,6 +107,30 @@ const Stats = (function () {
     'cantAttack',
     onePassive('canAttack', () => 0)
   );
+  // replaceSpell(what, spell, with ..) (owner 2026-12-22, Trirealm Rift Darkness): while the passive works, the activate or trigger
+  // spell of that name of those objects / players does "with" when it resolves, instead of its own effect. The newest one wins. It is
+  // still that spell: its controller, cost, targets and role stay. Read through a map of its own (spellEffect), so the inspector lists it
+  R('spellEffect', () => 0);
+  R('replaceSpell', (ctx, a) => {
+    const name = ctx.ev(a[1]);
+    return {
+      map: 'spellEffect',
+      held: () => set(ctx, a[0]),
+      fn: (c, args, prev) =>
+        c.ev(args[1]) === name && set(ctx, a[0]).includes(set(c, args[0])[0]) ? { with: a.slice(2) } : prev(c, args),
+    };
+  });
+  // the spell a stack object runs when it resolves: its own, or with the statements a replaceSpell gives it
+  function replaced(st, o, sp) {
+    if (!sp || !sp.name || !['ability', 'trigger'].includes(o.type)) return sp;
+    const d = live(st);
+    if (!Dict.mapped(d, 'spellEffect')) return sp;
+    const r = Dict.need(d, 'spellEffect')(Engine.ctx({ state: st }), [
+      ['$v', [o.source]],
+      ['$v', sp.name],
+    ]);
+    return r && r.with ? Object.assign({}, sp, { effect: r.with }) : sp;
+  }
   // survivesLethal(what): they do not die for having HP -1 or less (owner 2026-12-12, Avacyn: hope); attacksDirectly(what): their
   // attacks skip both rows and hit the foe (Draconic Visitor)
   R(
@@ -307,7 +331,7 @@ const Stats = (function () {
   const holderOf = (st, x) =>
     x === 0 || x === 1 ? st.players && st.players[x] : Board.isZone(st, x) ? st.zones[x] : Board.obj(st, x);
   // ---- addMap(what, name, to, until): a map status on each object / zone. "to" is an expression; prev = the value before it
-  const UNTIL = ['leaves', 'never', 'passingPut', 'turnEnd']; // the avatar update (owner 2026-12-18)
+  const UNTIL = ['leaves', 'never', 'passingPut', 'turnEnd', 'myTurnEnd', 'foeTurnEnd']; // the avatar update (owner 2026-12-18)
   R('addMap', (ctx, a) => {
     const st = ctx.state,
       name = ctx.ev(a[1]),
@@ -322,7 +346,7 @@ const Stats = (function () {
         params: Object.assign({}, ctx.params),
         controller: ctx.controller,
         source: ctx.self == null ? null : ctx.self, // what put it there (the inspector's Maps section, owner 2026-12-16)
-        until,
+        until: Board.untilOf(ctx, until),
       };
       // the spell that put it there and its written description (the inspector's map blocks, owner 2026-12-19)
       const sp = spellOfObj(st, ctx.resolving);
@@ -346,7 +370,7 @@ const Stats = (function () {
         ...(s.secret ? { secret: ctx.secret.by } : null),
         on: x,
         map: name,
-        until,
+        until: s.until,
         source: s.source,
         spell: spellNameOf(st, ctx.resolving),
         text: statementText(ctx.node),
@@ -454,7 +478,7 @@ const Stats = (function () {
           state: st,
           dict: d,
           controller: s.controller,
-          params: s.params,
+          params: Object.assign({}, s.params), // its own copy: remember in a map that acts writes to it
           prevGet,
           callArg: callArg(c, args, s.name),
           mapStatus: { holder, s },
@@ -654,6 +678,7 @@ const Stats = (function () {
     workingPassives,
     spellAt,
     spellCard,
+    replaced,
     spellMaps,
     grantedBy,
     spellsChanged,
