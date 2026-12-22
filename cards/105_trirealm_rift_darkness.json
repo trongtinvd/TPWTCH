@@ -1,0 +1,217 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "105_trirealm_rift_darkness",
+  "name": "Trirealm Rift Darkness",
+  "packs": ["YGO: Raise Moon Rift Zenet"],
+  "types": ["Psychic"],
+  "art": "assets/3dModels/cards/105_trirealm_rift_darkness.glb",
+  "spellHp": 1,
+  "summonHp": 4,
+  "summonPower": 6,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [
+      [
+        "choose",
+        "me",
+        [
+          "mode",
+          ["greaterThan", ["actionPoints", ["player", "me"]], ["value", 1]],
+          ["spendAP", ["player", "me"], ["value", 2]],
+          "Pay 2 action points"
+        ],
+        [
+          "mode",
+          ["greaterThan", ["count", ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]]], ["value", 1]],
+          [
+            "move",
+            [
+              "pick",
+              "me",
+              ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]],
+              ["value", 2],
+              "Choose 2 units you control to send to the GY"
+            ],
+            "gy"
+          ],
+          "Send 2 units you control to the GY"
+        ]
+      ]
+    ],
+    "params": [],
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "2 AP, or send 2 units you control to the GY: summon this card.", "of": "3ce14b55"}
+  },
+  "activate": [
+    {
+      "name": "I.",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 2,
+      "oncePerTurn": true,
+      "cond": [
+        "greaterThan",
+        ["count", ["union", ["cards", ["player", "me"], "exile"], ["cards", ["player", "foe"], "exile"]]],
+        ["value", 19]
+      ],
+      "cost": [],
+      "params": [
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            [
+              "union",
+              ["summons", "any", "main"],
+              [
+                "filter",
+                ["stackObjects", "any"],
+                ["not", ["or", ["isRoleSpell", ["it"]], ["count", ["intersect", ["stackObjects", "attack"], ["it"]]]]]
+              ],
+              ["filter", ["zones", "any", "any", "any"], ["greaterThan", ["hp", ["it"]], ["value", 0]]]
+            ],
+            ["value", 1],
+            "required",
+            "Choose a summon or a spell on the stack to deal 20 damage to"
+          ]
+        }
+      ],
+      "effect": [
+        ["dealDamage", ["filter", ["param", "t"], ["not", ["isIn", ["it"], "stack"]]], ["value", 20], "normal"],
+        ["damageStack", ["filter", ["param", "t"], ["isIn", ["it"], "stack"]], ["value", 20]]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "Once per turn, if 20 or more cards are exiled (both players): deal 20 damage to any target with HP that is not a player (a summon or a spell on the stack).",
+        "of": "5fa676bf"
+      }
+    }
+  ],
+  "trigger": [
+    {
+      "name": "Darkness foretold",
+      "kind": "trigger",
+      "hp": 2,
+      "oncePerTurn": false,
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "repeat",
+          ["value", 8],
+          [
+            "move",
+            ["nthOldest", ["cards", ["player", "me"], "deck"], ["count", ["cards", ["player", "me"], "deck"]]],
+            "exileFaceDown"
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {"text": "When this card enters: exile the top 8 cards of your deck face down.", "of": "3a42266f"}
+    },
+    {
+      "name": "F.",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": false,
+      "when": [
+        "onRoleSpell",
+        ["player", "me"],
+        "passing",
+        "put",
+        [
+          "greaterThan",
+          ["count", ["union", ["cards", ["player", "me"], "exile"], ["cards", ["player", "foe"], "exile"]]],
+          ["value", 29]
+        ]
+      ],
+      "may": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "move",
+          [
+            "pick",
+            "me",
+            ["cards", ["player", "me"], "exile"],
+            ["value", 1],
+            "Choose a card of your exile to put into your hand"
+          ],
+          "hand"
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "If 30 or more cards are exiled (both players), when your Passing spell is put on the stack: you may put a card from your exile into your hand.",
+        "of": "4d2c17ab"
+      }
+    }
+  ],
+  "passive": [
+    {
+      "name": "R.",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          [
+            "filter",
+            ["self"],
+            [
+              "greaterThan",
+              ["count", ["union", ["cards", ["player", "me"], "exile"], ["cards", ["player", "foe"], "exile"]]],
+              ["value", 9]
+            ]
+          ],
+          "diesAtLethal",
+          [
+            "and",
+            ["previousValue"],
+            ["lessThan", ["add", ["hp", ["self"]], ["damageOn", ["self"], "combat", "any"]], ["value", 0]]
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "While 10 or more cards are exiled (both players), combat damage cannot kill this card.",
+        "of": "a9be9e37"
+      }
+    },
+    {
+      "name": "T.",
+      "kind": "passive",
+      "effect": [
+        [
+          "replaceSpell",
+          [
+            "filter",
+            ["players", "me"],
+            [
+              "greaterThan",
+              ["count", ["union", ["cards", ["player", "me"], "exile"], ["cards", ["player", "foe"], "exile"]]],
+              ["value", 9]
+            ]
+          ],
+          "Value spell",
+          ["gainAP", ["player", "me"], ["value", 3]]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "While 10 or more cards are exiled (both players), your Value spell is \"gain 3 AP\" instead.",
+        "of": "f6431d4d"
+      }
+    }
+  ]
+}

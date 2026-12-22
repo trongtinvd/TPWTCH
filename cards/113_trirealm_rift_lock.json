@@ -1,0 +1,70 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "113_trirealm_rift_lock",
+  "name": "Trirealm Rift Lock",
+  "packs": ["YGO: Raise Moon Rift Zenet"],
+  "art": "assets/3dModels/cards/113_trirealm_rift_lock.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["note", "Holds what a player gets from Trirealm Rift Hollows; never cast"]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": [
+    {
+      "name": "Rift Lock",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["players", "me"],
+          "canCast",
+          [
+            "and",
+            ["previousValue"],
+            [
+              "or",
+              ["isUnit", ["callArg", "card"]],
+              ["isFrame", ["callArg", "card"], "summonUnit"],
+              ["isFrame", ["callArg", "card"], "extraDeckUnit"]
+            ]
+          ]
+        ],
+        [
+          "passiveMap",
+          [
+            "filter",
+            [
+              "union",
+              ["cards", ["player", "me"], "hand"],
+              ["cards", ["player", "me"], "deck"],
+              ["cards", ["player", "me"], "extra"],
+              ["cards", ["player", "me"], "gy"],
+              ["cards", ["player", "me"], "exile"],
+              ["summons", "me", "all"]
+            ],
+            [
+              "not",
+              ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ]
+          ],
+          "canUseSpells",
+          ["value", 0]
+        ]
+      ],
+      "in": ["hand"],
+      "desc": {
+        "text": "You cannot cast spells or enchantments, nor use their activates and triggers.",
+        "of": "ca2eb162"
+      }
+    }
+  ]
+}

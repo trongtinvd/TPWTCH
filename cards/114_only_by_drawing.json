@@ -1,0 +1,45 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "114_only_by_drawing",
+  "name": "Only by Drawing",
+  "packs": ["YGO: Raise Moon Rift Zenet"],
+  "art": "assets/3dModels/cards/114_only_by_drawing.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["note", "Holds what a player gets from Raise Moon cards; never cast"]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": [
+    {
+      "name": "Only by drawing",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["cards", ["player", "me"], "deck"],
+          "canMove",
+          [
+            "and",
+            ["previousValue"],
+            [
+              "or",
+              ["not", ["sameText", ["callArg", "to"], ["string", "hand"]]],
+              ["sameText", ["callArg", "how"], ["string", "draw"]]
+            ]
+          ]
+        ]
+      ],
+      "in": ["hand"],
+      "desc": {"text": "You cannot add cards from your deck to your hand except by drawing them.", "of": "408feb44"}
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "104_trirealm_rift_hollows",
+  "name": "Trirealm Rift Hollows",
+  "packs": ["YGO: Raise Moon Rift Zenet"],
+  "types": ["Psychic"],
+  "art": "assets/3dModels/cards/104_trirealm_rift_hollows.glb",
+  "spellHp": 2,
+  "summonHp": 2,
+  "summonPower": 0,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [
+      ["summonUnit", null, "main"],
+      [
+        "move",
+        ["nthOldest", ["cards", ["player", "me"], "deck"], ["count", ["cards", ["player", "me"], "deck"]]],
+        "exileFaceDown"
+      ],
+      [
+        "move",
+        [
+          "pick",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "exile"],
+            [
+              "and",
+              ["isFaceDown", ["it"]],
+              ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ]
+          ],
+          ["value", 2],
+          "Choose up to 2 face-down exiled units to add to your hand",
+          "optional"
+        ],
+        "hand"
+      ],
+      [
+        "addMap",
+        ["player", "me"],
+        "spellsOf",
+        ["union", ["previousValue"], ["printedSpells", "113_trirealm_rift_lock"]],
+        "turnEnd"
+      ]
+    ],
+    "desc": {
+      "text": "1 AP: summon this card, then exile the top card of your deck face down, then you can add up to 2 of your face-down exiled units to your hand. Until end of turn, you cannot cast spells or enchantments, nor use their activates and triggers.",
+      "of": "07cc4388",
+      "caps": {"113_trirealm_rift_lock": "2768e2d3"}
+    }
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

@@ -1,0 +1,126 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "110_amduat_zenet",
+  "name": "Amduat Zenet",
+  "packs": ["YGO: Raise Moon Rift Zenet"],
+  "types": ["Trap"],
+  "art": "assets/3dModels/cards/110_amduat_zenet.glb",
+  "spellHp": 1,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [
+      {
+        "name": "t",
+        "value": [
+          "target",
+          "me",
+          [
+            "filter",
+            ["cards", ["player", "me"], "extra"],
+            [
+              "and",
+              ["hasType", ["it"], "Zenet"],
+              ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ]
+          ],
+          ["value", 1],
+          "required",
+          "Choose a Zenet unit in your extra deck to summon"
+        ]
+      }
+    ],
+    "effect": [
+      [
+        "then",
+        [
+          "move",
+          [
+            "pickTotal",
+            "me",
+            [
+              "union",
+              [
+                "filter",
+                ["cards", ["player", "me"], "hand"],
+                ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+              ],
+              [
+                "filter",
+                ["cards", ["player", "me"], "deck"],
+                ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+              ],
+              ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]]
+            ],
+            [
+              "add",
+              ["multiply", ["isIn", ["it"], "board"], ["power", ["it"]]],
+              ["multiply", ["not", ["isIn", ["it"], "board"]], ["printedPower", ["it"]]]
+            ],
+            ["printedPower", ["param", "t"]],
+            "different",
+            "Choose units with different names to send to the GY"
+          ],
+          "gy"
+        ],
+        ["move", ["param", "t"], "board"],
+        [
+          "putBeneath",
+          [
+            "pick",
+            "me",
+            [
+              "filter",
+              ["cards", ["player", "me"], "gy"],
+              ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ],
+            ["value", 1],
+            "Choose a unit in your GY to put beneath it (or none)",
+            "optional"
+          ],
+          ["param", "t"]
+        ]
+      ]
+    ],
+    "desc": {
+      "text": "Choose a Zenet unit in your extra deck. Send units with different names from your hand, your deck and the board to the GY whose total power is at least its power, none of which could be left out; summon it. Then you can put a unit from your GY beneath it.",
+      "of": "bfe83ecd"
+    }
+  },
+  "activate": [
+    {
+      "name": "Night Boat",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 1,
+      "oncePerTurn": false,
+      "cond": null,
+      "cost": [["move", ["self"], "exile"]],
+      "params": [
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            ["filter", ["summons", "any", "main"], ["isUnit", ["it"]]],
+            ["value", 1],
+            "required",
+            "Choose a unit to remove up to 3 damage from"
+          ]
+        }
+      ],
+      "effect": [["removeDamage", ["param", "t"], ["value", 3]]],
+      "in": ["gy"],
+      "desc": {
+        "text": "Exile this card from your GY; target a unit: remove up to 3 damage from it.",
+        "of": "4549fba2"
+      }
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

@@ -1,0 +1,97 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "109_squeeze_the_full_moon_jackpot",
+  "name": "Squeeze, the Full Moon - JACKPOT!",
+  "packs": ["YGO: Raise Moon Rift Zenet"],
+  "types": ["Machine"],
+  "art": "assets/3dModels/cards/109_squeeze_the_full_moon_jackpot.glb",
+  "spellHp": 3,
+  "summonHp": 5,
+  "summonPower": 2,
+  "summonRule": {
+    "kind": "rule",
+    "condition": [
+      "and",
+      ["equal", ["history", ["player", "me"], "addedFromDeck", "game"], ["value", 0]],
+      ["greaterThan", ["history", ["player", "me"], "draws", "turn"], ["value", 2]]
+    ],
+    "materials": [],
+    "desc": {
+      "text": "You added no card from your deck to your hand this game except by drawing, and you drew 3 or more cards this turn.",
+      "of": "30cfc49c"
+    }
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["summonRuleMet", ["self"], ["noObjects"]],
+    "cost": [],
+    "params": [],
+    "effect": [["summonUnit", null, "main"]],
+    "in": ["extra"],
+    "desc": {"text": "Cast from your extra deck. Summon this card.", "of": "25ec9afa"}
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Jackpot",
+      "kind": "trigger",
+      "hp": 2,
+      "oncePerTurn": false,
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["draw", ["player", "foe"], ["value", 3]], ["putBeneath", ["drawnByThis"], ["self"]]],
+      "in": ["board"],
+      "desc": {
+        "text": "When this card enters: your foe draws 3 cards, then put those cards beneath this card.",
+        "of": "6d4a96ec"
+      }
+    },
+    {
+      "name": "Full House",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": false,
+      "when": ["onDraw", ["player", "foe"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "dealDamage",
+          ["filter", ["summons", "foe", "main"], ["isUnit", ["it"]]],
+          ["count", ["eventObj", "subject"]],
+          "normal"
+        ]
+      ],
+      "in": ["board"],
+      "oneOrMore": true,
+      "desc": {
+        "text": "Whenever your foe draws cards: deal that much damage to each unit they control.",
+        "of": "ae40c601"
+      }
+    }
+  ],
+  "passive": [
+    {
+      "name": "All in",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["except", ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]], ["self"]],
+          "damageGoesTo",
+          ["self"]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {"text": "Damage dealt to other units you control is dealt to this unit instead.", "of": "9602806a"}
+    }
+  ]
+}

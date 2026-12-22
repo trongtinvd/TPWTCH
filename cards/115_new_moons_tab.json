@@ -1,0 +1,47 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "115_new_moons_tab",
+  "name": "New Moon’s Tab",
+  "packs": ["YGO: Raise Moon Rift Zenet"],
+  "art": "assets/3dModels/cards/115_new_moons_tab.glb",
+  "spellHp": 0,
+  "capsule": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["note", "Holds the trigger a player gets from Squeeze, the New Moon; never cast"]]
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "On the house",
+      "kind": "trigger",
+      "hp": 0,
+      "oncePerTurn": false,
+      "when": [
+        "onMove",
+        ["cards", ["player", "foe"], "hand"],
+        "deck",
+        "hand",
+        ["not", ["wasDrawn", ["eventObj", "subject"]]]
+      ],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["draw", ["player", "me"], ["count", ["eventObj", "subject"]]]],
+      "in": ["hand"],
+      "oneOrMore": true,
+      "desc": {
+        "text": "When your foe adds cards from their deck to their hand except by drawing: draw that many cards.",
+        "of": "2b20c8ac"
+      }
+    }
+  ],
+  "passive": []
+}

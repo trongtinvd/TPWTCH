@@ -1,0 +1,68 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "106_cielo_the_veil_of_raise_moon",
+  "name": "Cielo, the Veil of Raise Moon",
+  "packs": ["YGO: Raise Moon Rift Zenet"],
+  "types": ["Spellcaster"],
+  "art": "assets/3dModels/cards/106_cielo_the_veil_of_raise_moon.glb",
+  "spellHp": 4,
+  "summonHp": 4,
+  "summonPower": 4,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["summonUnit", null, "main"]],
+    "in": ["hand"],
+    "when": ["onMove", ["self"], "deck", "hand", ["wasDrawn", ["self"]]],
+    "desc": {
+      "text": "When you draw this card: you may summon it. (It cannot be cast any other way.)",
+      "of": "04ca5617"
+    }
+  },
+  "activate": [
+    {
+      "name": "Jackkk....??",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 1,
+      "oncePerTurn": true,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [["draw", ["player", "me"], ["value", 1]]],
+      "in": ["board"],
+      "desc": {"text": "Once per turn: draw a card.", "of": "6eed8fe7"}
+    }
+  ],
+  "trigger": [],
+  "passive": [
+    {
+      "name": "Only by drawing",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["cards", ["player", "me"], "deck"],
+          "canMove",
+          [
+            "and",
+            ["previousValue"],
+            [
+              "or",
+              ["not", ["sameText", ["callArg", "to"], ["string", "hand"]]],
+              ["sameText", ["callArg", "how"], ["string", "draw"]]
+            ]
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {"text": "You cannot add cards from your deck to your hand except by drawing them.", "of": "408feb44"}
+    }
+  ]
+}

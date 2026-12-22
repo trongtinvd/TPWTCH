@@ -1,0 +1,197 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "112_number_7_lucky_straight",
+  "name": "Number 7: Lucky Straight",
+  "packs": ["YGO: Raise Moon Rift Zenet"],
+  "types": ["Fairy"],
+  "art": "assets/3dModels/cards/112_number_7_lucky_straight.glb",
+  "spellHp": 0,
+  "summonHp": 1,
+  "summonPower": 1,
+  "summonRule": {
+    "kind": "rule",
+    "condition": null,
+    "materials": [
+      {
+        "name": "a",
+        "where": [
+          "or",
+          ["isUnit", ["param", "a"]],
+          ["isFrame", ["param", "a"], "summonUnit"],
+          ["isFrame", ["param", "a"], "extraDeckUnit"]
+        ]
+      },
+      {
+        "name": "b",
+        "where": [
+          "and",
+          [
+            "or",
+            ["isUnit", ["param", "b"]],
+            ["isFrame", ["param", "b"], "summonUnit"],
+            ["isFrame", ["param", "b"], "extraDeckUnit"]
+          ],
+          [
+            "equal",
+            [
+              "add",
+              ["multiply", ["isIn", ["param", "b"], "board"], ["power", ["param", "b"]]],
+              ["multiply", ["not", ["isIn", ["param", "b"], "board"]], ["printedPower", ["param", "b"]]]
+            ],
+            [
+              "add",
+              ["multiply", ["isIn", ["param", "a"], "board"], ["power", ["param", "a"]]],
+              ["multiply", ["not", ["isIn", ["param", "a"], "board"]], ["printedPower", ["param", "a"]]]
+            ]
+          ]
+        ]
+      }
+    ],
+    "matDesc": {"text": "Two units with the same power.", "of": "2cdc35c0"}
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["summonRuleMet", ["self"], ["summons", "me", "main"]],
+    "cost": [],
+    "params": [
+      {
+        "name": "m",
+        "value": [
+          "pickMaterials",
+          "me",
+          ["self"],
+          ["filter", ["summons", "me", "main"], ["not", ["castWithoutCost", ["self"]]]]
+        ]
+      }
+    ],
+    "effect": [
+      [
+        "then",
+        ["or", ["castWithoutCost", ["self"]], ["equal", ["count", ["param", "m"]], ["value", 2]]],
+        ["summonUnit", ["union", ["zones", "me", "front", "empty"], ["zoneOf", ["param", "m"]]], "top"]
+      ],
+      ["putBeneath", ["param", "m"], ["self"]]
+    ],
+    "in": ["extra"],
+    "desc": {
+      "text": "Cast from your extra deck. Summon this card in an empty zone or the zone of one of its materials, then put both materials beneath it (none when a spell casts it free).",
+      "of": "e47f9362"
+    }
+  },
+  "activate": [
+    {
+      "name": "Lucky 7",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 1,
+      "oncePerTurn": false,
+      "cond": null,
+      "cost": [
+        [
+          "move",
+          [
+            "pick",
+            "me",
+            ["summonsIn", ["zoneOf", ["self"]], "support"],
+            ["value", 1],
+            "Choose a card beneath this unit to send to the GY"
+          ],
+          "gy"
+        ]
+      ],
+      "params": [],
+      "effect": [
+        ["remember", "a", ["rollDie", ["value", 6]]],
+        ["remember", "b", ["rollDie", ["value", 6]]],
+        ["addMap", ["self"], "power", ["max", ["param", "a"], ["param", "b"]], "foeTurnEnd"],
+        [
+          "if",
+          ["equal", ["add", ["param", "a"], ["param", "b"]], ["value", 7]],
+          [
+            "chooseNow",
+            "me",
+            [
+              "mode",
+              ["value", 1],
+              [
+                "move",
+                [
+                  "except",
+                  ["summons", "any", "all"],
+                  ["union", ["self"], ["summonsIn", ["zoneOf", ["self"]], "support"]]
+                ],
+                "gy"
+              ],
+              "Send all other cards on the board to the GY"
+            ],
+            [
+              "mode",
+              ["value", 1],
+              [
+                "move",
+                [
+                  "pick",
+                  "me",
+                  [
+                    "union",
+                    [
+                      "filter",
+                      ["cards", ["player", "me"], "hand"],
+                      [
+                        "or",
+                        ["isUnit", ["it"]],
+                        ["isFrame", ["it"], "summonUnit"],
+                        ["isFrame", ["it"], "extraDeckUnit"]
+                      ]
+                    ],
+                    [
+                      "filter",
+                      ["cards", ["player", "me"], "gy"],
+                      [
+                        "or",
+                        ["isUnit", ["it"]],
+                        ["isFrame", ["it"], "summonUnit"],
+                        ["isFrame", ["it"], "extraDeckUnit"]
+                      ]
+                    ],
+                    [
+                      "filter",
+                      ["cards", ["player", "foe"], "gy"],
+                      [
+                        "or",
+                        ["isUnit", ["it"]],
+                        ["isFrame", ["it"], "summonUnit"],
+                        ["isFrame", ["it"], "extraDeckUnit"]
+                      ]
+                    ]
+                  ],
+                  ["value", 1],
+                  "Choose a unit to summon from your hand or a GY"
+                ],
+                "board"
+              ],
+              "Summon a unit from your hand or either GY"
+            ],
+            [
+              "mode",
+              ["value", 1],
+              ["then", ["draw", ["player", "me"], ["value", 3]], ["discard", ["player", "me"], ["value", 2]]],
+              "Draw 3 cards, then discard 2 cards"
+            ]
+          ],
+          null
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "Send a card beneath this unit to the GY: roll a die twice; this unit’s power is the higher roll until the end of your foe’s next turn. If the total is 7, choose one: send all other cards on the board to the GY; summon a unit from your hand or either GY; or draw 3 cards, then discard 2 cards.",
+        "of": "196dbfae"
+      }
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

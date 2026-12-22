@@ -1,0 +1,69 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "107_squeeze_the_new_moon_of_raise_moon",
+  "name": "Squeeze, the New Moon of Raise Moon",
+  "packs": ["YGO: Raise Moon Rift Zenet"],
+  "types": ["Aqua"],
+  "art": "assets/3dModels/cards/107_squeeze_the_new_moon_of_raise_moon.glb",
+  "spellHp": 1,
+  "summonHp": 2,
+  "summonPower": 1,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["value", 0],
+    "cost": [],
+    "params": [],
+    "effect": [["summonUnit", null, "main"]],
+    "desc": {"text": "This card cannot be cast.", "of": "7f4e29b9"}
+  },
+  "activate": [
+    {
+      "name": "New Moon",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 2,
+      "oncePerTurn": false,
+      "cond": ["equal", ["history", ["player", "me"], "addedFromDeck", "game"], ["value", 0]],
+      "cost": [["combine", ["reveal", ["self"]], ["value", 1]], ["move", ["self"], "gy"]],
+      "params": [],
+      "effect": [
+        [
+          "choose",
+          "me",
+          ["mode", ["value", 1], ["draw", ["player", "me"], ["value", 1]], "Draw a card"],
+          [
+            "mode",
+            ["value", 1],
+            [
+              "addMap",
+              ["player", "me"],
+              "spellsOf",
+              ["union", ["previousValue"], ["printedSpells", "115_new_moons_tab"]],
+              "turnEnd"
+            ],
+            "Until end of turn, whenever your foe adds cards from their deck to their hand except by drawing, draw that many cards"
+          ]
+        ],
+        [
+          "addMap",
+          ["player", "me"],
+          "spellsOf",
+          ["union", ["previousValue"], ["printedSpells", "114_only_by_drawing"]],
+          "never"
+        ]
+      ],
+      "in": ["hand"],
+      "desc": {
+        "text": "Only if you added no card from your deck to your hand this game except by drawing. Discard this card; choose one: draw a card; or until end of turn, whenever your foe adds cards from their deck to their hand except by drawing, you draw that many cards. Then for the rest of the game, you cannot add cards from your deck to your hand except by drawing them.",
+        "of": "60a87a92",
+        "caps": {"115_new_moons_tab": "b877eb27", "114_only_by_drawing": "eb3cd9cc"}
+      }
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

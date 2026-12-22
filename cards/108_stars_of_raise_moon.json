@@ -1,0 +1,82 @@
+{
+  "v": 2,
+  "frame": "spell",
+  "id": "108_stars_of_raise_moon",
+  "name": "Stars of Raise Moon",
+  "packs": ["YGO: Raise Moon Rift Zenet"],
+  "art": "assets/3dModels/cards/108_stars_of_raise_moon.glb",
+  "spellHp": 2,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [
+      [
+        "forPicked",
+        "me",
+        [
+          "filter",
+          ["cards", ["player", "me"], "deck"],
+          ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+        ],
+        ["value", 1],
+        ["then", ["reveal", ["it"]], ["move", ["it"], "deckTop"]],
+        "Choose a unit in your deck to put on top of your deck"
+      ],
+      [
+        "addMap",
+        ["players", "any"],
+        "spellsOf",
+        ["union", ["previousValue"], ["printedSpells", "114_only_by_drawing"]],
+        "turnEnd"
+      ]
+    ],
+    "desc": {
+      "text": "Reveal a unit card in your deck and put it on top of your deck. Until end of turn, neither player can add cards from their deck to their hand except by drawing them.",
+      "of": "471e2158",
+      "caps": {"114_only_by_drawing": "eb3cd9cc"}
+    }
+  },
+  "activate": [
+    {
+      "name": "Starlight",
+      "kind": "activate",
+      "speed": "Slow",
+      "hp": 1,
+      "oncePerTurn": false,
+      "cond": null,
+      "cost": [["move", ["self"], "exile"]],
+      "params": [],
+      "effect": [
+        [
+          "choose",
+          "me",
+          ["mode", ["value", 1], ["draw", ["players", "any"], ["value", 1]], "Each player draws a card"],
+          [
+            "mode",
+            [
+              "count",
+              [
+                "filter",
+                ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]],
+                ["and", ["isFrame", ["it"], "extraDeckUnit"], ["count", ["summonsIn", ["zoneOf", ["it"]], "support"]]]
+              ]
+            ],
+            ["draw", ["player", "me"], ["value", 1]],
+            "You draw a card"
+          ]
+        ]
+      ],
+      "in": ["gy"],
+      "desc": {
+        "text": "Exile this card from your GY; choose one: each player draws a card; or, if you control an extra deck unit with a support beneath it, draw a card.",
+        "of": "73c61a9c"
+      }
+    }
+  ],
+  "trigger": [],
+  "passive": []
+}

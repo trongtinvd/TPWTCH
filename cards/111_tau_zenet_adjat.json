@@ -1,0 +1,108 @@
+{
+  "v": 2,
+  "frame": "extraDeckUnit",
+  "id": "111_tau_zenet_adjat",
+  "name": "Tau-Zenet Adjat",
+  "packs": ["YGO: Raise Moon Rift Zenet"],
+  "types": ["Zombie", "Zenet"],
+  "art": "assets/3dModels/cards/111_tau_zenet_adjat.glb",
+  "spellHp": 2,
+  "summonHp": 5,
+  "summonPower": 6,
+  "summonRule": {
+    "kind": "rule",
+    "condition": ["value", 0],
+    "materials": [],
+    "desc": {"text": "Only a spell that says so can summon this card (Amduat Zenet).", "of": "7371b2e8"}
+  },
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": ["value", 0],
+    "cost": [],
+    "params": [],
+    "effect": [["summonUnit", null, "main"]],
+    "in": ["extra"],
+    "desc": {"text": "This card cannot be cast.", "of": "7f4e29b9"}
+  },
+  "activate": [
+    {
+      "name": "Adjat",
+      "kind": "activate",
+      "speed": "Fast",
+      "hp": 2,
+      "oncePerTurn": true,
+      "cond": null,
+      "cost": [["move", ["param", "u"], "gy"]],
+      "params": [
+        {
+          "name": "u",
+          "value": [
+            "target",
+            "me",
+            ["filter", ["summons", "me", "main"], ["isUnit", ["it"]]],
+            ["value", 3],
+            "optional",
+            "Choose 1 to 3 units you control to send to the GY"
+          ]
+        },
+        {
+          "name": "t",
+          "value": [
+            "target",
+            "me",
+            ["summons", "foe", "main"],
+            ["count", ["param", "u"]],
+            "required",
+            "Choose that many summons your foe controls to return to the hand"
+          ]
+        }
+      ],
+      "effect": [
+        [
+          "then",
+          ["move", ["param", "t"], "hand"],
+          [
+            "move",
+            [
+              "pick",
+              "me",
+              [
+                "filter",
+                ["cards", ["player", "me"], "gy"],
+                ["or", ["isUnit", ["it"]], ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+              ],
+              ["value", 1],
+              "Choose a unit in your GY to summon (or none)",
+              "optional"
+            ],
+            "board"
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "Once per turn: send up to 3 units you control to the GY, then target that many summons your foe controls; return them to the hand, then you can summon a unit from your GY.",
+        "of": "75bf73ab"
+      }
+    }
+  ],
+  "trigger": [],
+  "passive": [
+    {
+      "name": "Armed",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["filter", ["self"], ["count", ["summonsIn", ["zoneOf", ["self"]], "support"]]],
+          "damageTo",
+          ["multiply", ["previousValue"], ["sameText", ["callArg", "mode"], ["string", "combat"]]]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {"text": "While a support is beneath this card, it takes 0 non-combat damage.", "of": "114d3a7c"}
+    }
+  ]
+}

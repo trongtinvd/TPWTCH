@@ -31,7 +31,7 @@ Tests.add('engine-pool', () => {
           !c.capsule &&
           c.id !== '101_secret_twin' && // Slow, 0 AP as the owner wrote it
           c.frame !== 'character' && // a character has no default spell (owner 2026-12-18: its spells print their own costs)
-          !(c.packs || []).some(p => p === 'MTG: Reality Fracture' || p === 'YGO: Tearlaments Ishizu')
+          !(c.packs || []).some(p => p === 'MTG: Reality Fracture' || p.startsWith('YGO:'))
       ) // those print their own costs (owner 2026-12-12; YGO pack: a "1 AP" cost only where the owner writes it, 2026-12-14)
       .filter(c => paysAP(c) !== (c.defaultSpell.speed === 'Slow' && c.frame !== 'extraDeckUnit' && !c.token))
       .map(c => c.id),
