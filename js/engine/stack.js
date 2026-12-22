@@ -291,7 +291,7 @@ const Stack = (function () {
   // can the costs that need no answer be paid (owner 2026-12-12: a cost that cannot be paid is refused by the server before any
   // question, so it never reaches a client)? The costs that read no target, param, fixed number, mode or "it" are tried on the
   // copy of the state. A cost that asks something is not judged here (it is judged with its answers)
-  const ASKS = ['target', 'param', 'readWhenPut', 'mode', 'it', 'pick', 'choose', 'sayYes'],
+  const ASKS = ['target', 'param', 'readWhenPut', 'mode', 'it', 'pick', 'pickTotal', 'choose', 'chooseNow', 'sayYes'],
     ASKED = {};
   const reads = (t, names) => Array.isArray(t) && (names.includes(t[0]) || t.slice(1).some(x => reads(x, names)));
   function costsPayable(sp, ctx) {

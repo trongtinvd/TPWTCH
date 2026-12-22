@@ -253,7 +253,7 @@ Enum choices are written `a/b`.
 | `it()` | obj | The current object of all / any / filter. |
 | `player(who: me/foe/active/nonActive)` | player | One player, seen from this spell’s controller. |
 | `target(chooser: me/foe, from: set, n: num, need: required/optional, text: "str")` | set | Chosen when put on the stack (Yu-Gi-Oh way). At resolution: those still in "from" and legal; never asked again. text (optional): what the question says, e.g. "Choose a foe unit to destroy". |
-| `pick(chooser: me/foe, from: set, n: num, text: "str")` | set | Chosen at resolution (the UI or bot answers). text (optional): what the question says, e.g. "Select two cards to return to your hand". |
+| `pick(chooser: me/foe, from: set, n: num, text: "str", need: required/optional)` | set | Chosen at resolution (the UI or bot answers). text (optional): what the question says, e.g. "Select two cards to return to your hand". need optional: fewer than n, or none, may be picked ("up to 2"). |
 | `summons(of: me/foe/any, role: all/main/support/lesser)` | set | The summons on the board (mains, supports, Lesser Summons). Off the board a summoned card is a card again (use cards for a pile). |
 | `cards(whose: player, pile: hand/deck/gy/exile/extra)` | set | The cards in a player’s pile. A summoned card that left the board is one of them; one on the board is not. |
 | `drawnByThis()` | set | The cards this spell has drawn so far while it resolves, wherever they are now. |

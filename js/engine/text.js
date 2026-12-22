@@ -283,18 +283,19 @@ const EngineText = (function () {
       };
     },
     pick: (n, ctx) => {
-      const [, chooser, from, cnt] = n,
+      const [, chooser, from, cnt, , need] = n,
         S = R(from, ctx),
         N = R(cnt, ctx),
+        upTo = need === 'optional' ? 'up to ' : '',
         of = ' of ' + choice(chooser) + ' choice';
       if (S.members && N.lit === 1)
-        return Object.assign(one('one of ' + S.pl + ' (' + choice(chooser) + ' choice)', null, S.noun), {
+        return Object.assign(one(upTo + 'one of ' + S.pl + ' (' + choice(chooser) + ' choice)', null, S.noun), {
           noEach: true,
         });
-      if (N.lit === 1) return Object.assign(one('1 ' + (S.sg || text(S)) + of, null, S.noun), { noEach: true });
+      if (N.lit === 1) return Object.assign(one(upTo + '1 ' + (S.sg || text(S)) + of, null, S.noun), { noEach: true });
       return {
         sg: (S.sg || text(S)) + of,
-        pl: fmt(N, 'num') + ' ' + (S.pl || text(S)) + of,
+        pl: upTo + fmt(N, 'num') + ' ' + (S.pl || text(S)) + of,
         noun: S.noun,
         single: false,
         noEach: true,
@@ -542,6 +543,7 @@ const EngineText = (function () {
         lead = chooser === 'foe' ? 'Your foe chooses ' : 'Choose ';
       return { sents: [lead + what + (N.lit === 1 ? ': ' : '; for each: ') + body(stmts([act], ctx))] };
     },
+    chooseNow: (n, ctx) => CODE.choose(n, ctx),
     choose: (n, ctx) => {
       const who = n[1] === 'foe' ? 'Your foe chooses one' : 'Choose one';
       return {

@@ -472,6 +472,14 @@ const NodeCatalog = (function () {
       'The chooser picks one mode when the spell is put on the stack; only that mode runs (and only its targets are asked).'
     ),
     N(
+      'chooseNow',
+      'function',
+      'action',
+      'choose a mode now',
+      [E('chooser', ['me', 'foe']), R('modes', 'action')],
+      'Like choose, but the mode is picked while the effect resolves, when it gets there (it may depend on a roll or on what was drawn). Use pick in its modes, not target.'
+    ),
+    N(
       'mode',
       'function',
       'action',
@@ -681,8 +689,14 @@ const NodeCatalog = (function () {
       'set',
       'set',
       'pick',
-      [E('chooser', ['me', 'foe']), S('from', 'set'), S('n', 'num'), ASK()],
-      'Chosen at resolution (the UI or bot answers). text (optional): what the question says, e.g. "Select two cards to return to your hand".'
+      [
+        E('chooser', ['me', 'foe']),
+        S('from', 'set'),
+        S('n', 'num'),
+        ASK(),
+        E('need', ['required', 'optional'], { tail: true }),
+      ],
+      'Chosen at resolution (the UI or bot answers). text (optional): what the question says, e.g. "Select two cards to return to your hand". need optional: fewer than n, or none, may be picked ("up to 2").'
     ),
     N(
       'summons',

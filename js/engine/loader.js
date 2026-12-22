@@ -8,7 +8,7 @@ const EngineLoader = (function () {
   const COMBINE_MAX = NodeCatalog.COMBINE_MAX;
   // does a tree use one of these nodes
   const reads = (t, ids) => Array.isArray(t) && (ids.includes(t[0]) || t.some((x, i) => i > 0 && reads(x, ids)));
-  const asks = t => reads(t, ['target', 'pick', 'choose', 'mode', 'sayYes', 'readWhenPut']);
+  const asks = t => reads(t, ['target', 'pick', 'pickTotal', 'choose', 'chooseNow', 'mode', 'sayYes', 'readWhenPut']);
   function loadError(msg) {
     const e = new Error(msg);
     e.loadError = true;

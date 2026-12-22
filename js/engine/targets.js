@@ -237,7 +237,8 @@ const Targets = (function () {
     ctx.nothing.add(node);
     Board.note(ctx.state, Object.assign({ type: 'foundNothing', kind, what: ctx.resolving || null }, more));
   }
-  const pick = (ctx, w, from, n, node, text) => {
+  // need 'optional' (owner 2026-12-22, "up to 2"): the chooser may pick fewer than n, or none
+  const pick = (ctx, w, from, n, node, text, need) => {
     const p = who(ctx, ctx.ev(w)),
       k = Math.floor(Engine.num(ctx.ev(n))),
       real = set(ctx, from),
@@ -254,7 +255,7 @@ const Targets = (function () {
         prompt1: wr || worded(ctx, 1 - p, about) || null,
       });
     }
-    return choose(ctx, p, opts, k, askAbout(ctx, 'pick', node, text, p));
+    return choose(ctx, p, opts, k, askAbout(ctx, 'pick', node, text, p), minOf(need));
   };
   // secretly(who, do) (owner 2026-12-22): the maps "do" puts on something are known to that player only, and what they pick in it is
   // not told to the other one, until the map is used
@@ -262,7 +263,7 @@ const Targets = (function () {
     const by = who(ctx, ctx.ev(a[0]));
     return by === 0 || by === 1 ? Engine.withFields(ctx, { secret: { by, cands: [] } }).ev(a[1]) : 0;
   });
-  R('pick', (ctx, a) => pick(ctx, a[0], a[1], a[2], ctx.node, a[3]));
+  R('pick', (ctx, a) => pick(ctx, a[0], a[1], a[2], ctx.node, a[3], a[4]));
   R('forPicked', (ctx, a) => {
     const node = ctx.node;
     return pick(ctx, a[0], a[1], a[2], node, a[4]).reduce((k, x) => (Engine.truthy(each(ctx, x).ev(a[3])) ? 1 : k), 0);
@@ -483,6 +484,12 @@ const Targets = (function () {
     const dud =
       ctx.modes && ctx.modes.has(t) ? (ctx.duds || []).some(d => d.node === t) : i >= 0 && !modeOk(ctx, a[1 + i]);
     return dud || i < 0 || i >= a.length - 1 ? 0 : ctx.ev(modeDo(a[1 + i]));
+  });
+  // chooseNow(chooser, mode ..) (owner 2026-12-22, Number 7: Lucky Straight): the same choice made when the effect gets there, so it
+  // may depend on what happened before (a roll). Its modes must not hold a target (declared on the stack): pick instead
+  R('chooseNow', (ctx, a) => {
+    const i = askMode(ctx, ctx.node);
+    return i < 0 || !modeOk(ctx, a[1 + i]) ? 0 : ctx.ev(modeDo(a[1 + i]));
   });
   // can p see x (a zone or a summon on the board; anything else: yes)
   const seen = (st, x, p) => noClouds(Engine.ctx({ state: st })) || sees(Engine.ctx({ state: st }), x, p);

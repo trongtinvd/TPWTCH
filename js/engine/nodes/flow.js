@@ -23,7 +23,18 @@
   // a then step that is a pure check (reads the game only: no action, no question) and came out false while a stack object
   // resolves leaves a log note (owner 2026-12-17: Merrli's fusion stopped at "this card is in a GY" without a word). A failed
   // action step stays silent (often meant: "if you do"). Each node once per resolution (ctx.nothing, Stack.runCtx)
-  const QUESTIONS = ['target', 'pick', 'forPicked', 'choose', 'mode', 'sayYes', 'readWhenPut', 'capsule'];
+  const QUESTIONS = [
+    'target',
+    'pick',
+    'forPicked',
+    'pickTotal',
+    'choose',
+    'chooseNow',
+    'mode',
+    'sayYes',
+    'readWhenPut',
+    'capsule',
+  ];
   const pureMemo = new WeakMap();
   function pure(x) {
     if (!Array.isArray(x)) return true;

@@ -106,6 +106,17 @@ Tests.add('engine-gap-nodes', () => {
         }),
       ],
     }),
+    spell('upto', [['move', ['pick', 'me', ['cards', me, 'hand'], num(2), 'Up to two', 'optional'], 'gy']]),
+    spell('fork', [
+      ['remember', 'n', ['rollDie', num(2)]],
+      [
+        'chooseNow',
+        'me',
+        ['mode', ['equal', ['param', 'n'], num(1)], ['gainLife', me, num(1)], 'one'],
+        ['mode', ['equal', ['param', 'n'], num(2)], ['gainLife', me, num(2)], 'two'],
+        ['mode', num(1), ['gainLife', me, num(9)], 'always'],
+      ],
+    ]),
     spell('stack', [['move', ['filter', ['cards', me, 'deck'], ['sameText', ['name', ['it']], str('ox')]], 'deckTop']]),
   ];
   const pool = EngineLoader.load(Kit.pool(cards));
@@ -402,6 +413,32 @@ Tests.add('engine-gap-nodes', () => {
   go(st, 0, 'answer', { ids: [h[0]] });
   if (st.choice) go(st, 0, 'answer', { ids: [h[1]] });
   eq('pickTotal: any names: two Elks make 4', st.hand[0].length, 0);
+
+  // ---- pick optional ("up to 2"), chooseNow
+  h = hand('ox', 'elk', 'ant');
+  cast(st, 0, 'upto');
+  eq('pick optional: none to 2', [st.choice.min, st.choice.n], [0, 2]);
+  go(st, 0, 'answer', { ids: [h[1]] });
+  eq('pick optional: one is enough', st.hand[0].length, 2);
+  st = game();
+  l0 = life(st, 0);
+  from = st.events.length;
+  cast(st, 0, 'fork');
+  const modesNow = Object.values(st.choice.about.labels),
+    rolled = modesNow[0] === 'one' ? 1 : 2;
+  eq('chooseNow: only the modes open after the roll', modesNow, [rolled === 1 ? 'one' : 'two', 'always']);
+  go(st, 0, 'answer', { ids: ['mode' + rolled] });
+  eq(
+    'chooseNow: that mode runs, the roll stays',
+    [
+      life(st, 0),
+      st.events
+        .slice(from)
+        .filter(e => e.type === 'roll')
+        .map(e => e.n),
+    ],
+    [l0 + rolled, [rolled]]
+  );
 
   // ---- replaceSpell
   st = game();
