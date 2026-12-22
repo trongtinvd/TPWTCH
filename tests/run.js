@@ -7,6 +7,8 @@
 //   --replay=FILE  play a replay file again (js/engine/replay.js) and check it ends the same; no suites run
 //   --trace=FILE  print a replay as a debug trace: each command with turn, step, priority, AP and stack, then every event it made
 //                 ([#step seq<frame] line {ids}, indented under the frame it happened in: a spell being put on the stack / resolving)
+//   --golden=DIR [--fuzz=N]  make the golden set in DIR (tests/golden.js: about 200 games with the hash after every command; minutes)
+//   --golden-check=DIR  play every golden game again and compare every hash
 //   --bot-game[=seed] [--max=N] [--export=DIR]  one full greedy-vs-greedy game (the bot-game suite, minutes; owner 2026-12-22 G12),
 //                 its replay written to DIR/bot-game-seed<S>.json with --export
 //   a file path: load that file (after the harness) instead of the suites listed in index.html
@@ -24,7 +26,17 @@ const opt = a => {
 };
 const only = opt('--only');
 const skip = new Set(); // the value of --only / --fuzz / --seed is not a file
-for (const a of ['--only', '--fuzz', '--seed', '--export', '--replay', '--trace', '--max'])
+for (const a of [
+  '--only',
+  '--fuzz',
+  '--seed',
+  '--export',
+  '--replay',
+  '--trace',
+  '--max',
+  '--golden',
+  '--golden-check',
+])
   if (flag(a) && !args.find(x => x.startsWith(a + '='))) skip.add(args[args.indexOf(a) + 1]);
 const testFile = args.find(a => !a.startsWith('--') && !skip.has(a));
 
@@ -127,6 +139,53 @@ if (flag('--replay')) {
       (r.meta && r.meta.problem ? '\nrecorded problem: ' + r.meta.problem : '')
   );
   process.exit(r.why ? 1 : 0);
+}
+// the golden set (tests/golden.js)
+if (flag('--golden') || flag('--golden-check')) {
+  vm.runInContext(fs.readFileSync(path.join(root, 'tests/golden.js'), 'utf8'), sandbox, {
+    filename: 'tests/golden.js',
+  });
+  const G = x => vm.runInContext(x, sandbox),
+    dir = opt(flag('--golden') ? '--golden' : '--golden-check'),
+    t0 = Date.now(),
+    secs = () => Math.round((Date.now() - t0) / 1000) + ' s';
+  if (flag('--golden')) {
+    fs.mkdirSync(dir, { recursive: true });
+    for (const f of fs.readdirSync(dir))
+      if (/^(golden-\d+|index|pool)\.json$/.test(f)) fs.unlinkSync(path.join(dir, f));
+    const write = (f, x) => fs.writeFileSync(path.join(dir, f), JSON.stringify(x) + '\n'),
+      list = [];
+    const pl = G('EngineDecks.pool()');
+    write('pool.json', { cards: pl.source, types: pl.types || [] });
+    const res = G('Golden').make({
+      fuzz: +opt('--fuzz') || 100,
+      random: 80,
+      greedy: 20,
+      each: (g, i) => {
+        const file = 'golden-' + String(i).padStart(3, '0') + '.json';
+        write(file, g);
+        list.push({ file, name: g.name, steps: g.steps, end: g.end });
+      },
+    });
+    write('index.json', { version: G('Replay.VERSION'), games: list, ran: res.ran, never: res.never });
+    console.log(list.length + ' games, ' + list.reduce((s, g) => s + g.steps, 0) + ' commands, ' + secs());
+    console.log(res.ran.length + ' engine functions ran, never: ' + (res.never.join(', ') || 'none'));
+    process.exit(0);
+  }
+  const read = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')),
+    pool = read('pool.json'),
+    index = read('index.json');
+  sandbox.GOLDEN_POOL = pool;
+  const loaded = G('EngineLoader.load(GOLDEN_POOL.cards, { types: GOLDEN_POOL.types })');
+  if (loaded.errors.length) throw new Error('the golden cards do not load: ' + loaded.errors.slice(0, 3).join('; '));
+  pool.loaded = loaded.cards;
+  let bad = 0;
+  for (const g of index.games) {
+    const why = G('Golden').check(read(g.file), pool);
+    if (why) (console.log('DIFFERS ' + g.file + ' (' + g.name + '): ' + why), bad++);
+  }
+  console.log(index.games.length + ' golden games, ' + bad + ' differ, ' + secs());
+  process.exit(bad ? 1 : 0);
 }
 if (flag('--fuzz')) sandbox.FUZZ = { games: +opt('--fuzz') || 100, seed: +opt('--seed') || 1 };
 if (flag('--export') && !flag('--bot-game')) {

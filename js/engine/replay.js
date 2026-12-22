@@ -26,8 +26,11 @@ const Replay = (function () {
       if (x[k] !== undefined && !SKIP.has(k)) out.push(JSON.stringify(k) + ':' + canon(x[k]));
     return '{' + out.join(',') + '}';
   }
-  function fnv(text) {
-    let h = 0x811c9dc5;
+  const FNV_START = 0x811c9dc5,
+    hex = h => (h >>> 0).toString(16).padStart(8, '0');
+  // fnv(text) = the 8 digits; fnv(text, from) goes on from the number of an earlier text and returns the number
+  function fnv(text, from) {
+    let h = from == null ? FNV_START : from;
     const byte = b => (h = Math.imul(h ^ b, 0x01000193));
     for (const ch of text) {
       const c = ch.codePointAt(0);
@@ -38,9 +41,30 @@ const Replay = (function () {
         for (let i = more - 1; i >= 0; i--) byte(0x80 | ((c >> (6 * i)) & 63));
       }
     }
-    return (h >>> 0).toString(16).padStart(8, '0');
+    return from == null ? hex(h) : h;
   }
   const hash = st => fnv(canon(st));
+  // ---- the hash after every command (the golden set, tests/golden.js; the C++ engine makes the same). The history only grows, so it is
+  // hashed as a running value: fnv over the canonical text of each event followed by a line feed, continued from the event before.
+  // The step hash = fnv over the canonical text of the state with that value (8 hex digits) in the place of the events.
+  // A step back (cancel, back, a question that puts the state back) makes the events anew: whatever is not the same event is hashed again
+  function hasher() {
+    const seen = [], // the events hashed so far
+      run = []; // the running value after each
+    return {
+      step(st) {
+        const ev = st.events;
+        let n = 0;
+        while (n < seen.length && n < ev.length && seen[n] === ev[n]) n++;
+        seen.length = run.length = n;
+        for (; n < ev.length; n++) {
+          seen.push(ev[n]);
+          run.push(fnv(canon(ev[n]) + '\n', n ? run[n - 1] : FNV_START));
+        }
+        return hex(fnv(canon(Object.assign({}, st, { events: hex(n ? run[n - 1] : FNV_START) })), FNV_START));
+      },
+    };
+  }
   // which kind of hash a sealed replay has (end.form); one without it was sealed with the old hash, which is not compared
   const FORM = 2;
   // o: {cards: source cards, cfg, decks: [[ids], [ids]], cmds: [{p, cmd}], limits?, meta?, types?: the type vocabularies the
@@ -88,10 +112,13 @@ const Replay = (function () {
     return st;
   }
   // play the commands (all, or the first opts.upTo): {state, steps, problem: null | {step, cmd, why}}. Stops at the first command
-  // refused or throwing (a fuzz failure replays up to the command that failed).
+  // refused or throwing (a fuzz failure replays up to the command that failed). opts.each(state): called after the setup and after
+  // every command
   function play(rep, opts) {
     const st = setup(rep, opts && opts.loaded),
-      n = Math.min(rep.cmds.length, opts && opts.upTo != null ? opts.upTo : Infinity);
+      n = Math.min(rep.cmds.length, opts && opts.upTo != null ? opts.upTo : Infinity),
+      each = (opts && opts.each) || (() => {});
+    each(st);
     for (let i = 0; i < n; i++) {
       const m = rep.cmds[i];
       let why;
@@ -101,6 +128,7 @@ const Replay = (function () {
         why = 'threw: ' + ((e && e.message) || e);
       }
       if (why) return { state: st, steps: i, problem: { step: i, cmd: m, why } };
+      each(st);
     }
     return { state: st, steps: n, problem: null };
   }
@@ -187,5 +215,5 @@ const Replay = (function () {
     const h = hash(r.state);
     return h === rep.end.hash ? null : 'end state differs (hash ' + h + ', recorded ' + rep.end.hash + ')';
   }
-  return { FORMAT, VERSION, hash, canon, fnv, make, bad, load, setup, play, seal, check, trace };
+  return { FORMAT, VERSION, hash, hasher, canon, fnv, make, bad, load, setup, play, seal, check, trace };
 })();
