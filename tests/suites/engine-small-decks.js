@@ -34,6 +34,32 @@ Tests.add('engine-small-decks', () => {
   check('fuzz: action point gains are made (' + seen + ')', seen > 20);
   eq('fuzz: none reads the action points', bad, 0);
 
+  // ---- and it makes every node a random card can use (owner 2026-12-23: cards with a map were all refused, so none was ever tested)
+  const kept = {};
+  for (let s = 1; s <= 400; s++)
+    for (const m of JSON.stringify(Fuzz.pool(Fuzz.rng(s), 10).source).matchAll(/\["(\w+)"/g))
+      kept[m[1]] = (kept[m[1]] || 0) + 1;
+  // not made: only on an avatar (endTurn, onTurnStart), written out by the loader (arg), does nothing (note)
+  const NOT = ['endTurn', 'onTurnStart', 'arg', 'note'];
+  eq(
+    'fuzz: every node is on some random card',
+    NodeCatalog.NODES.filter(n => Dict.BASE.table[n.id] && !NOT.includes(n.id) && !kept[n.id]).map(n => n.id),
+    []
+  );
+  check('fuzz: maps are common', kept.addMap > 400 && kept.passiveMap > 400, [kept.addMap, kept.passiveMap]);
+  eq(
+    'text: a remembered value is no "parameter"',
+    EngineText.spell(
+      Object.assign(NodeCatalog.newSpell('default', 'spell'), {
+        effect: [
+          ['remember', 'x', ['actionPoints', ['player', 'me']]],
+          ['draw', ['player', 'me'], ['param', 'x']],
+        ],
+      })
+    ).body.includes('parameter'),
+    false
+  );
+
   // ---- the types to declare: by their characters (lower case), the same in every language
   const card = (id, types) =>
     Object.assign(NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'summonUnit'), { id, name: id, types, summonHp: 1 });

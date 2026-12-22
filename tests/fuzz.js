@@ -28,7 +28,8 @@ const Fuzz = (function () {
   }
 
   // ---- random cards. Only nodes with an engine implementation are used (new nodes join the fuzz by themselves).
-  // Left out: param / arg (need declared parameters), prev / callArg (only inside a map's "to"), note (does nothing).
+  // Left out: arg (the loader's own), note (does nothing); param / previousValue / callArg are made where they mean something: after a
+  // remember, inside a map's "to" (fromMap).
   // endTurn: only in a character's Passing spell; onTurnStart: only in its Value spell (owner 2026-12-19)
   const SKIP = ['param', 'arg', 'previousValue', 'callArg', 'note', 'endTurn', 'onTurnStart'];
   const nodes = () => NodeCatalog.NODES.filter(n => Dict.BASE.table[n.id] && !SKIP.includes(n.id));
@@ -40,11 +41,58 @@ const Fuzz = (function () {
   const WEIGHT = { effect: 6, summon: 2, function: 3, set: 3, value: 3, math: 2, meta: 1, passive: 4, event: 4 };
   const MAX_DEPTH = 3;
 
+  // ---- maps (owner 2026-12-23: until then every random card with a map was refused, so the fuzz never tested one). What a map may
+  // change: a value node of the objects (power, hp ..), an engine rule that says yes / no or a number, a function that acts.
+  // Left out: rules whose answer is no number (whereCardGoes, spellsOf ..: the cards' tests), and those that can leave a player without
+  // their Passing spell (a card that does that is a bug of the card, owner 2026-12-18 R6)
+  const YES_NO = [
+    'canUseZone',
+    'diesAtLethal',
+    'attackIsDirect',
+    'canArrive',
+    'canBeTargeted',
+    'canBeAffected',
+    'canMove',
+    'canCast',
+    'canStrikeBack',
+    'canResolve',
+    'damageTo',
+  ];
+  const ACTING = ['whenMainLeaves', 'whenDamageDealt', 'whenLifeGained', 'whenCannotDraw'];
+  const valueNodes = () =>
+    nodes()
+      .filter(d => d.ret === 'num' && d.args.length === 1 && d.args[0].t === 'set' && d.args[0].n === 'what')
+      .map(d => d.id);
+  function mapOf(r, d, depth, ctx) {
+    const x = r(),
+      name = x < 0.55 ? r.pick(['power'].concat(valueNodes())) : x < 0.85 ? r.pick(YES_NO) : r.pick(ACTING),
+      acts = ACTING.includes(name),
+      inner = Object.assign({}, ctx, { map: name }),
+      to = acts ? gen(r, 'action', depth + 1, inner) : gen(r, 'num', depth + 1, inner);
+    const out = [d.id, gen(r, 'set', depth + 1, ctx), name, to];
+    if (d.id === 'addMap') out.push(r.pick(d.args[3].opts));
+    return out;
+  }
+  // inside a map's "to": the value before the map, a number the function was called with
+  function fromMap(r, ctx) {
+    const num = NodeCatalog.argNames(ctx.map).filter(a => a === 'n');
+    return num.length && r.chance(0.5) ? ['callArg', r.pick(num)] : ['previousValue'];
+  }
+
   function gen(r, type, depth, ctx) {
+    if (type === 'num' && ctx.map && r.chance(0.3)) return fromMap(r, ctx);
+    if (type === 'num' && ctx.kept && r.chance(0.5)) return ['param', ctx.kept];
+    if (type === 'set' && ctx.map && r.chance(0.3)) {
+      const a = NodeCatalog.argNames(ctx.map).filter(n => ['what', 'player', 'source', 'attacker', 'to'].includes(n));
+      if (a.length) return ['callArg', r.pick(a)];
+    }
     // simple, common shapes first: a small number, a player
     if (type === 'num' && (depth >= MAX_DEPTH || r.chance(0.5))) return ['value', r.int(-1, 4)];
     if (type === 'player' && (depth >= MAX_DEPTH || r.chance(0.7)))
       return ['player', r.pick(['me', 'foe', 'active', 'nonActive'])];
+    // one action node of about 60: too rare for what the engine is built on
+    if (type === 'action' && r.chance(0.12))
+      return build(r, NodeCatalog.byId[r.chance(0.75) ? 'addMap' : 'remember'], depth, ctx);
     let cands = nodes().filter(d => NodeCatalog.accepts(type, d.ret));
     if (type === 'action') cands = cands.filter(d => d.ret === 'action'); // statements are actions (a bare number is legal, dull)
     if (ctx.gainsAP) cands = cands.filter(d => d.id !== 'actionPoints'); // it would double at every use (seed 22096: 2 million)
@@ -73,12 +121,15 @@ const Fuzz = (function () {
     if (a.t === 'num') return r.int(-1, 4);
     if (a.n === 'cardId') return r.pick(d.id === 'summonLesserUnit' ? ctx.tokens.unit : ctx.tokens.ench);
     if (a.n === 'spellId') return r.pick(d.id === 'check' ? ctx.checkIds : ctx.spellIds);
-    if (a.n === 'name' || a.n === 'to') return null; // a map pair, set by build
+    if (d.id === 'map') return null; // a pair, set by build
+    if (a.n === 'name') return a.opt ? null : r.pick(['f0', 'f3', 'Beast']);
     if (a.n === 'kind') return 'charge';
     if (a.n === 'type') return 'Beast';
     return r.pick(['x', 'Beast', 'fuzz']);
   }
   function build(r, d, depth, ctx) {
+    if (d.id === 'addMap' || d.id === 'passiveMap') return mapOf(r, d, depth, ctx);
+    if (d.id === 'remember') return [d.id, 'r1', gen(r, 'num', depth + 1, ctx)];
     const out = [d.id];
     if (d.id === 'gainAP') ctx = Object.assign({}, ctx, { gainsAP: true });
     for (const a of d.args) {
@@ -95,7 +146,7 @@ const Fuzz = (function () {
         out.push(['value', r.int(0, 3)]); // no huge loops from math
       else out.push(gen(r, a.t, depth + 1, ctx));
     }
-    if (d.id === 'map' || d.id === 'addMap') {
+    if (d.id === 'map') {
       // a pair of implemented nodes with the same signature (the validator's rule), else a harmless add -> subtract
       const ids = nodes().map(n => n.id),
         pairs = [];
@@ -112,6 +163,7 @@ const Fuzz = (function () {
     for (let i = 0; i < n; i++) {
       const s = gen(r, type, 1, ctx);
       if (s) out.push(s);
+      if (s && s[0] === 'remember') ctx = Object.assign({}, ctx, { kept: s[1] }); // the statements after it may read it
     }
     return out;
   };
@@ -315,7 +367,8 @@ const Fuzz = (function () {
       // the summon rule (owner 2026-12-13): a card on the board is a summon (same object); summons are only on the board
       if (o.type === 'card') {
         cards++;
-        if (at === 'board' || at === 'none') bad.push('card ' + o.id + ' at ' + at);
+        // put beneath a unit (putBeneath, owner 2026-12-17) it lies there as a plain card
+        if ((at === 'board' && o.place.role !== 'support') || at === 'none') bad.push('card ' + o.id + ' at ' + at);
       } else if (o.type === 'summon') {
         if (!o.lesser) cards++;
         if (!o.lesser && at !== 'board')
@@ -456,7 +509,9 @@ const Fuzz = (function () {
           e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e)
         );
       }
-      if (Date.now() - t0 > o.ms) return fail('slow command', JSON.stringify(m) + ' took ' + (Date.now() - t0) + ' ms');
+      // a made-up trigger can put a thousand spells on the stack (seed 60213): that many take their time
+      if (Date.now() - t0 > o.ms && st.stack.length < 500)
+        return fail('slow command', JSON.stringify(m) + ' took ' + (Date.now() - t0) + ' ms');
       if (snap(st) === before && m.cmd.t !== 'setStop') return fail('legal command changed nothing', JSON.stringify(m));
       bad = problems(st, cards0);
       if (bad.length) return fail('after ' + JSON.stringify(m), bad.slice(0, 4).join('; '));

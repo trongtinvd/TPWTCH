@@ -603,6 +603,7 @@ const EngineText = (function () {
         if (isTarget && full.single && ctx.seen) ctx.seen[name] = full;
         return full;
       }
+      if (!p) return one('the noted ' + name); // kept by remember ("Note .. as .."): no parameter of the spell
       return Object.assign(one('the "' + name + '" parameter'), { empty: true });
     },
     orElse: (n, ctx) => {
