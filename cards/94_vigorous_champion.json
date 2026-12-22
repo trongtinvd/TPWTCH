@@ -1,0 +1,100 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "94_vigorous_champion",
+  "name": "Vigorous Champion",
+  "packs": ["beta"],
+  "art": "assets/3dModels/cards/94_vigorous_champion.glb",
+  "spellHp": 2,
+  "summonHp": 5,
+  "summonPower": 2,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "1 AP. Summon this card.", "of": "76ba0d07"}
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Vigor",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": false,
+      "when": ["onDamaged", ["self"], "any"],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "Combine",
+          ["addCounter", ["self"], ["string", "+1/+1"], ["damageOn", ["self"], "any", "any"]],
+          ["removeDamage", ["self"], ["damageOn", ["self"], "any", "any"]]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "When this summon takes damage:\nRemove all damage on it and put that many +1/+1 counters on it.",
+        "of": "f351445a"
+      }
+    },
+    {
+      "name": "Pass On",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": false,
+      "when": ["onDies", ["self"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        [
+          "Then",
+          ["isIn", ["self"], "gy"],
+          [
+            "putBeneath",
+            ["self"],
+            [
+              "pick",
+              "me",
+              ["filter", ["summons", "me", "board", "main"], ["isUnit", ["it"]]],
+              ["value", 1],
+              "Choose a unit you control to attach this card to"
+            ]
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "When this dies as a main unit:\nAttach this card as a support to a unit you control.",
+        "of": "2e1f896e"
+      }
+    }
+  ],
+  "passive": [
+    {
+      "name": "Shared Vigor",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["summonsIn", ["zoneOf", ["self"]], "main"],
+          "spellsOf",
+          ["union", ["prev"], ["spellsOfKind", ["self"], "trigger", ["string", "Vigor"]]]
+        ]
+      ],
+      "in": ["support"],
+      "desc": {
+        "text": "While this card is attached to a summon, that summon has this card’s Vigor trigger.",
+        "of": "c35b9db0"
+      }
+    }
+  ]
+}

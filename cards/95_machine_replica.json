@@ -1,0 +1,82 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "95_machine_replica",
+  "name": "Machine Replica",
+  "packs": ["beta"],
+  "art": "assets/3dModels/cards/95_machine_replica.glb",
+  "spellHp": 1,
+  "summonHp": 4,
+  "summonPower": 2,
+  "token": false,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [["spendAP", ["player", "me"], ["value", 1]]],
+    "params": [],
+    "effect": [["SummonUnit", null, "main"]],
+    "desc": {"text": "1 AP. Summon this card.", "of": "76ba0d07"}
+  },
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Assemble",
+      "kind": "trigger",
+      "hp": 1,
+      "oncePerTurn": false,
+      "when": ["onEnter", ["self"]],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [
+        {
+          "name": "u",
+          "value": [
+            "target",
+            "me",
+            [
+              "filter",
+              ["cards", ["player", "me"], "gy"],
+              ["or", ["isFrame", ["it"], "summonUnit"], ["isFrame", ["it"], "extraDeckUnit"]]
+            ],
+            ["value", 3],
+            "optional",
+            "Choose up to 3 unit cards in your GY to attach"
+          ]
+        }
+      ],
+      "effect": [["putBeneath", ["param", "u"], ["self"]]],
+      "in": ["board"],
+      "desc": {
+        "text": "When this enters:\nTarget up to 3 unit cards in your GY; attach them to this card as supports.",
+        "of": "902883dd"
+      }
+    }
+  ],
+  "passive": [
+    {
+      "name": "Replicate",
+      "kind": "passive",
+      "effect": [
+        [
+          "passiveMap",
+          ["self"],
+          "spellsOf",
+          [
+            "union",
+            ["prev"],
+            ["spellsOfKind", ["summonsIn", ["zoneOf", ["self"]], "support"], "activate"],
+            ["spellsOfKind", ["summonsIn", ["zoneOf", ["self"]], "support"], "trigger"]
+          ]
+        ]
+      ],
+      "in": ["board"],
+      "desc": {
+        "text": "This summon has the activate and trigger spells of every card attached to it.",
+        "of": "55febd72"
+      }
+    }
+  ]
+}
