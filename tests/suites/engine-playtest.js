@@ -348,5 +348,69 @@ Tests.add('engine-playtest', () => {
     eq('Time Thief: the Lesser Summon is offered as a unit', offered, [s]);
     eq('Time Thief: it vanishes, Time Thief is exiled', [st.objs[s].place.at, st.objs[tt].place.at], ['none', 'exile']);
   }
-  //#next
+  // ======== the owner's rulings (2026-12-22) ========
+  {
+    // Archer: Volley once per turn
+    const st = game(),
+      a = put(st, '4_archer', 0, 'z0f0');
+    eq('Archer: Volley', go(st, 0, 'activate', { obj: a, i: 0 }), null);
+    Kit.settle(st);
+    eq('Archer: 2 damage for 1 life', [run(st, ['life', me], 0), run(st, ['life', me], 1)], [19, 18]);
+    eq('Archer: once per turn', go(st, 0, 'activate', { obj: a, i: 0 }), 'once');
+    Kit.endTurn(st, 0);
+    Kit.endTurn(st, 1);
+    eq('Archer: again next turn', go(st, 0, 'activate', { obj: a, i: 0 }), null);
+  }
+  {
+    // Spirit of the Sand, blue shield: only the foe's spells are kept out
+    const st = game({ avatars: ['93_village_maiden', '93_village_maiden'] }),
+      hawk = put(st, '8_black_hawk', 0, 'z0f0'),
+      pu = put(st, 'pup', 0, 'z0f1');
+    go(st, 0, 'cast', { card: add(st, '91_spirit_of_the_sand', 0, 'hand') });
+    Kit.settle(st, c => (c.about && c.about.kind === 'mode' ? [c.options[1]] : null));
+    const atk = x => run(st, ['counters', ['$v', [x]], ['string', 'attack']]);
+    run(st, ['gainAP', me, num(3)], 0);
+    Kit.combat(st, 0);
+    eq('blue shield: your own Combat spell gives attack counters', [atk(hawk), atk(pu)], [1, 1]);
+    eq('blue shield: your own trigger works on its summon (Black Hawk: Dive)', run(st, ['power', ['$v', [hawk]]]), 32);
+    go(st, 0, 'cast', { card: add(st, 'wave', 0, 'hand') });
+    Kit.settle(st);
+    eq('blue shield: your own damage hits too', run(st, ['hp', ['$v', [pu]]]), 2);
+    Kit.endTurn(st, 0);
+    go(st, 1, 'cast', { card: add(st, 'wave', 1, 'hand') });
+    Kit.settle(st);
+    eq('blue shield: your foe’s spell that does not target it does nothing to it', run(st, ['hp', ['$v', [pu]]]), 2);
+  }
+  {
+    // no free zone: the cast stays legal, the client warns first
+    const st = game(),
+      pu = add(st, 'pup', 0, 'hand'),
+      be = add(st, 'bell', 0, 'hand'),
+      ax = add(st, '96_blood_axe', 0, 'hand'),
+      sp = add(st, 'wave', 0, 'hand');
+    const warn = id => {
+      const v = EngineView.see(st, 0),
+        acts = EngineView.actions(st, 0),
+        cmd = acts.find(c => c.t === 'cast' && c.card === id);
+      return cmd ? EngineClient.endWarning(v, acts, cmd) : 'refused';
+    };
+    for (let i = 0; i < 4; i++) put(st, 'pup', 0, 'z0f' + i);
+    eq('no room: a free zone left: no warning', warn(pu), null);
+    put(st, 'pup', 0, 'z0f4');
+    eq(
+      'no room: a unit with a full front row',
+      warn(pu),
+      'You have no free front zone: pup will not be summoned and goes to the GY. Cast it anyway?'
+    );
+    eq('no room: an enchantment has its own row', warn(be), null);
+    eq('no room: a card that goes beneath a unit', warn(ax), null);
+    eq('no room: a spell card', warn(sp), null);
+    for (let i = 0; i < 5; i++) put(st, 'bell', 0, 'z0b' + i);
+    check('no room: an enchantment with a full back row', /no free back zone/.test(warn(be) || ''));
+    eq('no room: the other seat is not told', !!(EngineView.see(st, 1).objs[pu] || {}).noRoom, false);
+    // a cast whose cost frees a zone (materials, a sacrifice) is not warned about: Underworld Goddess
+    const g = add(st, '89_underworld_goddess_of_the_closed_world', 0, 'extra');
+    run(st, ['gainAP', me, num(3)], 0);
+    eq('no room: materials free a zone', warn(g), null);
+  }
 });

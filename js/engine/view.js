@@ -594,6 +594,7 @@ const EngineView = (function () {
         if (!t) continue;
         if (t.marks) o.track = t.marks;
         if ('ready' in t) o.ready = t.ready;
+        if (t.noRoom) o.noRoom = t.noRoom;
       }
     return view;
   }
@@ -646,6 +647,23 @@ const EngineView = (function () {
     if ((rule.materials || []).length) out.push(null);
     return out;
   }
+  // a unit / enchantment card that would find no free zone if it resolved now: 'front' / 'back' (the row), else null. The cast stays
+  // legal (going on the stack may be worth it); the client warns first (owner 2026-12-22). Only a plain summon into the player's row,
+  // and not when its cost takes summons away (materials, a sacrifice free a zone)
+  function noRoomFor(st, seat, o, c) {
+    const sp = c.defaultSpell;
+    if (!sp || !['hand', 'extra'].includes(o.place.at)) return null;
+    const node = (sp.effect || []).find(x => Array.isArray(x) && /^Summon(Unit|Enchantment)$/.test(x[0])),
+      pays = JSON.stringify([sp.cost || [], sp.params || []]);
+    if (!node || node[1] != null || (node[2] || 'main') !== 'main' || /"(materials|summons)"/.test(pays)) return null;
+    const ctx = Engine.ctx({ state: st, controller: seat }),
+      row = Board.rule(ctx, 'rowFor', node[0] === 'SummonEnchantment' ? 'enchantment' : 'unit');
+    return Object.values(st.zones).some(
+      z => z.owner === seat && z.row === row && !z.main && Board.rule(ctx, 'zoneUsable', z.key)
+    )
+      ? null
+      : row;
+  }
   function trackOf(st, seat, o) {
     if (
       Board.isCard(o) ? o.owner !== seat || !TRACKED.includes(o.place.at) : !Board.isSummon(o) || o.place.at !== 'board'
@@ -662,6 +680,7 @@ const EngineView = (function () {
       !sp ? [null] : sp.kind === 'rule' ? ruleMarks(st, seat, o, sp) : [spellMark(st, seat, o, sp)]
     );
     const out = { marks: marks.some(Boolean) ? marks : null };
+    if (Board.isCard(o)) out.noRoom = noRoomFor(st, seat, o, c);
     if (Board.isCard(o) && o.place.at === 'extra') {
       const r = c.summonRule,
         cond = r && r.condition != null ? marks[0] && marks[0].if : { ok: true };

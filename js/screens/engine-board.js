@@ -1891,7 +1891,7 @@ const EngineBoard = (function () {
       const a = C.menu(v, acts, o.id);
       if (a.length) {
         const bar = el('div', 'acts');
-        a.forEach(m => bar.appendChild(button(m.text, 'c-go', () => send(m.cmd))));
+        a.forEach(m => bar.appendChild(button(m.text, 'c-go', () => sendChecked(m.cmd))));
         kids.push(bar);
       }
     }
@@ -2034,7 +2034,7 @@ const EngineBoard = (function () {
     menuAt = { id, x, y };
     $.menu.replaceChildren(
       el('div', 'mt', v.objs[id].name),
-      ...list.map(m => button(m.text, '', () => (closeMenu_(), send(m.cmd))))
+      ...list.map(m => button(m.text, '', () => (closeMenu_(), sendChecked(m.cmd))))
     );
     $.menu.hidden = false;
     const b = $.menu.getBoundingClientRect();
@@ -2253,13 +2253,13 @@ const EngineBoard = (function () {
     if (cmd.t === 'cast' || cmd.t === 'activate') asker = cmd.card || cmd.obj;
     return true;
   }
-  // a command from the player's own hand (a button, a pass on empty space): ending a combat with attacks left asks first
-  // (owner 2026-12-12)
+  // a command from the player's own hand (a button, a card's menu, a card dropped on the table, a pass on empty space): ending the
+  // turn with attacks left (owner 2026-12-12) or casting a summon with no free zone (owner 2026-12-22) asks first
   function sendChecked(cmd) {
     const warn = C.endWarning(v, acts, cmd);
     if (!warn) return send(cmd);
-    const same = c => c.t === cmd.t && c.obj === cmd.obj && c.i === cmd.i;
-    confirmBox(warn, 'End turn', 'Keep attacking').then(ok => ok && open_() && acts.some(same) && send(cmd));
+    const same = c => c.t === cmd.t && c.obj === cmd.obj && c.i === cmd.i && c.card === cmd.card;
+    confirmBox(warn, ...C.warningButtons(cmd)).then(ok => ok && open_() && acts.some(same) && send(cmd));
     return true;
   }
   // every state the manager sends: mine = {cmd} when it answers this client's command
@@ -2477,7 +2477,7 @@ const EngineBoard = (function () {
     S.dirty = true;
     if (!onStack && (!m || !(m.userData.zone || m.userData.pile))) return; // back to the hand
     wish = m && m.userData.zone && v.objs[id].frame !== 'spell' ? { card: id, zone: m.userData.zone } : null;
-    send({ t: 'cast', card: id });
+    sendChecked({ t: 'cast', card: id }); // no free zone: asks first (owner 2026-12-22)
   }
   function click(e) {
     const m = hitAt(e.clientX, e.clientY),

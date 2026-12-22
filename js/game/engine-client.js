@@ -360,9 +360,22 @@ const EngineClient = (function () {
       ? 'A summon of yours can still attack, and its attack counters end with the turn. End your turn?'
       : n + ' summons of yours can still attack, and their attack counters end with the turn. End your turn?';
   }
+  // casting a unit / enchantment with no free zone in its row (owner 2026-12-22: only warn, going on the stack may be worth it)
+  function roomWarning(v, cmd) {
+    const o = cmd && cmd.t === 'cast' ? v.objs[cmd.card] : null;
+    return o && o.noRoom
+      ? 'You have no free ' +
+          o.noRoom +
+          ' zone: ' +
+          o.name +
+          ' will not be summoned and goes to the GY. Cast it anyway?'
+      : null;
+  }
   // a command the player should confirm first: the Passing spell while a summon could still attack with counters that end with the
-  // turn (passingWarning; owner 2026-12-12, then the avatar update). The text of the warning, or null
-  const endWarning = (v, acts, cmd) => passingWarning(v, acts, cmd);
+  // turn (passingWarning; owner 2026-12-12, then the avatar update), a summon with no free zone (roomWarning). The text, or null
+  const endWarning = (v, acts, cmd) => passingWarning(v, acts, cmd) || roomWarning(v, cmd);
+  // the two buttons of that warning: [go on, do not]
+  const warningButtons = cmd => (cmd.t === 'cast' ? ['Cast it', 'Keep it'] : ['End turn', 'Keep attacking']);
   // an object's own commands as menu entries
   function menu(v, acts, id) {
     const o = v.objs[id] || {};
@@ -537,6 +550,7 @@ const EngineClient = (function () {
     buttons,
     auto,
     endWarning,
+    warningButtons,
     menu,
     status,
     mapLines,

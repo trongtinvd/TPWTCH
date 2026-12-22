@@ -27,7 +27,7 @@
       "cost": [["payLife", ["player", "me"], ["value", 1]]],
       "params": [],
       "effect": [["dealDamage", ["player", "foe"], ["value", 2], "normal"]],
-      "oncePerTurn": false,
+      "oncePerTurn": true,
       "in": ["board"],
       "desc": {
         "text": "If this is in the front row:\nCost: pay 1 life.\nDeal 2 damage to your foe.",

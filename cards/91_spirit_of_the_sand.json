@@ -37,19 +37,20 @@
                 "or",
                 ["not", ["count", ["callArg", 3]]],
                 ["count", ["intersect", ["callArg", 3], ["stackObjects", "attack"]]],
+                ["not", ["count", ["intersect", ["callArg", 4], ["players", "foe"]]]],
                 ["count", ["intersect", ["targetsOf", ["callArg", 3]], ["callArg", 1]]]
               ]
             ],
             "leaves"
           ],
-          "Blue shield: only spells that target them affect your main summons"
+          "Blue shield: your foe’s spells affect your main summons only if they target them"
         ]
       ],
       ["addMap", ["player", "me"], "gainLife", ["value", 0], "never"]
     ],
     "desc": {
-      "text": "Choose one: each main summon you control gets a red shield (no spell can target it), or a blue shield (spells on the stack that do not target it do not affect it; attacks still hit it), until it leaves the board. You cannot gain life for the rest of the game.",
-      "of": "87aea94c"
+      "text": "Choose one: each main summon you control gets a red shield (no spell can target it), or a blue shield (your foe’s spells on the stack that do not target it do not affect it; attacks still hit it), until it leaves the board. You cannot gain life for the rest of the game.",
+      "of": "1d84bf17"
     }
   },
   "activate": [],
