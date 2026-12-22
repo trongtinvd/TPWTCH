@@ -9,8 +9,11 @@
 //   knows which cards the foe has left, not where. Guessing hidden cards waits for later bots.
 //   One step (G2): the bot's move plus its own answers to that move's questions (each answer set its own sequence, G6: all of them
 //   up to 24, else 24 seeded random ones), then both players pass until the stack is empty, the turn ends or the game ends. In a
-//   play-out the foe never responds and takes the first option of its questions (G3); the bot's own questions there take the first
-//   option too (N2).
+//   play-out the foe never responds and takes the first option of its questions (G3).
+//   The bot's own questions in a play-out (owner 2026-12-22, replaces N2's "first option": it only ever saw Kaleido-Heart, listed
+//   first, never Rulkallos): each move is played out once with the first options (or the answers the bot expected when it chose its
+//   last move), then up to LIMITS.endings more endings per decision are tried, shared evenly by the moves, one other answer at a
+//   time, from the best endings so far, zone picks last. A move scores as its best ending.
 //   Thinking time (N1): a 10 s deadline per decision, then the best move found so far; thinking runs in slices (think() gives a job
 //   the page steps) so the page stays responsive. Ties: the bot's seeded random generator (G10). Never cancel / back (G11).
 const GreedyBot = (function () {
@@ -29,6 +32,7 @@ const GreedyBot = (function () {
   });
   const LIMITS = Object.freeze({
     deadlineMs: 10000, // a decision stops trying moves after this (N1)
+    endings: 200, // more endings tried per decision, past the first one of each move (owner 2026-12-22)
     answerSets: 24, // answer sets tried per question and sequences per move (G6)
     playout: 200, // commands per play-out (a loop guard: loops are card bugs)
     depth: 6, // questions of one cast / activation expanded into sequences
@@ -224,19 +228,72 @@ const GreedyBot = (function () {
     return out;
   }
 
-  // ---- a play-out: both players pass until the stack is empty again, the turn ends or the game ends. Questions take the first
-  // option (whoever is asked). Changes s
-  function playout(s, turn) {
-    for (let i = 0; i < LIMITS.playout; i++) {
-      if (s.result || s.turn.n !== turn) return s;
+  // ---- a play-out: both players pass until the stack is empty again, the turn ends or the game ends. The foe's questions take the
+  // first option; the bot's own take the expected answer (hint: sig -> ids) or the first option, and every other answer is kept on
+  // m.open to be tried later. A generator (it yields after each command); changes s; returns {v, s, line: the bot's answers}
+  const ZONE = /^z[01][fb]\d$/;
+  function* playout(s, m, line, from, search) {
+    const { p, turn, rng, hint } = search,
+      opened = [];
+    let i = from;
+    for (; i < LIMITS.playout; i++) {
+      if (s.result || s.turn.n !== turn) break;
       if (s.choice) {
-        const c = s.choice;
-        if (!defaults(c).some(ids => !act(s, c.player, { t: 'answer', ids }))) return s; // nothing answers: leave it
+        const c = s.choice,
+          own = c.player === p,
+          key = own ? sig(c) : null,
+          tries = (own && hint && hint.has(key) ? [hint.get(key)] : []).concat(defaults(c)),
+          sets = own ? answerSets(c, rng) : [],
+          base = sets.length > 1 ? Stack.copy(s) : null;
+        const ids = tries.find(x => !act(s, c.player, { t: 'answer', ids: x }));
+        yield;
+        if (!ids) break; // nothing answers: leave it
+        if (base) {
+          const took = JSON.stringify(ids),
+            zone = c.options.every(x => ZONE.test(x));
+          for (const x of sets)
+            if (JSON.stringify(x) !== took) opened.push({ s: base, ids: x, key, line, i: i + 1, zone, v: 0 });
+        }
+        if (own) line = line.concat([{ key, ids }]);
       } else if (s.stack.length || s.turn.window) {
-        if (act(s, s.turn.priority, { t: 'pass' })) return s;
-      } else return s;
+        const why = act(s, s.turn.priority, { t: 'pass' });
+        yield;
+        if (why) break;
+      } else break;
     }
-    return s;
+    const v = score(s, p);
+    for (const o of opened) {
+      o.v = v;
+      m.open.push(o);
+    }
+    if (!m.end || v > m.end.v) m.end = { v, line };
+  }
+  // the next answer to try for a move: zone picks last, then the one branching off the best ending, then the oldest
+  function nextOpen(m) {
+    let k = 0;
+    const better = (a, b) => (a.zone !== b.zone ? b.zone : a.v > b.v);
+    for (let j = 1; j < m.open.length; j++) if (better(m.open[j], m.open[k])) k = j;
+    return m.open.splice(k, 1)[0];
+  }
+  // the other endings (LIMITS.endings), one more per move in turn until none is left; a refused answer costs nothing
+  function* deepen(search, out) {
+    if (out.moves.length < 2) return; // one legal move: nothing to compare, so no reason to think longer
+    let left = LIMITS.endings;
+    for (let live = out.moves; left > 0 && (live = live.filter(m => m.open.length)).length;)
+      for (const m of live) {
+        while (left > 0 && m.open.length) {
+          const o = nextOpen(m),
+            s = Stack.copy(o.s);
+          const why = act(s, search.p, { t: 'answer', ids: o.ids });
+          yield;
+          if (why) continue;
+          left--;
+          out.endings++;
+          yield* playout(s, m, o.line.concat([{ key: o.key, ids: o.ids }]), o.i, search);
+          break;
+        }
+      }
+    out.capped = out.moves.some(m => m.open.length);
   }
   // a question about the bot's own move (a cast / activation still being put on the stack: its targets, costs, modes)
   const ownStep = (s, p) => !!s.choice && s.choice.player === p && Stack.canCancel(s);
@@ -260,82 +317,73 @@ const GreedyBot = (function () {
   }
 
   // ---- one decision as a generator: it yields after each command tried on a copy (the job steps it in slices and may stop it at
-  // the deadline). out = {best, ranked, tried, cut} is filled as it goes
-  function* search(st, p, rng, out) {
+  // the deadline). out.moves is filled as it goes: {seq: the move and its own answers, kind, end: its best ending {v, line}, open:
+  // the answers not tried yet}. First every move once, then the other endings (deepen)
+  function* search(st, p, rng, hint, out) {
     const eye = eyeCopy(st, p, rng),
-      turn = eye.turn.n;
-    const tie = { n: 0 };
-    // a scored sequence: kept when better than the best so far; equal scores share the place (the seeded generator picks)
-    const consider = (seq, s, kind) => {
-      const v = score(s, p);
-      out.tried++;
-      out.ranked.push({ seq, v, kind });
-      if (!out.best || v > out.best.v) {
-        out.best = { seq, v, kind };
-        tie.n = 1;
-      } else if (v === out.best.v && rng() * ++tie.n < 1) out.best = { seq, v, kind };
-    };
+      ctx = { p, turn: eye.turn.n, rng, hint };
+    out.base = eye.choice ? null : score(eye, p);
+    function* first(seq, s, kind) {
+      const m = { seq, kind, end: null, open: [] };
+      yield* playout(s, m, [], 0, ctx);
+      out.moves.push(m);
+      out.endings++;
+      yield;
+    }
     // a question asked of the bot now (case B): each answer set, played out
     if (eye.choice) {
       if (eye.choice.player !== p) return;
       for (const ids of answerSets(eye.choice, rng)) {
         const s = Stack.copy(eye),
           cmd = { t: 'answer', ids };
-        if (act(s, p, cmd)) continue;
+        const why = act(s, p, cmd);
         yield;
-        consider([{ cmd }], playout(s, turn), 'answer');
-        yield;
+        if (!why) yield* first([{ cmd }], s, 'answer');
       }
+      yield* deepen(ctx, out);
       return;
     }
-    // doing nothing: a pass played out when the bot may pass (below), else the game as it is (its own main phase, empty stack)
-    out.base = score(eye, p);
+    // doing nothing: a pass played out when the bot may pass, else the game as it is (its own main phase, empty stack: out.base)
     for (const m of moves(eye, p, rng)) {
       // the move and its own questions: one sequence per answer set (at most answerSets per move), each step tried on a copy
       let front = [{ s: eye, seq: [] }],
-        first = true;
+        start = true;
       for (let d = 0; d <= LIMITS.depth && front.length; d++) {
         const next = [],
           done = [];
         for (const f of front) {
-          if (!first && !ownStep(f.s, p)) {
+          if (!start && !ownStep(f.s, p)) {
             done.push(f);
             continue;
           }
-          const steps = first ? [m.cmd] : answerSets(f.s.choice, rng).map(ids => ({ t: 'answer', ids }));
+          const steps = start ? [m.cmd] : answerSets(f.s.choice, rng).map(ids => ({ t: 'answer', ids }));
           for (const cmd of steps) {
             const s = Stack.copy(f.s),
-              asked = first ? null : sig(f.s.choice);
+              asked = start ? null : sig(f.s.choice);
             const why = act(s, p, cmd);
             yield;
             if (!why) next.push({ s, seq: f.seq.concat([{ cmd, asked }]) });
           }
         }
-        first = false;
+        start = false;
         front = done.concat(next.length > LIMITS.answerSets ? rng.shuffle(next).slice(0, LIMITS.answerSets) : next);
         if (!next.length) break;
       }
-      for (const f of front) {
-        if (!f.seq.length) continue;
-        const s = playout(f.s, turn);
-        if (m.cmd.t === 'pass') {
-          out.base = score(s, p);
-          out.pass = f.seq;
-        } else consider(f.seq, s, m.role || m.cmd.t);
-        if (m.role === 'passing' && !out.passing) out.passing = f.seq;
-        yield;
-      }
+      for (const f of front) if (f.seq.length) yield* first(f.seq, f.s, m.role || m.cmd.t);
     }
+    yield* deepen(ctx, out);
   }
 
   // ---- a bot: think(st, p) gives a job ({step(ms), done, result}); choose(st, p) thinks to the end (tests, headless games).
-  // result = {cmd, ranked: commands best first (the host tries the next one when the engine refuses), ms, tried, cut}
+  // result = {cmd, ranked: commands best first (the host tries the next one when the engine refuses), ms, tried: moves, endings:
+  // play-outs, capped: endings left untried, cut: stopped at the deadline}
   // o: {seed, weights?, now?: the clock (tests), deadlineMs?}
   function create(o) {
     o = o || {};
     const rng = Fuzz.rng(Math.imul((o.seed == null ? 1 : o.seed) | 0, 2654435761 | 0) >>> 0),
       now = o.now || (() => Date.now()),
       deadline = o.deadlineMs == null ? LIMITS.deadlineMs : o.deadlineMs;
+    let hint = null; // the answers the bot expects to give later for its last move (sig -> ids), tried first by the next decision
     let plan = null; // {at: the command count, rest: [{cmd, asked}]} the answers still to give for the move being made
     function fromPlan(st, p) {
       if (!plan || !st.choice || st.choice.player !== p || plan.at !== (st.cmds || 0) || !plan.rest.length) return null;
@@ -346,29 +394,38 @@ const GreedyBot = (function () {
     }
     function finish(st, p, out, t0) {
       const ms = now() - t0;
-      let seq = null;
-      if (st.choice) seq = out.best && out.best.seq;
-      else if (out.best && out.best.v > out.base) seq = out.best.seq;
-      else seq = out.pass || out.passing || (out.best && out.best.seq);
+      // the best move by its best ending (doing nothing, a pass, is not one of them); equal scores: the seeded generator picks
+      const pass = out.moves.find(m => m.kind === 'pass'),
+        passing = out.moves.find(m => m.kind === 'passing'),
+        others = out.moves.filter(m => m !== pass),
+        base = pass ? pass.end.v : out.base,
+        top = Math.max(...others.map(m => m.end.v)),
+        ties = others.filter(m => m.end.v === top),
+        best = ties.length > 1 ? ties[rng.int(0, ties.length - 1)] : ties[0];
+      const chosen = st.choice ? best : best && best.end.v > base ? best : pass || passing || best,
+        seq = chosen && chosen.seq;
+      hint = chosen ? new Map(chosen.end.line.map(x => [x.key, x.ids])) : null;
       // the fallbacks after the chosen one: the other sequences by score (their first command), then pass / the Passing spell
       const ranked = [];
       const add = c => c && !ranked.some(x => JSON.stringify(x) === JSON.stringify(c)) && ranked.push(c);
       if (seq) add(seq[0].cmd);
-      out.ranked
+      others
         .slice()
-        .sort((a, b) => b.v - a.v)
-        .forEach(r => add(r.seq[0].cmd));
-      if (out.pass) add(out.pass[0].cmd);
-      if (out.passing) add(out.passing[0].cmd);
+        .sort((a, b) => b.end.v - a.end.v)
+        .forEach(m => add(m.seq[0].cmd));
+      if (pass) add(pass.seq[0].cmd);
+      if (passing) add(passing.seq[0].cmd);
       plan = seq && seq.length > 1 ? { at: (st.cmds || 0) + 1, rest: seq.slice(1) } : null;
       return {
         cmd: ranked[0] || null,
         ranked,
         ms,
-        tried: out.tried,
+        tried: out.moves.length,
+        endings: out.endings,
+        capped: out.capped,
         cut: out.cut,
-        score: out.best && out.best.v,
-        base: out.base,
+        score: best ? best.end.v : null,
+        base,
       };
     }
     function think(st, p) {
@@ -377,20 +434,29 @@ const GreedyBot = (function () {
       const job = { done: false, result: null };
       if (planned) {
         job.done = true;
-        job.result = { cmd: planned, ranked: [planned], ms: 0, tried: 0, cut: false, planned: true };
+        job.result = {
+          cmd: planned,
+          ranked: [planned],
+          ms: 0,
+          tried: 0,
+          endings: 0,
+          capped: false,
+          cut: false,
+          planned: true,
+        };
         job.step = () => true;
         return job;
       }
       plan = null;
-      const out = { best: null, ranked: [], tried: 0, cut: false, base: null, pass: null, passing: null },
-        gen = search(st, p, rng, out);
+      const out = { moves: [], endings: 0, capped: false, cut: false, base: null },
+        gen = search(st, p, rng, hint, out);
       // runs up to ms of thinking; true when the decision is made (the deadline ends it with the best found so far)
       job.step = ms => {
         if (job.done) return true;
         const t = now();
         for (;;) {
           // the deadline cuts only once there is something to play (pass and the Passing spell are tried first)
-          if ((out.best || out.pass || out.passing) && now() - t0 >= deadline) {
+          if (out.moves.length && now() - t0 >= deadline) {
             out.cut = true;
             gen.return();
             break;
@@ -409,7 +475,7 @@ const GreedyBot = (function () {
       job.step(null);
       return job.result;
     }
-    return { kind: 'greedy', think, choose, forget: () => (plan = null) };
+    return { kind: 'greedy', think, choose, forget: () => (plan = hint = null) };
   }
 
   return {

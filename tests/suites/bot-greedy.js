@@ -248,6 +248,136 @@ Tests.add('bot-greedy', () => {
   eq('game: the state is sound', Fuzz.problems(st, cards0), []);
 });
 
+// ---- the bot's own later questions are searched, not answered with the first option (owner 2026-12-22, his replay seed 913295812:
+// the bot refused every line that made Rulkallos because Kaleido-Heart is listed first)
+Tests.add('bot-greedy-search', () => {
+  const { eq, check } = Tests.ctx;
+  const C = NodeCatalog,
+    num = x => ['value', x],
+    foes = ['summons', 'foe', 'board', 'main'],
+    pick = ['pick', 'me', foes, num(1)];
+  const card = (id, frame, more) => Object.assign(C.setFrame(C.emptyCard(), frame), { id, name: id }, more);
+  const AP = [['spendAP', ['player', 'me'], num(1)]];
+  const spell = (id, effect, cost) => {
+    const c = card(id, 'spell', { spellHp: 0 });
+    Object.assign(c.defaultSpell, { speed: 'Slow', effect, cost: cost || [] });
+    return c;
+  };
+  const unit = (id, power, hp) => card(id, 'summonUnit', { summonPower: power, summonHp: hp });
+  const none = { opp: {}, own: {} };
+  const sum = (st, id, p, col) => {
+    const x = Board.summon(Engine.ctx({ state: st, controller: p }), id, p, p, Board.zoneKey(p, 'front', col), 'main');
+    Kit.settle(st);
+    return x;
+  };
+  const start = (cards, decks) => {
+    const st = Board.newState(cards, Kit.cfg({ stops: [none, none], hand: 0, seed: 3 }));
+    for (const p of [0, 1])
+      for (const id of (decks && decks[p]) || Array(6).fill('filler')) Board.addCard(st, id, p, 'deck');
+    Turn.begin(st);
+    Kit.toMain(st);
+    return st;
+  };
+  // plays the bot's commands (the foe passes) until its turn's stack is empty again
+  const settle = (st, b) => {
+    for (let i = 0; i < 80 && (st.choice || st.stack.length || st.turn.window); i++) {
+      const p = st.choice ? st.choice.player : st.turn.priority;
+      const why = Turn.act(st, p, p === 0 ? b.choose(st, 0).cmd : { t: 'pass' });
+      if (why) return why;
+    }
+    return null;
+  };
+  const pool = EngineLoader.load(
+    Kit.pool([
+      spell('filler', [['gainLife', ['player', 'me'], num(0)]]),
+      // hitting the first unit listed (9 HP) is not worth the card and the action point, killing the others is
+      spell('strike', [['dealDamage', pick, num(3), 'normal']], AP),
+      spell(
+        'volley',
+        [
+          ['dealDamage', ['players', 'me'], num(2), 'normal'],
+          ['dealDamage', pick, num(3), 'normal'],
+          ['dealDamage', pick, num(3), 'normal'],
+        ],
+        AP
+      ),
+      unit('tiny', 1, 9),
+      unit('tiny2', 1, 9),
+      unit('mid', 3, 2),
+      unit('big', 5, 2),
+    ])
+  );
+  eq('fixture: loads', pool.errors, []);
+  // one question at resolution, the good answer listed second: casting is worth it only when the bot sees that answer
+  let st = start(pool.cards);
+  sum(st, 'tiny', 1, 0);
+  const big = sum(st, 'big', 1, 1);
+  Board.addCard(st, 'strike', 0, 'hand');
+  let b = GreedyBot.create({ seed: 5 }),
+    r = b.choose(st, 0);
+  eq('one question: casts it for the answer listed second', r.cmd, { t: 'cast', card: st.hand[0][0] });
+  eq('one question: plays on', [Turn.act(st, 0, r.cmd), settle(st, b)], [null, null]);
+  check('one question: the big unit left the board', st.objs[big].place.at !== 'board');
+  // two questions in a row, both good answers listed last
+  st = start(pool.cards);
+  sum(st, 'tiny', 1, 0);
+  sum(st, 'tiny2', 1, 1);
+  const two = [sum(st, 'mid', 1, 2), sum(st, 'big', 1, 3)];
+  Board.addCard(st, 'volley', 0, 'hand');
+  b = GreedyBot.create({ seed: 5 });
+  r = b.choose(st, 0);
+  eq('two questions: casts it', r.cmd.t, 'cast');
+  eq('two questions: plays on', [Turn.act(st, 0, r.cmd), settle(st, b)], [null, null]);
+  eq(
+    'two questions: both good targets hit',
+    two.map(x => st.objs[x].place.at !== 'board'),
+    [true, true]
+  );
+  // the cap: never more endings than LIMITS.endings beyond one per move; same seed, same decision
+  check('cap: endings counted', r.endings > r.tried && r.endings <= r.tried + GreedyBot.LIMITS.endings + 1);
+
+  // the owner's case with the real cards: Reinoheart enters with Kitkallos on the board; Kaleido-Heart is first in the extra deck
+  const real = EngineLoader.load(
+    Kit.pool(EngineDecks.pool().source.concat([spell('filler', [['gainLife', ['player', 'me'], num(0)]])])),
+    {
+      types: EngineDecks.pool().types || [],
+    }
+  );
+  eq('real cards: load', real.errors, []);
+  st = start(real.cards, [['51_tearlaments_havnis', 'filler', 'filler', 'filler'], null]);
+  const no = q => (q.options.includes('no') ? ['no'] : null); // the fixture's own enter triggers stay unused
+  for (const id of ['55_tearlaments_kaleido_heart', '56_tearlaments_rulkallos']) Board.addCard(st, id, 0, 'extra');
+  for (const [id, col] of [
+    ['50_tearlaments_scheiren', 1],
+    ['54_tearlaments_kitkallos', 2],
+  ]) {
+    Board.summon(Engine.ctx({ state: st, controller: 0 }), id, 0, 0, Board.zoneKey(0, 'front', col), 'main');
+    Kit.settle(st, no);
+  }
+  Board.summon(
+    Engine.ctx({ state: st, controller: 0 }),
+    '53_tearlaments_reinoheart',
+    0,
+    0,
+    Board.zoneKey(0, 'front', 0),
+    'main'
+  );
+  Turn.flow(st);
+  eq('Rulkallos: Reinoheart Calls asks', st.choice && [st.choice.player, st.choice.options], [0, ['yes', 'no']]);
+  b = GreedyBot.create({ seed: 5 });
+  eq('Rulkallos: the bot says yes', b.choose(st, 0).cmd, { t: 'answer', ids: ['yes'] });
+  eq('Rulkallos: plays on', settle(st, b), null);
+  const board = Object.values(st.zones)
+    .filter(z => z.main)
+    .map(z => st.objs[z.main].cardId)
+    .sort();
+  eq('Rulkallos: made with Kitkallos and Havnis, the others stay', board, [
+    '50_tearlaments_scheiren',
+    '53_tearlaments_reinoheart',
+    '56_tearlaments_rulkallos',
+  ]);
+});
+
 // ---- the full greedy-vs-greedy game (G12): only with node tests/run.js --bot-game[=seed] (minutes, not in the normal run)
 if (typeof BOT_GAME !== 'undefined')
   Tests.add('bot-game', () => {
