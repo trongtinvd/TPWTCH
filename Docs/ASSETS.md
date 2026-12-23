@@ -11,7 +11,7 @@ Never change these: `addons/tpwtch`, `.godot`, `build`. Every imported file gets
 | The model of a card or summon | `assets/styles/<style>/cards/<card id>.glb` |
 | The picture on the card face | `assets/styles/<style>/cards/<card id>_picture.png` |
 | The round picture of a boss or avatar | `assets/styles/<style>/avatars/<avatar id>.png` |
-| Table, sky, light, everything around the board | `assets/styles/<style>/board/table.tscn` |
+| Table, sky, light, everything around the board | `assets/styles/<style>/board/table.tscn`, for one stage `board/tables/<stage id>.tscn` |
 | The tiles, the attack sword, the glow | `assets/styles/<style>/board/`, `assets/styles/<style>/materials/` |
 | The card itself (frame, title, numbers) | `assets/styles/<style>/ui/card_face.tscn` |
 | Colours, buttons, panels, fonts of all screens | `scenes/ui/theme.tres` |
@@ -69,7 +69,7 @@ If nothing changes, check the spelling: the name must be exactly the card id, in
 - **Size does not matter.** The game scales a model so that its longest side is 1.5 (a tile is 2 × 2.8), puts it on the ground and centres it.
 - **Front:** in Blender the face looks to **-Y** (front view, numpad 1). Apply rotation and scale (Ctrl+A) before the export.
 - **On the board** a model stands on its card in the **side view** only. It looks towards the player who controls it: you see the front of yours and the back of your foe's.
-- **On the card face** the game takes a photo of the model, a little from the right and from above, with a light of its own. The photo is taken **before any animation plays**, so a rigged character stands in its rest pose (T-pose). For those, make a `<card id>_picture.png`: square, transparent background, 512 × 512 is plenty.
+- **On the card face** the game takes a photo of the model, a little from the right and from above, with a light of its own. The model stands at the start of its `idle` then; without an `idle` a rigged character stands in its rest pose (T-pose). For a better picture, make a `<card id>_picture.png`: square, transparent background, 512 × 512 is plenty.
 - Lights inside a model are not measured for its size, but particles are: large particle boxes make the model small.
 
 ### With your own shaders
@@ -89,19 +89,19 @@ Test shaders on every renderer the game uses: **Forward+** on Windows, **Mobile*
 
 Put them in the model (Blender: one action for each) or in an `AnimationPlayer` of its scene. The game finds them by name. Capital letters do not matter, and skeletons can be different for every model and style.
 
-| Name | When | Now |
-|---|---|---|
-| `enter` | it comes to the board, or you switch to the side view | plays |
-| `idle` | it stands there | plays **only when the model has no `enter`** |
-| `attack` | its attack begins | plays |
-| `hit` | it takes damage | plays |
-| `dies` | it dies | plays, for 0.85 seconds, while the game also moves the card |
-| `idle_wounded` | it stands there with damage | not built yet |
-| `playing_card` | it uses a spell | not built yet |
+| Name | When |
+|---|---|
+| `enter` | it comes to the board |
+| `idle` | it stands there, over and over; also on its card picture and beside the menu |
+| `idle_wounded` | the same, while it has less HP than printed. Without this one it uses `idle` |
+| `attack` | its attack begins |
+| `hit` | it takes damage |
+| `playing_card` | it uses one of its spells |
+| `dies` | it dies. The game waits for it, 4 seconds at most. Without this one the card is knocked back, burnt or sinks |
 
 - A missing animation is no problem, the game skips it.
-- **Loop:** name the action `idle-loop` in Blender. Godot makes it a loop and calls it `idle`.
-- **Not built yet:** after `enter`, `attack` or `hit` the model does not go back to `idle`. It stays in the last pose. Until then, let those three end in the idle pose.
+- After every other animation the model goes back to `idle` by itself, with a short blend (`BLEND` in `autoload/assets.gd`). `idle` and `idle_wounded` always loop, you do not have to set it.
+- They are seen in the side view only.
 - Animations in separate files (like `assets/models/ShieldArmy/Idle.glb`) are not found by themselves. Bring them into one file or into the `AnimationPlayer` of the scene.
 
 ## 5. The board
@@ -111,6 +111,7 @@ Open `scenes/board/table.tscn`, save a copy as `assets/styles/<style>/board/tabl
 | Name | What it is | Size |
 |---|---|---|
 | `board/table` | ground, sky (`WorldEnvironment`), lights, anything around the board | the table is 21 × 25, its top at height -0.1 |
+| `board/tables/<stage id>` | the table of one stage, for example `board/tables/1_test_stage.tscn`. A stage without one uses `board/table` | the same |
 | `board/zone` | one of the 20 zones | 2 × 0.12 × 2.8 |
 | `board/pile` | deck, GY, extra deck, exile | 2 × 0.12 × 2.8 |
 | `board/hand` | the strip under a hand | 11.2 × 0.12 × 2.8 |
@@ -123,7 +124,7 @@ Open `scenes/board/table.tscn`, save a copy as `assets/styles/<style>/board/tabl
 - **A tile of your own** has a `Node3D` as its root. The game colours a `MeshInstance3D` named exactly `Mesh`: blue and red for the players, green and gold when a zone can be picked. For that, its **Material Override** must be a `StandardMaterial3D` with **Resource > Local To Scene** on. With another material it keeps your colours, but then it does **not** show which zones can be picked.
 - Your own tiles have no words ("Front", "Deck") and no gold line. Add them to the scene if you want them.
 - `materials/zone` must be a `StandardMaterial3D` too. The game sets its colour. A very metallic one looks black unless the sky gives it something to reflect.
-- Two large coloured plates (the two halves) lie on the table and light up for the player who must act. They are made by code (`PAD_DIM` and `PAD_LIT` in `scenes/board/board.gd`).
+- Two large coloured plates (the two halves) lie on the table and light up for the player who must act. To have your own instead, put two nodes named exactly `Half0` (near) and `Half1` (far) in the table scene. They rise with the player who must act, and a child named `Lit` is shown only then. Two empty nodes = no plates.
 - Where the side view starts: `scenes/board/board.tscn`, node `Board`, **Side From** and **Turn Speed** in the Inspector.
 - Shadows of the light are off. On the web and with Compatibility, a light with shadows comes out much brighter: look at it there before you turn them on.
 
@@ -169,9 +170,7 @@ Your own decks, settings, replays and logs are not in the project. Godot: Projec
 
 ## 9. Not built yet
 
-- Going back to `idle`, `idle_wounded`, `playing_card` (section 4).
 - Sound and music.
-- Another table for each stage: all battles use `board/table` of the style.
 - Models for bosses: they have only the round picture.
 - Screens and theme for each style.
 - Trying the Android or web files on your PC: the game started from Godot on Windows always takes the `windows` folder.
@@ -181,6 +180,6 @@ Your own decks, settings, replays and logs are not in the project. Godot: Projec
 
 1. One card model in `assets/styles/default/cards`, to learn the way it goes.
 2. The same model as a scene with your toon shader, looked at in all three renderers.
-3. Its animations: `idle-loop` first, without `enter`, then `attack`, `hit`, `dies`.
+3. Its animations: `idle` first, then `attack`, `hit`, `dies`.
 4. The table: `board/table` with your sky and light.
 5. `theme.tres` and the card face.

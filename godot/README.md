@@ -31,6 +31,7 @@ The game asks for its things by name. For `cards/3_zap` it takes the first file 
 | `cards/<card id>` | the model on the board (and its picture on the card) |
 | `cards/<card id>_picture` | another picture for the card face |
 | `board/table` | everything around the board: ground, sky, light (now `scenes/board/table.tscn`) |
+| `board/tables/<stage id>` | the same for the battles on one stage |
 | `board/zone`, `board/pile`, `board/role` | one tile. A node called `Mesh` with a StandardMaterial3D is coloured by the game |
 | `materials/zone` | only the material of the tiles |
 | `ui/card_face` | the card face (now `scenes/ui/card_face.tscn`) |
@@ -38,7 +39,7 @@ The game asks for its things by name. For `cards/3_zap` it takes the first file 
 
 Colours, fonts, buttons and panels of every screen are in one file, `scenes/ui/theme.tres` (open it in Godot, or change one part of a screen in its scene). Panels with a gradient use `GradientBox`, a style box of this project. The fonts in `assets/fonts` are free (their licences are beside them).
 
-Animations of a model are found by name, in any style and with any skeleton: `enter`, `idle`, `attack`, `hit`, `dies` (`idle_wounded` and `playing_card` are not played yet).
+Animations of a model are found by name, in any style and with any skeleton: `enter`, `idle`, `idle_wounded`, `attack`, `hit`, `dies`, `playing_card`.
 
 ## Bosses and stages
 
@@ -68,4 +69,4 @@ Every game of the bot tournament is one line in `user://matches.jsonl` (`Project
 
 `Project > Export` has Windows, Android and Web. For the web copy `tpwtch.js` and `tpwtch.wasm` (from `build/web` after `get-library.bat`) beside `index.html`. GitHub does it after every push: https://trongtinvd.github.io/TPWTCH/play/
 
-Tests: `godot --path godot --script res://tests/play.gd -- 1` plays a game with random clicks; `tests/screens.gd` opens every screen; `tests/look.gd` takes pictures of a replay; `tests/maker.gd` makes a stage and a boss.
+Tests: `godot --path godot --script res://tests/play.gd -- 1` plays a game with random clicks; `tests/screens.gd` opens every screen; `tests/look.gd` takes pictures of a replay; `tests/models.gd` checks animations and the table of a stage; `tests/maker.gd` makes a stage and a boss.

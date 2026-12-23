@@ -26,6 +26,7 @@ func _change() -> void:
 		top.add_child(turn)
 		turn.add_child(model)
 		Pictures.fit(model, 1.9)
+		Assets.play(model, "idle")
 		model.position.y -= 0.95
 		%World.add_child(top)
 		_slots.append({"root": top, "turn": turn, "born": _time})

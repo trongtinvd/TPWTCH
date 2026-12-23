@@ -15,6 +15,7 @@ signal style_changed
 const FOLDER := "res://assets/styles/"
 const EXTENSIONS := [".tscn", ".scn", ".glb", ".gltf", ".tres", ".res", ".gdshader", ".png", ".webp", ".jpg", ".svg", ".ogg", ".wav"]
 const ANIMATIONS := ["enter", "idle", "idle_wounded", "attack", "hit", "dies", "playing_card"]
+const BLEND := 0.15  ## seconds from one animation to the next
 
 var styles: Array = []
 var platform := "windows"
@@ -88,13 +89,51 @@ func card_picture(card_id: String) -> Texture2D:
 static func is_picture(file: String) -> bool:
 	return file.get_extension().to_lower() in ["png", "webp", "jpg", "svg"]
 
-## Plays an animation of a model by its name in ANIMATIONS, when it has one. Names are compared without case, "Idle" is "idle".
-static func play(model: Node, animation: String) -> bool:
-	if model == null:
-		return false
-	for player: AnimationPlayer in model.find_children("*", "AnimationPlayer", true, false):
-		for clip in player.get_animation_list():
-			if clip.to_lower().get_file() == animation:
-				player.play(clip)
-				return true
-	return false
+## Plays an animation of a model by its name in ANIMATIONS, when it has one; then the animation "rest", over and over. Names are compared
+## without case, "Idle" is "idle". Returns how long it takes in seconds, 0 = the model has no such animation.
+static func play(model: Node, animation: String, rest := "") -> float:
+	var player := _player_of(model, animation)
+	if player == null:
+		return 0.0
+	var clip := _clip(player, animation)
+	if animation.begins_with("idle"):
+		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	player.clear_queue()
+	player.play(clip, BLEND)
+	var after := _clip(player, rest) if rest else ""
+	if after:
+		player.get_animation(after).loop_mode = Animation.LOOP_LINEAR
+		player.set_blend_time(clip, after, BLEND)
+		player.queue(after)
+	return player.get_animation(clip).length
+
+static func has_animation(model: Node, animation: String) -> bool:
+	return _player_of(model, animation) != null
+
+## Another rest for a model: now when it is resting, else after what it plays.
+static func rest(model: Node, animation: String) -> void:
+	var player := _player_of(model, animation)
+	if player == null:
+		return
+	var now := player.current_animation.to_lower().get_file()
+	if now.is_empty() or now.begins_with("idle"):
+		if now != animation:
+			play(model, animation)
+		return
+	var clip := _clip(player, animation)
+	player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	player.clear_queue()
+	player.queue(clip)
+
+static func _player_of(model: Node, animation: String) -> AnimationPlayer:
+	if model:
+		for player: AnimationPlayer in model.find_children("*", "AnimationPlayer", true, false):
+			if _clip(player, animation):
+				return player
+	return null
+
+static func _clip(player: AnimationPlayer, animation: String) -> String:
+	for clip in player.get_animation_list():
+		if clip.to_lower().get_file() == animation:
+			return clip
+	return ""

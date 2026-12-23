@@ -2,7 +2,7 @@ class_name Board3D
 extends Node3D
 ## The table: ten zones for each player, their piles and hands, the cards and summons on it. It draws a seat's view and tells what the
 ## pointer does; what that means is the game screen's business. Seen from above, or from the side with the models standing.
-## Its look: assets/styles/<style>/board/table (ground, sky, light), board/zone, board/pile, board/hand, board/role (one tile each),
+## Its look: assets/styles/<style>/board/tables/<stage id> or board/table (ground, sky, light), board/zone, board/pile, board/hand, board/role (one tile each),
 ## board/sword, materials/glow, materials/zone.
 
 signal hovered(hit: Dictionary)
@@ -31,6 +31,7 @@ var pieces := {}  # id -> Piece
 var top_view := true
 var turn := 0.0  # the camera goes round to the far seat's side
 var zoom := 1.0
+var stage := "": set = _set_stage  ## the stage of the battle: board/tables/<stage> is its table
 var band := Rect2(): set = _set_band  ## the part of the window the table is shown in (a phone: between the panels)
 
 var _zones := {}  # key -> {tile, cloud}
@@ -61,6 +62,12 @@ func _ready() -> void:
 	Assets.style_changed.connect(_restyle)
 	get_viewport().size_changed.connect(_frame)
 	_reset_camera()
+
+func _set_stage(id: String) -> void:
+	if id != stage:
+		stage = id
+		if is_node_ready():
+			_restyle()
 
 func _restyle() -> void:
 	for p: Piece in pieces.values() + _leaving:
@@ -95,7 +102,9 @@ static func hand_place(player: int) -> Vector3:
 func _build() -> void:
 	if _scenery:
 		_scenery.queue_free()
-	_scenery = Assets.make("board/table")
+	_scenery = Assets.make("board/tables/" + stage) if stage else null
+	if _scenery == null:
+		_scenery = Assets.make("board/table")
 	if _scenery == null:
 		_scenery = preload("res://scenes/board/table.tscn").instantiate()
 	add_child(_scenery)
@@ -104,14 +113,19 @@ func _build() -> void:
 	_hands.clear()
 	_pads.clear()
 	for p in 2:
-		var pad := MeshInstance3D.new()
-		pad.mesh = BoxMesh.new()
-		pad.mesh.size = Vector3(21, 0.02, 12.5)
-		pad.position = Vector3(0, -0.09, -6.25 if p else 6.25)
-		pad.material_override = StandardMaterial3D.new()
-		pad.material_override.albedo_color = PAD_DIM
-		$Tiles.add_child(pad)
-		_pads.append(pad)
+		var half := _scenery.find_child("Half%d" % p, true, false) as Node3D
+		if half:  # the table brings its own halves; they rise too, their child Lit shows when that player must act
+			_pads.append(half)
+			half.set_meta("y", half.position.y)
+		else:
+			var pad := MeshInstance3D.new()
+			pad.mesh = BoxMesh.new()
+			pad.mesh.size = Vector3(21, 0.02, 12.5)
+			pad.position = Vector3(0, -0.09, -6.25 if p else 6.25)
+			pad.material_override = StandardMaterial3D.new()
+			pad.material_override.albedo_color = PAD_DIM
+			$Tiles.add_child(pad)
+			_pads.append(pad)
 		for row in ["f", "b"]:
 			for column in 5:
 				var key := "z%d%s%d" % [p, row, column]
@@ -251,6 +265,7 @@ func show_view(v: Dictionary, marks := {}) -> float:
 	for x: String in want:
 		var w: Array = want[x]
 		var o := Words.object(v, x)
+		var arrives: bool = not fresh and w[3] != null and (not pieces.has(x) or pieces[x].zone == null)
 		var piece: Piece = pieces.get(x)
 		if piece == null:
 			piece = Piece.new()
@@ -268,7 +283,7 @@ func show_view(v: Dictionary, marks := {}) -> float:
 		piece.set_glow(usable.has(x))
 		piece.set_sword(swords.has(x))
 		piece.set_muted(muted.has(x))
-		piece.stand(not top_view and w[3] != null and v.zones[w[3]].main == x)
+		piece.stand(not top_view and w[3] != null and v.zones[w[3]].main == x, arrives)
 	var deaths := 0.0
 	for x: String in pieces.keys():
 		if want.has(x):
@@ -285,8 +300,7 @@ func show_view(v: Dictionary, marks := {}) -> float:
 		piece.target = pile_place(o.owner, place.at) + Vector3(0, 0.2, 0)
 		piece.dying = true
 		if place.at == "gy" and o.get("died") and piece.zone != null:
-			piece.die(str(o.died))
-			deaths = Piece.DEATH_TIME + 0.15
+			deaths = maxf(deaths, piece.die(str(o.died)) + 0.15)
 		_leaving.append(piece)
 	for key: String in _piles:
 		_show_pile(int(key[0]), key.substr(1), v, usable)
@@ -421,7 +435,13 @@ func _process(delta: float) -> void:
 		var to := RISE if _acts == p else 0.0
 		_lift[p] = lerpf(_lift[p], to, 1.0 - pow(0.85, delta * 60.0))
 		if _pads.size() > p:
-			_pads[p].material_override.albedo_color = PAD_DIM.lerp(PAD_LIT, _lift[p] / RISE)
+			if _pads[p].has_meta("y"):
+				_pads[p].position.y = _pads[p].get_meta("y") + _lift[p]
+				var lit := _pads[p].get_node_or_null("Lit") as Node3D
+				if lit:
+					lit.visible = _acts == p
+			else:
+				_pads[p].material_override.albedo_color = PAD_DIM.lerp(PAD_LIT, _lift[p] / RISE)
 	for key: String in _zones:
 		_zones[key].tile.position.y = _lift[int(key[1])]
 	for key: String in _piles:

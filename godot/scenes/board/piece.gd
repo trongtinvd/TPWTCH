@@ -5,6 +5,7 @@ extends Node3D
 
 const CARD := Vector3(1.6, 0.08, 2.3)
 const DEATH_TIME := 0.85
+const DEATH_LONGEST := 4.0  ## an animation "dies" is cut here
 const RINGS := {"combat": Color("ff3b3b"), "spell": Color("ffa020"), "plain": Color("9aa4b8")}
 const BADGE := 0.62
 
@@ -21,6 +22,7 @@ var model: Node3D
 var dying := false  ## gliding to its pile
 var held := false  ## dragged by the player
 var hover := false
+var wounded := false  ## less HP than printed: it rests in idle_wounded
 
 var _body := Node3D.new()  # turned round for a card of the far player
 var _face := StandardMaterial3D.new()
@@ -81,6 +83,9 @@ func show_card(card: String) -> void:
 		model = null
 
 func show_numbers(n: Dictionary) -> void:
+	wounded = n.has("hp") and int(n.hp[0]) < int(n.hp[1])
+	if model and _death.is_empty():
+		Assets.rest(model, _rest())
 	var key := str(n)
 	if key == _badge_key:
 		return
@@ -181,8 +186,8 @@ func set_muted(on: bool) -> void:
 	if _mute:
 		_mute.visible = on
 
-## The side view: the art of a main summon stands on its card.
-func stand(on: bool) -> void:
+## The side view: the art of a main summon stands on its card. arrives: it came to the board just now
+func stand(on: bool, arrives := false) -> void:
 	if on and model == null and card_id:
 		model = Assets.card_model(card_id)
 		if model:
@@ -192,16 +197,24 @@ func stand(on: bool) -> void:
 			model = box
 			model.position.y = 0.06
 			_body.add_child(model)
-			Assets.play(model, "enter") or Assets.play(model, "idle")
+			if arrives:
+				play("enter")
+			Assets.rest(model, _rest())
 	elif not on and model and _death.is_empty():
 		model.queue_free()
 		model = null
 
-func play(animation: String) -> void:
-	Assets.play(model, animation)
+## Plays an animation of the model, then it rests again. Returns its length, 0 = there is none.
+func play(animation: String) -> float:
+	return Assets.play(model, animation, "" if animation == "dies" else _rest())
 
-## A summon that died shows it before it glides to the GY: "combat" knocked back, "spell" burnt up, "plain" sinks away.
-func die(how: String) -> void:
+func _rest() -> String:
+	return "idle_wounded" if wounded and Assets.has_animation(model, "idle_wounded") else "idle"
+
+## A summon that died shows it before it glides to the GY: "combat" knocked back, "spell" burnt up, "plain" sinks away. With an animation
+## of its own the
+## model plays that and the card stays where it is. Returns how long it takes.
+func die(how: String) -> float:
 	var ring := MeshInstance3D.new()
 	var t := TorusMesh.new()
 	t.inner_radius = 0.42
@@ -214,8 +227,9 @@ func die(how: String) -> void:
 	m.albedo_color = RINGS.get(how, RINGS.plain)
 	ring.material_override = m
 	get_parent().add_child(ring)
-	_death = {"how": how, "t": 0.0, "ring": ring, "from": at}
-	play("dies")
+	var own := minf(play("dies"), DEATH_LONGEST)
+	_death = {"how": "own" if own else how, "t": 0.0, "ring": ring, "from": at, "time": own if own else DEATH_TIME}
+	return _death.time
 
 func is_moving() -> bool:
 	return not _death.is_empty() or not at.is_equal_approx(target)
@@ -237,7 +251,7 @@ func step(delta: float, lift: float) -> bool:
 	return dying and at.distance_to(target) < 0.03
 
 func _dying(delta: float, lift: float) -> void:
-	_death.t += delta / DEATH_TIME
+	_death.t += delta / _death.time
 	var t := minf(_death.t, 1.0)
 	var ring: MeshInstance3D = _death.ring
 	ring.position = _death.from + Vector3(0, 0.05 + lift, 0)
@@ -248,6 +262,8 @@ func _dying(delta: float, lift: float) -> void:
 	var turn := Vector3.ZERO
 	var size := 1.0
 	match _death.how:
+		"own":
+			pass
 		"combat":
 			move = Vector3(0, sin(PI * t) * 1.1, way * 1.3 * t)
 			turn.x = way * 2.2 * t

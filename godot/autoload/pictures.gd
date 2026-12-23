@@ -90,6 +90,7 @@ func _take_art(id: String) -> Texture2D:
 		return null
 	_stand.add_child(model)
 	fit(model, 1.0)
+	Assets.play(model, "idle")  # not in its rest pose
 	var out := await _snap(_photo)
 	model.queue_free()
 	return out

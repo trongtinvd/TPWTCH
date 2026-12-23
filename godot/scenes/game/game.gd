@@ -103,6 +103,7 @@ func _ready() -> void:
 	if not Library.is_loaded:
 		await Library.loaded
 	var why := ""
+	%Board.stage = str((next_replay.get("meta", {}) if next_replay else next_options).get("stage", ""))
 	if next_replay:
 		_at = clampi(next_at, 0, next_replay.cmds.size())
 		why = session.show_replay(next_replay, _at)
@@ -367,6 +368,8 @@ func _animate(before: Dictionary, new: Dictionary, spots: Dictionary) -> float:
 			if %Board.pieces.has(o.get("source")):
 				%Board.pieces[o.source].play("attack")
 			continue
+		if %Board.pieces.has(o.get("source")):
+			%Board.pieces[o.source].play("playing_card")
 		var source := o if o.get("cardId") else Words.object(view, o.get("source"))
 		var panel: Rect2 = %StackPanel.get_global_rect()
 		var to := Vector2(panel.position.x + panel.size.x * (0.6 if o.controller else 0.4), minf(panel.end.y - 40, panel.position.y + 60 + view.stack.size() * 44))
