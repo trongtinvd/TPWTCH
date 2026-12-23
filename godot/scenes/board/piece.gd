@@ -1,139 +1,280 @@
 class_name Piece
 extends Node3D
-## A card or summon on the 3D board: the card with its face, the model standing on it, its numbers, what is marked on it.
+## A card or summon on the 3D board, in a hand or in a zone: the card with its face, its numbers, the sword of a summon that can
+## attack, the glow of a card that can be used, and in the side view the model standing on it. The board moves it.
 
-const CARD := Vector3(1.6, 0.05, 2.3)
+const CARD := Vector3(1.6, 0.08, 2.3)
+const DEATH_TIME := 0.85
+const RINGS := {"combat": Color("ff3b3b"), "spell": Color("ffa020"), "plain": Color("9aa4b8")}
+const BADGE := 0.62
+
+static var _glow: Material
+static var _side: StandardMaterial3D
 
 var id := ""
 var card_id := "?"
+var side := 0  ## whose half it lies on: it rises with it
+var zone: Variant = null
+var target := Vector3.ZERO  ## where the board wants it (without the rise of its half)
+var at := Vector3.ZERO
 var model: Node3D
-var data := {}
+var dying := false  ## gliding to its pile
+var held := false  ## dragged by the player
+var hover := false
 
+var _body := Node3D.new()  # turned round for a card of the far player
 var _face := StandardMaterial3D.new()
-var _glow: MeshInstance3D
-var _numbers: Label3D
-var _name: Label3D
-var _sword: Label3D
-var _move: Tween
+var _back := StandardMaterial3D.new()
+var _glow_plane: MeshInstance3D
+var _badges: Array[Node3D] = []
+var _badge_key := ""
+var _sword: Node3D
+var _mute: Sprite3D
+var _death := {}
 
 func _init() -> void:
+	add_child(_body)
 	var card := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = CARD
 	card.mesh = box
-	card.material_override = _edge_material()
-	card.position.y = CARD.y / 2
-	add_child(card)
-	var top := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(CARD.x, CARD.z) * 0.99
-	top.mesh = plane
-	top.position.y = CARD.y + 0.004
-	top.material_override = _face
-	_face.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_face.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	add_child(top)
-	_glow = MeshInstance3D.new()
-	var ring := PlaneMesh.new()
-	ring.size = Vector2(CARD.x, CARD.z) * 1.16
-	_glow.mesh = ring
-	_glow.position.y = 0.012
-	_glow.visible = false
-	_glow.material_override = StandardMaterial3D.new()
-	_glow.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	add_child(_glow)
-	_numbers = _label(72, Vector3(0, 0.32, 1.02))
-	_name = _label(34, Vector3(0, 0.1, 1.3))
-	_sword = _label(110, Vector3(0.75, 0.5, -0.9))
-	_sword.text = "⚔"
-	_sword.modulate = Color("ffd34d")
+	if _side == null:
+		_side = StandardMaterial3D.new()
+		_side.albedo_color = Color("1b1d24")
+	card.material_override = _side
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_body.add_child(card)
+	_body.add_child(_plane(Vector2(CARD.x, CARD.z), CARD.y / 2 + 0.002, _face))
+	var under := _plane(Vector2(CARD.x, CARD.z), -CARD.y / 2 - 0.002, _back)
+	under.rotation.x = PI
+	_body.add_child(under)
+	for m: StandardMaterial3D in [_face, _back]:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	Pictures.made.connect(_picture_made)
+	_wear(_back, "")
 
-func _edge_material() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("c9a54a")
+static func _plane(size: Vector2, y: float, material: Material) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var p := PlaneMesh.new()
+	p.size = size
+	m.mesh = p
+	m.position.y = y
+	m.material_override = material
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m
 
-func _label(size: int, at: Vector3) -> Label3D:
-	var l := Label3D.new()
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.font_size = size
-	l.outline_size = 18
-	l.pixel_size = 0.006
-	l.no_depth_test = true
-	l.position = at
-	add_child(l)
-	return l
-
-func show_object(o: Dictionary, with_model: bool) -> void:
-	data = o
+func show_object(o: Dictionary, turned: bool) -> void:
 	id = str(o.get("id", ""))
+	_body.rotation.y = PI if turned else 0.0
 	var hidden: bool = o.get("hidden", false) or not o.get("cardId")
-	var now := "" if hidden else str(o.cardId)
-	if now != card_id:
-		card_id = now
-		_wear(Pictures.face(card_id))
-		if model:
-			model.queue_free()
-			model = null
-	if with_model and card_id and model == null:
-		model = Assets.card_model(card_id)
-		if model:
-			add_child(model)
-			Pictures.fit(model, 1.25)
-			model.position.y += CARD.y
-			Assets.play(model, "enter") or Assets.play(model, "idle")
-	elif model and not with_model:
+	show_card("" if hidden else str(o.cardId))
+	show_numbers({} if hidden else Words.numbers(o))
+
+func show_card(card: String) -> void:
+	if card == card_id:
+		return
+	card_id = card
+	_wear(_face, card)
+	if model:
 		model.queue_free()
 		model = null
-	if model and o.get("owner") != null:
-		model.rotation.y = 0.0
-	var n := Words.numbers(o) if not hidden else {}
-	_numbers.text = ("%s / %s" % [n.power[0], n.hp[0]] if n.has("power") else str(n.hp[0]) if n.has("hp") else "")
-	_numbers.modulate = Color.WHITE
-	for key: String in n:
-		if n[key][0] != n[key][1]:
-			_numbers.modulate = Color("ff8d85") if n[key][0] < n[key][1] else Color("7dff9a")
-	_name.text = "" if hidden or not with_model else str(o.name)
-	_sword.visible = Words.attack_counters(o) > 0
 
-func mark(how: String) -> void:
-	_glow.visible = how != ""
-	if how:
-		_glow.material_override.albedo_color = {"usable": Color("ffd34d"), "option": Color("ff5a4d"), "picked": Color("3fe07a"), "selected": Color("8fb4ff")}[how]
-
-func go(to: Vector3, at_once: bool) -> void:
-	if _move:
-		_move.kill()
-	if at_once or not is_inside_tree():
-		position = to
+func show_numbers(n: Dictionary) -> void:
+	var key := str(n)
+	if key == _badge_key:
 		return
-	if position.is_equal_approx(to):
-		return
-	_move = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_move.tween_property(self, "position", to + Vector3(0, 0.6, 0), 0.18)
-	_move.tween_property(self, "position", to, 0.14)
+	_badge_key = key
+	for b in _badges:
+		b.queue_free()
+	_badges.clear()
+	for what: String in n:
+		var c := Badge.colors(n[what], what == "power")
+		var b := round_number(str(n[what][0]), c[0], c[1])
+		b.position = Vector3((-1 if what == "power" else 1) * (CARD.x / 2 - 0.3), 0.07, CARD.z / 2 - 0.3)
+		_body.add_child(b)
+		_badges.append(b)
 
-## An attack: a jump towards the foe and back.
-func lunge(toward: Vector3) -> void:
-	Assets.play(model, "attack")
-	var from := position
-	var t := create_tween().set_trans(Tween.TRANS_QUAD)
-	t.tween_property(self, "position", from.lerp(toward, 0.45) + Vector3(0, 0.5, 0), 0.14)
-	t.tween_property(self, "position", from, 0.2)
+## A disc with a number lying on the board.
+static func round_number(text: String, fill: Color, line: Color) -> Node3D:
+	var out := Node3D.new()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = Badge.disc(fill, line)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	out.add_child(_plane(Vector2(BADGE, BADGE), 0.0, m))
+	var l := Label3D.new()
+	l.text = text
+	l.font = preload("res://assets/fonts/text_heavy.tres")
+	l.font_size = 64
+	l.outline_size = 14
+	l.outline_modulate = Color(0, 0, 0, 0.8)
+	l.pixel_size = BADGE / 64.0 * (0.3 if text.length() > 3 else 0.4 if text.length() > 2 else 0.53)
+	l.rotation.x = -PI / 2
+	l.position.y = 0.006
+	l.render_priority = 2
+	l.outline_render_priority = 1
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	out.add_child(l)
+	return out
 
-func leave() -> void:
-	id = ""
-	Assets.play(model, "dies")
-	var t := create_tween().set_parallel()
-	t.tween_property(self, "scale", Vector3.ONE * 0.05, 0.25)
-	t.tween_property(self, "position:y", position.y + 0.8, 0.25)
-	t.chain().tween_callback(queue_free)
+func set_glow(on: bool) -> void:
+	if on and _glow_plane == null:
+		if _glow == null:
+			_glow = Assets.find("materials/glow") as Material
+		_glow_plane = _plane(Vector2(CARD.x, CARD.z) + Vector2(0.5, 0.5), 0.052, _glow)
+		add_child(_glow_plane)
+	if _glow_plane:
+		_glow_plane.visible = on
+
+func set_sword(on: bool) -> void:
+	if on and _sword == null:
+		_sword = Assets.make("board/sword") as Node3D
+		if _sword == null:
+			_sword = _make_sword()
+		_sword.position.y = 0.45
+		_body.add_child(_sword)
+	if _sword:
+		_sword.visible = on
+
+func _make_sword() -> Node3D:
+	var out := Node3D.new()
+	for part: Array in [[Vector3(0.16, 0.05, 1.2), Vector3.ZERO, Color("dfe6f0")], [Vector3(0.6, 0.08, 0.1), Vector3(0, 0, 0.62), Color("d9a93a")],
+			[Vector3(0.08, 0.08, 0.4), Vector3(0, 0, 0.85), Color("d9a93a")]]:
+		var m := MeshInstance3D.new()
+		m.mesh = BoxMesh.new()
+		m.mesh.size = part[0]
+		m.position = part[1]
+		m.material_override = _metal(part[2])
+		out.add_child(m)
+	var tip := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.08
+	cone.height = 0.35
+	cone.radial_segments = 4
+	tip.mesh = cone
+	tip.rotation.x = -PI / 2
+	tip.position.z = -0.77
+	tip.material_override = _metal(Color("dfe6f0"))
+	out.add_child(tip)
+	out.scale = Vector3.ONE * 0.85
+	return out
+
+func _metal(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.metallic = 0.3
+	m.roughness = 0.35
+	return m
+
+## The mark of a card the player told to stop asking for attention.
+func set_muted(on: bool) -> void:
+	if on and _mute == null:
+		_mute = Sprite3D.new()
+		_mute.texture = preload("res://assets/icons/mute.svg")
+		_mute.pixel_size = 0.5 / _mute.texture.get_width()
+		_mute.axis = Vector3.AXIS_Y
+		_mute.position = Vector3(-CARD.x / 2 + 0.3, 0.07, -CARD.z / 2 + 0.3)
+		add_child(_mute)
+	if _mute:
+		_mute.visible = on
+
+## The side view: the art of a main summon stands on its card.
+func stand(on: bool) -> void:
+	if on and model == null and card_id:
+		model = Assets.card_model(card_id)
+		if model:
+			var box := Node3D.new()
+			box.add_child(model)
+			Pictures.fit(model, 1.5)
+			model = box
+			model.position.y = 0.06
+			_body.add_child(model)
+			Assets.play(model, "enter") or Assets.play(model, "idle")
+	elif not on and model and _death.is_empty():
+		model.queue_free()
+		model = null
+
+func play(animation: String) -> void:
+	Assets.play(model, animation)
+
+## A summon that died shows it before it glides to the GY: "combat" knocked back, "spell" burnt up, "plain" sinks away.
+func die(how: String) -> void:
+	var ring := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.42
+	t.outer_radius = 0.5
+	ring.mesh = t
+	ring.scale.y = 0.1
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = RINGS.get(how, RINGS.plain)
+	ring.material_override = m
+	get_parent().add_child(ring)
+	_death = {"how": how, "t": 0.0, "ring": ring, "from": at}
+	play("dies")
+
+func is_moving() -> bool:
+	return not _death.is_empty() or not at.is_equal_approx(target)
+
+## One picture further; lift = how far its half stands up now. True = it arrived in its pile and can go.
+func step(delta: float, lift: float) -> bool:
+	if held:
+		return false
+	if not _death.is_empty():
+		_dying(delta, lift)
+		return false
+	var k := 1.0 - pow(0.8, delta * 60.0)
+	at = at.lerp(target, k)
+	if at.distance_squared_to(target) < 0.00001:
+		at = target
+	position = at + Vector3(0, lift, 0)
+	var s := lerpf(scale.x, 1.12 if hover and zone == null else 1.0, 1.0 - pow(0.7, delta * 60.0))
+	scale = Vector3(s, 1, s)
+	return dying and at.distance_to(target) < 0.03
+
+func _dying(delta: float, lift: float) -> void:
+	_death.t += delta / DEATH_TIME
+	var t := minf(_death.t, 1.0)
+	var ring: MeshInstance3D = _death.ring
+	ring.position = _death.from + Vector3(0, 0.05 + lift, 0)
+	ring.scale = Vector3(1 + 2.2 * t, 0.1, 1 + 2.2 * t)
+	ring.material_override.albedo_color.a = 0.9 * (1 - t)
+	var way := -1.0 if side else 1.0
+	var move := Vector3.ZERO
+	var turn := Vector3.ZERO
+	var size := 1.0
+	match _death.how:
+		"combat":
+			move = Vector3(0, sin(PI * t) * 1.1, way * 1.3 * t)
+			turn.x = way * 2.2 * t
+		"spell":
+			move.y = 0.7 * t
+			turn.y = 4 * PI * t * t
+			size = 1 - 0.85 * t
+		_:
+			move.y = -0.45 * t
+			size = 1 - 0.3 * t
+	position = _death.from + move + Vector3(0, lift, 0)
+	rotation = turn
+	scale = Vector3.ONE * size
+	if _death.t >= 1.0:
+		ring.queue_free()
+		_death = {}
+		rotation = Vector3.ZERO
+		scale = Vector3.ONE
+		stand(false)
 
 func _picture_made(key: String) -> void:
 	if key == "face:" + card_id:
-		_wear(Pictures.face(card_id))
+		_wear(_face, card_id)
+	if key == "face:":
+		_wear(_back, "")
 
-func _wear(picture: Texture2D) -> void:
-	_face.albedo_texture = picture
-	_face.albedo_color = Color.WHITE if picture else Color("1d2550")  # still being made
+func _wear(m: StandardMaterial3D, card: String) -> void:
+	var picture := Pictures.face(card)
+	m.albedo_texture = picture
+	m.albedo_color = Color.WHITE if picture else Color("1d2550")  # still being made

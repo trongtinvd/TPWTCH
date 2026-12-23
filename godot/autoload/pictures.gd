@@ -4,8 +4,8 @@ extends Node
 
 signal made(key: String)
 
-const ART := Vector2i(320, 240)
-const FACE := Vector2i(384, 552)
+const ART := Vector2i(256, 256)
+const FACE := Vector2i(320, 460)
 
 var _done := {}  # key -> Texture2D
 var _wanted: Array[String] = []
@@ -23,7 +23,7 @@ func _ready() -> void:
 	_camera = Camera3D.new()
 	_camera.fov = 30
 	_photo.add_child(_camera)
-	_camera.look_at_from_position(Vector3(1.1, 1.15, 2.6), Vector3(0, 0.45, 0))
+	_camera.look_at_from_position(Vector3(1.35, 0.95, 2.3), Vector3(0, 0.42, 0))
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-45, 30, 0)
 	_photo.add_child(sun)
@@ -100,6 +100,7 @@ func _take_face(id: String) -> Texture2D:
 		paper = preload("res://scenes/ui/card_face.tscn").instantiate()
 	_paper.add_child(paper)
 	paper.size = FACE
+	paper.show_numbers = false
 	paper.show_printed(id)
 	var out := await _snap(_paper)
 	paper.queue_free()

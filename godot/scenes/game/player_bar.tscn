@@ -1,0 +1,86 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/game/player_bar.gd" id="1"]
+[ext_resource type="Script" path="res://scenes/game/portrait.gd" id="2"]
+
+[sub_resource type="StyleBoxFlat" id="ring"]
+draw_center = false
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.247, 0.878, 0.478, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+expand_margin_left = 10.0
+expand_margin_top = 8.0
+expand_margin_right = 10.0
+expand_margin_bottom = 8.0
+
+[node name="PlayerBar" type="PanelContainer"]
+script = ExtResource("1")
+offset_right = 150.0
+
+[node name="Column" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 4
+mouse_filter = 2
+
+[node name="Head" type="HBoxContainer" parent="Column"]
+layout_mode = 2
+theme_override_constants/separation = 8
+mouse_filter = 2
+
+[node name="Portrait" type="Control" parent="Column/Head"]
+unique_name_in_owner = true
+script = ExtResource("2")
+layout_mode = 2
+custom_minimum_size = Vector2(38, 38)
+mouse_filter = 2
+
+[node name="Name" type="Label" parent="Column/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Bold"
+text = "Player"
+clip_text = true
+size_flags_horizontal = 3
+
+[node name="Bar" type="HBoxContainer" parent="Column"]
+layout_mode = 2
+theme_override_constants/separation = 8
+mouse_filter = 2
+
+[node name="Life" type="ProgressBar" parent="Column/Bar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 10)
+show_percentage = false
+size_flags_vertical = 4
+mouse_filter = 2
+size_flags_horizontal = 3
+
+[node name="Number" type="Label" parent="Column/Bar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Bold"
+custom_minimum_size = Vector2(22, 0)
+text = "20"
+horizontal_alignment = 2
+
+[node name="Points" type="HFlowContainer" parent="Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 3
+custom_minimum_size = Vector2(0, 16)
+mouse_filter = 2
+
+[node name="Option" type="Panel" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("ring")

@@ -76,6 +76,8 @@ func _battle() -> void:
 	%Picture.visible = %Picture.texture != null
 	var text := list.about if waiting else battle.before
 	if last:
+		if last.get("draw", false):
+			text = "[b]A draw: this battle again, with the life and the cards from before it.[/b]\n\n" + text
 		if last.won and list.battles[last.at].after:
 			text = list.battles[last.at].after + "\n\n" + text
 		if list.is_run and not _running():

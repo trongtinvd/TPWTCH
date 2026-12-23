@@ -91,7 +91,7 @@ static func how(v: Dictionary, x: Variant) -> String:
 	return "table" if x in v.piles.hand[v.seat] else "list"
 
 ## What is asked: {title, list: the options shown in the panel, quick: one click answers it, cancel, back}; {} = nothing.
-static func question(v: Dictionary) -> Dictionary:
+static func question(v: Dictionary, asker := "") -> Dictionary:
 	if not is_asked(v):
 		return {}
 	var c: Dictionary = v.choice
@@ -99,20 +99,19 @@ static func question(v: Dictionary) -> Dictionary:
 	var kind := str(a.get("kind", ""))
 	var quick: bool = c.n == 1 and c.min == 1 and not kind in ["order", "arrange"]
 	var who := ""
-	if a.get("trigger") is Dictionary:
-		who = name_of(v, a.trigger.self) + ": "
-	elif not v.stack.is_empty() and kind != "order":
-		who = name_of(v, v.stack[0]) + ": "
+	var from := source(v, asker)
+	if from and kind != "order":
+		who = name_of(v, from) + ": "
 	var title := str(a.prompt) if a.get("prompt") else ""
 	if title == "":
 		match kind:
-			"order": title = "Order the triggers (the bottom one resolves first)"
+			"order": title = "Order the triggers"
 			"may": title = "Use this trigger?"
 			"sayYes": title = "Yes or no?"
 			"mode": title = "Choose a mode"
 			"name": title = "Declare a card name"
 			"type": title = "Declare a type"
-			"arrange": title = "Put the cards back: above the deck = on top%s" % (", below it = to the bottom" if a.get("bottom") else "")
+			"arrange": title = "Put the cards back"
 			"material": title = "Material %d of %d for %s" % [a.i, a.of, name_of(v, a.card)]
 			"zone": title = "Choose a zone"
 			_: title = "Choose %s" % amount(c)
@@ -292,10 +291,174 @@ static func type_line(v: Dictionary, o: Dictionary) -> String:
 
 static func status_text(v: Dictionary, s: Dictionary) -> String:
 	var from := " from " + name_of(v, s.source) if s.get("source") is String and v.objs.has(s.source) else ""
+	var ends := until_text(v, str(s.get("until", "")))
+	var until := " (%s)" % ends if ends else ""
 	match s.kind:
-		"damage": return "%d damage%s" % [s.amount, from]
-		"paid": return "Paid %d life" % s.amount
+		"damage": return "%d damage%s%s%s" % [s.amount, ", non-lethal" if "nonLethal" in s.get("flags", []) else "", from, until]
+		"paid": return "Paid %d life%s" % [s.amount, from]
 		"stackDamage": return "%d damage on the stack%s" % [s.amount, from]
 		"counter": return "%d %s counter%s" % [s.amount, s.name, "" if s.amount == 1 else "s"]
 		"revealed": return "Revealed"
 	return ""
+
+static func until_text(v: Dictionary, until: String) -> String:
+	if until == "turnEnd":
+		return "until end of turn"
+	if until == "passingPut":
+		return "until the Passing spell is put on the stack"
+	if until.begins_with("turnEnd:"):
+		return "until %s turn ends" % ("your" if int(until.substr(8)) == v.seat else "your foe's")
+	return ""
+
+# ---- what maps (changes) a thing: the Maps section of the inspector
+const MAP_NAMES := {"power": "Power", "maxHp": "Max HP", "canBeAffected": "Affected by effects", "attackSpeed": "Attack speed",
+	"canActivate": "Activate spells usable", "canArrive": "Can arrive on the board", "whereCardGoes": "Where cards go",
+	"damageTo": "Damage taken", "damageGoesTo": "Damage goes to", "spellEffect": "Spell replaced", "whenDamageDealt": "Damage dealt",
+	"diesAtLethal": "Dies at lethal damage", "gainLife": "Life gain", "whenLifeGained": "Life gained", "whenCannotDraw": "Empty deck",
+	"whenMainLeaves": "Main summon left", "canFillSlot": "Fits as material", "canResolve": "Resolves", "spellsOf": "Spells",
+	"controllerAfterCast": "Controller once cast", "canUseSpells": "Spells usable", "stackHp": "HP on the stack",
+	"summonAs": "Summoned as", "typesOf": "Types", "visibleTo": "Seen by", "canUseZone": "Zone usable"}
+
+static func map_source(v: Dictionary, m: Dictionary) -> String:
+	if m.get("hidden"):
+		return "a hidden source"
+	if is_player(m.get("source")):
+		var a: Variant = v.players[int(m.source)].get("avatar")
+		return str(a.name) if a is Dictionary else "you" if int(m.source) == v.seat else "your foe"
+	return str(m.sourceName) if m.get("sourceName") else "an effect"
+
+## [{key, name, tag (how long), source, desc, text}], the newest first
+static func map_lines(v: Dictionary, x: Dictionary) -> Array:
+	var out := []
+	for m: Dictionary in x.get("maps", []) if x.get("maps") is Array else []:
+		var hidden: bool = m.get("hidden", false)
+		var tag := "passive"
+		if m.kind == "status":
+			tag = until_text(v, str(m.get("until", "")))
+			if tag == "":
+				tag = {"leaves": "until it leaves", "never": "permanent"}.get(str(m.get("until", "")), "status")
+		out.append({"key": "%s:%s" % [m.get("seq"), m.map], "name": MAP_NAMES.get(m.map, str(m.map).capitalize().to_lower().capitalize()), "tag": tag,
+			"source": map_source(v, m) + (" · " + str(m.spell) if m.get("spell") and not hidden else ""),
+			"desc": "" if hidden or not m.get("desc") else str(m.desc),
+			"text": "" if hidden or not m.get("text") else ("becomes: " if m.kind == "status" else "") + str(m.text)})
+	return out
+
+## "Power 3 → 4 (War Drum) → 8 (a hidden source)"
+static func stat_steps(v: Dictionary, x: Dictionary) -> Array:
+	var out := []
+	if not x.get("base") is Dictionary or not x.get("maps") is Array:
+		return out
+	for k: String in ["power", "maxHp"]:
+		var steps: Array = x.maps.filter(func(m: Dictionary) -> bool: return m.map == k and m.get("after") != null)
+		if steps.is_empty() or x.base.get(k) == null:
+			continue
+		steps.reverse()
+		var words := ["%s %s" % [MAP_NAMES[k], x.base[k]]]
+		for m: Dictionary in steps:
+			words.append("%s (%s)" % [m.after, map_source(v, m)])
+		out.append(" → ".join(words))
+	return out
+
+# ---- the table
+## Every summon that holds an attack counter, and an attacker whose attack is on the stack.
+static func sword_ids(v: Dictionary) -> Dictionary:
+	var out := {}
+	for z: Dictionary in v.zones.values():
+		if z.main and attack_counters(object(v, z.main)) > 0:
+			out[z.main] = true
+	for x: String in v.stack:
+		var o := object(v, x)
+		if o.get("type") == "attack" and o.get("source"):
+			out[o.source] = true
+	return out
+
+static func _targets(o: Dictionary) -> Array:
+	var out := []
+	for t: Variant in o.get("targets", []) if o.get("targets") is Array else []:
+		for x: Variant in t if t is Array else [t]:
+			if not x in out:
+				out.append(x)
+	return out
+
+static func targets(o: Dictionary) -> Array:
+	return _targets(o)
+
+## id -> [{text, mine, sure}]: what targets it, and the secrets that are or may be on it.
+static func notes(v: Dictionary) -> Dictionary:
+	var out := {}
+	var stack: Array = v.stack.duplicate()
+	stack.reverse()
+	for x: String in stack:
+		var o := object(v, x)
+		if o.get("type") == "attack":
+			continue
+		for t: Variant in _targets(o):
+			out.get_or_add(t, []).append({"text": "◎ Targeted by " + str(o.get("name")), "mine": o.get("controller") == v.seat, "kind": "target", "sure": true})
+	var found := {}
+	for r: Dictionary in v.get("secrets", []) if v.get("secrets") is Array else []:
+		var sure: bool = r.get("on") != null
+		for x: Variant in [r.on] if sure else r.cands:
+			var key := "%s|%s|%s" % [x, r.get("name"), sure]
+			if found.has(key):
+				found[key].n += 1
+				continue
+			found[key] = {"name": str(r.name) if r.get("name") else "an effect", "n": 1, "mine": r.by == v.seat, "kind": "secret", "sure": sure}
+			out.get_or_add(x, []).append(found[key])
+	for s: Dictionary in found.values():
+		s.text = "Secret: %s%s" % [s.name, " ×%d" % s.n if s.n > 1 else ""] if s.sure else "Might have %s%s" % ["up to %d " % s.n if s.n > 1 else "", s.name]
+	return out
+
+## Which object asks the question on screen: the trigger being put on the stack, the card being cast (asker), else the top of the stack.
+static func source(v: Dictionary, asker: String) -> String:
+	var a := about(v)
+	if a.get("trigger") is Dictionary:
+		return str(a.trigger.self)
+	if a.get("kind") == "order":
+		return ""
+	return asker if asker else str(v.stack[0]) if not v.stack.is_empty() else ""
+
+## The fusion panel: {step: "unit"} or {step: "material", unit, slot, of, picked, included, slots (words of each)}; {} = another question.
+static func fusion(v: Dictionary) -> Dictionary:
+	if not is_asked(v) or v.choice.options.is_empty():
+		return {}
+	var a := about(v)
+	if a.get("kind") == "material":
+		var lines := []
+		for b: Dictionary in v.get("cards", {}).get(object(v, a.card).get("cardId"), {}).get("boxes", []):
+			if b.kind == "materials":
+				for l: Dictionary in b.lines:
+					if l.k == "mat":
+						lines.append(l.t)
+		var slots := []
+		for i in int(a.of):
+			slots.append(lines[i] if i < lines.size() else "Material %d" % (i + 1))
+		return {"step": "material", "unit": a.card, "slot": int(a.i), "of": int(a.of), "picked": a.get("picked", []), "included": a.get("included", []), "slots": slots}
+	var extra: Array = v.piles.extra[v.seat]
+	if a.get("kind") == "pick" and v.choice.n == 1 and v.choice.options.all(func(x: Variant) -> bool: return x in extra):
+		return {"step": "unit"}
+	return {}
+
+## The new objects of the stack, the life and HP that changed, the cards milled, the arrivals refused.
+static func changes(a: Dictionary, b: Dictionary) -> Dictionary:
+	var out := {"stack": [], "hits": [], "mills": [], "refused": []}
+	if a.is_empty() or a.seat != b.seat:
+		return out
+	out.stack = b.stack.filter(func(x: String) -> bool: return not x in a.stack)
+	for p in 2:
+		if a.players[p].life != b.players[p].life:
+			out.hits.append({"player": p, "n": b.players[p].life - a.players[p].life})
+		for x: String in b.piles.gy[p]:
+			if not x in a.piles.gy[p] and object(b, x).get("from") == "deck":
+				out.mills.append({"id": x, "p": p})
+	for x: String in b.objs:
+		var was := object(a, x)
+		var now := object(b, x)
+		if now.get("type") == "summon" and was.get("hp") != null and now.get("hp") != null and was.hp != now.hp:
+			out.hits.append({"id": x, "n": now.hp - was.hp})
+	var seen: Array = (a.refused if a.get("refused") is Array else []).map(func(r: Dictionary) -> int: return r.seq)
+	for r: Dictionary in b.refused if b.get("refused") is Array else []:
+		if not r.seq in seen:
+			out.refused.append(r)
+	return out
+
+const WHY := {"life": "no life left", "deck": "a draw from an empty deck", "surrender": "surrender", "left": "the other player left", "effect": "a card effect"}

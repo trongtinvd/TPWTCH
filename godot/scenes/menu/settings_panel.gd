@@ -38,6 +38,6 @@ func _ready() -> void:
 func _box(to: Container, text: String, on: Variant, done: Callable) -> void:
 	var b := CheckBox.new()
 	b.text = text
-	b.button_pressed = bool(on)
+	b.button_pressed = (true if on else false)
 	b.toggled.connect(done)
 	to.add_child(b)

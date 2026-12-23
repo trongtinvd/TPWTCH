@@ -1,0 +1,70 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/game/stack_panel.gd" id="1"]
+
+[node name="StackPanel" type="PanelContainer"]
+script = ExtResource("1")
+offset_right = 210.0
+offset_bottom = 640.0
+
+[node name="Column" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Head" type="HBoxContainer" parent="Column"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="Column/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Bold"
+text = "Stack"
+theme_override_font_sizes/font_size = 12
+size_flags_horizontal = 3
+autowrap_mode = 3
+
+[node name="Events" type="Button" parent="Column/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PlainButton"
+text = "≡"
+tooltip_text = "All events"
+
+[node name="Export" type="Button" parent="Column/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PlainButton"
+text = "↓"
+tooltip_text = "Export the log"
+
+[node name="Flip" type="Button" parent="Column/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PlainButton"
+text = "⇄"
+tooltip_text = "Flip the panel: stack / game log"
+
+[node name="Line" type="HSeparator" parent="Column"]
+layout_mode = 2
+
+[node name="StackScroll" type="ScrollContainer" parent="Column"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Rows" type="VBoxContainer" parent="Column/StackScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+size_flags_horizontal = 3
+
+[node name="Log" type="RichTextLabel" parent="Column"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+bbcode_enabled = true
+scroll_following = true
+selection_enabled = true
+size_flags_vertical = 3

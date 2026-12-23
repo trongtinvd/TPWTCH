@@ -11,8 +11,9 @@ var values := {
 	"auto_actions": "normal",  # off: passes everything; normal: waits when a card could be used; always: never passes
 	"auto_turn": true,  # a turn with nothing left to do ends by itself
 	"auto_answer": {},  # a question with one possible answer, by its kind: target, pick, material, zone, mode, other
-	"stops": {"own": {}, "opp": {}},  # where the game waits for you: value, combat, passing, stackEmpty
+	"stops": {"own": {}, "opp": {"passing": true, "stackEmpty": true}},  # where the game waits for you: value, combat, passing, stackEmpty
 	"all_events": false,
+	"card_text": "written",  # written, generated, nodes
 	"quality": "auto",
 }
 

@@ -13,6 +13,7 @@ var seat := 0  ## the seat on screen
 var state := {}
 var log_entries := [[], []]  ## each seat's whole log
 var paused := false
+var hold_until := 0  ## the bot waits for the animations (ms, Time.get_ticks_msec)
 
 var _thinking := false
 var _since := 0
@@ -31,6 +32,16 @@ func _opened(got: Dictionary) -> String:
 	id = got.game
 	refresh()
 	return ""
+
+## A replay after its command n: another game takes the place of this one.
+func show_replay(replay_: Dictionary, n: int) -> String:
+	var got := Library.request({"do": "replay", "replay": replay_, "n": n})
+	if got.has("error"):
+		return str(got.error)
+	if id:
+		Library.request({"do": "close", "game": id})
+	log_entries = [[], []]
+	return _opened(got)
 
 ## "" = done, else why not.
 func send(command: Dictionary) -> String:
@@ -75,7 +86,7 @@ func _process(_delta: float) -> void:
 		_more[0] = false
 	elif _more[0]:
 		_more[0] = Library.request({"do": "think", "game": id, "ms": 10}).get("more", false)
-	if _more[0] or Time.get_ticks_msec() - _since < BOT_MS:
+	if _more[0] or Time.get_ticks_msec() - _since < BOT_MS or Time.get_ticks_msec() < hold_until:
 		return
 	_thinking = false
 	bot_thinking.emit(false)

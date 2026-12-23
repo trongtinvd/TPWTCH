@@ -9,7 +9,8 @@ const BACK := ""
 
 var id := ""  ## the object in the game
 var card_id := ""
-const DRAWN_FOR := 384.0
+var show_numbers := true  ## the 3D board puts its own on the card
+const DRAWN_FOR := 320.0
 
 var _press := Vector2.INF
 var _scaled := []
@@ -17,7 +18,7 @@ var _k := 0.0
 
 func _ready() -> void:
 	Pictures.made.connect(_picture_made)
-	# the scene is drawn for a card 384 wide: texts and frames follow the size it is used at
+	# the scene is drawn for a card 320 wide: texts and frames follow the size it is used at
 	for label: Label in find_children("*", "Label"):
 		_scaled.append([label, label.get_theme_font_size("font_size")])
 	for panel: Panel in find_children("*", "Panel"):
@@ -71,21 +72,19 @@ func _show(card: String, title: String, look: String, power: Array, hp: Array, s
 	%Back.visible = false
 	%Front.visible = true
 	%Title.text = title
-	var color: Color = Words.COLORS.get(look, Color.WHITE)
-	%Kind.text = {"unit": "Unit", "enchantment": "Enchantment", "extra": "Extra deck unit", "spell": "Spell", "slow": "Spell", "ability": ""}[look] + (" · " + speed if speed else "")
-	%Edge.self_modulate = color
-	%Kind.add_theme_color_override("font_color", color.lightened(0.25))
-	_number(%Power, power)
-	_number(%Hp, hp)
+	_title_size(title)
+	%Paper.color = Words.COLORS.get(look, Color.WHITE)
+	%Kind.text = {"unit": "UNIT", "enchantment": "ENCHANTMENT", "extra": "EXTRA UNIT", "spell": "SPELL", "slow": "SPELL", "ability": ""}[look] + (" · " + speed.to_upper() if speed and look != "ability" else "")
+	%Power.show_number(power if show_numbers else [], true)
+	%Hp.show_number(hp if show_numbers else [], false)
 	%Art.texture = Pictures.art(card)
 
-func _number(badge: Control, n: Array) -> void:
-	badge.visible = not n.is_empty()
-	if n.is_empty():
-		return
-	var label: Label = badge.get_node("Number")
-	label.text = str(n[0])
-	label.add_theme_color_override("font_color", Color.WHITE if n[0] == n[1] else Color("7dff9a") if n[0] > n[1] else Color("ff8d85"))
+## A long name is written smaller, on two lines.
+func _title_size(title: String) -> void:
+	for part: Array in _scaled:
+		if part[0] == %Title:
+			part[1] = 36 if title.length() <= 13 else 29 if title.length() <= 17 else 25
+			%Title.add_theme_font_size_override("font_size", maxi(6, roundi(part[1] * maxf(_k, 0.01))))
 
 ## "", "usable" (something to do with it now), "option" (an answer), "picked"
 func mark(how: String) -> void:

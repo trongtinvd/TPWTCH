@@ -1,20 +1,70 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scenes/menu/menu.gd" id="1"]
+[ext_resource type="Script" path="res://scenes/menu/dancers.gd" id="2"]
+
+[sub_resource type="Gradient" id="colors"]
+colors = PackedColorArray(0.145, 0.149, 0.188, 1, 0.055, 0.075, 0.18, 1, 0.043, 0.059, 0.149, 1)
+offsets = PackedFloat32Array(0, 0.55, 1)
+
+[sub_resource type="GradientTexture2D" id="ground"]
+gradient = SubResource("colors")
+fill = 1
+fill_from = Vector2(0.5, 0.38)
+fill_to = Vector2(0.5, 1.1)
+width = 256
+height = 256
+
+[sub_resource type="Environment" id="room"]
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.8
 
 [node name="Menu" type="Control"]
-script = ExtResource("1")
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+script = ExtResource("1")
 
-[node name="Ground" type="ColorRect" parent="."]
+[node name="Ground" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.043, 0.059, 0.15, 1)
+mouse_filter = 2
+texture = SubResource("ground")
+expand_mode = 1
+
+[node name="Dancers" type="SubViewportContainer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+stretch = true
+mouse_filter = 2
+
+[node name="View" type="SubViewport" parent="Dancers"]
+layout_mode = 2
+transparent_bg = true
+own_world_3d = true
+handle_input_locally = false
+
+[node name="World" type="Node3D" parent="Dancers/View"]
+unique_name_in_owner = true
+
+[node name="Camera" type="Camera3D" parent="Dancers/View"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 10)
+fov = 35.0
+
+[node name="Sun" type="DirectionalLight3D" parent="Dancers/View"]
+transform = Transform3D(0.894, -0.267, 0.359, 0, 0.802, 0.598, -0.447, -0.535, 0.717, 0, 0, 0)
+light_energy = 0.9
+
+[node name="Room" type="WorldEnvironment" parent="Dancers/View"]
+environment = SubResource("room")
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -22,109 +72,124 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 
-[node name="Panel" type="PanelContainer" parent="Center"]
+[node name="Column" type="VBoxContainer" parent="Center"]
 layout_mode = 2
-custom_minimum_size = Vector2(340, 0)
+theme_override_constants/separation = 26
 
-[node name="Column" type="VBoxContainer" parent="Center/Panel"]
+[node name="Title" type="Label" parent="Center/Column"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Title" type="Label" parent="Center/Panel/Column"]
-layout_mode = 2
-text = "TPWTCH"
 theme_type_variation = &"BigTitle"
+text = "The Places Where\nThey Call Home"
 horizontal_alignment = 1
 
-[node name="Sub" type="Label" parent="Center/Panel/Column"]
+[node name="Buttons" type="VBoxContainer" parent="Center/Column"]
 layout_mode = 2
-text = "The Places Where They Call Home"
-theme_type_variation = &"Small"
-horizontal_alignment = 1
+theme_override_constants/separation = 9
+custom_minimum_size = Vector2(380, 0)
+size_flags_horizontal = 4
 
-[node name="Lists" type="GridContainer" parent="Center/Panel/Column"]
+[node name="Lists" type="HBoxContainer" parent="Center/Column/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-columns = 2
+theme_override_constants/separation = 9
 
-[node name="FreeLabel" type="Label" parent="Center/Panel/Column"]
+[node name="RowVsBot" type="HBoxContainer" parent="Center/Column/Buttons"]
 layout_mode = 2
-text = "Free play"
-theme_type_variation = &"Small"
+theme_override_constants/separation = 9
 
-[node name="Mode" type="OptionButton" parent="Center/Panel/Column"]
+[node name="VsBot" type="Button" parent="Center/Column/Buttons/RowVsBot"]
 unique_name_in_owner = true
 layout_mode = 2
-
-[node name="MineLabel" type="Label" parent="Center/Panel/Column"]
-layout_mode = 2
-text = "Your deck"
-theme_type_variation = &"Small"
-
-[node name="Mine" type="OptionButton" parent="Center/Panel/Column"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="FoeLabel" type="Label" parent="Center/Panel/Column"]
-layout_mode = 2
-text = "Your foe's deck"
-theme_type_variation = &"Small"
-
-[node name="Foe" type="OptionButton" parent="Center/Panel/Column"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="Stage" type="OptionButton" parent="Center/Panel/Column"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="Seed" type="LineEdit" parent="Center/Panel/Column"]
-unique_name_in_owner = true
-layout_mode = 2
-placeholder_text = "Seed (empty = random)"
-
-[node name="Play" type="Button" parent="Center/Panel/Column"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Play"
-theme_type_variation = &"GoButton"
-custom_minimum_size = Vector2(0, 46)
-
-[node name="More" type="GridContainer" parent="Center/Panel/Column"]
-layout_mode = 2
-columns = 2
-
-[node name="Decks" type="Button" parent="Center/Panel/Column/More"]
-unique_name_in_owner = true
-layout_mode = 2
+theme_type_variation = &"MenuButton_"
+custom_minimum_size = Vector2(150, 44)
+text = "Vs Bot"
 size_flags_horizontal = 3
-text = "Decks"
 
-[node name="Tournament" type="Button" parent="Center/Panel/Column/More"]
+[node name="VsSelf" type="Button" parent="Center/Column/Buttons/RowVsBot"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"MenuButton_"
+custom_minimum_size = Vector2(150, 44)
+text = "Vs Self"
 size_flags_horizontal = 3
+
+[node name="RowBotVsBot" type="HBoxContainer" parent="Center/Column/Buttons"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="BotVsBot" type="Button" parent="Center/Column/Buttons/RowBotVsBot"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuButton_"
+custom_minimum_size = Vector2(150, 44)
+text = "Bot vs Bot"
+size_flags_horizontal = 3
+
+[node name="Tournament" type="Button" parent="Center/Column/Buttons/RowBotVsBot"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuButton_"
+custom_minimum_size = Vector2(150, 44)
 text = "Bot tournament"
+size_flags_horizontal = 3
 
-[node name="Market" type="Button" parent="Center/Panel/Column/More"]
+[node name="RowDecks" type="HBoxContainer" parent="Center/Column/Buttons"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Decks" type="Button" parent="Center/Column/Buttons/RowDecks"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"MenuButton_"
+custom_minimum_size = Vector2(150, 44)
+text = "Edit Decks"
 size_flags_horizontal = 3
+
+[node name="Replays" type="Button" parent="Center/Column/Buttons/RowDecks"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuButton_"
+custom_minimum_size = Vector2(150, 44)
+text = "Replays"
+size_flags_horizontal = 3
+
+[node name="RowMarket" type="HBoxContainer" parent="Center/Column/Buttons"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Market" type="Button" parent="Center/Column/Buttons/RowMarket"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuButton_"
+custom_minimum_size = Vector2(150, 44)
 text = "Stock market"
-
-[node name="SettingsButton" type="Button" parent="Center/Panel/Column/More"]
-unique_name_in_owner = true
-layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="SettingsButton" type="Button" parent="Center/Column/Buttons/RowMarket"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuButton_"
+custom_minimum_size = Vector2(150, 44)
 text = "Settings"
+size_flags_horizontal = 3
 
-[node name="Quit" type="Button" parent="Center/Panel/Column"]
+[node name="RowQuit" type="HBoxContainer" parent="Center/Column/Buttons"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Quit" type="Button" parent="Center/Column/Buttons/RowQuit"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"MenuButton_"
+custom_minimum_size = Vector2(150, 44)
 text = "Quit"
+size_flags_horizontal = 3
 
-[node name="Problem" type="Label" parent="Center/Panel/Column"]
+[node name="Problem" type="Label" parent="Center/Column"]
 unique_name_in_owner = true
 layout_mode = 2
-autowrap_mode = 3
+custom_minimum_size = Vector2(400, 0)
+horizontal_alignment = 1
 theme_override_colors/font_color = Color(1, 0.6, 0.55, 1)
+autowrap_mode = 3

@@ -47,11 +47,11 @@ func _run(library: Node) -> void:
 	var deck := {"name": "Mine", "cards": own.slice(0, 30), "extra": side.slice(0, 2), "avatar": "92_prisoner", "builtin": true}
 
 	# ---- the story: a win opens the next one, a loss changes nothing
-	p.finish("story", 0, false, {})
+	p.finish("story", 0, 1, {})
 	eq("a loss opens nothing", p.of("story").won, 0)
-	p.finish("story", 0, true, {})
+	p.finish("story", 0, 0, {})
 	eq("a win opens the next", p.of("story").won, 1)
-	p.finish("story", 0, true, {})
+	p.finish("story", 0, 0, {})
 	eq("winning it again changes nothing", p.of("story").won, 1)
 	var o: Dictionary = p.options("story", 2, deck)
 	eq("the stage and the life of the avatar", [o.stage, o.lives, o.decks[1].avatar], ["1_test_stage", [null, null], "92_prisoner"])
@@ -72,10 +72,14 @@ func _run(library: Node) -> void:
 	var all: Dictionary = library.request({"do": "left", "game": n, "seat": 0})
 	eq("everything is left before the first move", [all.life, all.cards.size(), all.extra.size()], [20, 30, 2])
 	library.request({"do": "close", "game": n})
-	p.finish("gauntlet", 0, true, {"life": 13, "cards": deck.cards.slice(0, 22), "extra": deck.extra.slice(0, 1)})
+	p.finish("gauntlet", 0, 0, {"life": 13, "cards": deck.cards.slice(0, 22), "extra": deck.extra.slice(0, 1)})
 	run = p.of("gauntlet").run
 	eq("after a win", [run.at, run.life, run.deck.cards.size(), run.deck.extra.size(), run.spent.size(), run.offer.size()], [1, 13, 22, 1, 9, 9])
 	eq("nothing twice in the offer", run.offer.all(func(c: String) -> bool: return run.offer.count(c) == 1 and not c in run.deck.cards and not c in run.deck.extra), true)
+	p.keep("gauntlet", {"won": 0, "best": 1, "run": run.duplicate(true)})
+	p.finish("gauntlet", 1, null, {"life": -3, "cards": [], "extra": []})
+	var drawn: Dictionary = p.of("gauntlet").run
+	eq("a draw: the same boss again, nothing lost", [drawn.at, drawn.life, drawn.deck.cards.size(), drawn.draws], [1, 13, 22, 1])
 	screen.list_id = "gauntlet"
 	screen.last = {"at": 0, "won": true}
 	change_scene_to_file("res://scenes/battles/battles.tscn")
@@ -95,17 +99,17 @@ func _run(library: Node) -> void:
 	eq("the second boss, with the life of before", [game.next_options.lives, current_scene.view.players[0].life], [[13, 10], 13])
 	await shot("battle")
 	current_scene.session.send({"t": "surrender"})
-	await create_timer(0.5).timeout
+	await create_timer(1.5).timeout
 	eq("a loss ends the run", [p.of("gauntlet").run, p.of("gauntlet").best], [null, 1])
 	await shot("lost")
-	current_scene.get_node("Over/Column/Again").pressed.emit()
+	current_scene.get_node("Over/%Again").pressed.emit()
 	await create_timer(0.5).timeout
 	eq("back at the list", current_scene.scene_file_path, "res://scenes/battles/battles.tscn")
 	await shot("over")
 	# to the end
 	p.start("gauntlet", deck, 78)
 	for i in 5:
-		p.finish("gauntlet", i, true, {"life": 5, "cards": deck.cards, "extra": deck.extra})
+		p.finish("gauntlet", i, 0, {"life": 5, "cards": deck.cards, "extra": deck.extra})
 	eq("the whole run", [p.of("gauntlet").run, p.of("gauntlet").best], [null, 5])
 	screen.list_id = "story"
 	screen.last = {"at": 0, "won": true}

@@ -44,7 +44,7 @@ func _run() -> void:
 		if v.get("choice"):
 			var c: Dictionary = v.choice
 			var question: Node = game.get_node("%Question")
-			if not question.visible:
+			if not question.visible and not question.asked.list.is_empty():
 				print("PROBLEM: asked but no question is shown: ", c)
 			if c.n == 1 and c.min == 1 and not question.is_ordering():
 				question.click(c.options[rng.randi() % c.options.size()])
@@ -67,7 +67,7 @@ func _run() -> void:
 				print("PROBLEM: nothing to do ", s.waiting)
 				break
 			if pick.has("card") or (pick.has("obj") and str(pick.obj) != "player"):
-				game.select(str(pick.get("card", pick.get("obj"))))
+				game.pin({"obj": str(pick.get("card", pick.get("obj")))})
 			var why: String = game.session.send(pick)
 			if why:
 				print("refused: ", why, " ", pick)

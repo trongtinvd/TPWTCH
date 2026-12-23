@@ -22,9 +22,9 @@ var style := "default"
 var _found := {}
 
 func _ready() -> void:
-	# signs such as the star: a browser has no other font to look for them in (assets/fonts/symbols.ttf: from DejaVu Sans, free)
+	# signs such as the star: a browser has no other font to look for them in (assets/fonts/symbols.res: from DejaVu Sans, free)
 	var font := ThemeDB.fallback_font
-	font.fallbacks = font.fallbacks + [load("res://assets/fonts/symbols.ttf")]
+	font.fallbacks = font.fallbacks + [load("res://assets/fonts/symbols.res")]
 	for p in ["web", "android", "windows"]:
 		if OS.has_feature(p):
 			platform = p

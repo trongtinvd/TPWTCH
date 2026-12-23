@@ -1,0 +1,237 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/menu/start_panel.gd" id="1"]
+
+[node name="StartPanel" type="ColorRect"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+color = Color(0, 0, 0, 0.45)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+layout_mode = 2
+custom_minimum_size = Vector2(360, 0)
+
+[node name="Column" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Title" type="Label" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "Vs Bot"
+
+[node name="MineRow" type="VBoxContainer" parent="Center/Panel/Column"]
+layout_mode = 2
+theme_override_constants/separation = 3
+size_flags_horizontal = 3
+
+[node name="MineLabel" type="Label" parent="Center/Panel/Column/MineRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Player 1 deck"
+
+[node name="Mine" type="OptionButton" parent="Center/Panel/Column/MineRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FoeRow" type="VBoxContainer" parent="Center/Panel/Column"]
+layout_mode = 2
+theme_override_constants/separation = 3
+size_flags_horizontal = 3
+
+[node name="FoeLabel" type="Label" parent="Center/Panel/Column/FoeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Player 2 deck"
+
+[node name="Foe" type="OptionButton" parent="Center/Panel/Column/FoeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="StageRow" type="VBoxContainer" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 3
+size_flags_horizontal = 3
+
+[node name="StageLabel" type="Label" parent="Center/Panel/Column/StageRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Stage (extra spells for the bot’s avatar)"
+
+[node name="Stage" type="OptionButton" parent="Center/Panel/Column/StageRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Names" type="HBoxContainer" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Name1Row" type="VBoxContainer" parent="Center/Panel/Column/Names"]
+layout_mode = 2
+theme_override_constants/separation = 3
+size_flags_horizontal = 3
+
+[node name="Name1Label" type="Label" parent="Center/Panel/Column/Names/Name1Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Player name"
+
+[node name="Name1" type="LineEdit" parent="Center/Panel/Column/Names/Name1Row"]
+unique_name_in_owner = true
+layout_mode = 2
+max_length = 24
+
+[node name="Name2Row" type="VBoxContainer" parent="Center/Panel/Column/Names"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 3
+size_flags_horizontal = 3
+
+[node name="Name2Label" type="Label" parent="Center/Panel/Column/Names/Name2Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Player 2 name"
+
+[node name="Name2" type="LineEdit" parent="Center/Panel/Column/Names/Name2Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Player 2"
+max_length = 24
+
+[node name="Numbers" type="HBoxContainer" parent="Center/Panel/Column"]
+layout_mode = 2
+
+[node name="HandRow" type="VBoxContainer" parent="Center/Panel/Column/Numbers"]
+layout_mode = 2
+theme_override_constants/separation = 3
+size_flags_horizontal = 3
+
+[node name="HandLabel" type="Label" parent="Center/Panel/Column/Numbers/HandRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Cards at the start"
+
+[node name="Hand" type="SpinBox" parent="Center/Panel/Column/Numbers/HandRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 40.0
+value = 5.0
+
+[node name="LifeRow" type="VBoxContainer" parent="Center/Panel/Column/Numbers"]
+layout_mode = 2
+theme_override_constants/separation = 3
+size_flags_horizontal = 3
+
+[node name="LifeLabel" type="Label" parent="Center/Panel/Column/Numbers/LifeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Starting HP"
+
+[node name="Life" type="LineEdit" parent="Center/Panel/Column/Numbers/LifeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "the avatar’s"
+
+[node name="SeedRow" type="VBoxContainer" parent="Center/Panel/Column/Numbers"]
+layout_mode = 2
+theme_override_constants/separation = 3
+size_flags_horizontal = 3
+
+[node name="SeedLabel" type="Label" parent="Center/Panel/Column/Numbers/SeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Seed"
+
+[node name="Seed" type="LineEdit" parent="Center/Panel/Column/Numbers/SeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "random"
+
+[node name="Shuffle" type="CheckBox" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Shuffle the decks at the start"
+button_pressed = true
+
+[node name="DebugButton" type="Button" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PlainButton"
+text = "Debug ▾"
+alignment = 0
+
+[node name="Debug" type="VBoxContainer" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="DebugNumbers" type="HBoxContainer" parent="Center/Panel/Column/Debug"]
+layout_mode = 2
+
+[node name="RuleDrawRow" type="VBoxContainer" parent="Center/Panel/Column/Debug/DebugNumbers"]
+layout_mode = 2
+theme_override_constants/separation = 3
+size_flags_horizontal = 3
+
+[node name="RuleDrawLabel" type="Label" parent="Center/Panel/Column/Debug/DebugNumbers/RuleDrawRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Rule draw before Value"
+
+[node name="RuleDraw" type="SpinBox" parent="Center/Panel/Column/Debug/DebugNumbers/RuleDrawRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 10.0
+
+[node name="DrawActionRow" type="VBoxContainer" parent="Center/Panel/Column/Debug/DebugNumbers"]
+layout_mode = 2
+theme_override_constants/separation = 3
+size_flags_horizontal = 3
+
+[node name="DrawActionLabel" type="Label" parent="Center/Panel/Column/Debug/DebugNumbers/DrawActionRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Cards per Draw action (0 AP)"
+
+[node name="DrawAction" type="SpinBox" parent="Center/Panel/Column/Debug/DebugNumbers/DrawActionRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 10.0
+
+[node name="NoStrike" type="CheckBox" parent="Center/Panel/Column/Debug"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "No strike back"
+
+[node name="Problem" type="Label" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.6, 0.55, 1)
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Panel/Column"]
+layout_mode = 2
+alignment = 2
+
+[node name="Start" type="Button" parent="Center/Panel/Column/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GoButton"
+text = "Start"
+
+[node name="Cancel" type="Button" parent="Center/Panel/Column/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PassButton"
+text = "Cancel"

@@ -1,0 +1,106 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/game/inspector.gd" id="1"]
+[ext_resource type="Script" path="res://scenes/ui/fit_scroll.gd" id="2"]
+
+[node name="Inspector" type="PanelContainer"]
+script = ExtResource("1")
+visible = false
+offset_right = 240.0
+
+[node name="Column" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Head" type="HBoxContainer" parent="Column"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Column/Head"]
+layout_mode = 2
+theme_type_variation = &"Title"
+text = "Inspect"
+theme_override_font_sizes/font_size = 14
+size_flags_horizontal = 3
+
+[node name="TextMode" type="Button" parent="Column/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+text = "Text: Written"
+theme_override_font_sizes/font_size = 11
+
+[node name="Close" type="Button" parent="Column/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PlainButton"
+text = "×"
+theme_override_font_sizes/font_size = 18
+
+[node name="Scroll" type="ScrollContainer" parent="Column"]
+unique_name_in_owner = true
+script = ExtResource("2")
+layout_mode = 2
+
+[node name="All" type="VBoxContainer" parent="Column/Scroll"]
+layout_mode = 2
+theme_override_constants/separation = 6
+size_flags_horizontal = 3
+
+[node name="ArtBack" type="ColorRect" parent="Column/Scroll/All"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 140)
+clip_contents = true
+
+[node name="Art" type="TextureRect" parent="Column/Scroll/All/ArtBack"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ArtWords" type="Label" parent="Column/Scroll/All/ArtBack"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_type_variation = &"Bold"
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Name" type="Label" parent="Column/Scroll/All"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "A card"
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+
+[node name="Meta" type="Label" parent="Column/Scroll/All"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Small"
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+
+[node name="Stats" type="HFlowContainer" parent="Column/Scroll/All"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="Body" type="VBoxContainer" parent="Column/Scroll/All"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Acts" type="HFlowContainer" parent="Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6

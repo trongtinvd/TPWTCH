@@ -1,6 +1,6 @@
 class_name Progress
 ## How far the player is in every list of battles, kept in user://progress.json: {list id: {won: battles of a story won, best: of a run,
-## run: {deck, life, order, at, seed, spent, offer}}}. No screen in here.
+## run: {deck, life, order, at, seed, spent, offer, draws}}}. No screen in here.
 
 const FILE := "user://progress.json"
 const FOLDER := "res://config/battles/"
@@ -41,7 +41,7 @@ static func start(id: String, deck: Dictionary, seed_: int) -> void:
 	var mine := of(id)
 	var own := deck.duplicate(true)
 	own.erase("builtin")
-	mine.run = {"deck": own, "life": null, "order": order, "at": 0, "seed": seed_, "spent": [], "offer": []}
+	mine.run = {"deck": own, "life": null, "order": order, "at": 0, "seed": seed_, "spent": [], "offer": [], "draws": 0}
 	keep(id, mine)
 
 static func give_up(id: String) -> void:
@@ -59,7 +59,7 @@ static func options(id: String, at: int, deck: Dictionary) -> Dictionary:
 		at = run.order[run.at]
 		deck = run.deck
 		life = run.life
-		seed_ = (int(run.seed) + 7919 * int(run.at)) % 1000000000  # leaving and coming back gives the same game
+		seed_ = (int(run.seed) + 7919 * int(run.at) + 104729 * int(run.get("draws", 0))) % 1000000000  # leaving and coming back gives the same game
 	var battle := list.battles[at]
 	var o := {
 		"seed": seed_,
@@ -98,8 +98,10 @@ static func boss_deck(battle: Battle) -> Dictionary:
 		deck.avatar = battle.avatar
 	return deck
 
-## A battle is over. left: {life, cards, extra} of the player (the library's "left"). A draw is no win.
-static func finish(id: String, at: int, won: bool, left: Dictionary) -> void:
+## A battle is over. winner: 0 = the player, null = a draw. left: {life, cards, extra} of the player (the library's "left"). A draw ends
+## no run: the same battle again, with another shuffle and with the life and the cards from before it.
+static func finish(id: String, at: int, winner: Variant, left: Dictionary) -> void:
+	var won: bool = winner != null and winner == 0
 	var list := load_list(id)
 	var mine := of(id)
 	if not list.is_run:
@@ -108,6 +110,10 @@ static func finish(id: String, at: int, won: bool, left: Dictionary) -> void:
 			keep(id, mine)
 		return
 	var run: Dictionary = mine.run
+	if winner == null:
+		run.draws = int(run.get("draws", 0)) + 1
+		keep(id, mine)
+		return
 	if not won:
 		mine.best = maxi(mine.best, run.at)
 		mine.run = null
