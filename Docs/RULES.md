@@ -88,6 +88,13 @@ Speed (Slow / Quick for a card, Slow / Fast for an ability), cost and condition 
   - **Prisoner** (life 20): Value (trigger, your turn starts): draw 1 card, gain 1 AP. Combat (Slow activate, cost 1 AP): put an attack counter on each summoned unit you control, until the Passing spell resolves. Passing (Slow activate): look at the top 2 cards of your deck, put each on the top or the bottom, end your turn. Combat rules (passive): your summoned units attack at Slow speed; the foe's summons cannot strike back; the foe cannot use activate spells while you have an attack on the stack. Shielded Action (passive): your Value / Combat / Passing spells cannot be targeted.
   - **Village Maiden** (life 20): Value (trigger, your turn starts): gain 2 AP. Combat (Slow activate, cost 1 AP): put an attack counter on each summoned unit you control (they stay). Passing (Slow activate): draw 2 cards, end your turn. Combat rules (passive): your summoned units attack at Fast speed. Shielded Action (passive).
 
+## Stages (owner 2026-12-23)
+
+- **A stage is extra spells for the boss.** The boss is an ordinary avatar with its own spells a, b, c; on a stage with the spells x, y, z it has a, b, c, x, y, z. The same boss can be fought on any stage. A stage is no card: no frame, art, life or deck, and it never holds a Value, Combat or Passing spell (those are the avatar's).
+- "Me" in a stage's spells = the boss. Picked in the Vs Bot start dialog (Stage: None by default); the bot's avatar is the boss.
+- **"When the game starts"** needs no event of its own: a trigger on the first Value spell of the game (`onRoleSpell(any, value, put)`), whoever's turn it is; it goes on the stack above that Value spell, so it resolves first. **"Only once"** = a counter on the boss (`loseThisSpell` would take all its spells).
+- **Test stage** (`stages/1_test_stage.json`): two 0/3 Stone Walls at the start; units in the foe's front row have -1 power; the first time the boss is dealt damage and has 10 life or less, a 5/5 Stone Giant.
+
 ## Setup
 
 - Decks are **singleton** (one copy of each card): a main deck (0 to 100 cards, an empty deck is allowed) and an **extra deck** (0 to 20 extra deck units, never shuffled). The start dialog may shuffle the main decks (seeded: replays repeat it).

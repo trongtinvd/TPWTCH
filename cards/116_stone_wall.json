@@ -1,0 +1,24 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "116_stone_wall",
+  "name": "Stone Wall",
+  "packs": ["beta"],
+  "art": "assets/3dModels/cards/116_stone_wall.glb",
+  "spellHp": 0,
+  "summonHp": 3,
+  "summonPower": 0,
+  "token": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["summonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

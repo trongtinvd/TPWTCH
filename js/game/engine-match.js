@@ -5,7 +5,7 @@
 const EngineMatch = (function () {
   // o: {mode: 'self' | 'bot' | 'botbot', seed, decks: [deck, deck] ({name?, cards, extra}), names?, shuffle?,
   //     cfg?: {life, hand, drawPhase, drawAction, strikeBack, stops, dev}, date?, bots?: [seat 0, seat 1] the bot kind playing each
-  //     seat ('greedy' / 'random', null = a person), kept in the replay's meta (shown only)}
+  //     seat ('greedy' / 'random', null = a person), kept in the replay's meta (shown only), stage?: a stage's id (seat 1 = the boss)}
   function create(o) {
     const pl = EngineDecks.pool(),
       seed = o.seed != null ? o.seed : 1,
@@ -27,8 +27,8 @@ const EngineMatch = (function () {
     // Throws when it does not load
     let cards = pl.source,
       loaded = pl.cards;
-    if (o.avatarCard) {
-      const card = NodeCatalog.importCard(o.avatarCard.card), // the pool's shape (a card file leaves out empty parts)
+    const playAs = (seat, src) => {
+      const card = NodeCatalog.importCard(src), // the pool's shape (a card file leaves out empty parts)
         id = EngineHost.idFor(cards, card);
       if (!cards.some(x => x.id === id)) {
         cards = cards.concat([Object.assign(card, { id })]);
@@ -37,8 +37,20 @@ const EngineMatch = (function () {
         loaded = res.cards;
       }
       if (!loaded[id] || loaded[id].frame !== 'character') throw new Error('the card is not a character');
-      avs[o.avatarCard.seat] = id;
-    }
+      avs[seat] = id;
+    };
+    if (o.avatarCard) playAs(o.avatarCard.seat, o.avatarCard.card);
+    // a stage (owner 2026-12-23): its spells join the boss's own (seat 1's avatar), as a character of this game (EngineStages.join)
+    const stage = o.stage ? EngineStages.get(o.stage) : null;
+    if (o.stage && !stage) throw new Error('no stage "' + o.stage + '"');
+    if (stage)
+      playAs(
+        1,
+        EngineStages.join(
+          cards.find(c => c.id === avs[1]),
+          stage
+        )
+      );
     if (avs.every(Boolean)) cfg.avatars = avs;
     return EngineHost.create({
       cards,
@@ -54,7 +66,8 @@ const EngineMatch = (function () {
           decks: o.decks.map(d => d.name || ''),
           date: o.date || 0,
         },
-        o.bots ? { bots: o.bots.slice(0, 2).map(b => b || null) } : null
+        o.bots ? { bots: o.bots.slice(0, 2).map(b => b || null) } : null,
+        stage ? { stage: stage.name } : null
       ),
     });
   }

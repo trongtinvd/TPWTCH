@@ -143,8 +143,10 @@ function startDialog(mode) {
     };
     const s1 = sel('Player 1 deck', MenuUI.last.p1),
       s2 = sel(mode === 'bot' ? 'Bot deck (Player 2)' : 'Player 2 deck', MenuUI.last.p2);
-    // Vs Bot: which bot plays (owner 2026-12-22, G8: Greedy by default, Random kept)
-    let sb = null;
+    // Vs Bot: which bot plays (owner 2026-12-22, G8: Greedy by default, Random kept), and the stage: extra spells for the bot's
+    // avatar (owner 2026-12-23, js/content/engine-stages.js)
+    let sb = null,
+      st = null;
     if (mode === 'bot') {
       const w = mkEl('label', 'mfield');
       w.appendChild(mkEl('span')).textContent = 'Bot';
@@ -161,6 +163,19 @@ function startDialog(mode) {
       sb.value = MenuUI.last.bot === 'random' ? 'random' : 'greedy';
       w.appendChild(sb);
       box.appendChild(w);
+      const sw = mkEl('label', 'mfield');
+      sw.appendChild(mkEl('span')).textContent = 'Stage';
+      sw.title = 'A stage gives the bot’s avatar extra spells';
+      st = mkEl('select', 'dctl');
+      for (const s of [{ id: '', name: 'None' }].concat(EngineStages.list())) {
+        const o = mkEl('option');
+        o.value = s.id;
+        o.textContent = s.name;
+        st.appendChild(o);
+      }
+      st.value = EngineStages.get(MenuUI.last.stage) ? MenuUI.last.stage : '';
+      sw.appendChild(st);
+      box.appendChild(sw);
     }
     // player names and the game options (cards in the opening hand, starting life: blank = each avatar's), then the Debug section
     const txt = (label, def) => {
@@ -236,6 +251,7 @@ function startDialog(mode) {
         dbgDrawAction: int(ga, 0, 0, 10),
         noStrikeBack: kb.checked,
         bot: sb ? sb.value : MenuUI.last.bot || 'greedy',
+        stage: st ? st.value : MenuUI.last.stage || '',
       };
       Settings.set('lastGame', MenuUI.last);
     };

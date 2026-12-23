@@ -1,0 +1,86 @@
+{
+  "id": "1_test_stage",
+  "name": "Test stage",
+  "activate": [],
+  "trigger": [
+    {
+      "name": "Walls",
+      "kind": "trigger",
+      "hp": 5,
+      "oncePerTurn": false,
+      "when": [
+        "onRoleSpell",
+        ["players", "any"],
+        "value",
+        "put",
+        ["equal", ["counters", ["player", "me"], ["string", "walls"]], ["value", 0]]
+      ],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        ["addCounter", ["player", "me"], ["string", "walls"], ["value", 1], "never"],
+        [
+          "forEach",
+          [
+            "filter",
+            ["zones", "me", "front", "empty"],
+            ["or", ["equal", ["column", ["it"]], ["value", 1]], ["equal", ["column", ["it"]], ["value", 3]]]
+          ],
+          ["summonLesserUnit", "116_stone_wall", ["it"]]
+        ]
+      ],
+      "desc": {
+        "text": "When the first Value spell of the game is put on the stack: summon two 0/3 Stone Walls in your front row.",
+        "of": "fc53e58a"
+      }
+    },
+    {
+      "name": "Second phase",
+      "kind": "trigger",
+      "hp": 5,
+      "oncePerTurn": false,
+      "when": [
+        "onDamaged",
+        ["player", "me"],
+        "any",
+        [
+          "and",
+          ["lessThan", ["life", ["player", "me"]], ["value", 11]],
+          ["equal", ["counters", ["player", "me"], ["string", "second phase"]], ["value", 0]]
+        ]
+      ],
+      "may": false,
+      "cond": null,
+      "cost": [],
+      "params": [],
+      "effect": [
+        ["addCounter", ["player", "me"], ["string", "second phase"], ["value", 1], "never"],
+        ["summonLesserUnit", "117_stone_giant", null]
+      ],
+      "desc": {
+        "text": "The first time you are dealt damage and have 10 life or less: summon a 5/5 Stone Giant.",
+        "of": "f8ede6e9"
+      }
+    }
+  ],
+  "passive": [
+    {
+      "name": "Heavy air",
+      "kind": "passive",
+      "effect": [
+        [
+          "buff",
+          ["filter", ["summonsIn", ["zones", "foe", "front", "any"], "main"], ["isUnit", ["it"]]],
+          "power",
+          ["value", -1]
+        ]
+      ],
+      "desc": {
+        "text": "Units in your foe’s front row have -1 power.",
+        "of": "fab3c4ac"
+      }
+    }
+  ]
+}

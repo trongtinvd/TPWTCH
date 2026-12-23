@@ -33,6 +33,8 @@ const EngineMenu = (function () {
         shuffle: c.shuffle !== false,
         cfg: Object.assign(cfgOf(c), stopsOf(mode)),
         bots: mode === 'bot' ? [null, bot] : null,
+        // a stage kept from before may be gone
+        stage: mode === 'bot' && EngineStages.get(c.stage) ? c.stage : null,
       });
     EngineVs.open({ mode, make, bot }); // the manager here, a client page per player
   }

@@ -1,0 +1,24 @@
+{
+  "v": 2,
+  "frame": "summonUnit",
+  "id": "117_stone_giant",
+  "name": "Stone Giant",
+  "packs": ["beta"],
+  "art": "assets/3dModels/cards/117_stone_giant.glb",
+  "spellHp": 0,
+  "summonHp": 5,
+  "summonPower": 5,
+  "token": true,
+  "defaultSpell": {
+    "name": "",
+    "kind": "default",
+    "speed": "Slow",
+    "cond": null,
+    "cost": [],
+    "params": [],
+    "effect": [["summonUnit", null, "main"]]
+  },
+  "activate": [],
+  "trigger": [],
+  "passive": []
+}

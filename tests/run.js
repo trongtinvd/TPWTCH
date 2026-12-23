@@ -61,6 +61,7 @@ const scripts = [
   'js/dev/node-catalog.js', // the node catalog (pure data; the engine and the Card Builder read it)
   'js/dev/type-vocab.js', // the type vocabularies (the loader's type tree, the Card Builder's suggestions; no DOM)
   'js/content/engine-cards.js', // the card pool (cards/*.json)
+  'js/content/engine-stages.js', // the stages (stages/*.json)
   'js/content/decks.js',
   'js/content/engine-decks.js', // the cards as a deck pool
   ...listed(/<script src="(js\/engine\/[^"]+)">/g), // the engine (Docs/ARCHITECTURE.md)
@@ -92,8 +93,15 @@ sandbox.CARD_FILES = JSON.parse(fs.readFileSync(path.join(cardDir, 'index.json')
   file,
   text: fs.readFileSync(path.join(cardDir, file + '.json'), 'utf8'),
 }));
+// the stage files, the same way
+const stageDir = path.join(root, 'stages');
+sandbox.STAGE_FILES = JSON.parse(fs.readFileSync(path.join(stageDir, 'index.json'), 'utf8')).stages.map(file => ({
+  file,
+  stage: JSON.parse(fs.readFileSync(path.join(stageDir, file + '.json'), 'utf8')),
+}));
 sandbox.CARD_DIR = fs.readdirSync(cardDir).sort();
 vm.runInContext('EngineCards.set(CARD_FILES.map(f => ({ file: f.file, card: JSON.parse(f.text) })))', sandbox);
+vm.runInContext('EngineStages.set(STAGE_FILES)', sandbox);
 
 if (flag('--list')) {
   console.log(JSON.parse(vm.runInContext('JSON.stringify(Tests.names())', sandbox)).join('\n'));

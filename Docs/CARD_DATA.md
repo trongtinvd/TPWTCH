@@ -345,6 +345,10 @@ Enum choices are written `a/b`.
 
 Export keeps only the frame's fields. v1 cards are refused on import. Capsule args are `capsule(id, arg(name, value) ..)`.
 
+## Stage files (owner 2026-12-23)
+
+`stages/<id>.json`, listed in `stages/index.json`: `{id, name, activate: [..], trigger: [..], passive: [..]}`. The spells are written like a character's (no `in`, "me" = the boss's player); no other field, no `role`. `EngineStages.join(avatar, stage)` (`js/content/engine-stages.js`) makes the avatar with these spells too, id `<avatar>_on_<stage>`; `EngineMatch.create({stage: id})` plays it as seat 1's avatar. The rules engine knows no stages, and a replay holds the joined avatar as one of its cards. A Lesser Summon a stage makes is an ordinary token card (`116_stone_wall`, `117_stone_giant`).
+
 ## Validation and text
 
 - At load: every node exists, arity, enums and types match, every `param` is declared, ids are valid, combine has at most 31 steps, locked default spells use their node, `in` fits the frame (no `on`). Unknown = load error (no silent skip). An unfilled slot is "empty" (a draft may have them; a playable card may not).
