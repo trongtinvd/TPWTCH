@@ -74,7 +74,8 @@
   const eventsOf = ctx => {
     const st = ctx.state,
       e = ctx.event;
-    return e && e.type === 'move' && !st.events.includes(e) ? st.events.concat([e]) : st.events;
+    // found by its seq: after a question the event a trigger remembers is a copy (Stack: the state is put back from JSON)
+    return e && e.type === 'move' && !st.events.findLast(x => x.seq === e.seq) ? st.events.concat([e]) : st.events;
   };
   // howMoved(what): how its latest move was made: effect (a spell's effect), cost (paying a spell's cost), rule, setup. A death
   // (moved by the rule at HP -1 or less) looks one step back, to the latest damage dealt to it since it last entered the board:

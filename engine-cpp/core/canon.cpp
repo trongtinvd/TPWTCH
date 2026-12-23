@@ -10,8 +10,8 @@ namespace tpw {
 namespace {
 
 // js/engine/replay.js SKIP
-constexpr std::array<std::string_view, 12> kSkip = {"pool", "ver",  "cmdN", "parent", "frames",  "cmds",
-                                                    "cmdAt", "text", "say",  "prompt", "prompt1", "desc"};
+constexpr std::array<std::string_view, 13> kSkip = {"pool", "ver",  "cmdN", "parent", "frames",  "cmds",
+                                                    "cmdAt", "text", "say",  "prompt", "prompt1", "desc", "labels"};
 bool skipped(const std::string& key) { return std::find(kSkip.begin(), kSkip.end(), key) != kSkip.end(); }
 
 // a text as JSON.stringify writes it: only the quote, the backslash and the control characters are escaped

@@ -64,6 +64,23 @@ Tests.add('engine-small-decks', () => {
   const card = (id, types) =>
     Object.assign(NodeCatalog.setFrame(NodeCatalog.emptyCard(), 'summonUnit'), { id, name: id, types, summonHp: 1 });
   const pool = EngineLoader.load([card('a', ['Émile', 'Zed']), card('b', ['a-b', 'ab', 'Aa', 'a b'])]);
+  // ---- a trigger's event after a question (2026-12-23): the state was put back as a copy, so the event it remembers is no longer the
+  // same object as the one in the history. It must not be read as a newer move
+  {
+    const P = EngineLoader.load([card('a', []), card('b', [])]).cards,
+      s2 = Board.newState(P, { seed: 1 }),
+      ctx = Engine.ctx({ state: s2, controller: 0 }),
+      id = Board.addCard(s2, 'a', 0, 'hand');
+    Board.move(ctx, id, 'gy', 'effect', 'discard');
+    const first = s2.events[s2.events.length - 1];
+    Board.move(ctx, id, 'hand', 'cost', 'draw');
+    const read = event =>
+      ['howMoved', 'wasDrawn'].map(f => Engine.run([f, ['$v', [id]]], { state: s2, controller: 0, event }));
+    eq('the event itself', read(first), ['cost', 1]);
+    eq('a copy of it', read(JSON.parse(JSON.stringify(first))), ['cost', 1]);
+    eq('a move not in the history yet is the newest', read(Object.assign({}, first, { seq: 999 })), ['effect', 0]);
+  }
+
   const st = Board.newState(pool.cards, { seed: 1 });
   let got = null;
   Engine.run(['declareName', ['player', 'me'], 'type'], {

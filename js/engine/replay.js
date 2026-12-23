@@ -16,7 +16,14 @@ const Replay = (function () {
   // SKIP: what changes no play is not in it, at any depth: the frozen card data, the log's bookkeeping, the state version (it counts
   // changes, to know when a cached value is old) and the words of the log (a better wording is still the same game)
   const SKIP = new Set(
-    ['pool', 'ver', 'cmdN', 'parent', 'frames', 'cmds', 'cmdAt'].concat(['text', 'say', 'prompt', 'prompt1', 'desc'])
+    ['pool', 'ver', 'cmdN', 'parent', 'frames', 'cmds', 'cmdAt'].concat([
+      'text',
+      'say',
+      'prompt',
+      'prompt1',
+      'desc',
+      'labels',
+    ])
   );
   function canon(x) {
     if (Array.isArray(x)) return '[' + x.map(y => (y === undefined ? 'null' : canon(y))).join(',') + ']';
