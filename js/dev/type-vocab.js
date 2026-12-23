@@ -6,7 +6,7 @@
 // the name is what goes on the card. The engine does not read these files: a card's types are only its texts.
 // rank() is the matcher, also used for the builder's pack suggestions. No DOM (load() fetches).
 const TypeVocab = (function () {
-  const DIR = 'config/types/';
+  const DIR = 'godot/config/types/';
   let vocabs = [], // parsed files: {label, file, entries: [{name, aliases, parent}]}
     raws = [], // the same files as read (JSON): what the engine's loader and the replays take (js/engine/loader.js)
     problems = []; // 'file: reason' of the files that could not be read

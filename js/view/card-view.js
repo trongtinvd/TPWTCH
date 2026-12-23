@@ -26,7 +26,8 @@ const CardArt = (function () {
     if (!path) return Promise.resolve(null);
     if (files.has(path)) return files.get(path).wait;
     const f = { scene: null, img: null, bad: false, wait: null },
-      url = again[path] ? path + (path.includes('?') ? '&' : '?') + 'v=' + again[path] : path;
+      at = /^(\w+:|\/)/.test(path) ? path : 'godot/' + path, // the files are in the Godot project
+      url = again[path] ? at + (at.includes('?') ? '&' : '?') + 'v=' + again[path] : at;
     files.set(path, f);
     const done = () => {
       listeners.forEach(fn => fn(path));

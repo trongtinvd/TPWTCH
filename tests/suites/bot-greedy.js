@@ -212,7 +212,7 @@ Tests.add('bot-greedy', () => {
   eq('answers: 3 of 10 = 24 distinct random sets', [many.length, new Set(many.map(J)).size], [24, 24]);
 
   // ---- the weights file (G9): every weight, numbers only
-  const file = JSON.parse(readRepoFile('config/bots/greedy.json'));
+  const file = JSON.parse(readRepoFile('godot/config/bots/greedy.json'));
   eq(
     'weights: the file holds the default weights',
     Object.keys(GreedyBot.WEIGHTS).map(k => file[k]),

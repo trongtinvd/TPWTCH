@@ -4,7 +4,7 @@
 // load() fetches them once at start (js/main.js); the tests hand them in with set(). EngineCards.all() returns fresh copies ready
 // for EngineLoader.load.
 const EngineCards = (function () {
-  const DIR = 'cards/';
+  const DIR = 'godot/cards/';
   // the ids before 2026-12-11 (saved decks, the art in card-view.js)
   const OLD_IDS = {
     heal: '2_heal',

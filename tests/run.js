@@ -102,13 +102,13 @@ if (flag('--bot-game')) {
 }
 for (const f of scripts) vm.runInContext(fs.readFileSync(f, 'utf8'), sandbox, { filename: f });
 // the card files, as the page loads them (cards/index.json lists them)
-const cardDir = path.join(root, 'cards');
+const cardDir = path.join(root, 'godot/cards');
 sandbox.CARD_FILES = JSON.parse(fs.readFileSync(path.join(cardDir, 'index.json'), 'utf8')).cards.map(file => ({
   file,
   text: fs.readFileSync(path.join(cardDir, file + '.json'), 'utf8'),
 }));
 // the stage files, the same way
-const stageDir = path.join(root, 'stages');
+const stageDir = path.join(root, 'godot/stages');
 sandbox.STAGE_FILES = JSON.parse(fs.readFileSync(path.join(stageDir, 'index.json'), 'utf8')).stages.map(file => ({
   file,
   stage: JSON.parse(fs.readFileSync(path.join(stageDir, file + '.json'), 'utf8')),
@@ -172,9 +172,9 @@ if (flag('--cpp-files')) {
     read = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')),
     pool = read('pool.json');
   sandbox.CPP_TYPES = fs
-    .readdirSync(path.join(root, 'config/types'))
+    .readdirSync(path.join(root, 'godot/config/types'))
     .filter(f => f !== 'index.json')
-    .map(f => ({ file: f, data: JSON.parse(fs.readFileSync(path.join(root, 'config/types', f), 'utf8')) }));
+    .map(f => ({ file: f, data: JSON.parse(fs.readFileSync(path.join(root, 'godot/config/types', f), 'utf8')) }));
   vm.runInContext('TypeVocab.set(CPP_TYPES)', sandbox);
   sandbox.CPP_GOLDEN = [{ file: 'pool.json', cards: pool.cards, types: pool.types }].concat(
     read('index.json')

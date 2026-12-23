@@ -18,7 +18,7 @@ const CardFiles = (function () {
         r.onerror = () => rej(r.error);
       };
     });
-  // the cards folder itself, or the project folder that holds it; null = neither
+  // the cards folder itself, or the Godot project folder that holds it, or the folder that holds that; null = neither
   async function cardsIn(h) {
     const has = d =>
       d.getFileHandle('index.json').then(
@@ -31,8 +31,8 @@ const CardFiles = (function () {
   }
   // the folder to write to, asked for when it is not known yet (called from a click: the browser wants one). null = cancelled
   async function folder(pickAgain) {
-    if (!dir && !pickAgain) dir = await store('readonly', s => s.get('cards')).catch(() => null);
-    if (!root && !pickAgain) root = await store('readonly', s => s.get('root')).catch(() => null);
+    if (!dir && !pickAgain) dir = await store('readonly', s => s.get('cards2')).catch(() => null);
+    if (!root && !pickAgain) root = await store('readonly', s => s.get('root2')).catch(() => null);
     if (dir && !pickAgain && (await dir.requestPermission({ mode: 'readwrite' })) === 'granted') return dir;
     let h;
     try {
@@ -41,12 +41,13 @@ const CardFiles = (function () {
       if (e.name === 'AbortError') return null;
       throw e;
     }
+    h = (await h.getDirectoryHandle('godot').catch(() => null)) || h;
     const c = await cardsIn(h);
     if (!c) throw new Error('"' + h.name + '" is not the project folder or its cards folder (no cards/index.json)');
     dir = c;
     root = c === h ? null : h;
-    await store('readwrite', s => s.put(c, 'cards')).catch(() => {});
-    await store('readwrite', s => s.put(root, 'root')).catch(() => {});
+    await store('readwrite', s => s.put(c, 'cards2')).catch(() => {});
+    await store('readwrite', s => s.put(root, 'root2')).catch(() => {});
     return dir;
   }
   async function write(d, name, text) {

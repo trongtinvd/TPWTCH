@@ -156,3 +156,7 @@ vite.config.ts.timestamp-*
 # Turbo Repo
 .turbo
 /engine-cpp/build/
+/godot/.godot/
+/godot/addons/tpwtch/bin/
+/godot/build/*
+!/godot/build/.gdignore

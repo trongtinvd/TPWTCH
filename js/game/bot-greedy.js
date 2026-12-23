@@ -48,7 +48,7 @@ const GreedyBot = (function () {
   }
   const load = url =>
     typeof fetch === 'function'
-      ? fetch(url || 'config/bots/greedy.json', { cache: 'no-cache' })
+      ? fetch(url || 'godot/config/bots/greedy.json', { cache: 'no-cache' })
           .then(r => (r.ok ? r.json() : null))
           .then(j => j && setWeights(j))
           .catch(() => null)

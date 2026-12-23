@@ -13,9 +13,9 @@ Tests.add('typevocab', () => {
       return '';
     };
   // ---- the shipped files
-  const index = JSON.parse(readRepoFile('config/types/index.json'));
+  const index = JSON.parse(readRepoFile('godot/config/types/index.json'));
   check('vocab: the index lists the species file', index.files.includes('species.json'));
-  const files = index.files.map(f => ({ file: f, data: JSON.parse(readRepoFile('config/types/' + f)) })),
+  const files = index.files.map(f => ({ file: f, data: JSON.parse(readRepoFile('godot/config/types/' + f)) })),
     all = files.map(f => V.parse(f.data, f.file));
   eq('vocab: every listed file reads', all.length, index.files.length);
   const sp = all[index.files.indexOf('species.json')];

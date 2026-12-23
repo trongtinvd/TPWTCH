@@ -5,7 +5,7 @@
 // with the stage's spells too, a character like any other: EngineMatch.create({stage}) plays it as the boss's avatar, so the rules
 // engine, the replays (which hold their cards) and the bots know nothing of stages.
 const EngineStages = (function () {
-  const DIR = 'stages/',
+  const DIR = 'godot/stages/',
     LISTS = ['activate', 'trigger', 'passive'],
     KEYS = ['id', 'name', ...LISTS];
   const clone = x => JSON.parse(JSON.stringify(x));

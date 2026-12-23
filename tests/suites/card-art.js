@@ -37,7 +37,7 @@ Tests.add('card-art', () => {
       bad.push(c.id + ': ' + a + ' is not a .glb or .png');
       continue;
     }
-    const u = readRepoBytes(a);
+    const u = readRepoBytes('godot/' + a);
     if (!u) bad.push(c.id + ': ' + a + ' does not exist');
     else if (/\.glb$/i.test(a) && glbProblem(u)) bad.push(c.id + ': ' + a + ' ' + glbProblem(u));
     else if (/\.png$/i.test(a) && !(u[1] === 0x50 && u[2] === 0x4e && u[3] === 0x47))
