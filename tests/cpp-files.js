@@ -1,0 +1,114 @@
+// cpp-files.js - what the C++ engine (engine-cpp/) takes from the JS side (owner 2026-12-22). node tests/run.js --cpp-files writes:
+//   engine-cpp/cards/catalog.json   the node catalog (js/dev/node-catalog.js) as data: a node is described once, in JS
+//   engine-cpp/tests/vectors.json   inputs with the JS engine's answers: hash, canonical text, random numbers, the card loader, and
+//                                   the hash of every loaded card of the golden set (engine-cpp/tests/golden)
+const CppFiles = (function () {
+  const C = NodeCatalog,
+    num = x => ['value', x],
+    me = ['player', 'me'];
+  function catalog() {
+    return {
+      combineMax: C.COMBINE_MAX,
+      acting: C.ACTS,
+      random: C.RANDOM,
+      engineRules: C.ENGINE_RULES,
+      nodes: C.NODES.map(n => ({
+        id: n.id,
+        cat: n.cat,
+        ret: n.ret,
+        args: n.args.map(a => {
+          const o = {};
+          for (const k of ['n', 'kind', 't', 'opts', 'opt', 'tail', 'rest']) if (a[k] !== undefined) o[k] = a[k];
+          return o;
+        }),
+      })),
+    };
+  }
+  // ---- cards that try the loader: capsules in capsules, parameters, checks, and every mistake it names
+  function loaderCases() {
+    const card = (id, effect, params, more) => {
+      const c = Object.assign(C.setFrame(C.emptyCard(), 'spell'), { id, name: id, spellHp: 1 }, more);
+      Object.assign(c.defaultSpell, { effect, params: params || [] });
+      return c;
+    };
+    const cap = (id, ...a) => ['capsule', id].concat(a.map(([n, v]) => ['arg', n, v])),
+      chk = (id, ...a) => ['check', id].concat(a.map(([n, v]) => ['arg', n, v])),
+      p = (name, value) => ({ name, value }),
+      P = n => ['param', n],
+      units = ['summons', 'any', 'main'];
+    const heal = card('heal', [['gainLife', me, P('n')]], [p('n', num(2))]),
+      two = card('two', [['draw', me, num(1)], cap('heal'), cap('heal', ['n', num(5)])]),
+      keeps = card('keeps', [
+        ['remember', 'x', ['actionPoints', me]],
+        ['draw', me, P('x')],
+      ]),
+      big = card('big', [['greaterThan', ['power', P('u')], P('least')]], [p('u', ['self']), p('least', num(3))]);
+    const cases = {
+      'a capsule and its parameters': [heal, card('a', [cap('heal', ['n', P('m')])], [p('m', num(4))])],
+      'capsules in capsules': [heal, two, card('a', [cap('two'), cap('two')])],
+      'a remembered value gets the prefix too': [keeps, card('a', [cap('keeps'), cap('keeps')])],
+      'a check in a filter': [
+        big,
+        card('a', [['dealDamage', ['filter', units, chk('big', ['u', ['it']])], num(1), 'normal']]),
+      ],
+      'a passed "it" read inside a filter of the check': [
+        card('n', [['count', ['filter', units, ['equal', ['power', ['it']], P('v')]]]], [p('v', num(1))]),
+        card('a', [['dealDamage', ['filter', units, chk('n', ['v', ['power', ['it']]])], num(1), 'normal']]),
+      ],
+      'a cycle': [card('a', [cap('b')]), card('b', [cap('a')])],
+      'an unknown card': [card('a', [cap('nobody')]), card('b', [['draw', me, chk('nobody')]])],
+      'no such parameter': [heal, card('a', [cap('heal', ['x', num(1)])])],
+      'a check that acts': [heal, card('a', [['draw', me, chk('heal')]])],
+      'two cards with one id': [heal, heal],
+      'types without a vocabulary': [card('a', [['draw', me, num(1)]], [], { types: ['Dog', 'Robot'] })],
+    };
+    const out = Object.keys(cases).map(name => ({ name, cards: cases[name] }));
+    out.push({ name: 'types of the vocabularies', types: TypeVocab.raw(), cards: cases['types without a vocabulary'] });
+    out.push({ name: 'past the limit', bytes: 300, cards: cases['capsules in capsules'] });
+    return out.map(x => {
+      const r = EngineLoader.load(x.cards, {
+        types: x.types || [],
+        limits: x.bytes ? { bytes: x.bytes } : {},
+      });
+      return Object.assign({}, x, {
+        // the time limit is JS only: a clock may not decide a result
+        errors: r.errors.map(e => e.replace(/ bytes or \d+ ms\)/, ' bytes)')),
+        hash: Replay.hash(r.cards),
+      });
+    });
+  }
+  // golden: [{file, cards, types}]
+  function vectors(golden) {
+    const texts = ['', 'a', 'ab', '{"a":1}', 'é', '\u2019', '\u{1F409}', 'line\nfeed'],
+      values = [
+        null,
+        true,
+        0,
+        -1,
+        0.5,
+        1234567890123,
+        'q"\\\n\u0001\u007f\u2028é',
+        [],
+        {},
+        { b: 1, a: [1, null], ver: 3, text: 'x' },
+        { x: { desc: 1, B: 1, a: 2, '\u00e9': 3 } },
+      ];
+    return {
+      fnv: texts.map(t => [t, Replay.fnv(t)]),
+      canon: values.map(x => [x, Replay.canon(x)]),
+      random: [0, 1, 7029, 4294967295].map(seed => {
+        const st = { rng: seed };
+        return [seed, Array.from({ length: 8 }, () => Board.random(st) * 4294967296), st.rng];
+      }),
+      loader: loaderCases(),
+      golden: Object.fromEntries(
+        golden.map(g => {
+          const r = EngineLoader.load(g.cards, { types: g.types });
+          if (r.errors.length) throw new Error(g.file + ': ' + r.errors[0]);
+          return [g.file, Object.fromEntries(Object.keys(r.cards).map(id => [id, Replay.hash(r.cards[id])]))];
+        })
+      ),
+    };
+  }
+  return { catalog, vectors };
+})();

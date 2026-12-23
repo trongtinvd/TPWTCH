@@ -9,6 +9,7 @@
 //                 ([#step seq<frame] line {ids}, indented under the frame it happened in: a spell being put on the stack / resolving)
 //   --golden=DIR [--fuzz=N]  make the golden set in DIR (tests/golden.js: about 200 games with the hash after every command; minutes)
 //   --golden-check=DIR  play every golden game again and compare every hash
+//   --cpp-files   write what the C++ engine takes from the JS side (tests/cpp-files.js): do it after a change to a node or the golden set
 //   --bot-game[=seed] [--max=N] [--export=DIR]  one full greedy-vs-greedy game (the bot-game suite, minutes; owner 2026-12-22 G12),
 //                 its replay written to DIR/bot-game-seed<S>.json with --export
 //   a file path: load that file (after the harness) instead of the suites listed in index.html
@@ -147,6 +148,32 @@ if (flag('--replay')) {
       (r.meta && r.meta.problem ? '\nrecorded problem: ' + r.meta.problem : '')
   );
   process.exit(r.why ? 1 : 0);
+}
+// what the C++ engine takes from here (tests/cpp-files.js)
+if (flag('--cpp-files')) {
+  vm.runInContext(fs.readFileSync(path.join(root, 'tests/cpp-files.js'), 'utf8'), sandbox, {
+    filename: 'tests/cpp-files.js',
+  });
+  const cpp = path.join(root, 'engine-cpp'),
+    dir = path.join(cpp, 'tests/golden'),
+    read = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')),
+    pool = read('pool.json');
+  sandbox.CPP_TYPES = fs
+    .readdirSync(path.join(root, 'config/types'))
+    .filter(f => f !== 'index.json')
+    .map(f => ({ file: f, data: JSON.parse(fs.readFileSync(path.join(root, 'config/types', f), 'utf8')) }));
+  vm.runInContext('TypeVocab.set(CPP_TYPES)', sandbox);
+  sandbox.CPP_GOLDEN = [{ file: 'pool.json', cards: pool.cards, types: pool.types }].concat(
+    read('index.json')
+      .games.map(g => ({ file: g.file, rep: read(g.file).replay }))
+      .filter(g => g.rep.cards !== 'pool')
+      .map(g => ({ file: g.file, cards: g.rep.cards, types: g.rep.types }))
+  );
+  const write = (f, x) => fs.writeFileSync(path.join(cpp, f), JSON.stringify(x) + '\n');
+  write('cards/catalog.json', vm.runInContext('CppFiles.catalog()', sandbox));
+  write('tests/vectors.json', vm.runInContext('CppFiles.vectors(CPP_GOLDEN)', sandbox));
+  console.log('written: engine-cpp/cards/catalog.json, engine-cpp/tests/vectors.json');
+  process.exit(0);
 }
 // the golden set (tests/golden.js)
 if (flag('--golden') || flag('--golden-check')) {
