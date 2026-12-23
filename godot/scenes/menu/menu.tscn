@@ -154,6 +154,26 @@ custom_minimum_size = Vector2(150, 44)
 text = "Replays"
 size_flags_horizontal = 3
 
+[node name="RowBossMaker" type="HBoxContainer" parent="Center/Column/Buttons"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="BossMaker" type="Button" parent="Center/Column/Buttons/RowBossMaker"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuButton_"
+custom_minimum_size = Vector2(150, 44)
+text = "Make a boss"
+size_flags_horizontal = 3
+
+[node name="StageMaker" type="Button" parent="Center/Column/Buttons/RowBossMaker"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuButton_"
+custom_minimum_size = Vector2(150, 44)
+text = "Make a stage"
+size_flags_horizontal = 3
+
 [node name="RowMarket" type="HBoxContainer" parent="Center/Column/Buttons"]
 layout_mode = 2
 theme_override_constants/separation = 9

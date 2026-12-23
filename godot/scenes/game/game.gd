@@ -837,7 +837,8 @@ func _exit() -> void:
 
 func leave() -> void:
 	var to_battles: bool = next_options.has("battle") and next_replay.is_empty()
+	var to_maker: bool = next_options.has("maker") and next_replay.is_empty()
 	var to_replays := watching()
 	next_replay = {}
 	play_on = false
-	get_tree().change_scene_to_file("res://scenes/battles/battles.tscn" if to_battles else "res://scenes/replays/replays.tscn" if to_replays else "res://scenes/menu/menu.tscn")
+	get_tree().change_scene_to_file("res://scenes/maker/maker.tscn" if to_maker else "res://scenes/battles/battles.tscn" if to_battles else "res://scenes/replays/replays.tscn" if to_replays else "res://scenes/menu/menu.tscn")

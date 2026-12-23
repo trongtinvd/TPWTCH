@@ -54,8 +54,15 @@ func another() -> RefCounted:
 	other.request(_files)
 	return other
 
-func _load_cards() -> void:
+## Reads the cards and stages again. drafts: {cards: [..], stages: [..]} of a maker, in the place of the files with their ids
+func reload(drafts := {}) -> void:
+	_load_cards(drafts)
+
+func _load_cards(drafts := {}) -> void:
 	_files = {"do": "load", "cards": _folder("res://cards/", "cards"), "stages": _folder("res://stages/", "stages"), "types": []}
+	for key: String in drafts:
+		for x: Dictionary in drafts[key]:
+			_files[key] = _files[key].filter(func(f: Dictionary) -> bool: return f.id != x.id) + [x]
 	for file: String in Settings.read_json("res://config/types/index.json").files:
 		_files.types.append(Settings.read_json("res://config/types/" + file))
 	var got := request(_files)
@@ -68,6 +75,7 @@ func _load_cards() -> void:
 	arts = got.arts
 	stages = got.stages
 	full_pool = got.fullPool
+	by_id.clear()
 	for card: Dictionary in list:
 		by_id[card.id] = card
 	is_loaded = true

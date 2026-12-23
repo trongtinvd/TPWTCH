@@ -1,14 +1,14 @@
 # The game in Godot
 
-Open this folder in **Godot 4.8** (Import, `project.godot`). Older versions cannot load the rules library. First run `get-library.bat` once: it downloads the rules library. Run it again when the rules changed (close Godot first).
+Open this folder in **Godot 4.8** (Import, `project.godot`): the standard version, not the .NET one, which cannot make a web game. Older versions cannot load the rules library. First run `get-library.bat` once: it downloads the rules library. Run it again when the rules changed (close Godot first).
 
 ## Where things are
 
 | Folder | What | Yours to change |
 |---|---|---|
 | `assets/styles/<style>/` | models, pictures, materials, stages for one look | yes |
-| `scenes/` | the screens: `menu`, `game`, `board`, `decks`, `ui` (card face, theme) | the `.tscn` and `.tres` yes; keep the names marked with % |
-| `cards/`, `stages/` | the cards and stages, one file each, made with the Card Builder | yes |
+| `scenes/` | the screens: `menu`, `game`, `board`, `decks`, `maker`, `ui` (card face, theme) | the `.tscn` and `.tres` yes; keep the names marked with % |
+| `cards/`, `stages/` | the cards, bosses and stages, one file each: cards are made with the Card Builder in the browser, bosses and stages with the makers in the menu | yes |
 | `config/` | styles, decks, card types, the bot's weights | yes |
 | `autoload/`, `game/`, the `.gd` files | code | no need |
 | `addons/tpwtch/` | the rules library (from `engine-cpp`) | no |
@@ -32,8 +32,21 @@ The game asks for its things by name. For `cards/3_zap` it takes the first file 
 | `board/zone`, `board/pile`, `board/role` | one tile. A node called `Mesh` with a StandardMaterial3D is coloured by the game |
 | `materials/zone` | only the material of the tiles |
 | `ui/card_face` | the card face (now `scenes/ui/card_face.tscn`) |
+| `avatars/<boss id>` | the round picture of a boss or a player's avatar (.png, .svg ..) |
+
+Colours, fonts, buttons and panels of every screen are in one file, `scenes/ui/theme.tres` (open it in Godot, or change one part of a screen in its scene). Panels with a gradient use `GradientBox`, a style box of this project. The fonts in `assets/fonts` are free (their licences are beside them).
 
 Animations of a model are found by name, in any style and with any skeleton: `enter`, `idle`, `idle_wounded`, `attack`, `hit`, `dies`, `playing_card`.
+
+## Bosses and stages
+
+A boss is an avatar for the bot: a name, a life, a picture, the three spells every avatar has (Value, Combat, Passing) and any others. A stage is a list of extra spells for the boss fought on it. When the project runs from Godot the menu has **Make a boss** and **Make a stage**:
+
+- Choose a spell on the left, or add one. "Copy a spell of a card" takes one from any card or boss to start from.
+- In the middle is the spell, one node on a line. Click a slot (`+` or `○`), then a node on the right; or drag it there. Click a node to replace it. `Ctrl+C`, `Ctrl+V` and `Delete` work on the chosen place, `Ctrl+Z` undoes. Below it stands what the rules read, so you see whether it says what you mean.
+- On the left stands what is missing or wrong; click a line to go there.
+- "Play against it" starts a game with the draft, without saving. Leaving the game comes back to the maker. The draft is also kept when you close the game.
+- "Save into the game" writes `cards/<id>.json` or `stages/<id>.json`. Put that id in a battle (below) as its Avatar or Stage.
 
 ## Story, gauntlet and other lists of battles
 
@@ -41,7 +54,7 @@ Every file in `config/battles/` is a list of battles with its own rules and gets
 
 - **The boss's deck** is the name of a built-in deck. Make the deck in the deck builder (start the game from the editor) and press "Put into the game": it is written to `config/decks.json`. Without a deck the boss gets a random one, the same every time.
 - **A story** (`Is Run` off): a win opens the next battle.
-- **A run** (`Is Run` on): one battle after another with one deck. A card that is not in the hand, the deck or the extra deck at the end of a battle is spent, life carries over, after a win the player chooses new cards, a loss ends the run. Each of these can be changed in the Inspector.
+- **A run** (`Is Run` on): one battle after another with one deck. A card that is not in the hand, the deck or the extra deck at the end of a battle is spent, life carries over, after a win the player chooses new cards, a loss ends the run, a draw is played again with the life and the cards from before it. Each of these can be changed in the Inspector.
 
 The rules are in `game/progress.gd`; `tests/battles.gd` checks them.
 
@@ -53,4 +66,4 @@ Every game of the bot tournament is one line in `user://matches.jsonl` (`Project
 
 `Project > Export` has Windows, Android and Web. For the web copy `tpwtch.js` and `tpwtch.wasm` (from `build/web` after `get-library.bat`) beside `index.html`. GitHub does it after every push: https://trongtinvd.github.io/TPWTCH/play/
 
-Tests: `godot --path godot --script res://tests/play.gd -- 1` plays a game with random clicks; `tests/screens.gd` opens every screen; `tests/look.gd` takes pictures of the screens.
+Tests: `godot --path godot --script res://tests/play.gd -- 1` plays a game with random clicks; `tests/screens.gd` opens every screen; `tests/look.gd` takes pictures of a replay; `tests/maker.gd` makes a stage and a boss.

@@ -1,0 +1,160 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/maker/spell_editor.gd" id="1"]
+[ext_resource type="Script" path="res://scenes/ui/spell_boxes.gd" id="2"]
+
+[node name="SpellEditor" type="BoxContainer"]
+script = ExtResource("1")
+theme_override_constants/separation = 10
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+layout_mode = 2
+horizontal_scroll_mode = 0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Rows" type="VBoxContainer" parent="Scroll"]
+layout_mode = 2
+theme_override_constants/separation = 6
+size_flags_horizontal = 3
+
+[node name="Head" type="HFlowContainer" parent="Scroll/Rows"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+
+[node name="Kind" type="Label" parent="Scroll/Rows/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Title"
+text = "Spell"
+
+[node name="Name" type="LineEdit" parent="Scroll/Rows/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(190, 0)
+placeholder_text = "Name of the spell"
+
+[node name="SpeedRow" type="HBoxContainer" parent="Scroll/Rows/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SpeedLabel" type="Label" parent="Scroll/Rows/Head/SpeedRow"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Speed"
+
+[node name="Speed" type="OptionButton" parent="Scroll/Rows/Head/SpeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HpRow" type="HBoxContainer" parent="Scroll/Rows/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HpLabel" type="Label" parent="Scroll/Rows/Head/HpRow"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "HP"
+
+[node name="Hp" type="SpinBox" parent="Scroll/Rows/Head/HpRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 99.0
+tooltip_text = "Its HP while it is on the stack"
+
+[node name="Once" type="CheckBox" parent="Scroll/Rows/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "once per turn"
+
+[node name="May" type="CheckBox" parent="Scroll/Rows/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "may (optional)"
+tooltip_text = "Off: it must happen"
+
+[node name="OneOrMore" type="CheckBox" parent="Scroll/Rows/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "one or more"
+tooltip_text = "On: once for all its events until the triggers go on the stack (a mill of 5 sets it off once)"
+
+[node name="CodeBox" type="PanelContainer" parent="Scroll/Rows"]
+layout_mode = 2
+
+[node name="Code" type="VBoxContainer" parent="Scroll/Rows/CodeBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="TextLabel" type="Label" parent="Scroll/Rows"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Description"
+
+[node name="Text" type="TextEdit" parent="Scroll/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 70)
+wrap_mode = 1
+
+[node name="Outdated" type="HBoxContainer" parent="Scroll/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="OutdatedText" type="Label" parent="Scroll/Rows/Outdated"]
+layout_mode = 2
+text = "The nodes changed after this was written. Change it, or:"
+theme_override_font_sizes/font_size = 12
+
+[node name="StillRight" type="Button" parent="Scroll/Rows/Outdated"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+text = "Still right"
+
+[node name="ReadLabel" type="Label" parent="Scroll/Rows"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "What the rules read"
+
+[node name="Read" type="VBoxContainer" parent="Scroll/Rows"]
+unique_name_in_owner = true
+script = ExtResource("2")
+layout_mode = 2
+
+[node name="Right" type="VBoxContainer" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(290, 200)
+size_flags_vertical = 3
+
+[node name="Search" type="LineEdit" parent="Right"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Search nodes"
+clear_button_enabled = true
+
+[node name="Fit" type="CheckBox" parent="Right"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "only nodes that fit"
+button_pressed = true
+
+[node name="SlotText" type="Label" parent="Right"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Small"
+theme_override_font_sizes/font_size = 12
+
+[node name="NodeScroll" type="ScrollContainer" parent="Right"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+size_flags_vertical = 3
+
+[node name="Nodes" type="VBoxContainer" parent="Right/NodeScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 5
+size_flags_horizontal = 3

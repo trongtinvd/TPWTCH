@@ -16,15 +16,15 @@ static func mode() -> String:
 static func next_mode() -> void:
 	Settings.put("card_text", MODES[(MODES.find(mode()) + 1) % MODES.size()])
 
-## marks: what the rules say of each box now ({if: {ok, nums}, cost}), or empty
-func show_boxes(boxes: Array, marks: Array = []) -> void:
+## marks: what the rules say of each box now ({if: {ok, nums}, cost}), or empty. how: one of MODES, "" = the one in the settings
+func show_boxes(boxes: Array, marks: Array = [], how := "") -> void:
 	for n in get_children():
 		n.queue_free()
 	for i in boxes.size():
 		var m: Variant = marks[i] if i < marks.size() else null
-		add_child(_box(boxes[i], m if m is Dictionary else {}))
+		add_child(_box(boxes[i], m if m is Dictionary else {}, how if how else mode()))
 
-func _box(b: Dictionary, marks: Dictionary) -> Control:
+func _box(b: Dictionary, marks: Dictionary, how: String) -> Control:
 	var color: Color = COLORS.get(b.kind, COLORS.default)
 	var out := PanelContainer.new()
 	out.add_theme_stylebox_override("panel", frame(color))
@@ -39,7 +39,6 @@ func _box(b: Dictionary, marks: Dictionary) -> Control:
 	head.add_child(name_)
 	if not b.get("head", []).is_empty():
 		head.add_child(_label(" · ".join(b.head), "Small", 11))
-	var how := mode()
 	if how == "nodes" and b.get("nodes"):
 		for n: Dictionary in b.nodes:
 			var l := _label("  ".repeat(maxi(0, int(n.d) - 1)) + str(n.t), "Bold" if n.d == 0 else "", 11)

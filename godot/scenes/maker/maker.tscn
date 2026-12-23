@@ -1,0 +1,433 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scenes/maker/maker.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/maker/spell_editor.tscn" id="2"]
+[ext_resource type="Script" path="res://scenes/ui/spell_boxes.gd" id="3"]
+
+[sub_resource type="Gradient" id="colors"]
+colors = PackedColorArray(0.145, 0.149, 0.188, 1, 0.055, 0.075, 0.18, 1, 0.043, 0.059, 0.149, 1)
+offsets = PackedFloat32Array(0, 0.55, 1)
+
+[sub_resource type="GradientTexture2D" id="ground"]
+gradient = SubResource("colors")
+fill = 1
+fill_from = Vector2(0.5, 0.38)
+fill_to = Vector2(0.5, 1.1)
+width = 256
+height = 256
+
+[node name="Maker" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Ground" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = SubResource("ground")
+expand_mode = 1
+
+[node name="Rows" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/separation = 8
+offset_left = 10.0
+offset_top = 8.0
+offset_right = -10.0
+offset_bottom = -8.0
+
+[node name="Top" type="HFlowContainer" parent="Rows"]
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="Title" type="Label" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "Boss maker"
+
+[node name="Open" type="OptionButton" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="New" type="Button" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "New"
+
+[node name="Copy" type="Button" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "As a new one"
+tooltip_text = "Goes on with a copy: the file it came from stays as it is"
+
+[node name="Undo" type="Button" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Undo"
+
+[node name="Redo" type="Button" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Redo"
+
+[node name="Save" type="Button" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GoButton"
+text = "Save into the game"
+
+[node name="Exit" type="Button" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ExitButton"
+text = "Menu"
+
+[node name="Message" type="Label" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Small"
+theme_override_font_sizes/font_size = 13
+autowrap_mode = 3
+
+[node name="Columns" type="HBoxContainer" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+size_flags_vertical = 3
+
+[node name="LeftScroll" type="ScrollContainer" parent="Rows/Columns"]
+layout_mode = 2
+custom_minimum_size = Vector2(290, 0)
+horizontal_scroll_mode = 0
+
+[node name="Left" type="VBoxContainer" parent="Rows/Columns/LeftScroll"]
+layout_mode = 2
+theme_override_constants/separation = 6
+size_flags_horizontal = 3
+
+[node name="NameLabel" type="Label" parent="Rows/Columns/LeftScroll/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Small"
+
+[node name="Name" type="LineEdit" parent="Rows/Columns/LeftScroll/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="IdLabel" type="Label" parent="Rows/Columns/LeftScroll/Left"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Id (the name of its file)"
+
+[node name="Id" type="LineEdit" parent="Rows/Columns/LeftScroll/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+
+[node name="BossPart" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PictureRow" type="HBoxContainer" parent="Rows/Columns/LeftScroll/Left/BossPart"]
+layout_mode = 2
+
+[node name="Picture" type="TextureRect" parent="Rows/Columns/LeftScroll/Left/BossPart/PictureRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(72, 72)
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PictureSide" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left/BossPart/PictureRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PickPicture" type="Button" parent="Rows/Columns/LeftScroll/Left/BossPart/PictureRow/PictureSide"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Picture…"
+
+[node name="PictureText" type="Label" parent="Rows/Columns/LeftScroll/Left/BossPart/PictureRow/PictureSide"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Small"
+theme_override_font_sizes/font_size = 11
+autowrap_mode = 3
+
+[node name="Numbers" type="GridContainer" parent="Rows/Columns/LeftScroll/Left/BossPart"]
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+columns = 2
+
+[node name="LifeRow" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left/BossPart/Numbers"]
+layout_mode = 2
+theme_override_constants/separation = 2
+size_flags_horizontal = 3
+
+[node name="LifeLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/BossPart/Numbers/LifeRow"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Life"
+
+[node name="Life" type="SpinBox" parent="Rows/Columns/LeftScroll/Left/BossPart/Numbers/LifeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 999.0
+tooltip_text = "Its life at the start"
+
+[node name="RaceSpeedRow" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left/BossPart/Numbers"]
+layout_mode = 2
+theme_override_constants/separation = 2
+size_flags_horizontal = 3
+
+[node name="RaceSpeedLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/BossPart/Numbers/RaceSpeedRow"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Race speed"
+
+[node name="RaceSpeed" type="SpinBox" parent="Rows/Columns/LeftScroll/Left/BossPart/Numbers/RaceSpeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = -99.0
+max_value = 99.0
+tooltip_text = "The race for the next turn: how far it runs each turn"
+
+[node name="DistanceRow" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left/BossPart/Numbers"]
+layout_mode = 2
+theme_override_constants/separation = 2
+size_flags_horizontal = 3
+
+[node name="DistanceLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/BossPart/Numbers/DistanceRow"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Race distance"
+
+[node name="Distance" type="SpinBox" parent="Rows/Columns/LeftScroll/Left/BossPart/Numbers/DistanceRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = -99.0
+max_value = 99.0
+tooltip_text = "Where it starts in the race"
+
+[node name="AccelerationRow" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left/BossPart/Numbers"]
+layout_mode = 2
+theme_override_constants/separation = 2
+size_flags_horizontal = 3
+
+[node name="AccelerationLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/BossPart/Numbers/AccelerationRow"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Race acceleration"
+
+[node name="Acceleration" type="SpinBox" parent="Rows/Columns/LeftScroll/Left/BossPart/Numbers/AccelerationRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = -99.0
+max_value = 99.0
+tooltip_text = "How much faster it gets each turn"
+
+[node name="SpellsLabel" type="Label" parent="Rows/Columns/LeftScroll/Left"]
+layout_mode = 2
+theme_type_variation = &"Bold"
+text = "Spells"
+
+[node name="Spells" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Add" type="MenuButton" parent="Rows/Columns/LeftScroll/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Add a spell"
+flat = false
+
+[node name="Line" type="HSeparator" parent="Rows/Columns/LeftScroll/Left"]
+layout_mode = 2
+
+[node name="State" type="Label" parent="Rows/Columns/LeftScroll/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Bold"
+
+[node name="Problems" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Line2" type="HSeparator" parent="Rows/Columns/LeftScroll/Left"]
+layout_mode = 2
+
+[node name="TryLabel" type="Label" parent="Rows/Columns/LeftScroll/Left"]
+layout_mode = 2
+theme_type_variation = &"Bold"
+text = "Try it, without saving"
+
+[node name="TryGrid" type="GridContainer" parent="Rows/Columns/LeftScroll/Left"]
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+columns = 2
+
+[node name="MineLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/TryGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Your deck"
+
+[node name="Mine" type="OptionButton" parent="Rows/Columns/LeftScroll/Left/TryGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+size_flags_horizontal = 3
+
+[node name="FoeLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/TryGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Its deck"
+
+[node name="Foe" type="OptionButton" parent="Rows/Columns/LeftScroll/Left/TryGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+size_flags_horizontal = 3
+
+[node name="OtherLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/TryGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Stage"
+
+[node name="Other" type="OptionButton" parent="Rows/Columns/LeftScroll/Left/TryGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+size_flags_horizontal = 3
+
+[node name="Try" type="Button" parent="Rows/Columns/LeftScroll/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GoButton"
+text = "Play against it"
+
+[node name="Middle" type="Control" parent="Rows/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="NoSpell" type="Label" parent="Rows/Columns/Middle"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_type_variation = &"Small"
+text = "Choose a spell on the left, or add one."
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Spell" parent="Rows/Columns/Middle" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Pick" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+visible = false
+color = Color(0, 0, 0, 0.6)
+
+[node name="PickCenter" type="CenterContainer" parent="Pick"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="PickPanel" type="PanelContainer" parent="Pick/PickCenter"]
+layout_mode = 2
+custom_minimum_size = Vector2(860, 560)
+
+[node name="PickRows" type="VBoxContainer" parent="Pick/PickCenter/PickPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PickTitle" type="Label" parent="Pick/PickCenter/PickPanel/PickRows"]
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "Copy a spell of a card"
+
+[node name="PickSearch" type="LineEdit" parent="Pick/PickCenter/PickPanel/PickRows"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Search by card, spell or text"
+clear_button_enabled = true
+
+[node name="PickColumns" type="HBoxContainer" parent="Pick/PickCenter/PickPanel/PickRows"]
+layout_mode = 2
+theme_override_constants/separation = 10
+size_flags_vertical = 3
+
+[node name="PickList" type="ItemList" parent="Pick/PickCenter/PickPanel/PickRows/PickColumns"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="PickScroll" type="ScrollContainer" parent="Pick/PickCenter/PickPanel/PickRows/PickColumns"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="PickText" type="VBoxContainer" parent="Pick/PickCenter/PickPanel/PickRows/PickColumns/PickScroll"]
+unique_name_in_owner = true
+script = ExtResource("3")
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PickButtons" type="HBoxContainer" parent="Pick/PickCenter/PickPanel/PickRows"]
+layout_mode = 2
+alignment = 2
+
+[node name="PickAdd" type="Button" parent="Pick/PickCenter/PickPanel/PickRows/PickButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GoButton"
+text = "Add"
+
+[node name="PickCancel" type="Button" parent="Pick/PickCenter/PickPanel/PickRows/PickButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PassButton"
+text = "Cancel"
+
+[node name="Files" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "The picture of the boss"
+ok_button_text = "Open"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.png,*.webp,*.jpg,*.svg")
+
+[node name="Sure" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Write over it?"
+ok_button_text = "Write over it"

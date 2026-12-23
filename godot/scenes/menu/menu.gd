@@ -11,12 +11,17 @@ func _ready() -> void:
 	for b: Array in [[%Decks, "decks/deck_builder"], [%Replays, "replays/replays"], [%Tournament, "tournament/tournament"], [%Market, "market/market"]]:
 		b[0].pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/%s.tscn" % b[1]))
 	%Tournament.visible = not OS.has_feature("web")
+	for b: Array in [[%BossMaker, "boss"], [%StageMaker, "stage"]]:
+		b[0].pressed.connect(func() -> void:
+			Maker.kind = b[1]
+			get_tree().change_scene_to_file("res://scenes/maker/maker.tscn"))
+		b[0].get_parent().visible = OS.has_feature("editor")  # a finished game cannot write its files
 	%SettingsButton.pressed.connect(func() -> void: add_child(preload("res://scenes/menu/settings_panel.tscn").instantiate()))
 	%Quit.pressed.connect(func() -> void: get_tree().quit())
 	%Quit.visible = not OS.has_feature("web")
 	resized.connect(_arrange)
 	_arrange()
-	var needs := [%VsBot, %VsSelf, %BotVsBot, %Decks, %Replays, %Tournament, %Market]
+	var needs := [%VsBot, %VsSelf, %BotVsBot, %Decks, %Replays, %Tournament, %Market, %BossMaker, %StageMaker]
 	for b: Button in needs:
 		b.disabled = true
 	if not Library.is_loaded and not Library.problem:
