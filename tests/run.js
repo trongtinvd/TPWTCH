@@ -14,6 +14,7 @@
 //                 seats see after every Nth command, 5) for the C++ engine
 //   --cpp-views=FILE [--step=N]   the hashes of what the seats see in every golden game, every N commands (150), for the C++ engine
 //   --cpp-bots=FILE [--step=N] [--games=N]   what the greedy bot decides every N commands (100) of every Nth golden game (1)
+//   --cpp-games=FILE   whole games as clients play them: every message to both seats, for the C++ engine
 //   --cpp-fuzz=DIR [--fuzz=N] [--seed=S]   N new fuzz games in DIR as golden files, for tpwtch-cli play
 //   --cpp-files   write what the C++ engine takes from the JS side (tests/cpp-files.js): do it after a change to a node or the golden set
 //   --bot-game[=seed] [--max=N] [--export=DIR]  one full greedy-vs-greedy game (the bot-game suite, minutes; owner 2026-12-22 G12),
@@ -47,6 +48,8 @@ for (const a of [
   '--cpp-suites',
   '--cpp-views',
   '--cpp-bots',
+  '--cpp-games',
+  '--show',
   '--games',
   '--step',
   '--cpp-fuzz',
@@ -233,6 +236,25 @@ if (flag('--cpp-views') || flag('--cpp-bots')) {
   });
   fs.closeSync(out);
   console.log(n + ' moments of the golden games written');
+  process.exit(0);
+}
+// whole games through the game manager (engine-cpp/cli/games.cpp)
+if (flag('--cpp-games')) {
+  vm.runInContext(fs.readFileSync(path.join(root, 'tests/cpp-files.js'), 'utf8'), sandbox, {
+    filename: 'tests/cpp-files.js',
+  });
+  const dir = (d, key) => {
+    const ids = JSON.parse(fs.readFileSync(path.join(root, d, 'index.json'), 'utf8'))[key];
+    return ids.map(id => JSON.parse(fs.readFileSync(path.join(root, d, id + '.json'), 'utf8')));
+  };
+  const out = fs.openSync(opt('--cpp-games'), 'w'),
+    files = {
+      cards: dir('godot/cards', 'cards'),
+      stages: dir('godot/stages', 'stages'),
+      types: vm.runInContext('TypeVocab.raw()', sandbox),
+    };
+  vm.runInContext('CppFiles', sandbox).games(files, x => fs.writeSync(out, JSON.stringify(x) + '\n'), opt('--show'));
+  fs.closeSync(out);
   process.exit(0);
 }
 // new random games for both engines, with the hash after every command (engine-cpp/cli/play.cpp)

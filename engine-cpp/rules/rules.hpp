@@ -334,6 +334,8 @@ class Rules {
   void gainAP(int player);
   bool spendAP(int player, const Value& why);
   int unspentAP(int player) const;
+  // asked now and then while a command runs; false = it has run too long and ends as an error (RuleError)
+  std::function<bool()> patience;
   void setUp(const Json& cfg, const Json& decks);  // a new game: the decks, the opening hands, turn 1
   // a command of a player: {t: what, ..}. The empty text = done / legal; else why not, and nothing changed
   Text act(int player, const Record& command);
@@ -488,6 +490,8 @@ class Rules {
   } granted_;
   std::uint64_t askVersion_ = 0;
   std::unordered_map<std::string, std::pair<DictPtr, Value>> asked_;
+  int depth_ = 0;       // nodes inside nodes now
+  unsigned calls_ = 0;
   std::vector<std::string> asking_;
   std::uint64_t fitVersion_ = 0;
   std::unordered_map<std::uint64_t, std::vector<std::optional<bool>>> fit_;

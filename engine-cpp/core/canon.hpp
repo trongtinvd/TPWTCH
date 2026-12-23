@@ -12,6 +12,7 @@ using Json = nlohmann::json;
 std::string canon(const Json& x);
 // the text JSON.stringify gives (all keys, in sorted order): for lengths and messages
 std::string plainText(const Json& x);
+std::string numberText(double d);  // a finite number as JS writes it
 // how many UTF-16 units a UTF-8 text has: what .length says in JS
 std::size_t jsLength(const std::string& utf8);
 

@@ -24,8 +24,14 @@ add_library(tpwtch STATIC
   rules/moves.cpp rules/triggers.cpp rules/damage.cpp rules/stack.cpp rules/combat.cpp rules/turn.cpp
   nodes/math.cpp nodes/flow.cpp nodes/sets.cpp nodes/values.cpp nodes/history.cpp nodes/cards.cpp nodes/passives.cpp
   nodes/choices.cpp nodes/statuses.cpp nodes/actions.cpp
-  view/text.cpp view/names.cpp view/view.cpp
-  bot/greedy.cpp)
+  view/text.cpp view/names.cpp view/view.cpp view/log.cpp
+  bot/greedy.cpp api/cards.cpp api/game.cpp api/library.cpp
+  ${CMAKE_CURRENT_BINARY_DIR}/catalog.cpp)
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/catalog.cpp
+  COMMAND ${CMAKE_COMMAND} -DIN=${CMAKE_CURRENT_SOURCE_DIR}/cards/catalog.json -DOUT=${CMAKE_CURRENT_BINARY_DIR}/catalog.cpp
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/cards/embed.cmake
+  DEPENDS cards/catalog.json cards/embed.cmake)
+target_compile_features(tpwtch PUBLIC cxx_std_20)
 target_include_directories(tpwtch PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(tpwtch SYSTEM PUBLIC third_party)
 if(MSVC)
@@ -37,7 +43,26 @@ else()
   endif()
 endif()
 
-add_executable(tpwtch-cli cli/main.cpp cli/states.cpp cli/play.cpp cli/suites.cpp cli/views.cpp cli/bots.cpp)
+# for a web page: tpw_request of wasm/library.cpp, as tpwtch.js + tpwtch.wasm (emcmake cmake ..)
+if(EMSCRIPTEN)
+  target_compile_options(tpwtch PUBLIC -fwasm-exceptions)
+  add_executable(tpwtch-web wasm/library.cpp)
+  target_link_libraries(tpwtch-web PRIVATE tpwtch)
+  set_target_properties(tpwtch-web PROPERTIES OUTPUT_NAME tpwtch)
+  set(stack STACK_SIZE)
+  if(EMSCRIPTEN_VERSION VERSION_LESS 3.1.27)
+    set(stack TOTAL_STACK)
+  endif()
+  target_link_options(tpwtch-web PRIVATE -fwasm-exceptions -sMODULARIZE -sEXPORT_NAME=TpwLibrary -sALLOW_MEMORY_GROWTH
+    -sINITIAL_MEMORY=64MB -s${stack}=5MB -sEXPORTED_RUNTIME_METHODS=ccall -sENVIRONMENT=web,node)
+  return()
+endif()
+
+option(TPWTCH_CLI "The command line: tests, bot games" ON)
+if(NOT TPWTCH_CLI)
+  return()
+endif()
+add_executable(tpwtch-cli cli/main.cpp cli/states.cpp cli/play.cpp cli/suites.cpp cli/views.cpp cli/bots.cpp cli/games.cpp)
 target_link_libraries(tpwtch-cli PRIVATE tpwtch)
 
 enable_testing()
@@ -66,4 +91,9 @@ if(NODE)
   add_test(NAME bots COMMAND tpwtch-cli bots ${CMAKE_BINARY_DIR}/bots.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(write-bots PROPERTIES FIXTURES_SETUP bots)
   set_tests_properties(bots PROPERTIES FIXTURES_REQUIRED bots)
+  # whole games through the API, as a client plays them
+  add_test(NAME write-games COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-games=${CMAKE_BINARY_DIR}/games.jsonl)
+  add_test(NAME games COMMAND tpwtch-cli games ${CMAKE_BINARY_DIR}/games.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
+  set_tests_properties(write-games PROPERTIES FIXTURES_SETUP games)
+  set_tests_properties(games PROPERTIES FIXTURES_REQUIRED games)
 endif()

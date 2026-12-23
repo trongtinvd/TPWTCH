@@ -177,7 +177,7 @@ struct GreedyBot::Search {
   std::uint32_t& rng;
   const BotWeights& w8;
   const int p;
-  const std::function<bool()>& stop;
+  const std::function<bool()> stop;
   Saved eye;
   int turn = 0;
   std::vector<Move> moves;
@@ -185,8 +185,8 @@ struct GreedyBot::Search {
   bool capped = false, cut = false;
   std::optional<double> base;
 
-  Search(GreedyBot& b, int player, const std::function<bool()>& s)
-      : bot(b), st(b.work_), r(b.rules_), rng(b.rng_), w8(b.weights_), p(player), stop(s) {}
+  Search(GreedyBot& b, int player, std::function<bool()> s)
+      : bot(b), st(b.work_), r(b.rules_), rng(b.rng_), w8(b.weights_), p(player), stop(std::move(s)) {}
 
   Saved save() const {
     auto s = std::make_shared<State>(bot.pool_->sharedTexts());
@@ -234,10 +234,10 @@ struct GreedyBot::Search {
 
   void playout(Move& m, StepPtr line, int from);
   void first(std::vector<Part> parts, Kind kind);
-  void deepen();
+  Pauses deepen();
   bool ownStep() const { return st.choice() && st.choice()->player == p && r.canCancel(); }
   std::vector<std::pair<Record, Kind>> commands();
-  void run();
+  Pauses run();
   Json note(const Move* chosen);
   std::string told(int player, const Record& cmd);
   Json board();
@@ -389,8 +389,8 @@ void GreedyBot::Search::first(std::vector<Part> parts, Kind kind) {
   tick();
 }
 // the other endings, one more per move in turn until none is left: the one branching off the best ending first, zone picks last
-void GreedyBot::Search::deepen() {
-  if (moves.size() < 2) return;  // nothing to compare
+Pauses GreedyBot::Search::deepen() {
+  if (moves.size() < 2) co_return;  // nothing to compare
   int left = kEndings;
   const auto open = [&] { return std::any_of(moves.begin(), moves.end(), [](const Move& m) { return !m.open.empty(); }); };
   while (left > 0 && open()) {
@@ -413,6 +413,7 @@ void GreedyBot::Search::deepen() {
         --left;
         ++endings;
         playout(*m, std::make_shared<Step>(Step{o.line, p, answer(o.ids), Step::Own::late, o.key}), o.i);
+        co_yield 0;
         break;
       }
   }
@@ -443,16 +444,19 @@ std::vector<std::pair<Record, GreedyBot::Search::Kind>> GreedyBot::Search::comma
   return out;
 }
 
-void GreedyBot::Search::run() {
+Pauses GreedyBot::Search::run() {
   if (st.choice()) {  // a question asked of the bot now: each answer, played out
-    if (st.choice()->player != p) return;
+    if (st.choice()->player != p) co_return;
     for (const List& ids : answerSets(*st.choice(), rng)) {
       st.copyFrom(*eye);
       const bool ok = act(p, answer(ids));
       tick();
-      if (ok) first({{answer(ids), {}}}, Kind::answer);
+      if (!ok) continue;
+      first({{answer(ids), {}}}, Kind::answer);
+      co_yield 0;
     }
-    return deepen();
+    for (Pauses more = deepen(); more.step();) co_yield 0;
+    co_return;
   }
   base = score();
   struct Front {
@@ -502,9 +506,10 @@ void GreedyBot::Search::run() {
       if (!f.parts.empty()) {
         st.copyFrom(*f.at);
         first(std::move(f.parts), kind);
+        co_yield 0;
       }
   }
-  deepen();
+  for (Pauses more = deepen(); more.step();) co_yield 0;
 }
 
 // ---- the reasoning, in names as the players know them. The words are made afterwards: the noted lines are played once more
@@ -598,24 +603,45 @@ void GreedyBot::forget() {
 }
 
 Decision GreedyBot::choose(const State& game, int p, const std::function<bool()>& stop, bool notes) {
-  Decision out;
-  const int count = game.game().cmds ? *game.game().cmds : 0;
-  if (!plan_.rest.empty() && game.choice() && game.choice()->player == p && plan_.at == count &&
+  begin(game, p, stop);
+  while (step()) {
+  }
+  return finish(notes);
+}
+void GreedyBot::begin(const State& game, int p, std::function<bool()> stop) {
+  thinking_ = {};
+  search_.reset();
+  planned_.reset();
+  asked_ = static_cast<bool>(game.choice());
+  count_ = game.game().cmds ? *game.game().cmds : 0;
+  if (!plan_.rest.empty() && game.choice() && game.choice()->player == p && plan_.at == count_ &&
       plan_.rest.front().second == looks(*game.choice(), rules_.texts)) {
-    out.planned = true;
-    out.ranked.push_back(std::move(plan_.rest.front().first));
+    planned_.emplace();
+    planned_->planned = true;
+    planned_->ranked.push_back(std::move(plan_.rest.front().first));
     plan_.rest.erase(plan_.rest.begin());
     ++plan_.at;
-    return out;
+    return;
   }
   plan_ = {};
-  Search s(*this, p, stop);
-  s.look(game);
+  search_ = std::make_unique<Search>(*this, p, std::move(stop));
+  search_->look(game);
+  thinking_ = search_->run();
+}
+bool GreedyBot::step() {
+  if (!search_) return false;
   try {
-    s.run();
+    return thinking_.step();
   } catch (const Stop&) {
-    s.cut = true;
+    search_->cut = true;
+    return false;
   }
+}
+Decision GreedyBot::finish(bool notes) {
+  if (planned_) return *std::exchange(planned_, std::nullopt);
+  Decision out;
+  if (!search_) return out;
+  Search& s = *search_;
   // the best move by its best ending; a pass (doing nothing) is not one of them. Equal scores: the bot's random numbers pick
   using Kind = Search::Kind;
   const auto of = [&](Kind k) -> const Search::Move* {
@@ -635,7 +661,7 @@ Decision GreedyBot::choose(const State& game, int p, const std::function<bool()>
                                  ? ties[0]
                                  : ties[static_cast<std::size_t>(between(rng_, 0, static_cast<int>(ties.size()) - 1))];
   if (pass) s.base = pass->v;
-  const Search::Move* chosen = game.choice() || (best && best->v > *s.base) ? best : pass ? pass : passing ? passing : best;
+  const Search::Move* chosen = asked_ || (best && best->v > *s.base) ? best : pass ? pass : passing ? passing : best;
 
   hint_.clear();
   if (chosen) {
@@ -643,7 +669,7 @@ Decision GreedyBot::choose(const State& game, int p, const std::function<bool()>
       if (x->own != Step::Own::no)
         hint_.try_emplace(x->key, *field(x->cmd, w::ids).list());  // the last answer to a question counts
     if (chosen->parts.size() > 1) {
-      plan_.at = count + 1;
+      plan_.at = count_ + 1;
       for (std::size_t i = 1; i < chosen->parts.size(); ++i)
         plan_.rest.emplace_back(chosen->parts[i].cmd, chosen->parts[i].asked);
     }
@@ -669,6 +695,8 @@ Decision GreedyBot::choose(const State& game, int p, const std::function<bool()>
   if (best) out.score = best->v;
   out.base = s.base;
   if (notes) out.note = s.note(chosen);
+  thinking_ = {};
+  search_.reset();
   return out;
 }
 

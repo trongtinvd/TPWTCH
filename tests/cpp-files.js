@@ -287,6 +287,12 @@ const CppFiles = (function () {
         .map(id => EngineView.idFor(st, seat, id))
         .map(id => [id, EngineView.real(st, seat, id)])
     );
+  // the words of the log for the events
+  const told = (st, from, seat) =>
+    st.events.slice(from).map(e => {
+      const x = EngineEvents.forSeat(st, e, seat);
+      return [LogWords.line(x, seat), LogWords.debug(x, seat), !!LogWords.minor(x)];
+    });
   const seen = {
     'seat 0': st => EngineView.see(st, 0),
     'seat 1': st => EngineView.see(st, 1),
@@ -298,6 +304,9 @@ const CppFiles = (function () {
     'commands 1': st => EngineView.actions(st, 1),
     'ids 0': st => ids(st, 0),
     'ids 1': st => ids(st, 1),
+    'log 0': (st, from) => told(st, from, 0),
+    'log 1': (st, from) => told(st, from, 1),
+    'log all': (st, from) => told(st, from, null),
   };
   const look = (st, from) => Object.keys(seen).map(k => Replay.fnv(whole(seen[k](st, from))));
   function views(rep, loaded, step) {
@@ -316,6 +325,100 @@ const CppFiles = (function () {
       },
     });
     return out;
+  }
+
+  // ---- whole games as clients play them (engine-cpp/cli/games.cpp): the messages of the game manager to both seats, the log in words
+  function games(files, write, show) {
+    const D = EngineDecks,
+      full = D.builtins()[0],
+      part = (from, avatar) => ({
+        name: 'Part ' + from,
+        cards: full.cards.filter((x, i) => i % 3 === from),
+        extra: full.extra.filter((x, i) => i % 2 === from % 2),
+        avatar,
+      });
+    write({
+      files,
+      list: D.defs().map(d => Object.assign({ frame: D.pool().cards[d.id].frame, art: D.pool().cards[d.id].art }, d)),
+      avatars: D.avatars(),
+    });
+    const plan = [
+      {
+        name: 'a',
+        seed: 5,
+        decks: [part(0, '93_village_maiden'), part(1, '92_prisoner')],
+        bots: ['greedy', 'greedy'],
+        max: 60,
+      },
+      {
+        name: 'b',
+        seed: 17,
+        decks: [part(2, '92_prisoner'), part(0, '93_village_maiden')],
+        bots: [null, 'greedy'],
+        max: 80,
+      },
+      {
+        name: 'c',
+        seed: 23,
+        decks: [part(1, '93_village_maiden'), part(2, '92_prisoner')],
+        stage: '1_test_stage',
+        max: 160,
+      },
+      { name: 'd', seed: 31, decks: [part(0), part(1)], max: 160, cfg: { life: 9, noStrikeBack: true, drawPhase: 2 } },
+    ];
+    for (const g of plan) {
+      const o = {
+          seed: g.seed,
+          decks: g.decks,
+          shuffle: true,
+          mode: 'self',
+          bots: g.bots || [null, null],
+          stage: g.stage || null,
+          cfg: g.cfg || {},
+          names: ['Ann', 'Bo'],
+        },
+        host = EngineMatch.create(o),
+        rng = Fuzz.rng(g.seed + 99),
+        two = o.bots.map(
+          (b, s) => b && GreedyBot.create({ seed: g.seed * 2 + s + 1, deadlineMs: Infinity, now: () => 0 })
+        ),
+        got = [null, null],
+        steps = [];
+      const mgr = EngineManager.create({ host });
+      for (const s of [0, 1]) mgr.attach(s, t => (got[s] = JSON.parse(t)));
+      const seen = () =>
+        [0, 1].map(s => {
+          const m = got[s] || {};
+          delete m.t;
+          delete m.for;
+          delete m.full;
+          m.log = m.log.map(e => {
+            const x = { n: e.n, p: e.p, cmd: e.cmd, turn: e.turn, step: e.step, tp: e.tp, words: LogWords.entry(e, s) };
+            return x;
+          });
+          const t = whole(m);
+          if (show === 'game ' + g.name + ' ' + steps.length + ' ' + s) console.log(t);
+          return Replay.fnv(t);
+        });
+      for (const s of [0, 1]) mgr.receive(s, { t: 'hello' });
+      steps.push({ p: null, seen: seen() });
+      while (steps.length <= g.max && host.waitingFor() != null) {
+        const p = host.waitingFor();
+        let cmd;
+        if (two[p]) {
+          const d = two[p].choose(host.state, p);
+          cmd = d.ranked[0];
+          // the note the manager would put on the log's entry
+          host.nextBot = { kind: 'greedy', ms: 0, tried: d.tried, cut: d.cut, planned: !!d.planned };
+        } else cmd = rng.shuffle(Fuzz.candidates(host.state, p, rng)).find(c => !Turn.why(host.state, p, c));
+        if (!cmd) break;
+        mgr.play(p, cmd);
+        for (const s of [0, 1]) if (two[p]) got[s].log.forEach(e => (e.bot = host.nextBot));
+        steps.push({ p, cmd, seen: seen() });
+      }
+      const end = host.replay().end;
+      write({ name: g.name, game: o, steps, end });
+    }
   }
 
   // ---- what the greedy bot decides (engine-cpp/cli/bots.cpp): every "step" commands of a game two bots take over a copy of it and play
@@ -481,5 +584,5 @@ const CppFiles = (function () {
     };
     return { suite: name => (suite = name), count };
   }
-  return { catalog, vectors, states, record, views, bots, seen, whole };
+  return { catalog, vectors, states, record, views, bots, games, seen, whole };
 })();

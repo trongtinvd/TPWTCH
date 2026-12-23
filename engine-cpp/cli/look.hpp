@@ -4,12 +4,14 @@
 #include <array>
 #include <string>
 
+#include "view/log.hpp"
 #include "view/view.hpp"
 
 namespace tpw::cli {
 
-inline const std::array<std::string, 10> kLooks = {"seat 0",     "seat 1",     "all",        "events 0", "events 1",
-                                                   "events all", "commands 0", "commands 1", "ids 0",    "ids 1"};
+inline const std::array<std::string, 13> kLooks = {"seat 0",     "seat 1",     "all",        "events 0", "events 1",
+                                                   "events all", "commands 0", "commands 1", "ids 0",    "ids 1",
+                                                   "log 0",      "log 1",      "log all"};
 
 // from: the first event that counts
 inline Json look(Views& views, const State& st, const std::string& what, int from) {
@@ -28,7 +30,13 @@ inline Json look(Views& views, const State& st, const std::string& what, int fro
   }
   Json out = Json::array();
   for (std::size_t i = std::min(static_cast<std::size_t>(from), st.events().size()); i < st.events().size(); ++i)
-    out.push_back(views.event(st.events()[i], seat));
+    if (what[0] == 'l') {
+      const Json e = views.event(st.events()[i], seat);
+      const auto line = log::line(e, seat);
+      out.push_back({line ? Json(*line) : Json(nullptr), log::debug(e, seat), log::minor(e)});
+    } else {
+      out.push_back(views.event(st.events()[i], seat));
+    }
   return out;
 }
 

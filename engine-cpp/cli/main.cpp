@@ -6,6 +6,7 @@
 //   tpwtch-cli views FILE DIR   views.cpp
 //   tpwtch-cli bots FILE DIR   bots.cpp
 //   tpwtch-cli botgame REPLAY DIR [SEED]   bots.cpp
+//   tpwtch-cli games FILE DIR [SHOW]   games.cpp
 //   tpwtch-cli view DIR FILE N WHAT [FROM]   what a seat sees after N commands, as JSON ("seat 0", "events 1", ..)
 //   tpwtch-cli play DIR [FILE ..]   play.cpp
 //   tpwtch-cli dump DIR FILE N   the state of a golden game after N commands, as JSON
@@ -34,6 +35,7 @@ int views(const std::filesystem::path& file, const std::filesystem::path& dir);
 int view(const std::filesystem::path& dir, const std::string& game, int step, const std::string& what, int from);
 int bots(const std::filesystem::path& file, const std::filesystem::path& dir);
 int botGame(const std::filesystem::path& file, const std::filesystem::path& dir, int seed);
+int games(const std::filesystem::path& file, const std::filesystem::path& dir, const std::string& show);
 int suites(const std::filesystem::path& file, const std::filesystem::path& dir);
 int play(const std::filesystem::path& dir, std::vector<std::string> files, int dump);
 }
@@ -126,6 +128,7 @@ int main(int argc, char** argv) {
     if (argc == 4 && std::string(argv[1]) == "bots") return tpw::cli::bots(argv[2], argv[3]);
     if (argc >= 4 && std::string(argv[1]) == "botgame")
       return tpw::cli::botGame(argv[2], argv[3], argc > 4 ? std::stoi(argv[4]) : 29);
+    if (argc >= 4 && std::string(argv[1]) == "games") return tpw::cli::games(argv[2], argv[3], argc > 4 ? argv[4] : "");
     if (argc >= 6 && std::string(argv[1]) == "view")
       return tpw::cli::view(argv[2], argv[3], std::stoi(argv[4]), argv[5], argc > 6 ? std::stoi(argv[6]) : 0);
     if (argc == 4 && std::string(argv[1]) == "suites") return tpw::cli::suites(argv[2], argv[3]);

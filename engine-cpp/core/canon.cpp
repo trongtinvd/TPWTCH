@@ -3,10 +3,28 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstdio>
+#include <cstdlib>
 #include <cmath>
 #include <string_view>
 
 namespace tpw {
+std::string numberText(double d) {
+  if (d == 0) return "0";  // -0 too
+#if defined(_LIBCPP_VERSION) && _LIBCPP_VERSION < 14000
+  // an older standard library cannot write a fraction: the fewest digits that read back as the same number
+  char buf[64];
+  for (int digits = 0; digits < 25; ++digits) {
+    std::snprintf(buf, sizeof buf, "%.*f", digits, d);
+    if (std::strtod(buf, nullptr) == d) return buf;
+  }
+  return buf;
+#else
+  char buf[400];
+  return {buf, std::to_chars(buf, buf + sizeof buf, d, std::chars_format::fixed).ptr};
+#endif
+}
+
 namespace {
 
 // js/engine/replay.js SKIP
@@ -48,10 +66,7 @@ void number(double d, std::string& out) {
     out += "null";
     return;
   }
-  if (d == 0) d = 0;  // -0 is written 0
-  char buf[400];
-  const auto end = std::to_chars(buf, buf + sizeof buf, d, std::chars_format::fixed).ptr;
-  out.append(buf, end);
+  out += numberText(d);
 }
 
 void write(const Json& x, bool all, std::string& out) {

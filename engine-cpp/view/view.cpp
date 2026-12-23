@@ -81,6 +81,19 @@ Value Views::real(int seat, const Value& x) {
   }
   return x;
 }
+Json Views::command(const Json& cmd, int seat) {
+  Json out = cmd;
+  for (const auto& [key, called] : {std::pair("card", "cardName"), std::pair("obj", "objName")}) {
+    if (!cmd.is_object() || !cmd.contains(key) || cmd[key].is_null()) continue;
+    const Value x = toValue(cmd[key], r.texts), id = refOf(seat, false, x);
+    if (x.ref() && st.find(*x.ref()) && same(x, id))
+      if (const std::string called_ = label(*x.ref()); !called_.empty()) out[called] = called_;  // it reads the same when it is gone
+    out[key] = json(id);
+  }
+  if (cmd.is_object() && cmd.contains("ids") && cmd["ids"].is_array())
+    for (Json& x : out["ids"]) x = json(refOf(seat, false, toValue(x, r.texts)));
+  return out;
+}
 // data with ids in it as this seat may see it
 Json Views::scrub(int seat, bool all, const Json& x) {
   if (x.is_string()) {

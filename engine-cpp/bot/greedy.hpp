@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "core/pauses.hpp"
 #include "rules/rules.hpp"
 #include "view/view.hpp"
 
@@ -40,12 +41,22 @@ class GreedyBot {
   // the next command of a player. stop: asked after every command tried once there is a move to play; true = decide now (the
   // library has no clock: the deadline is the caller's)
   Decision choose(const State& game, int player, const std::function<bool()>& stop = {}, bool notes = false);
+  // the same in slices, for a screen that must go on drawing: begin, then step until it says false (each one is one play-out, a
+  // few ms), then finish. The game may not change in between
+  void begin(const State& game, int player, std::function<bool()> stop = {});
+  bool step();
+  Decision finish(bool notes = false);
   void forget();  // the last answers were not taken: no plan any more
 
  private:
   struct Search;
   struct Step;
   std::shared_ptr<const Pool> pool_;
+  std::unique_ptr<Search> search_;
+  Pauses thinking_;  // of search_: goes first
+  std::optional<Decision> planned_;
+  bool asked_ = false;  // the decision is an answer
+  int count_ = 0;       // the commands the game had
   std::uint32_t rng_;
   BotWeights weights_;
   State work_;  // the bot's own game

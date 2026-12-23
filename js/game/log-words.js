@@ -412,6 +412,10 @@ const LogWords = (function () {
           (ev.winner == null ? 'a draw' : W.player(ev.winner) + ' won') +
           (ev.why ? ' (' + (ev.why === 'deck' ? 'empty deck' : ev.why) + ')' : '')
         );
+      case 'devAdd': // the Card Builder
+        return W.Player(ev.player) + ' add' + W.s(ev.player) + ' a card to the hand (Card Builder)';
+      case 'continue': // playing on after the end
+        return W.Player(ev.player) + ' play' + W.s(ev.player) + ' on';
       default: {
         const c = Object.assign({}, ev);
         delete c.seq;

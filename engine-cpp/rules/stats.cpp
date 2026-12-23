@@ -216,7 +216,8 @@ std::unordered_map<std::uint64_t, SpellsNow> Rules::grantRound() {
     }
   }
   std::unordered_map<std::uint64_t, SpellsNow> by;
-  for (const auto& [h, grants] : of) {  // the maps on the thing and the granting passives, folded in the order of time
+  for (const auto& [key, grants] : of) {  // the maps on the thing and the granting passives, folded in the order of time
+    const auto h = key;  // a lambda below holds it
     struct Fold {
       int seq;
       const Status* status;

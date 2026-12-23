@@ -29,6 +29,9 @@ class Views : public Wording {
   Value idFor(int seat, const Value& x) { return refOf(seat, false, x); }
   Value real(int seat, const Value& x);
 
+  // a command as a seat may read it: the ids it may name now, with the names it may see
+  Json command(const Json& cmd, int seat);
+
   // for notes about a game, as somebody who sees everything reads them: a name, an answer ("picks Havnis for Merrli: Fusion")
   std::string nameFor(const Value& x) { return name(x, kEverybody); }
   std::string answered(const Choice& c, const List& ids) { return answerWords(c, ids, c.player, kEverybody, {}); }

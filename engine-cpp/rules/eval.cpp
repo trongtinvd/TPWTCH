@@ -45,10 +45,7 @@ std::string jsText(const Value& v, const Texts& texts) {
   if (const bool* b = v.boolean()) return *b ? "true" : "false";
   if (const Text* t = v.text()) return texts.str(*t);
   if (const Ref* r = v.ref()) return r->text();
-  if (const double* d = v.number()) {
-    char buf[400];
-    return {buf, std::to_chars(buf, buf + sizeof buf, *d == 0 ? 0.0 : *d, std::chars_format::fixed).ptr};
-  }
+  if (const double* d = v.number()) return numberText(*d);
   if (const List* l = v.list()) {
     std::string out;
     for (std::size_t i = 0; i < l->size(); ++i) {
@@ -129,6 +126,8 @@ Rules::Meaning Rules::lookup(const Dict* d, Text name) {
 
 bool Rules::mapped(const DictPtr& dict, Text name) { return lookup(dict.get(), name).map != nullptr; }
 
+constexpr int kDeepest = 400;  // the cards use up to about 60; the stack of a thread must hold them
+
 // the entry of a linked dictionary for this name; null = as it is without maps
 Value Rules::invoke(Ctx& c, const Dict* entry, Text name, const Args& a) {
   if (entry && entry->kind == Dict::Kind::map) return entry->fn->call(c, a, Previous{entry, name});
@@ -138,6 +137,14 @@ Value Rules::invoke(Ctx& c, const Dict* entry, Text name, const Args& a) {
   return f(c, a);
 }
 Value Rules::invoke(Ctx& c, const Dict& dict, Text name, const Args& a) {
+  // an endless loop of a card is an error, not a frozen or a crashed game
+  if (++calls_ % 256 == 0 && patience && !patience()) throw RuleError("this took too long");
+  if (depth_ > kDeepest) throw RuleError("nodes inside nodes without an end");
+  struct Inside {
+    int& n;
+    explicit Inside(int& d) : n(++d) {}
+    ~Inside() { --n; }
+  } const inside(depth_);
   const Dict* d = &dict;
   DictPtr held;
   if (d->kind == Dict::Kind::live) {

@@ -25,6 +25,8 @@ GitHub does the same on Linux and Windows for every push that touches this folde
 | `nodes/` | one function per catalog node, grouped as in `js/engine/nodes/` |
 | `view/` | what one seat may see, as JSON: the view, the events, the commands open to a player; the card text in plain English |
 | `bot/` | the greedy bot |
+| `api/` | the library as clients use it: `Library::request`, JSON in and out: cards, decks, games, bots, replays |
+| `godot/`, `wasm/` | the library for Godot (Windows, Android, Linux) and for a web page |
 | `cli/` | the command line; the only part that reads files |
 | `tests/golden/` | the golden set: recorded games with the hash of the state after every command |
 | `tests/vectors.json` | inputs with the JS engine's answers, made from JS |
@@ -67,13 +69,14 @@ A spell tree is a `Value`: a list that starts with the name of its node, never c
 
 `tpwtch-cli botgame REPLAY.json engine-cpp 29` lets two of them play a new game with the cards and decks of a replay and says how long they thought. The full greedy game with seed 29 (Full Pool decks, no deadline, 120 decisions, 3100 endings; 2026-12-23, the same machine): 381 s in JS, 10 s in C++; the slowest decision 41 s and 1 s.
 
-## Compared with JS in five ways
+## Compared with JS in six ways
 
 | What | Command | Where |
 |---|---|---|
 | the golden games | `tpwtch-cli play engine-cpp` | `ctest` |
 | what each seat sees in the golden games: views, events, open commands, ids | `node tests/run.js --cpp-views=FILE`, then `tpwtch-cli views FILE engine-cpp` | `ctest` |
 | what the greedy bot decides in golden games: the commands, scores and reasoning | `node tests/run.js --cpp-bots=FILE`, then `tpwtch-cli bots FILE engine-cpp` | `ctest` |
+| whole games through the API: every message to both seats, their logs in words, the bots | `node tests/run.js --cpp-games=FILE`, then `tpwtch-cli games FILE engine-cpp` | `ctest` |
 | what every JS test suite does: each command and spell node, with the state before it; what the seats see after every 5th command (`--step=1`: every one) | `node tests/run.js --cpp-suites=FILE`, then `tpwtch-cli suites FILE engine-cpp` | `ctest` |
 | new random games | `node tests/run.js --cpp-fuzz=DIR --fuzz=100 --seed=5000`, then `tpwtch-cli play engine-cpp DIR` | GitHub, 40 other games on every push |
 
@@ -81,4 +84,4 @@ So a new JS test tests both engines. Rare cases no game reaches stand in `tests/
 
 ## Not built yet
 
-The words of the log (`js/game/log-words.js`, made from the events of a seat alone), the Godot and browser builds.
+Nothing of the rules. The card check stays in JS.
