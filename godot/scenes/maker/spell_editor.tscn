@@ -63,6 +63,12 @@ layout_mode = 2
 max_value = 99.0
 tooltip_text = "Its HP while it is on the stack"
 
+[node name="AsTrigger" type="CheckBox" parent="Scroll/Rows/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "cast as a trigger"
+tooltip_text = "On: the card is cast only when its event happens (optional), never the usual way"
+
 [node name="Once" type="CheckBox" parent="Scroll/Rows/Head"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -80,6 +86,23 @@ layout_mode = 2
 text = "one or more"
 tooltip_text = "On: once for all its events until the triggers go on the stack (a mill of 5 sets it off once)"
 
+[node name="PlacesRow" type="HFlowContainer" parent="Scroll/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PlacesLabel" type="Label" parent="Scroll/Rows/PlacesRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Works in"
+
+[node name="Places" type="HFlowContainer" parent="Scroll/Rows/PlacesRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+size_flags_horizontal = 3
+
 [node name="CodeBox" type="PanelContainer" parent="Scroll/Rows"]
 layout_mode = 2
 
@@ -89,6 +112,7 @@ layout_mode = 2
 theme_override_constants/separation = 3
 
 [node name="TextLabel" type="Label" parent="Scroll/Rows"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Small"
 text = "Description"
@@ -98,6 +122,19 @@ unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 70)
 wrap_mode = 1
+
+[node name="Text2Label" type="Label" parent="Scroll/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Description of the materials"
+
+[node name="Text2" type="TextEdit" parent="Scroll/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 50)
+wrap_mode = 1
+placeholder_text = "Empty: the text below is shown."
 
 [node name="Outdated" type="HBoxContainer" parent="Scroll/Rows"]
 unique_name_in_owner = true

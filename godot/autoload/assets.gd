@@ -41,6 +41,10 @@ func set_style(id: String) -> void:
 	Settings.put("style", id)
 	style_changed.emit()
 
+## New files were put into the folders.
+func look_again() -> void:
+	_found.clear()
+
 ## The file for a name, "" when there is none.
 func path(asset: String) -> String:
 	if _found.has(asset):
@@ -49,7 +53,7 @@ func path(asset: String) -> String:
 	for folder: String in folders:
 		for ext: String in EXTENSIONS:
 			var file := FOLDER + folder + asset + ext
-			if ResourceLoader.exists(file):
+			if ResourceLoader.exists(file) or _is_new(file):
 				_found[asset] = file
 				return file
 	_found[asset] = ""
@@ -58,7 +62,7 @@ func path(asset: String) -> String:
 ## The asset itself (a scene, a material, a texture ..), or null.
 func find(asset: String) -> Resource:
 	var file := path(asset)
-	return load(file) if file else null
+	return _read(file) if file else null
 
 ## A new node of the scene or model with this name, or null.
 func make(asset: String) -> Node:
@@ -69,11 +73,42 @@ func make(asset: String) -> Node:
 func card_model(card_id: String) -> Node3D:
 	var node := make("cards/" + card_id)
 	if node == null:
-		var art := "res://" + str(Library.arts.get(card_id, ""))
-		if art != "res://" and ResourceLoader.exists(art) and not is_picture(art):
-			var scene := load(art) as PackedScene
+		var art := _own_art(card_id)
+		if art and not is_picture(art):
+			var scene := _read(art) as PackedScene
 			node = scene.instantiate() if scene else null
 	return node as Node3D
+
+## The "art" file of a card, "" when it is not there.
+func _own_art(card_id: String) -> String:
+	var art := str(Library.arts.get(card_id, ""))
+	if art and not art.is_absolute_path():
+		art = "res://" + art
+	return art if art and (ResourceLoader.exists(art) or _is_new(art)) else ""
+
+## A file that Godot has not imported yet: put there by a maker while the game runs from Godot, or picked from the computer.
+func _is_new(file: String) -> bool:
+	return OS.has_feature("editor") and file.get_extension().to_lower() in ["glb", "gltf", "png", "webp", "jpg", "svg"] and FileAccess.file_exists(file)
+
+func _read(file: String) -> Resource:
+	if ResourceLoader.exists(file):
+		return load(file)
+	if is_picture(file):
+		var image := Image.load_from_file(file)
+		return ImageTexture.create_from_image(image) if image else null
+	var gltf := GLTFDocument.new()
+	var state := GLTFState.new()
+	if gltf.append_from_file(ProjectSettings.globalize_path(file), state) != OK:
+		return null
+	var root := gltf.generate_scene(state)
+	if root == null:
+		return null
+	for n in root.find_children("*", "", true, false):
+		n.owner = root
+	var scene := PackedScene.new()
+	scene.pack(root)
+	root.free()
+	return scene
 
 ## A flat picture for a card, when its art is one; else null (its model is photographed, Pictures).
 func card_picture(card_id: String) -> Texture2D:
@@ -83,8 +118,8 @@ func card_picture(card_id: String) -> Texture2D:
 	var own := find("cards/" + card_id) as Texture2D
 	if own:
 		return own
-	var art := "res://" + str(Library.arts.get(card_id, ""))
-	return load(art) as Texture2D if is_picture(art) and ResourceLoader.exists(art) else null
+	var art := _own_art(card_id)
+	return _read(art) as Texture2D if art and is_picture(art) else null
 
 static func is_picture(file: String) -> bool:
 	return file.get_extension().to_lower() in ["png", "webp", "jpg", "svg"]

@@ -58,6 +58,18 @@ func another() -> RefCounted:
 func reload(drafts := {}) -> void:
 	_load_cards(drafts)
 
+## Every card file as it is, with the drafts of the last reload.
+func files() -> Array:
+	return _files.get("cards", [])
+
+## The words a card's types can take, with other names for them: [[name, [other names]]] (config/types)
+func known_types() -> Array:
+	var out := []
+	for vocabulary: Dictionary in _files.get("types", []):
+		for n: Array in vocabulary.nodes:
+			out.append([n[0], n[1]])
+	return out
+
 func _load_cards(drafts := {}) -> void:
 	_files = {"do": "load", "cards": _folder("res://cards/", "cards"), "stages": _folder("res://stages/", "stages"), "types": []}
 	for key: String in drafts:

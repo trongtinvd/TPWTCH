@@ -1,8 +1,10 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scenes/maker/maker.gd" id="1"]
-[ext_resource type="PackedScene" path="res://scenes/maker/spell_editor.tscn" id="2"]
-[ext_resource type="Script" path="res://scenes/ui/spell_boxes.gd" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/ui/card_face.tscn" id="2"]
+[ext_resource type="Script" path="res://scenes/maker/word_list.gd" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/maker/spell_editor.tscn" id="4"]
+[ext_resource type="Script" path="res://scenes/ui/spell_boxes.gd" id="5"]
 
 [sub_resource type="Gradient" id="colors"]
 colors = PackedColorArray(0.145, 0.149, 0.188, 1, 0.055, 0.075, 0.18, 1, 0.043, 0.059, 0.149, 1)
@@ -54,9 +56,10 @@ layout_mode = 2
 theme_type_variation = &"Heading"
 text = "Boss maker"
 
-[node name="Open" type="OptionButton" parent="Rows/Top"]
+[node name="Open" type="Button" parent="Rows/Top"]
 unique_name_in_owner = true
 layout_mode = 2
+text = "Open…"
 
 [node name="New" type="Button" parent="Rows/Top"]
 unique_name_in_owner = true
@@ -238,6 +241,99 @@ min_value = -99.0
 max_value = 99.0
 tooltip_text = "How much faster it gets each turn"
 
+[node name="CardPart" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="FrameLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/CardPart"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Frame"
+
+[node name="Frame" type="OptionButton" parent="Rows/Columns/LeftScroll/Left/CardPart"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FaceRow" type="HBoxContainer" parent="Rows/Columns/LeftScroll/Left/CardPart"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CardFace" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(130, 187)
+size_flags_vertical = 0
+mouse_filter = 2
+
+[node name="CardSide" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow"]
+layout_mode = 2
+theme_override_constants/separation = 4
+size_flags_horizontal = 3
+
+[node name="PickModel" type="Button" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow/CardSide"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Model…"
+
+[node name="ModelText" type="Label" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow/CardSide"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Small"
+theme_override_font_sizes/font_size = 11
+autowrap_mode = 3
+
+[node name="SpellHpRow" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow/CardSide"]
+layout_mode = 2
+theme_override_constants/separation = 2
+size_flags_horizontal = 3
+
+[node name="SpellHpLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow/CardSide/SpellHpRow"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Spell HP"
+
+[node name="SpellHp" type="SpinBox" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow/CardSide/SpellHpRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 99.0
+tooltip_text = "The HP of the card while it is on the stack"
+
+[node name="SummonHpRow" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow/CardSide"]
+layout_mode = 2
+theme_override_constants/separation = 2
+size_flags_horizontal = 3
+
+[node name="SummonHpLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow/CardSide/SummonHpRow"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "HP"
+
+[node name="SummonHp" type="SpinBox" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow/CardSide/SummonHpRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 99.0
+tooltip_text = "Its HP on the board"
+
+[node name="PowerRow" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow/CardSide"]
+layout_mode = 2
+theme_override_constants/separation = 2
+size_flags_horizontal = 3
+
+[node name="PowerLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow/CardSide/PowerRow"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Power"
+
+[node name="Power" type="SpinBox" parent="Rows/Columns/LeftScroll/Left/CardPart/FaceRow/CardSide/PowerRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 99.0
+tooltip_text = "Its power on the board"
+
 [node name="SpellsLabel" type="Label" parent="Rows/Columns/LeftScroll/Left"]
 layout_mode = 2
 theme_type_variation = &"Bold"
@@ -266,6 +362,48 @@ theme_type_variation = &"Bold"
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 0
+
+[node name="CardMore" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Line3" type="HSeparator" parent="Rows/Columns/LeftScroll/Left/CardMore"]
+layout_mode = 2
+
+[node name="Token" type="CheckBox" parent="Rows/Columns/LeftScroll/Left/CardMore"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Token (not for decks)"
+tooltip_text = "A Lesser Summon: made by the nodes Summon lesser unit / enchantment with its id"
+
+[node name="Capsule" type="CheckBox" parent="Rows/Columns/LeftScroll/Left/CardMore"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Capsule (not for decks)"
+tooltip_text = "Only used by other cards, by the nodes capsule and check"
+
+[node name="TypesLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/CardMore"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Types"
+
+[node name="Types" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left/CardMore"]
+unique_name_in_owner = true
+script = ExtResource("3")
+layout_mode = 2
+hint = "Add a type: dog, wolf, knight .."
+
+[node name="PacksLabel" type="Label" parent="Rows/Columns/LeftScroll/Left/CardMore"]
+layout_mode = 2
+theme_type_variation = &"Small"
+text = "Packs"
+
+[node name="Packs" type="VBoxContainer" parent="Rows/Columns/LeftScroll/Left/CardMore"]
+unique_name_in_owner = true
+script = ExtResource("3")
+layout_mode = 2
+hint = "Add a pack"
 
 [node name="Line2" type="HSeparator" parent="Rows/Columns/LeftScroll/Left"]
 layout_mode = 2
@@ -339,7 +477,7 @@ text = "Choose a spell on the left, or add one."
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Spell" parent="Rows/Columns/Middle" instance=ExtResource("2")]
+[node name="Spell" parent="Rows/Columns/Middle" instance=ExtResource("4")]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -370,6 +508,7 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="PickTitle" type="Label" parent="Pick/PickCenter/PickPanel/PickRows"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Heading"
 text = "Copy a spell of a card"
@@ -399,7 +538,7 @@ size_flags_vertical = 3
 
 [node name="PickText" type="VBoxContainer" parent="Pick/PickCenter/PickPanel/PickRows/PickColumns/PickScroll"]
 unique_name_in_owner = true
-script = ExtResource("3")
+script = ExtResource("5")
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -411,7 +550,7 @@ alignment = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"GoButton"
-text = "Add"
+text = "Choose"
 
 [node name="PickCancel" type="Button" parent="Pick/PickCenter/PickPanel/PickRows/PickButtons"]
 unique_name_in_owner = true
@@ -421,7 +560,6 @@ text = "Cancel"
 
 [node name="Files" type="FileDialog" parent="."]
 unique_name_in_owner = true
-title = "The picture of the boss"
 ok_button_text = "Open"
 file_mode = 0
 access = 2

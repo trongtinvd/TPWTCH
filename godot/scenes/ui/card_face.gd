@@ -67,6 +67,10 @@ func show_printed(card: String) -> void:
 		return
 	_show(card, c.name, Words.look({"frame": c.frame, "speed": c.timing}), [c.atk, c.atk] if c.has("atk") else [], [c.hp, c.hp], c.timing if c.type == "spell" else "")
 
+## A card that is being made: no file, no id yet. look: a key of Words.COLORS
+func show_draft(art: String, title: String, look: String, power: Array, hp: Array, speed: String) -> void:
+	_show(art, title, look, power, hp, speed)
+
 func _show(card: String, title: String, look: String, power: Array, hp: Array, speed: String) -> void:
 	card_id = card
 	%Back.visible = false

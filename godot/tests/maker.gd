@@ -1,6 +1,6 @@
 extends SceneTree
-## The boss maker and the stage maker: builds a stage and a boss node by node, saves the boss as a file (and takes it away again), plays
-## against the draft: godot --headless --path godot --script res://tests/maker.gd [-- a folder for pictures]
+## The three makers: builds a stage, a boss and a card node by node, saves the boss and the card as files (and takes them away again),
+## plays with the drafts: godot --headless --path godot --script res://tests/maker.gd [-- a folder for pictures]
 
 var _bad := 0
 var _pictures := ""
@@ -13,11 +13,12 @@ func _initialize() -> void:
 	files = load("res://game/card_file.gd")
 	var args := OS.get_cmdline_user_args()
 	_pictures = args[0] if args else ""
-	for kind in ["boss", "stage"]:
+	for kind in ["card", "boss", "stage"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://draft_%s.json" % kind))
 	_files()
 	await _stage()
 	await _boss()
+	await _card()
 	print("maker: ", "%d wrong" % _bad if _bad else "ok")
 	quit(1 if _bad else 0)
 
@@ -92,7 +93,7 @@ func _boss() -> void:
 	m.get_node("%Copy").pressed.emit()
 	m._pick_spell()
 	m.get_node("%PickSearch").text = "shark"
-	m._list_spells()
+	m._list()
 	await _picture("pick")
 	var list: ItemList = m.get_node("%PickList")
 	_check("a spell to copy is found", list.item_count > 0, true)
@@ -113,3 +114,69 @@ func _boss() -> void:
 	FileAccess.open("res://cards/index.json", FileAccess.WRITE).store_string(index)
 	m._new()
 	await _picture("new_boss")
+
+func _card() -> void:
+	var index := FileAccess.get_file_as_string("res://cards/index.json")
+	var library: Node = root.get_node("Library")
+	var m := await _open("card")
+	# every card opened and written again is the same file, and nothing is missing in it
+	for id: String in files.ids("cards"):
+		var file: Dictionary = root.get_node("Settings").read_json("res://cards/%s.json" % id)
+		if file.frame == "character":
+			continue
+		var draft: Dictionary = trees.new_card()
+		draft.merge(file, true)
+		_check("the card file " + id, files.text(trees.as_file(draft)) == FileAccess.get_file_as_string("res://cards/%s.json" % id), true)
+	m._open("54_tearlaments_kitkallos")
+	_check("an opened card is complete", m._not_ready(), "")
+	m._choose(["summonRule"])
+	await _picture("card_rule")
+	var e: Node = m.get_node("%Spell")
+	_check("a rule has two texts", e.get_node("%Text2").visible and e.get_node("%Text2").text != "", true)
+	m._new()
+	m.get_node("%Name").text_changed.emit("Test bolt")
+	m._choose(["defaultSpell"])
+	for id in ["dealDamage", "player", "value"]:
+		e.insert(id)
+	_check("a spell card", m._not_ready(), "")
+	e.get_node("%Speed").item_selected.emit(1)
+	_check("a default spell is quick, not fast", m.draft.defaultSpell.speed, "Quick")
+	m.get_node("%Frame").item_selected.emit(2)
+	_check("a unit summons itself", m.draft.defaultSpell.effect, [["summonUnit", null, "main"]])
+	m._choose(["defaultSpell"])
+	e.insert("draw")
+	e._move(["effect", 1], -1)
+	_check("nothing goes above it", m.draft.defaultSpell.effect[0][0], "summonUnit")
+	m.get_node("%Undo").pressed.emit()
+	m._add(trees.new_spell("activate", "summonUnit"))
+	_check("a new spell works on the board", m.draft.activate[0]["in"], ["board"])
+	for id in ["gainLife", "player", "value"]:
+		e.insert(id)
+	_check("words are found", load("res://scenes/maker/word_list.gd").find("dog", [], ["Dogma"], library.known_types())[0][0] != "", true)
+	m.get_node("%Types")._add("Knight")
+	m.get_node("%Power").value = 3
+	m._picture = ProjectSettings.globalize_path("res://assets/3dModels/cards/3_zap.glb")
+	m._show()
+	await create_timer(1.0).timeout
+	_check("the picked model is on the card", m.get_node("%CardFace").get_node("%Art").texture != null, true)
+	await _picture("card_new")
+	_check("complete", m._not_ready(), "")
+	m.get_node("%Try").pressed.emit()
+	await create_timer(1.0).timeout
+	var hand: Array = current_scene.view.piles.hand[0].map(func(x: String) -> String: return current_scene.view.objs[x].name)
+	_check("it is in the hand", "Test bolt" in hand, true)
+	current_scene.leave()
+	await create_timer(0.3).timeout
+	m = current_scene
+	_check("the draft is still there", m.draft.name + str(m.draft.types), "Test bolt" + str(["Knight"]))
+	m.get_node("%Save").pressed.emit()
+	print(m.get_node("%Message").text)
+	var id: String = m.draft.id
+	_check("saved", id.ends_with("_test_bolt") and library.by_id.has(id), true)
+	_check("its model is there at once", root.get_node("Assets").card_model(id) != null, true)
+	_check("its file has only what a unit uses", root.get_node("Settings").read_json("res://cards/%s.json" % id).keys(),
+		["v", "frame", "id", "name", "types", "art", "spellHp", "summonHp", "summonPower", "token", "defaultSpell", "activate", "trigger", "passive"])
+	for f: String in ["res://cards/%s.json" % id, "res://assets/3dModels/cards/%s.glb" % id]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	FileAccess.open("res://cards/index.json", FileAccess.WRITE).store_string(index)
+	m._new()

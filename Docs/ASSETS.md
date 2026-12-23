@@ -19,7 +19,7 @@ Never change these: `addons/tpwtch`, `.godot`, `build`. Every imported file gets
 | Small icons | `assets/icons/` |
 | The list of styles | `config/styles.json` |
 | Story and gauntlet | `config/battles/*.tres` (Inspector) |
-| Bosses and stages | menu: "Make a boss", "Make a stage" |
+| Cards, bosses and stages | menu: "Card Builder", "Make a boss", "Make a stage" (only when the game runs from Godot) |
 | Built-in decks | deck editor: "Put into the game" (writes `config/decks.json`) |
 
 The placeholder models are in `assets/3dModels/cards/`. Leave them: the game uses them for every card that has no model of yours yet.

@@ -74,17 +74,26 @@ static func set_at(x: Variant, path: Array, value: Variant) -> void:
 	elif o is Dictionary:
 		o[path[-1]] = value
 
-## A new spell of a boss or a stage. kind: activate, trigger, passive
-static func new_spell(kind: String) -> Dictionary:
+## The lists of named trees of a spell: its field -> the field of a tree in it.
+const NAMED := {"params": "value", "materials": "where"}
+
+## A new spell. kind: activate, trigger, passive, default (what the card does when it resolves), rule (how an extra deck unit is summoned).
+## frame: of its card; "" = a boss or a stage, whose spells work without a place
+static func new_spell(kind: String, frame := "") -> Dictionary:
+	if kind == "rule":
+		return {"kind": kind, "condition": null, "materials": []}
 	var s := {"name": "", "kind": kind}
-	if kind == "activate":
+	if kind in ["activate", "default"]:
 		s.speed = "Slow"
-	if kind != "passive":
+	if kind in ["activate", "trigger"]:
 		s.merge({"hp": 1, "oncePerTurn": false})
-		if kind == "trigger":
-			s.merge({"when": null, "may": true})
+	if kind == "trigger":
+		s.merge({"when": null, "may": true})
+	if kind != "passive":
 		s.merge({"cond": null, "cost": [], "params": []})
 	s.effect = []
+	if frame and kind != "default":
+		s["in"] = (catalog.frames[frame].where as Array).duplicate()
 	return s
 
 ## One of the three spells every avatar has.
@@ -105,25 +114,66 @@ static func new_boss() -> Dictionary:
 static func new_stage() -> Dictionary:
 	return {"id": "", "name": "", "activate": [], "trigger": [], "passive": []}
 
+## A new card with every field a frame can have; what its frame does not use is left out of the file (as_file).
+static func new_card() -> Dictionary:
+	return {"v": 2, "frame": "spell", "id": "", "name": "", "packs": [], "types": [], "art": "", "spellHp": 0, "summonHp": 1, "summonPower": 0,
+		"token": false, "summonRule": new_spell("rule"), "defaultSpell": new_spell("default"), "activate": [], "trigger": [], "passive": []}
+
+## Another frame. A default spell and places that were not touched follow it; the one of a summon frame starts with its summon node.
+static func set_frame(card: Dictionary, frame: String) -> void:
+	var was: Dictionary = catalog.frames[card.frame]
+	var now: Dictionary = catalog.frames[frame]
+	if now.effect or card.defaultSpell.effect == was.effect:
+		card.defaultSpell.effect = now.effect.duplicate(true)
+	for l: String in ["activate", "trigger", "passive"]:
+		for s: Dictionary in card[l]:
+			if s.get("in") == was.where:
+				s["in"] = now.where.duplicate()
+	card.frame = frame
+
+## The first node of the default spell, given by the frame; "" = none.
+static func locked(frame: String) -> String:
+	var effect: Array = catalog.frames.get(frame, {}).get("effect", [])
+	return effect[0][0] if effect else ""
+
+## The card as its file has it: only what its frame uses.
+static func as_file(card: Dictionary) -> Dictionary:
+	var frame: Dictionary = catalog.frames[card.frame]
+	var out := {}
+	for k: String in ["v", "frame", "id", "name", "packs", "types", "art", "spellHp", "summonHp", "summonPower", "token", "capsule", "summonRule", "defaultSpell", "activate", "trigger", "passive"]:
+		var use := card.has(k)
+		match k:
+			"packs", "types": use = use and not card[k].is_empty()
+			"summonHp": use = frame.summon
+			"summonPower": use = frame.power
+			"token": use = card.frame in ["summonEnchantment", "summonUnit"]
+			"capsule": use = card.get(k, false)
+			"summonRule": use = card.frame == "extraDeckUnit"
+		if use:
+			out[k] = card[k]
+	return out
+
 ## The parts of a spell in reading order: [title, key, type of its slot, is it a list?]
 static func parts(spell: Dictionary) -> Array:
+	var when := [["when", "when", "event", false]] if spell.has("when") else []
 	match spell.kind:
 		"passive": return [["passive", "effect", "passive", true]]
-		"trigger": return [["when", "when", "event", false], ["cost", "cost", "action", true], ["params", "params", "any", true], ["do", "effect", "action", true]]
-	return [["if", "cond", "num", false], ["cost", "cost", "action", true], ["params", "params", "any", true], ["do", "effect", "action", true]]
+		"rule": return [["condition", "condition", "num", false], ["materials", "materials", "num", true]]
+	var out := when + ([] if spell.kind == "trigger" else [["if", "cond", "num", false]])
+	return out + [["cost", "cost", "action", true], ["params", "params", "any", true], ["do", "effect", "action", true]]
 
 ## The nodes and the slots that must be filled, top to bottom: [{path}, {path, type, empty}]
 static func order(spell: Dictionary) -> Array:
 	var out := []
 	for p: Array in parts(spell):
-		if p[1] == "params":
-			for i in spell.params.size():
-				_visit(spell.params[i].value, ["params", i, "value"], "any", false, out)
+		if NAMED.has(p[1]):
+			for i in spell[p[1]].size():
+				_visit(spell[p[1]][i][NAMED[p[1]]], [p[1], i, NAMED[p[1]]], p[2], false, out)
 		elif p[3]:
 			for i in spell[p[1]].size():
 				_visit(spell[p[1]][i], [p[1], i], p[2], false, out)
 		else:
-			_visit(spell.get(p[1]), [p[1]], p[2], p[1] == "cond", out)
+			_visit(spell.get(p[1]), [p[1]], p[2], p[1] in ["cond", "condition"], out)
 	return out
 
 static func _visit(tree: Variant, path: Array, type: String, may_be_empty: bool, out: Array) -> void:

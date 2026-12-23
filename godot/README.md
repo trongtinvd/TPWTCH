@@ -8,7 +8,7 @@ Open this folder in **Godot 4.8** (Import, `project.godot`): the standard versio
 |---|---|---|
 | `assets/styles/<style>/` | models, pictures, materials, stages for one look | yes |
 | `scenes/` | the screens: `menu`, `game`, `board`, `decks`, `maker`, `ui` (card face, theme) | the `.tscn` and `.tres` yes; keep the names marked with % |
-| `cards/`, `stages/` | the cards, bosses and stages, one file each: cards are made with the Card Builder in the browser, bosses and stages with the makers in the menu | yes |
+| `cards/`, `stages/` | the cards, bosses and stages, one file each: made with the Card Builder and the makers in the menu | yes |
 | `config/` | styles, decks, card types, the bot's weights | yes |
 | `autoload/`, `game/`, the `.gd` files | code | no need |
 | `addons/tpwtch/` | the rules library (from `engine-cpp`) | no |
@@ -41,15 +41,16 @@ Colours, fonts, buttons and panels of every screen are in one file, `scenes/ui/t
 
 Animations of a model are found by name, in any style and with any skeleton: `enter`, `idle`, `idle_wounded`, `attack`, `hit`, `dies`, `playing_card`.
 
-## Bosses and stages
+## Cards, bosses and stages
 
-A boss is an avatar for the bot: a name, a life, a picture, the three spells every avatar has (Value, Combat, Passing) and any others. A stage is a list of extra spells for the boss fought on it. When the project runs from Godot the menu has **Make a boss** and **Make a stage**:
+A boss is an avatar for the bot: a name, a life, a picture, the three spells every avatar has (Value, Combat, Passing) and any others. A stage is a list of extra spells for the boss fought on it. When the project runs from Godot the menu has **Card Builder**, **Make a boss** and **Make a stage**. They work the same way:
 
 - Choose a spell on the left, or add one. "Copy a spell of a card" takes one from any card or boss to start from.
 - In the middle is the spell, one node on a line. Click a slot (`+` or `○`), then a node on the right; or drag it there. Click a node to replace it. `Ctrl+C`, `Ctrl+V` and `Delete` work on the chosen place, `Ctrl+Z` undoes. Below it stands what the rules read, so you see whether it says what you mean.
 - On the left stands what is missing or wrong; click a line to go there.
-- "Play against it" starts a game with the draft, without saving. Leaving the game comes back to the maker. The draft is also kept when you close the game.
-- "Save into the game" writes `cards/<id>.json` or `stages/<id>.json`. Put that id in a battle (below) as its Avatar or Stage.
+- "Play against it" (a card: "Play with it in your hand") starts a game with the draft, without saving. Leaving the game comes back to the maker. The draft is also kept when you close the game.
+- "Save into the game" writes `cards/<id>.json` or `stages/<id>.json`. A card is in the deck editor at once. The id of a boss or a stage goes in a battle (below) as its Avatar or Stage.
+- A card also has a frame, a model or picture (the file is copied into the project), types and packs. **How it is summoned** begins with a node of its frame; an extra deck unit has a **Summon rule** with its materials.
 
 ## Story, gauntlet and other lists of battles
 
@@ -69,4 +70,4 @@ Every game of the bot tournament is one line in `user://matches.jsonl` (`Project
 
 `Project > Export` has Windows, Android and Web. For the web copy `tpwtch.js` and `tpwtch.wasm` (from `build/web` after `get-library.bat`) beside `index.html`. GitHub does it after every push: https://trongtinvd.github.io/TPWTCH/play/
 
-Tests: `godot --path godot --script res://tests/play.gd -- 1` plays a game with random clicks; `tests/screens.gd` opens every screen; `tests/look.gd` takes pictures of a replay; `tests/models.gd` checks animations and the table of a stage; `tests/maker.gd` makes a stage and a boss.
+Tests: `godot --path godot --script res://tests/play.gd -- 1` plays a game with random clicks; `tests/screens.gd` opens every screen; `tests/look.gd` takes pictures of a replay; `tests/models.gd` checks animations and the table of a stage; `tests/maker.gd` makes a stage, a boss and a card.

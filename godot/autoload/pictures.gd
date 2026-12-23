@@ -54,6 +54,11 @@ func art(card_id: String) -> Texture2D:
 func face(card_id: String) -> Texture2D:
 	return _picture("face:" + card_id)
 
+## Its art changed: the next one who asks gets a new picture.
+func forget(card_id: String) -> void:
+	_done.erase("art:" + card_id)
+	_done.erase("face:" + card_id)
+
 func _picture(key: String) -> Texture2D:
 	if _done.has(key):
 		return _done[key]
