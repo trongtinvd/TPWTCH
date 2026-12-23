@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://scenes/game/pile_panel.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://scenes/game/inspector.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://scenes/game/question.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://scenes/game/speech.tscn" id="10"]
 
 [node name="Game" type="Control"]
 layout_mode = 3
@@ -54,6 +55,11 @@ unique_name_in_owner = true
 
 [node name="Me" parent="." instance=ExtResource("5")]
 unique_name_in_owner = true
+
+[node name="Speech" parent="." instance=ExtResource("10")]
+unique_name_in_owner = true
+layout_mode = 0
+z_index = 6
 
 [node name="StackPanel" parent="." instance=ExtResource("6")]
 unique_name_in_owner = true

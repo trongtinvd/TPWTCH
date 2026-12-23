@@ -1,13 +1,28 @@
-[gd_resource type="Resource" script_class="BattleList" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="BattleList" load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://game/battle_list.gd" id="1"]
 [ext_resource type="Script" path="res://game/battle.gd" id="2"]
+
+[ext_resource type="Script" path="res://game/boss_line.gd" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/cutscene/example.tscn" id="4"]
+
+[sub_resource type="Resource" id="line_1"]
+script = ExtResource("3")
+text = "Show me your cards."
+
+[sub_resource type="Resource" id="line_2"]
+script = ExtResource("3")
+when = 1
+number = 5
+text = "Not yet. I am not done with you."
 
 [sub_resource type="Resource" id="battle_1"]
 script = ExtResource("2")
 name = "First battle"
 before = "Your text before the battle goes here."
 after = "Your text after a win goes here."
+cutscene_before = ExtResource("4")
+lines = Array[ExtResource("3")]([SubResource("line_1"), SubResource("line_2")])
 avatar = "92_prisoner"
 life = 10
 

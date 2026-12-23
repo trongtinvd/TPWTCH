@@ -14,6 +14,8 @@ static var next_at := 0  ## the command the replay starts at
 static var play_on := false  ## the replay goes on as a game from there
 
 var session: GameSession
+var _battle: Battle  # of the story or a run: its boss may have lines
+var _said: Array[BossLine] = []
 var view := {}
 var actions: Array = []
 var names := ["Player", "Bot"]
@@ -103,6 +105,8 @@ func _ready() -> void:
 	if not Library.is_loaded:
 		await Library.loaded
 	var why := ""
+	if next_options.has("battle") and next_replay.is_empty():
+		_battle = Progress.load_list(next_options.battle.list).battles[next_options.battle.at]
 	Sounds.music([str((next_replay.get("meta", {}) if next_replay else next_options).get("stage", "")), "battle"].filter(func(x: String) -> bool: return x != ""))
 	%Board.stage = str((next_replay.get("meta", {}) if next_replay else next_options).get("stage", ""))
 	if next_replay:
@@ -154,6 +158,7 @@ func _arrange() -> void:
 		%Turns.pitch = 31
 		%Turns.tile = Vector2(50, 26)
 		_set_box(%Turns, Rect2(w - 54, top + 104, 50, 210))
+		%Speech.position = Vector2(w - 304, top + 72)
 		%ViewButton.position = Vector2(w - 8 - %ViewButton.size.x, top + 72)
 		%Fn.position = Vector2(half + 4, h - bottom + 6)
 		%Fn.size = Vector2(half - 12, 0)
@@ -193,6 +198,7 @@ func _arrange() -> void:
 		%Pile.size = Vector2(260, 0)
 		var from: float = 234 + bar + 12
 		_set_box(%StatusBox, Rect2(from, 12, maxf(120, %Fn.position.x - 12 - from), 30))
+		%Speech.position = Vector2(from, 50)
 		%Question.highest = minf(h * 0.6, 420) if %Question.asked.get("fusion", {}).is_empty() else minf(h * 0.82, 760)
 		%Board.band = Rect2()
 	%Pile.get_node("%PileScroll").highest = (h * 0.28 - 70) if tall else %Side.position.y - 64 - 90
@@ -265,6 +271,7 @@ func _show(state: Dictionary) -> void:
 	_status()
 	_arrange.call_deferred()
 	time = maxf(time, _animate(before, new, spots, done))
+	_boss_says(before, new)
 	session.hold_until = Time.get_ticks_msec() + int(time * 1000)
 	if view.get("result"):
 		_finish(view.result, time)
@@ -275,7 +282,7 @@ func _bar(bar: PlayerBar, p: int) -> void:
 	var player: Dictionary = view.players[p]
 	var full: int = player.startLife
 	for a: Dictionary in Library.avatars:  # life carried over from the battle before: the bar shows what is gone
-		if next_options.has("battle") and p == 0 and a.id == next_options.decks[0].avatar:
+		if next_options.has("battle") and p == 0 and a.id == next_options.decks[0].get("avatar", ""):
 			full = maxi(full, a.life)
 	bar.show_player(p, names[p], player, full, not view.get("result") and view.turn.player == p,
 		not watching() and Words.is_asked(view) and p in view.choice.options)
@@ -389,6 +396,38 @@ func _later(seconds: float, what: Callable) -> void:
 		get_tree().create_timer(seconds).timeout.connect(func() -> void:
 			if is_inside_tree():
 				what.call())
+
+static func _is_mine(winner: Variant) -> bool:
+	return winner != null and int(winner) == 0
+
+## The lines of the boss (seat 1) that fit what happened now.
+func _boss_says(before: Dictionary, new: Dictionary) -> void:
+	if _battle == null or watching():
+		return
+	const W := BossLine.When
+	var events := []
+	if before.is_empty():
+		events.append([W.BATTLE_STARTS, 0, ""])
+	events.append([W.BOSS_LIFE_BELOW, view.players[1].life, ""])
+	events.append([W.YOUR_LIFE_BELOW, view.players[0].life, ""])
+	if before.is_empty() or before.turn.n != view.turn.n:
+		events.append([W.TURN, view.turn.n, ""])
+	for x: String in new.enters:
+		var o := Words.object(view, x)
+		events.append([W.BOSS_SUMMONS if o.controller == 1 else W.YOU_SUMMON, 0, _card_of(view, o)])
+	for x: String in new.dies:
+		var o := Words.object(before, x)
+		events.append([W.BOSS_SUMMON_DIES if o.controller == 1 else W.YOUR_SUMMON_DIES, 0, _card_of(before, o)])
+	for x: String in new.stack:
+		var o := Words.object(view, x)
+		if o.type == "card":
+			events.append([W.BOSS_CASTS if o.controller == 1 else W.YOU_CAST, 0, _card_of(view, o)])
+	if view.get("result"):
+		events.append([W.BOSS_LOSES if _is_mine(view.result.get("winner")) else W.BOSS_WINS, 0, ""])
+	for line in _battle.lines:
+		if line and not line in _said and line.fits(events):
+			_said.append(line)
+			%Speech.say(names[1], line)
 
 ## The sounds of the player's own side: a turn, a question, a card drawn.
 func _own_sounds(before: Dictionary) -> void:
@@ -910,4 +949,7 @@ func leave() -> void:
 	var to_replays := watching()
 	next_replay = {}
 	play_on = false
+	if to_battles and _battle and view.get("result") and _is_mine(view.result.get("winner")):
+		CutscenePlayer.play(get_tree(), _battle.cutscene_after, "res://scenes/battles/battles.tscn")
+		return
 	get_tree().change_scene_to_file("res://scenes/table/test_table.tscn" if to_table else "res://scenes/maker/maker.tscn" if to_maker else "res://scenes/battles/battles.tscn" if to_battles else "res://scenes/replays/replays.tscn" if to_replays else "res://scenes/menu/menu.tscn")

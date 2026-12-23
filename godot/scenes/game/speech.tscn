@@ -1,0 +1,25 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/game/speech.gd" id="1"]
+
+[node name="Speech" type="PanelContainer"]
+script = ExtResource("1")
+custom_minimum_size = Vector2(230, 0)
+
+[node name="Column" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 3
+mouse_filter = 2
+
+[node name="Who" type="Label" parent="Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Bold"
+theme_override_font_sizes/font_size = 12
+
+[node name="Words" type="Label" parent="Column"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(210, 0)
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3

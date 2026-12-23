@@ -160,7 +160,7 @@ func _fight() -> void:
 		return
 	GameScreen.next_replay = {}
 	GameScreen.next_options = Progress.options(list_id, at, own)
-	get_tree().change_scene_to_file("res://scenes/game/game.tscn")
+	CutscenePlayer.play(get_tree(), list.battles[GameScreen.next_options.battle.at].cutscene_before, "res://scenes/game/game.tscn")
 
 func _give_up() -> void:
 	var ask := ConfirmationDialog.new()

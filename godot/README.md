@@ -58,7 +58,7 @@ A boss is an avatar for the bot: a name, a life, a picture, the three spells eve
 
 ## Story, gauntlet and other lists of battles
 
-Every file in `config/battles/` is a list of battles with its own rules and gets a button in the menu. Double-click one in Godot and edit it in the Inspector: add a battle, give it a name, texts, a picture, the boss's deck, avatar, stage and life. For a new list: right-click the folder, New Resource, `BattleList`.
+Every file in `config/battles/` is a list of battles with its own rules and gets a button in the menu. Double-click one in Godot and edit it in the Inspector: add a battle, give it a name, texts, a picture, a cutscene before and after, what the boss says, the boss's deck, avatar, stage and life. For a new list: right-click the folder, New Resource, `BattleList`.
 
 - **The boss's deck** is the name of a built-in deck. Make the deck in the deck builder (start the game from the editor) and press "Put into the game": it is written to `config/decks.json`. Without a deck the boss gets a random one, the same every time.
 - **A story** (`Is Run` off): a win opens the next battle.
@@ -74,4 +74,4 @@ Every game of the bot tournament is one line in `user://matches.jsonl` (`Project
 
 `Project > Export` has Windows, Android and Web. For the web copy `tpwtch.js` and `tpwtch.wasm` (from `build/web` after `get-library.bat`) beside `index.html`. GitHub does it after every push: https://trongtinvd.github.io/TPWTCH/play/
 
-Tests: `godot --path godot --script res://tests/play.gd -- 1` plays a game with random clicks; `tests/screens.gd` opens every screen; `tests/look.gd` takes pictures of a replay; `tests/models.gd` checks animations and the table of a stage; `tests/table.gd` plays from the test table; `tests/maker.gd` makes a stage, a boss and a card.
+Tests: `godot --path godot --script res://tests/play.gd -- 1` plays a game with random clicks; `tests/screens.gd` opens every screen; `tests/look.gd` takes pictures of a replay; `tests/models.gd` checks animations and the table of a stage; `tests/story.gd` checks cutscenes and the lines of a boss; `tests/table.gd` plays from the test table; `tests/maker.gd` makes a stage, a boss and a card.

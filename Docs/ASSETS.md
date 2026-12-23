@@ -208,14 +208,31 @@ Files: `.ogg` (best), `.mp3`, `.wav`. The sounds in the default style are placeh
 
 The menu has **What is missing** when the game runs from Godot. Choose a style, and it lists every card, boss, stage and shared thing with what it has: ✓ its own, • from the default style, – a placeholder or nothing. Click a sign to see which file to make, and open its folder.
 
-## 12. Not built yet
+## 12. Cutscenes and what a boss says
+
+Both are set in the Inspector, for each battle in `config/battles/*.tres`. The first battle of the story has an example of each.
+
+**Cutscene:** make any scene and drag it into **Cutscene Before** or **Cutscene After** (after a win). It fills the window. It is over when
+
+1. its root sends a signal `finished` (if your script has one), or
+2. its `AnimationPlayer` with Autoplay ends (camera, models, sound: all in one animation), or
+3. its dialogue has been read, or
+4. there is none of these: the player presses "Go on".
+
+The player can always skip it. A 3D scene needs its own camera and light.
+
+**Text in a cutscene:** add `scenes/cutscene/dialogue.tscn` to your scene and write its **Lines** as `Name: what they say`. The player clicks through them. To put lines into an animation: turn **Starts Itself** off, set **Waits** to your `AnimationPlayer`, and add a Call Method track that calls `say(0)`, `say(1)` .. The animation waits at each line until it is read.
+
+**The boss speaks in a battle:** add a `BossLine` to **Lines** of the battle. Choose **When**: the battle starts, its life or yours is at or below a number, a turn begins, a summon comes or dies, a card is cast, it wins or loses. **Card** limits it to one card. **Voice** takes a sound file. Each line is said once.
+
+## 13. Not built yet
 
 - Models for bosses: they have only the round picture.
 - Screens and theme for each style.
 - Trying the Android or web files on your PC: the game started from Godot on Windows always takes the `windows` folder.
-- Cutscenes, the 3D home.
+- The 3D home.
 
-## 13. A good order to start
+## 14. A good order to start
 
 1. One card model in `assets/styles/default/cards`, to learn the way it goes.
 2. The same model as a scene with your toon shader, looked at in all three renderers.
