@@ -1,5 +1,4 @@
-# Builds the C++ engine and checks it against the JS engine's answers (engine-cpp/README.md).
-# Quick on purpose: what the JS engine answers is kept until the JS side or a card changes, and Windows plays only the recorded games.
+# Builds the C++ engine and runs its tests (engine-cpp/README.md), also the cards and stages of the game: a mistake in a card shows here.
 name: C++ engine
 
 on:
@@ -9,9 +8,9 @@ on:
       - '!engine-cpp/godot/**'
       - '!engine-cpp/wasm/**'
       - '!engine-cpp/README.md'
-      - 'js/engine/**'
-      - 'js/dev/node-catalog.js'
-      - 'tests/**'
+      - 'godot/cards/**'
+      - 'godot/stages/**'
+      - 'godot/config/types/**'
       - '.github/workflows/engine-cpp.yml'
   workflow_dispatch:
 
@@ -32,31 +31,13 @@ jobs:
       - run: cmake --build engine-cpp/build --config Release --parallel 4
       - run: ctest --test-dir engine-cpp/build -C Release --output-on-failure --parallel 4 -R "^(vectors|play)$"
 
+  # all of it: the recorded games, scenes, the answers kept from before, random games (tests in engine-cpp/README.md)
   linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - name: What the JS engine answered last time
-        id: js
-        uses: actions/cache@v4
-        with:
-          path: engine-cpp/build/*.jsonl
-          key: js-answers-${{ hashFiles('js/**', 'tests/**', 'index.html', 'godot/cards/**', 'godot/stages/**', 'godot/config/**', 'engine-cpp/tests/**', 'engine-cpp/cards/catalog.json') }}
       - name: Build
         run: |
-          cmake -S engine-cpp -B engine-cpp/build -DCMAKE_BUILD_TYPE=Release
+          cmake -S engine-cpp -B engine-cpp/build -DCMAKE_BUILD_TYPE=Release -DFUZZ_SEED=$((1000 + GITHUB_RUN_NUMBER * 100))
           cmake --build engine-cpp/build --parallel 4
-      - name: Compare with the JS engine (it answers first)
-        if: steps.js.outputs.cache-hit != 'true'
-        run: ctest --test-dir engine-cpp/build --output-on-failure --parallel 4
-      - name: Compare with the JS engine (the kept answers)
-        if: steps.js.outputs.cache-hit == 'true'
-        run: ctest --test-dir engine-cpp/build --output-on-failure --parallel 4 -E "^write-" -FS ".*"
-      # other random games every time; a failure names the seed
-      - name: New random games in both engines
-        run: |
-          node tests/run.js --cpp-fuzz=engine-cpp/build/fuzz --fuzz=10 --seed=$((1000000 + GITHUB_RUN_NUMBER * 100))
-          engine-cpp/build/tpwtch-cli play engine-cpp engine-cpp/build/fuzz
+      - run: ctest --test-dir engine-cpp/build --output-on-failure --parallel 4

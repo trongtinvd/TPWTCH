@@ -13,13 +13,16 @@
 
 namespace tpw::cli {
 
-int games(const std::filesystem::path& file, const std::filesystem::path& dir, const std::string& show) {
+int games(const std::filesystem::path& file, const std::filesystem::path& dir, const std::string& show,
+          const std::filesystem::path& write) {
+  std::ofstream out;
+  if (!write.empty()) out.open(write, std::ios::binary);
   std::ifstream in(file, std::ios::binary);
   if (!in) throw std::runtime_error("cannot read " + file.string());
   Check check;
   std::string line;
   std::getline(in, line);
-  const Json first = Json::parse(line);
+  Json first = Json::parse(line);
   const api::Cards cards(readFile(dir / "cards/catalog.json"), first.at("files"));
   check.eq("the cards of the deck builder", difference(cards.list(), first.at("list")), "");
   check.eq("the avatars", difference(cards.avatars(), first.at("avatars")), "");
@@ -80,18 +83,25 @@ int games(const std::filesystem::path& file, const std::filesystem::path& dir, c
     }
     check.eq("table: a spell is no summon", why, "Zap cannot be a main summon there");
   }
+  if (out.is_open()) {
+    first["list"] = cards.list();
+    first["avatars"] = cards.avatars();
+    out << first.dump() << "\n";
+  }
   while (std::getline(in, line)) {
-    const Json j = Json::parse(line);
+    Json j = Json::parse(line), done = Json::array();
     const std::string name = "game " + j.at("name").get<std::string>();
     api::Game game(cards, j.at("game"));
     int n = 0;
-    for (const Json& step : j.at("steps")) {
+    std::string refused;
+    for (Json step : j.at("steps")) {
       const std::string where = name + " " + std::to_string(n++);
       if (!step["p"].is_null()) {  // the first messages come before any command
         if (game.botDue())
           check.eq(where + " sent", std::string(game.botSend() ? "yes" : "no"), std::string("yes"));
         else
-          check.eq(where + " sent", game.send(step["p"].get<int>(), step["cmd"], game.rev()), std::string());
+          check.eq(where + " sent", refused = game.send(step["p"].get<int>(), step["cmd"], game.rev()), std::string());
+        if (!refused.empty()) break;
         check.eq(where + " command", plainText(game.replay()["cmds"].back()["cmd"]), plainText(step["cmd"]));
       }
       bool ok = true;
@@ -104,11 +114,19 @@ int games(const std::filesystem::path& file, const std::filesystem::path& dir, c
         ok = check.eq(where + " seat " + std::to_string(s), hex(fnv(text)),
                       step["seen"][static_cast<std::size_t>(s)].get<std::string>()) &&
              ok;
+        step["seen"][static_cast<std::size_t>(s)] = hex(fnv(text));
         ++messages;
       }
-      if (!ok) break;
+      if (!ok && !out.is_open()) break;
+      if (out.is_open() && !step["p"].is_null()) step["cmd"] = game.replay()["cmds"].back()["cmd"];
+      done.push_back(step);
     }
     if (j.contains("end")) check.eq(name + " replay", plainText(game.replay()["end"]), plainText(j["end"]));
+    if (out.is_open()) {
+      j["steps"] = done;
+      if (j.contains("end")) j["end"] = game.replay()["end"];
+      out << j.dump() << "\n";
+    }
     // the same game from its replay
     const Json rep = game.replay();
     api::Game again(cards.catalog(), rep);

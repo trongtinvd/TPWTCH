@@ -31,8 +31,9 @@ std::shared_ptr<const Pool> makePool(const Json& src, const Json& catalog) {
 
 }  // namespace
 
-// dump: stop after that many commands (0 = after the setup) and print the state
-int play(const std::filesystem::path& dir, std::vector<std::string> files, int dump) {
+// write: the files get the hashes of now (a game stops where a command is refused). dump: stop after that many commands (0 =
+// after the setup) and print the state
+int play(const std::filesystem::path& dir, std::vector<std::string> files, int dump, bool write) {
   const Json catalog = readFile(dir / "cards/catalog.json"), real = readFile(dir / "tests/golden/pool.json");
   const std::filesystem::path golden = dir / "tests/golden";
   if (files.empty()) files.push_back(golden.string());
@@ -52,16 +53,19 @@ int play(const std::filesystem::path& dir, std::vector<std::string> files, int d
   double seconds = 0;
   for (const std::filesystem::path& path : list) {
     const std::string file = path.filename().string();
-    const Json j = readFile(path), &rep = j.at("replay"), &want = j.at("hashes"), &cmds = rep.at("cmds");
+    Json j = readFile(path);
+    const Json &rep = j.at("replay"), &want = j.at("hashes"), &cmds = rep.at("cmds");
     const auto pool = makePool(rep.at("cards").is_string() ? real : rep, catalog);
     State st(pool->sharedTexts());
     Rules rules(pool, st);
     StepHasher hasher;
     std::string wrong;
+    Json now = Json::array();
     std::size_t i = 0;  // hashes compared
     const auto compare = [&] {
       const std::string got = hasher.step(st);
-      if (got != want.at(i).get<std::string>()) wrong = "another state";
+      now.push_back(got);
+      if (!write && got != want.at(i).get<std::string>()) wrong = "another state";
       ++i;
     };
     const auto start = std::chrono::steady_clock::now();
@@ -86,6 +90,17 @@ int play(const std::filesystem::path& dir, std::vector<std::string> files, int d
     if (dump >= 0) {
       std::cout << plainText(toJson(st, eventsJson(st))) << "\n";
       return wrong.empty() ? 0 : 1;
+    }
+    if (write) {
+      Json next = j;
+      next["hashes"] = now;
+      next["steps"] = now.size() - 1;
+      Json& cut = next["replay"]["cmds"];
+      cut.erase(cut.begin() + static_cast<std::ptrdiff_t>(now.size() - 1), cut.end());
+      next["end"] = {{"result", st.game().result ? toJson(*st.game().result, st.texts()) : Json(nullptr)},
+                     {"turn", st.turn()->n},
+                     {"hash", now.back()}};
+      std::ofstream(path, std::ios::binary) << next.dump() << "\n";
     }
     const std::size_t n = wrong == "another state" ? i - 1 : i;  // commands done before the one that went wrong
     if (!wrong.empty()) wrong += n ? " after command " + std::to_string(n - 1) + " " + cmds[n - 1].dump() : " after the setup";

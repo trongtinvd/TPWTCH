@@ -63,43 +63,23 @@ if(NOT TPWTCH_CLI)
   return()
 endif()
 add_executable(tpwtch-cli cli/main.cpp cli/states.cpp cli/play.cpp cli/suites.cpp cli/views.cpp cli/bots.cpp cli/games.cpp
-               cli/checks.cpp)
+               cli/checks.cpp cli/scenes.cpp cli/fuzz.cpp)
 target_link_libraries(tpwtch-cli PRIVATE tpwtch)
 
 enable_testing()
 add_test(NAME vectors COMMAND tpwtch-cli vectors ${CMAKE_CURRENT_SOURCE_DIR})
 # every golden game from start to end, a hash after every command
 add_test(NAME play COMMAND tpwtch-cli play ${CMAKE_CURRENT_SOURCE_DIR})
-# states of the golden games, written by the JS engine first (needs Node; without it this test is left out)
-find_program(NODE node)
-if(NODE)
-  add_test(NAME write-states COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-states=${CMAKE_BINARY_DIR}/states.jsonl)
-  add_test(NAME states COMMAND tpwtch-cli states ${CMAKE_BINARY_DIR}/states.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(write-states PROPERTIES FIXTURES_SETUP states)
-  set_tests_properties(states PROPERTIES FIXTURES_REQUIRED states)
-  # every command and spell node the JS test suites run, done again
-  add_test(NAME write-suites COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-suites=${CMAKE_BINARY_DIR}/suites.jsonl)
-  add_test(NAME suites COMMAND tpwtch-cli suites ${CMAKE_BINARY_DIR}/suites.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(write-suites PROPERTIES FIXTURES_SETUP suites)
-  set_tests_properties(suites PROPERTIES FIXTURES_REQUIRED suites)
-  # what each seat sees in the golden games
-  add_test(NAME write-views COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-views=${CMAKE_BINARY_DIR}/views.jsonl)
-  add_test(NAME views COMMAND tpwtch-cli views ${CMAKE_BINARY_DIR}/views.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(write-views PROPERTIES FIXTURES_SETUP views)
-  set_tests_properties(views PROPERTIES FIXTURES_REQUIRED views)
-  # cards with mistakes: what the card check says of them
-  add_test(NAME write-checks COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-check=${CMAKE_BINARY_DIR}/checks.jsonl)
-  add_test(NAME checks COMMAND tpwtch-cli checks ${CMAKE_BINARY_DIR}/checks.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(write-checks PROPERTIES FIXTURES_SETUP checks)
-  set_tests_properties(checks PROPERTIES FIXTURES_REQUIRED checks)
-  # what the greedy bot decides in some of them
-  add_test(NAME write-bots COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-bots=${CMAKE_BINARY_DIR}/bots.jsonl --games=12 --step=60)
-  add_test(NAME bots COMMAND tpwtch-cli bots ${CMAKE_BINARY_DIR}/bots.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(write-bots PROPERTIES FIXTURES_SETUP bots)
-  set_tests_properties(bots PROPERTIES FIXTURES_REQUIRED bots)
-  # whole games through the API, as a client plays them
-  add_test(NAME write-games COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-games=${CMAKE_BINARY_DIR}/games.jsonl)
-  add_test(NAME games COMMAND tpwtch-cli games ${CMAKE_BINARY_DIR}/games.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(write-games PROPERTIES FIXTURES_SETUP games)
-  set_tests_properties(games PROPERTIES FIXTURES_REQUIRED games)
-endif()
+# small tests of cards and rules, written as data (tests/scenes/README.md)
+add_test(NAME scenes COMMAND tpwtch-cli scenes ${CMAKE_CURRENT_SOURCE_DIR})
+# random games: nothing stops the engine, and a replay is the same game
+set(FUZZ_SEED 1 CACHE STRING "the first random game")
+add_test(NAME fuzz COMMAND tpwtch-cli fuzz ${CMAKE_CURRENT_SOURCE_DIR} 20 ${FUZZ_SEED})
+# what the engine answered before: states of the golden games, the commands and spell nodes of the old test suites (3200 tests of the JS
+# engine this one was made from), what the seats see, the greedy bot, whole games, the card check. tests/bless.sh writes them again
+add_test(NAME answers COMMAND ${CMAKE_COMMAND} -E tar xf ${CMAKE_CURRENT_SOURCE_DIR}/tests/answers.tar.xz WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+set_tests_properties(answers PROPERTIES FIXTURES_SETUP answers)
+foreach(name states suites views bots games checks)
+  add_test(NAME ${name} COMMAND tpwtch-cli ${name} ${CMAKE_BINARY_DIR}/${name}.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
+  set_tests_properties(${name} PROPERTIES FIXTURES_REQUIRED answers)
+endforeach()

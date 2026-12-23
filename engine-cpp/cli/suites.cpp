@@ -41,7 +41,9 @@ struct Answers : Chooser {
 
 }  // namespace
 
-int suites(const std::filesystem::path& file, const std::filesystem::path& dir) {
+int suites(const std::filesystem::path& file, const std::filesystem::path& dir, const std::filesystem::path& write) {
+  std::ofstream out;
+  if (!write.empty()) out.open(write, std::ios::binary);
   std::ifstream in(file, std::ios::binary), cat(dir / "cards/catalog.json", std::ios::binary);
   if (!in || !cat) throw std::runtime_error("cannot read " + file.string() + " or the catalog");
   const Json catalog = Json::parse(cat);
@@ -51,9 +53,10 @@ int suites(const std::filesystem::path& file, const std::filesystem::path& dir) 
   int acts = 0, runs = 0, number = 0;
   while (std::getline(in, line)) {
     ++number;
-    const Json j = Json::parse(line);
+    Json j = Json::parse(line);
     const int poolId = j.at("pool").get<int>();
     if (j.contains("cards")) {
+      if (out.is_open()) out << line << "\n";
       LoadedPool loaded;
       for (const Json& c : j["cards"]) {
         const std::string id = c.at("id").get<std::string>();
@@ -112,11 +115,19 @@ int suites(const std::filesystem::path& file, const std::filesystem::path& dir) 
             saw = std::string("stopped: ") + e.what();
           }
           check.eq(name + ": " + kLooks[i], saw, j["seen"][i].get<std::string>());
+          j["seen"][i] = saw;
         }
     } catch (const std::exception& e) {
       got = std::string("stopped: ") + e.what();
     }
     if (check.eq(name, got, canon(j.at("out")))) check.eq(name + ": the state after", hash, j.at("hash").get<std::string>());
+    if (out.is_open()) {  // one that asks something else now is left out
+      const Json now = Json::parse(got, nullptr, false);
+      if (now.is_discarded()) continue;
+      j["out"] = now;
+      j["hash"] = hash;
+      out << j.dump() << "\n";
+    }
   }
   return check.report(std::to_string(acts) + " commands, " + std::to_string(runs) + " spell nodes of the suites", acts > 0);
 }

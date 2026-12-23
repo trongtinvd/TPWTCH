@@ -1,0 +1,63 @@
+[
+  {
+    "name": "Heal and Zap change the life",
+    "table": {"hand": [["2_heal", "3_zap"], []], "life": [10, 10]},
+    "do": [
+      {"cast": "2_heal"},
+      {"expect": {"stack": 1, "life": [10, 10]}},
+      {"settle": true},
+      {"cast": "3_zap"},
+      {"settle": true},
+      {"expect": {"life": [13, 9], "stack": 0, "place": {"2_heal": "gy", "3_zap": "gy"}}}
+    ]
+  },
+  {
+    "name": "Bolt counters what is beneath it on the stack",
+    "table": {"hand": [["2_heal"], ["7_bolt"]], "life": [10, 10]},
+    "do": [
+      {"cast": "2_heal"},
+      {"cast": "7_bolt", "p": 1},
+      {"settle": true},
+      {"expect": {"life": [13, 10]}}
+    ]
+  },
+  {
+    "name": "Archer: its cost, only in the front row",
+    "table": {"board": [{"zone": "z0f1", "cards": ["4_archer"]}], "life": [10, 10]},
+    "do": [
+      {"activate": "4_archer"},
+      {"expect": {"life": [9, 10]}},
+      {"settle": true},
+      {"expect": {"life": [9, 8], "hp": {"4_archer": 2}, "power": {"4_archer": 3}}}
+    ]
+  },
+  {
+    "name": "An attack goes down its column",
+    "table": {
+      "board": [{"zone": "z0f1", "cards": ["4_archer"]}, {"zone": "z1f1", "cards": ["13_bolt_master"]}, {"zone": "z0f3", "cards": ["1_red_hummingbird"]}],
+      "life": [10, 10]
+    },
+    "do": [
+      {"refused": {"attack": "4_archer"}},
+      {"role": "combat"},
+      {"settle": true},
+      {"attack": "4_archer"},
+      {"settle": true},
+      {"expect": {"place": {"4_archer": "z0f1"}, "hp": {"13_bolt_master": 0, "4_archer": 0}, "life": [10, 10]}}
+    ]
+  },
+  {
+    "name": "A card beneath a main summon is in its zone and does nothing",
+    "table": {"board": [{"zone": "z0f1", "cards": ["1_red_hummingbird", "4_archer"]}]},
+    "do": [{"refused": {"activate": "4_archer"}}, {"expect": {"place": {"1_red_hummingbird": "z0f1", "4_archer": "z0f1"}}}]
+  },
+  {
+    "name": "The passing spell ends the turn",
+    "do": [{"role": "passing"}, {"settle": true}, {"expect": {"turn": 1, "hand": [2, 0]}}]
+  },
+  {
+    "name": "No life left: the game is over",
+    "table": {"hand": [["3_zap", "10_superbolt"], []], "life": [10, 3]},
+    "do": [{"cast": "10_superbolt"}, {"answer": [1]}, {"settle": true}, {"expect": {"winner": 0}}]
+  }
+]

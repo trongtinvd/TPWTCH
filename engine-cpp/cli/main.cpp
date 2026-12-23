@@ -1,5 +1,6 @@
 // main.cpp - the command line. The only part that reads files.
-//   tpwtch-cli vectors DIR   DIR = engine-cpp: checks the library against the values the JS engine gave (tests/vectors.json, made by
+//   tpwtch-cli vectors DIR   DIR = engine-cpp: checks the library against the values the JS engine gave (tests/vectors.json, made
+//   by
 //                            node tests/run.js --cpp-files) and loads the cards of every golden game (tests/golden/)
 //   tpwtch-cli states FILE DIR   states.cpp
 //   tpwtch-cli suites FILE DIR   suites.cpp
@@ -31,16 +32,19 @@ namespace fs = std::filesystem;
 using tpw::Json;
 
 namespace tpw::cli {
-int states(const std::filesystem::path& file, const std::filesystem::path& dir);
-int views(const std::filesystem::path& file, const std::filesystem::path& dir);
+int states(const std::filesystem::path& file, const std::filesystem::path& dir, const std::filesystem::path& write = {});
+int views(const std::filesystem::path& file, const std::filesystem::path& dir, const std::filesystem::path& write = {});
 int view(const std::filesystem::path& dir, const std::string& game, int step, const std::string& what, int from);
-int bots(const std::filesystem::path& file, const std::filesystem::path& dir);
+int bots(const std::filesystem::path& file, const std::filesystem::path& dir, const std::filesystem::path& write = {});
 int botGame(const std::filesystem::path& file, const std::filesystem::path& dir, int seed);
-int games(const std::filesystem::path& file, const std::filesystem::path& dir, const std::string& show);
-int checks(const std::filesystem::path& file, const std::filesystem::path& dir);
-int suites(const std::filesystem::path& file, const std::filesystem::path& dir);
-int play(const std::filesystem::path& dir, std::vector<std::string> files, int dump);
-}
+int games(const std::filesystem::path& file, const std::filesystem::path& dir, const std::string& show,
+          const std::filesystem::path& write = {});
+int scenes(const std::filesystem::path& dir, const std::string& only);
+int fuzz(const std::filesystem::path& dir, int games, std::uint32_t seed);
+int checks(const std::filesystem::path& file, const std::filesystem::path& dir, const std::filesystem::path& write = {});
+int suites(const std::filesystem::path& file, const std::filesystem::path& dir, const std::filesystem::path& write = {});
+int play(const std::filesystem::path& dir, std::vector<std::string> files, int dump, bool write = false);
+}  // namespace tpw::cli
 
 namespace {
 
@@ -113,7 +117,8 @@ int vectors(const fs::path& dir) {
       if (file == "pool.json" && name == std::string("source"))
         for (const Json& x : v.at("trees")) {
           check.eq("the words of " + x[0].dump(), text.expr(x[0]), x[1].is_null() ? "(none)" : x[1].get<std::string>());
-          check.eq("for the foe, the words of " + x[0].dump(), text.expr(text.swapped(x[0])), x[2].is_null() ? "(none)" : x[2].get<std::string>());
+          check.eq("for the foe, the words of " + x[0].dump(), text.expr(text.swapped(x[0])),
+                   x[2].is_null() ? "(none)" : x[2].get<std::string>());
         }
     }
   }
@@ -125,19 +130,25 @@ int vectors(const fs::path& dir) {
 int main(int argc, char** argv) {
   try {
     if (argc == 3 && std::string(argv[1]) == "vectors") return vectors(argv[2]);
-    if (argc == 4 && std::string(argv[1]) == "states") return tpw::cli::states(argv[2], argv[3]);
-    if (argc == 4 && std::string(argv[1]) == "views") return tpw::cli::views(argv[2], argv[3]);
-    if (argc == 4 && std::string(argv[1]) == "bots") return tpw::cli::bots(argv[2], argv[3]);
+    if (argc >= 4 && std::string(argv[1]) == "states") return tpw::cli::states(argv[2], argv[3], argc > 4 ? argv[4] : "");
+    if (argc >= 4 && std::string(argv[1]) == "views") return tpw::cli::views(argv[2], argv[3], argc > 4 ? argv[4] : "");
+    if (argc >= 4 && std::string(argv[1]) == "bots") return tpw::cli::bots(argv[2], argv[3], argc > 4 ? argv[4] : "");
     if (argc >= 4 && std::string(argv[1]) == "botgame")
       return tpw::cli::botGame(argv[2], argv[3], argc > 4 ? std::stoi(argv[4]) : 29);
-    if (argc >= 4 && std::string(argv[1]) == "games") return tpw::cli::games(argv[2], argv[3], argc > 4 ? argv[4] : "");
+    if (argc >= 4 && std::string(argv[1]) == "games")
+      return tpw::cli::games(argv[2], argv[3], argc > 5 ? argv[5] : "", argc > 4 ? argv[4] : "");
     if (argc >= 6 && std::string(argv[1]) == "view")
       return tpw::cli::view(argv[2], argv[3], std::stoi(argv[4]), argv[5], argc > 6 ? std::stoi(argv[6]) : 0);
-    if (argc == 4 && std::string(argv[1]) == "checks") return tpw::cli::checks(argv[2], argv[3]);
-    if (argc == 4 && std::string(argv[1]) == "suites") return tpw::cli::suites(argv[2], argv[3]);
+    if (argc >= 4 && std::string(argv[1]) == "checks") return tpw::cli::checks(argv[2], argv[3], argc > 4 ? argv[4] : "");
+    if (argc >= 4 && std::string(argv[1]) == "suites") return tpw::cli::suites(argv[2], argv[3], argc > 4 ? argv[4] : "");
     if (argc >= 3 && std::string(argv[1]) == "play") return tpw::cli::play(argv[2], {argv + 3, argv + argc}, -1);
+    if (argc >= 3 && std::string(argv[1]) == "replay") return tpw::cli::play(argv[2], {argv + 3, argv + argc}, -1, true);
+    if (argc >= 3 && std::string(argv[1]) == "scenes") return tpw::cli::scenes(argv[2], argc > 3 ? argv[3] : "");
+    if (argc == 5 && std::string(argv[1]) == "fuzz")
+      return tpw::cli::fuzz(argv[2], std::stoi(argv[3]), static_cast<std::uint32_t>(std::stoul(argv[4])));
     if (argc == 5 && std::string(argv[1]) == "dump") return tpw::cli::play(argv[2], {argv[3]}, std::stoi(argv[4]));
-    std::cerr << "usage: tpwtch-cli vectors ENGINE_CPP_DIR | states FILE ENGINE_CPP_DIR | suites FILE ENGINE_CPP_DIR | play ENGINE_CPP_DIR [FILE ..] | dump ENGINE_CPP_DIR FILE N\n";
+    std::cerr << "usage: tpwtch-cli vectors ENGINE_CPP_DIR | states FILE ENGINE_CPP_DIR | suites FILE ENGINE_CPP_DIR | play "
+                 "ENGINE_CPP_DIR [FILE ..] | dump ENGINE_CPP_DIR FILE N\n";
     return 2;
   } catch (const std::exception& e) {
     std::cerr << "error: " << e.what() << "\n";

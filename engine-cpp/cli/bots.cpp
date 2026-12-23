@@ -55,17 +55,20 @@ Json decide(GreedyBot& bot, const State& st, int p, bool notes, Decision& d, Tim
 
 }  // namespace
 
-int bots(const std::filesystem::path& file, const std::filesystem::path& dir) {
+int bots(const std::filesystem::path& file, const std::filesystem::path& dir, const std::filesystem::path& write) {
+  std::ofstream out;
+  if (!write.empty()) out.open(write, std::ios::binary);
   std::ifstream in(file, std::ios::binary);
   if (!in) throw std::runtime_error("cannot read " + file.string());
   Check check;
   Time time;
   for (std::string line; std::getline(in, line);) {
-    const Json j = Json::parse(line);
+    Json j = Json::parse(line), done = Json::array();
     const std::string name = j.at("game").get<std::string>();
     Game game(dir, name);
-    for (const Json& at : j.at("at")) {
+    for (Json at : j.at("at")) {
       const int k = at.at("at").get<int>();
+      if (k > static_cast<int>(game.rep["cmds"].size())) break;  // the game is shorter now
       game.playTo(k);
       State st(game.pool->sharedTexts());
       st.copyFrom(*game.st);
@@ -79,15 +82,23 @@ int bots(const std::filesystem::path& file, const std::filesystem::path& dir) {
                  "a legal command");
       }
       int n = 0;
-      for (const Json& want : at.at("said")) {
+      for (Json& want : at["said"]) {
         const int p = want.at("p").get<int>();
         Decision d;
         const Json got = decide(two[p], st, p, true, d, time);
-        if (!check.eq(name + " " + std::to_string(k) + " decision " + std::to_string(n++), plainText(got), plainText(want)))
+        const bool same =
+            check.eq(name + " " + std::to_string(k) + " decision " + std::to_string(n++), plainText(got), plainText(want));
+        want = got;
+        if (!same) {
+          at["said"].erase(at["said"].begin() + n, at["said"].end());
           break;
+        }
         if (d.ranked.empty() || rules.act(p, d.ranked[0]).n) break;
       }
+      done.push_back(at);
     }
+    j["at"] = done;
+    if (out.is_open()) out << j.dump() << "\n";
   }
   std::cout << time.text() << "\n";
   return check.report(std::to_string(time.decisions) + " decisions of the greedy bot", time.decisions > 0);

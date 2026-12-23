@@ -1,6 +1,7 @@
-// states.cpp - tpwtch-cli states FILE ENGINE_CPP_DIR: takes over states the JS engine wrote (node tests/run.js --cpp-states=FILE),
-// turns each one into the next one and undoes that again. The hashes must be the golden ones, and after an undo the one from before.
-// Then it asks each state what JS asked it (values of cards, random trees that only read): the answers must be the same.
+// states.cpp - tpwtch-cli states FILE ENGINE_CPP_DIR: takes over states the JS engine wrote (node tests/run.js
+// --cpp-states=FILE), turns each one into the next one and undoes that again. The hashes must be the golden ones, and after an
+// undo the one from before. Then it asks each state what JS asked it (values of cards, random trees that only read): the answers
+// must be the same.
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -25,8 +26,12 @@ void scramble(State& st, std::uint32_t& rng) {
     const auto& objs = st.objects();
     const Ref id = objs[static_cast<std::size_t>(randomBelow(rng, static_cast<int>(objs.size())))].id;
     switch (randomBelow(rng, 10)) {
-      case 0: st.editObject(id).statuses.clear(); break;
-      case 1: st.editObject(id).place = {At::gy, Role::none, {}, false}; break;
+      case 0:
+        st.editObject(id).statuses.clear();
+        break;
+      case 1:
+        st.editObject(id).place = {At::gy, Role::none, {}, false};
+        break;
       case 2: {
         Object o;
         o.id = Ref::object(Ref::Kind::ability, st.game().nextAbility ? *st.game().nextAbility + 1 : 1);
@@ -36,10 +41,18 @@ void scramble(State& st, std::uint32_t& rng) {
         stack.insert(stack.begin(), o.id);
         break;
       }
-      case 3: st.editZone(randomBelow(rng, 20)).supports.push_back(id); break;
-      case 4: st.editPlayer(randomBelow(rng, 2)).life = -3; break;
-      case 5: st.editPile(At::deck, randomBelow(rng, 2)).clear(); break;
-      case 6: st.editGame().rng = rng; break;
+      case 3:
+        st.editZone(randomBelow(rng, 20)).supports.push_back(id);
+        break;
+      case 4:
+        st.editPlayer(randomBelow(rng, 2)).life = -3;
+        break;
+      case 5:
+        st.editPile(At::deck, randomBelow(rng, 2)).clear();
+        break;
+      case 6:
+        st.editGame().rng = rng;
+        break;
       case 7:
         st.editChoice() = {};
         st.editPending().clear();
@@ -63,7 +76,9 @@ Json eventJson(const Event& e, const Texts& texts) {
 
 }  // namespace
 
-int states(const std::filesystem::path& file, const std::filesystem::path& dir) {
+int states(const std::filesystem::path& file, const std::filesystem::path& dir, const std::filesystem::path& write) {
+  std::ofstream out;
+  if (!write.empty()) out.open(write, std::ios::binary);
   std::ifstream in(file, std::ios::binary);
   if (!in) throw std::runtime_error("cannot read " + file.string());
   Check check;
@@ -80,7 +95,7 @@ int states(const std::filesystem::path& file, const std::filesystem::path& dir) 
   const Json catalog = read("cards/catalog.json"), realCards = read("tests/golden/pool.json");
   std::shared_ptr<const Pool> pool;
   while (std::getline(in, line)) {
-    const Json j = Json::parse(line);
+    Json j = Json::parse(line);
     const std::string thisGame = j.at("game").get<std::string>(), name = thisGame + ", step " + j.at("step").dump(),
                       want = j.at("hash").get<std::string>();
     const auto keep = j.at("keep").get<std::size_t>();
@@ -137,7 +152,7 @@ int states(const std::filesystem::path& file, const std::filesystem::path& dir) 
     }
     ++count;
     Rules rules(pool, *st);
-    for (const Json& q : j.at("asks")) {
+    for (Json& q : j["asks"]) {
       std::string got;
       try {
         Ctx c = rules.context(q[1].get<int>());
@@ -151,10 +166,14 @@ int states(const std::filesystem::path& file, const std::filesystem::path& dir) 
         got = std::string("threw: ") + e.what();
       }
       check.eq(name + ", " + q[0].dump() + " for player " + q[1].dump() + ", self " + q[2].dump(), got, canon(q[3]));
+      if (const Json now = Json::parse(got, nullptr, false); !now.is_discarded()) q[3] = now;
       ++asked;
     }
+    if (out.is_open()) out << j.dump() << "\n";
   }
-  return check.report(std::to_string(count) + " states, " + std::to_string(undone) + " undone, " + std::to_string(asked) + " questions", count > 0);
+  return check.report(
+      std::to_string(count) + " states, " + std::to_string(undone) + " undone, " + std::to_string(asked) + " questions",
+      count > 0);
 }
 
 }  // namespace tpw::cli

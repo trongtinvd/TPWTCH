@@ -30,7 +30,19 @@ void makers(Check& check, const std::filesystem::path& dir, const Json& catalog,
       if (p["level"] != "warn") out += plainText(p["path"]) + " " + p["msg"].get<std::string>() + "; ";
     return out;
   };
-  for (const auto& [id, c] : files) check.eq("the card file " + id, problems(c, false), "");
+  for (const auto& [id, c] : files) {
+    check.eq("the card file " + id, problems(c, false), "");
+    const Json seen = cards.check(c, false);
+    for (const auto& [where, x] : seen["nodes"].items())
+      if (x.value("old", false)) check.eq("the card file " + id + ", " + where, "written for other nodes: write it again", "");
+  }
+  for (const char* folder : {"cards", "stages"}) {  // every file is on the list of its folder
+    const Json index = read(std::string(folder) + "/index");
+    std::size_t n = 0;
+    for (const auto& x : std::filesystem::directory_iterator(dir / "../godot" / folder)) n += x.path().extension() == ".json";
+    check.eq(std::string(folder) + "/index.json names every file", std::to_string(index.at(folder).size()),
+             std::to_string(n - 1));
+  }
   for (const Json& id : stages.at("stages")) {
     Json s = read("stages/" + id.get<std::string>());
     check.eq("the stage file " + id.get<std::string>(), problems(s, true), "");
@@ -52,12 +64,16 @@ void makers(Check& check, const std::filesystem::path& dir, const Json& catalog,
 
 }  // namespace
 
-int checks(const std::filesystem::path& file, const std::filesystem::path& dir) {
+int checks(const std::filesystem::path& file, const std::filesystem::path& dir, const std::filesystem::path& write) {
+  std::ofstream out;
+  if (!write.empty()) out.open(write, std::ios::binary);
   std::ifstream in(file, std::ios::binary);
   if (!in) throw std::runtime_error("cannot read " + file.string());
   const Json catalog = readFile(dir / "cards/catalog.json"), index = readFile(dir / "../godot/cards/index.json");
-  std::map<std::string, Json> cards;
-  for (const Json& id : index.at("cards")) cards[id] = readFile(dir / "../godot/cards" / (id.get<std::string>() + ".json"));
+  std::map<std::string, Json> cards, files;  // of the golden set; the ones of the game
+  const Json pool = readFile(dir / "tests/golden/pool.json");
+  for (const Json& c : pool.at("cards")) cards[c.at("id").get<std::string>()] = c;
+  for (const Json& id : index.at("cards")) files[id] = readFile(dir / "../godot/cards" / (id.get<std::string>() + ".json"));
   const auto find = [&](const std::string& id) {
     const auto it = cards.find(id);
     return it == cards.end() ? nullptr : &it->second;
@@ -65,10 +81,13 @@ int checks(const std::filesystem::path& file, const std::filesystem::path& dir) 
   Check check;
   int n = 0;
   for (std::string line; std::getline(in, line); ++n) {
-    const Json x = Json::parse(line), &card = x.at("card");
+    Json x = Json::parse(line);
+    const Json card = x.at("card");
     const std::string name = "card " + std::to_string(n) + " " + plainText(card.at("id")) + ": ";
     check.eq(name + "problems", plainText(checkCard(catalog, card)), plainText(x.at("problems")));
-    for (const auto& [path, want] : x.at("of").items()) {
+    x["problems"] = checkCard(catalog, card);
+    const Json of = x.at("of");
+    for (const auto& [path, want] : of.items()) {
       Json at = card;
       std::stringstream keys(path);
       std::string key, last;
@@ -81,9 +100,11 @@ int checks(const std::filesystem::path& file, const std::filesystem::path& dir) 
       }
       const Json got = describedNodes(catalog, at, last, find);
       check.eq(name + path, plainText({got["of"], got.value("caps", Json())}), plainText(want));
+      x["of"][path] = {got["of"], got.value("caps", Json())};
     }
+    if (out.is_open()) out << x.dump() << "\n";
   }
-  makers(check, dir, catalog, cards);
+  makers(check, dir, catalog, files);
   return check.report(std::to_string(n) + " cards", n > 0);
 }
 
