@@ -17,6 +17,7 @@ Value with(const Record& r, Text key, Value v) {  // the record with one value c
   out.emplace_back(key, std::move(v));
   return out;
 }
+bool isGiven(const Json& j, const char* key) { return j.contains(key) && !j[key].is_null(); }
 Value at(const Value& list, int i) {
   const List* l = list.list();
   return l && i >= 0 && i < std::ssize(*l) ? (*l)[static_cast<std::size_t>(i)] : Value();
@@ -223,8 +224,56 @@ void Rules::setUp(const Json& cfg, const Json& decks) {
   t.step = t.due = Maybe<Text>::null();
   st.editTurn() = t;
   for (int p = 0; p < 2; ++p) drawByRule(p, tpw::whole(num(st.config(w::hand))), w::deal, w::effect);
-  startTurn(nextPlayer({}));
+  const Json setup = cfg.value("setup", Json::object());
+  putTable(setup);
+  startTurn(isGiven(setup, "first") ? setup["first"].get<int>() : nextPlayer({}));
+  if (isGiven(setup, "ap"))
+    for (int p = 0; p < 2; ++p)
+      for (int n = setup["ap"].at(static_cast<std::size_t>(p)).get<int>(); n > 0; --n) gainAP(p);
   flow();
+}
+// A test table (not in JS): cards that are somewhere when the game starts, besides the decks. {hand, gy, exile: [ids of player 0,
+// ids of player 1], board: [{zone: "z0f0", cards: [the main summon, what lies beneath it, from the top]}], life, ap: [n, n],
+// first}. Nothing triggers on it
+void Rules::putTable(const Json& setup) {
+  const auto fail = [&](const std::string& id, const std::string& where) {
+    throw std::runtime_error((pool.card(texts.of(id)) ? texts.str(pool.card(texts.of(id))->name) : id) + " cannot be " + where);
+  };
+  for (const auto& [name, pile] : {std::pair("hand", At::hand), std::pair("gy", At::gy), std::pair("exile", At::exile)})
+    for (int p = 0; isGiven(setup, name) && p < 2; ++p)
+      for (const Json& id : setup[name].at(static_cast<std::size_t>(p))) {
+        const Text t = texts.of(id.get<std::string>());
+        const Card* card = pool.card(t);
+        const bool extra = card && card->frame == w::extraDeckUnit;
+        const Ref made = extra && pile == At::hand ? Ref() : addCard(t, p, extra ? At::extra : pile);
+        if (!made) fail(id.get<std::string>(), std::string("in the ") + name);
+        Ctx c = context(p);
+        Dest to;
+        to.place.at = pile;
+        if (extra) moveTo(c, made, to, w::rule, {});
+      }
+  for (const Json& z : setup.value("board", Json::array())) {
+    const std::string key = z.at("zone").get<std::string>();
+    if (key.size() != 4 || key[0] != 'z') throw std::runtime_error("no zone " + key);
+    const int p = key[1] - '0', zone = Ref::parse(key).number();
+    Ctx c = context(p);
+    const Json cards = z.at("cards");
+    if (cards.empty()) continue;
+    const std::string top = cards[0].get<std::string>();
+    const Card* first = pool.card(texts.of(top));
+    const Ref main = first ? summon(c, first->id, p, p, zone, w::main, first->token, false, {}) : Ref();
+    if (!main) fail(top, "a main summon there");
+    for (std::size_t i = cards.size() - 1; i > 0; --i) {  // the lowest first
+      const std::string id = cards[i].get<std::string>();
+      const Text t = texts.of(id);
+      const Card* card = pool.card(t);
+      const Ref made = card ? addCard(t, p, card->frame == w::extraDeckUnit ? At::extra : At::gy) : Ref();
+      if (!made || !beneath(c, made, main, {})) fail(id, "beneath a summon");
+    }
+  }
+  for (int p = 0; isGiven(setup, "life") && p < 2; ++p)
+    if (const Json& n = setup["life"].at(static_cast<std::size_t>(p)); !n.is_null()) st.editPlayer(p).life = n.get<int>();
+  st.editPending().clear();
 }
 
 // ---- commands

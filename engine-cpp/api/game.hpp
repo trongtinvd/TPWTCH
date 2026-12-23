@@ -16,7 +16,7 @@ class Game {
  public:
   // o: {seed, decks: [deck, deck] ({name, cards, extra, avatar}), names?, shuffle?, mode?, bots? ([null or "greedy", ..]), stage?
   // (seat 1 is its boss), lives? ([20, null]: a seat's own instead of its avatar's), date?, cfg?: {life, hand, drawPhase,
-  // drawAction, strikeBack, noStrikeBack, stops}}
+  // drawAction, strikeBack, noStrikeBack, stops}, setup?: a test table (Rules::putTable)}
   Game(const Cards& cards, const Json& o);
   // a replay played up to its command n (-1 = all of it): the game goes on from there
   Game(Json catalog, const Json& replay, int n = -1);

@@ -41,6 +41,45 @@ int games(const std::filesystem::path& file, const std::filesystem::path& dir, c
     const Json rep = g.replay();
     check.eq("from its replay", plainText(api::Game(cards.catalog(), rep).replay()["end"]), plainText(rep["end"]));
   }
+  {  // a test table
+    const Json deck = cards.fullPool(), setup = {{"hand", {{"3_zap"}, Json::array()}},
+                                                 {"gy", {Json::array(), {"2_heal", "54_tearlaments_kitkallos"}}},
+                                                 {"board",
+                                                  {{{"zone", "z0f2"}, {"cards", {"4_archer", "9_shield_army", "2_heal"}}},
+                                                   {{"zone", "z1f0"}, {"cards", {"116_stone_wall"}}}}},
+                                                 {"life", {7, nullptr}},
+                                                 {"ap", {3, 1}},
+                                                 {"first", 0}};
+    const Json o = {{"seed", 5}, {"decks", {deck, deck}}, {"cfg", {{"hand", 0}}}, {"setup", setup}};
+    api::Game g(cards, o);
+    const Json v = g.state(0).at("view");
+    const auto name = [&](const Json& id) { return v["objs"][id.get<std::string>()]["name"].get<std::string>(); };
+    const auto names = [&](const Json& ids) {
+      std::string out;
+      for (const Json& id : ids) out += name(id) + "; ";
+      return out;
+    };
+    check.eq("table: the hand", names(v["piles"]["hand"][0]), "Zap; ");
+    check.eq("table: the foe's graveyard", names(v["piles"]["gy"][1]), "Heal; Tearlaments Kitkallos; ");
+    check.eq("table: a main summon", name(v["zones"]["z0f2"]["main"]), "Archer");
+    check.eq("table: beneath it", names(v["zones"]["z0f2"]["supports"]), "Shield Army; Heal; ");
+    check.eq("table: a token", name(v["zones"]["z1f0"]["main"]), "Stone Wall");
+    check.eq("table: life, turn, points",
+             std::to_string(v["players"][0]["life"].get<int>()) + " " + v["turn"]["player"].dump() + " " +
+                 v["players"][0]["ap"].dump() + " " + v["players"][1]["ap"].dump(),
+             "7 0 3 1");
+    check.eq("table: its replay is the same game", plainText(api::Game(cards.catalog(), g.replay()).state(0)["view"]["zones"]),
+             plainText(v["zones"]));
+    std::string why;
+    Json wrong = o;
+    wrong["setup"]["board"][0]["cards"] = {"3_zap"};
+    try {
+      api::Game bad(cards, wrong);
+    } catch (const std::exception& e) {
+      why = e.what();
+    }
+    check.eq("table: a spell is no summon", why, "Zap cannot be a main summon there");
+  }
   while (std::getline(in, line)) {
     const Json j = Json::parse(line);
     const std::string name = "game " + j.at("name").get<std::string>();

@@ -7,7 +7,7 @@ Open this folder in **Godot 4.8** (Import, `project.godot`): the standard versio
 | Folder | What | Yours to change |
 |---|---|---|
 | `assets/styles/<style>/` | models, pictures, materials, stages for one look | yes |
-| `scenes/` | the screens: `menu`, `game`, `board`, `decks`, `maker`, `ui` (card face, theme) | the `.tscn` and `.tres` yes; keep the names marked with % |
+| `scenes/` | the screens: `menu`, `game`, `board`, `decks`, `maker`, `table`, `ui` (card face, theme) | the `.tscn` and `.tres` yes; keep the names marked with % |
 | `cards/`, `stages/` | the cards, bosses and stages, one file each: made with the Card Builder and the makers in the menu | yes |
 | `config/` | styles, decks, card types, the bot's weights | yes |
 | `autoload/`, `game/`, the `.gd` files | code | no need |
@@ -52,6 +52,10 @@ A boss is an avatar for the bot: a name, a life, a picture, the three spells eve
 - "Save into the game" writes `cards/<id>.json` or `stages/<id>.json`. A card is in the deck editor at once. The id of a boss or a stage goes in a battle (below) as its Avatar or Stage.
 - A card also has a frame, a model or picture (the file is copied into the project), types and packs. **How it is summoned** begins with a node of its frame; an extra deck unit has a **Summon rule** with its materials.
 
+## Test table
+
+**Test table** in the menu starts a game from any position: choose a place, click cards (or drag them), set life, action points, avatars, a stage and who begins. The first card of a zone is its main summon, the next ones lie beneath it. Right click takes a card away. Tables can be saved under a name. The makers have a button "To the test table" that takes the draft along.
+
 ## Story, gauntlet and other lists of battles
 
 Every file in `config/battles/` is a list of battles with its own rules and gets a button in the menu. Double-click one in Godot and edit it in the Inspector: add a battle, give it a name, texts, a picture, the boss's deck, avatar, stage and life. For a new list: right-click the folder, New Resource, `BattleList`.
@@ -70,4 +74,4 @@ Every game of the bot tournament is one line in `user://matches.jsonl` (`Project
 
 `Project > Export` has Windows, Android and Web. For the web copy `tpwtch.js` and `tpwtch.wasm` (from `build/web` after `get-library.bat`) beside `index.html`. GitHub does it after every push: https://trongtinvd.github.io/TPWTCH/play/
 
-Tests: `godot --path godot --script res://tests/play.gd -- 1` plays a game with random clicks; `tests/screens.gd` opens every screen; `tests/look.gd` takes pictures of a replay; `tests/models.gd` checks animations and the table of a stage; `tests/maker.gd` makes a stage, a boss and a card.
+Tests: `godot --path godot --script res://tests/play.gd -- 1` plays a game with random clicks; `tests/screens.gd` opens every screen; `tests/look.gd` takes pictures of a replay; `tests/models.gd` checks animations and the table of a stage; `tests/table.gd` plays from the test table; `tests/maker.gd` makes a stage, a boss and a card.

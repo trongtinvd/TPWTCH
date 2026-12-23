@@ -332,6 +332,7 @@ class Rules {
 
   // ---- the turn (rules/turn.cpp) and combat (rules/combat.cpp)
   void gainAP(int player);
+  void putTable(const Json& setup);
   bool spendAP(int player, const Value& why);
   int unspentAP(int player) const;
   // asked now and then while a command runs; false = it has run too long and ends as an error (RuleError)

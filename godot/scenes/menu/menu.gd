@@ -8,8 +8,9 @@ func _ready() -> void:
 			var panel := preload("res://scenes/menu/start_panel.tscn").instantiate()
 			panel.mode = mode
 			add_child(panel))
-	for b: Array in [[%Decks, "decks/deck_builder"], [%Replays, "replays/replays"], [%Tournament, "tournament/tournament"], [%Market, "market/market"]]:
+	for b: Array in [[%Decks, "decks/deck_builder"], [%Replays, "replays/replays"], [%Tournament, "tournament/tournament"], [%Market, "market/market"], [%Table, "table/test_table"]]:
 		b[0].pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/%s.tscn" % b[1]))
+	TestTable.from_maker = false
 	%Tournament.visible = not OS.has_feature("web")
 	for b: Array in [[%CardMaker, "card"], [%BossMaker, "boss"], [%StageMaker, "stage"]]:
 		b[0].pressed.connect(func() -> void:
@@ -21,7 +22,7 @@ func _ready() -> void:
 	%Quit.visible = not OS.has_feature("web")
 	resized.connect(_arrange)
 	_arrange()
-	var needs := [%VsBot, %VsSelf, %BotVsBot, %Decks, %Replays, %Tournament, %Market, %CardMaker, %BossMaker, %StageMaker]
+	var needs := [%VsBot, %VsSelf, %BotVsBot, %Decks, %Replays, %Tournament, %Market, %Table, %CardMaker, %BossMaker, %StageMaker]
 	for b: Button in needs:
 		b.disabled = true
 	if not Library.is_loaded and not Library.problem:

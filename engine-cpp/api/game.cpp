@@ -42,6 +42,7 @@ Game::Game(const Cards& cards, const Json& o) {
   cfg["askForced"] = true;  // questions with no real choice are asked too: the client may answer them itself
   for (const char* k : {"strikeBack", "noStrikeBack", "dev"})
     if (c.value(k, false)) cfg[k] = true;
+  if (given(o, "setup")) cfg["setup"] = o["setup"];
   if (given(c, "stops")) cfg["stops"] = c["stops"];
   if (given(o, "stage")) {
     Json boss = cards.onStage(avatars.at(1), o["stage"].get<std::string>());

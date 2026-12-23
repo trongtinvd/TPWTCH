@@ -68,6 +68,7 @@ func _ready() -> void:
 	%Undo.pressed.connect(_step.bind(_undo, _redo))
 	%Redo.pressed.connect(_step.bind(_redo, _undo))
 	%Try.pressed.connect(_try)
+	%ToTable.pressed.connect(_to_table)
 	%Name.text_changed.connect(func(t: String) -> void: _put("name", t))
 	%Id.text_changed.connect(func(t: String) -> void: _put("id", t.strip_edges()))
 	%Life.value_changed.connect(func(x: float) -> void: _put("life", int(x)))
@@ -551,18 +552,11 @@ func _write() -> void:
 func _say(text: String) -> void:
 	%Message.text = text
 
-## A game against the draft, without saving it.
-func _try() -> void:
-	var why := _not_ready()
-	if why:
-		_say("It cannot be played yet: " + why)
-		return
+## The draft as a card or stage of the game, without saving it; {} = it cannot be (and why is said).
+func _into_library() -> Dictionary:
 	var x := draft.duplicate(true)
 	x.id = draft.id if draft.id else "draft" if kind == "stage" else DRAFT
 	if kind == "card":
-		if draft.get("capsule", false) or draft.token and draft.frame != "spell":
-			_say("A token or a capsule is never in a hand: save it, then try the card that makes it.")
-			return
 		x = SpellTree.as_file(x)
 		x.id = draft.id if draft.id else DRAFT
 		if _picture:
@@ -571,6 +565,29 @@ func _try() -> void:
 	Library.reload({_folder(): [x]})
 	if Library.problem:
 		_say(Library.problem)
+		return {}
+	return x
+
+## The draft on the test table: any hand, board, life ..
+func _to_table() -> void:
+	var why := _not_ready()
+	if why:
+		_say("It cannot be played yet: " + why)
+	elif not _into_library().is_empty():
+		TestTable.from_maker = true
+		get_tree().change_scene_to_file("res://scenes/table/test_table.tscn")
+
+## A game against the draft, without saving it.
+func _try() -> void:
+	var why := _not_ready()
+	if why:
+		_say("It cannot be played yet: " + why)
+		return
+	if kind == "card" and (draft.get("capsule", false) or draft.token and draft.frame != "spell"):
+		_say("A token or a capsule is never in a hand. A token can be put on the test table.")
+		return
+	var x := _into_library()
+	if x.is_empty():
 		return
 	Settings.put("deck_mine", _decks[%Mine.selected].name)
 	Settings.put("deck_foe", _decks[%Foe.selected].name)
