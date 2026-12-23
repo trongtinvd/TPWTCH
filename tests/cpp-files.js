@@ -110,6 +110,76 @@ const CppFiles = (function () {
       ),
     };
   }
+  // ---- questions to a state and the JS engine's answers: [tree, controller, self, answer]. Every object is asked for its values,
+  // then 12 random trees that only read (the fuzz's card maker), for a random player and "this card"
+  const LEFT_OUT = ['wouldCastSummon']; // not in C++ yet
+  const WAITS = ['target', 'pick', 'pickTotal', 'pickMaterials', 'forPicked', 'choose', 'chooseNow', 'mode', 'sayYes'];
+  const holds = (t, ids) => Array.isArray(t) && (ids.includes(t[0]) || t.some(x => holds(x, ids)));
+  function asks(st, seed) {
+    const r = Fuzz.rng(seed),
+      out = [],
+      ids = Object.keys(st.objs),
+      cards = Object.keys(st.pool);
+    const ask = (tree, p, self) => {
+      const o = st.objs[self],
+        card = o && (o.cardId || (o.source && o.source.cardId));
+      let v = Engine.run(tree, {
+        state: st,
+        controller: p,
+        self,
+        ...(card ? { card: { cardId: card, owner: o.owner } } : null),
+      });
+      v = JSON.parse(JSON.stringify(v === undefined ? null : v)); // no number (NaN) = null
+      out.push([tree, p, self == null ? null : self, v]);
+    };
+    for (const id of ids) {
+      const o = st.objs[id],
+        x = ['$v', [id]];
+      if (o.place.at === 'none') continue;
+      const on = o.place.at === 'board' || o.place.at === 'stack';
+      if (!r.chance(on ? 0.4 : 0.1)) continue;
+      const list = ['spellsOf', 'typesOf', 'name', 'controller', 'canUseSpells', 'canAttack', 'diesAtLethal'];
+      if (on)
+        list.push(
+          'power',
+          'hp',
+          'maxHp',
+          'stackHp',
+          'attackIsDirect',
+          'visibleTo',
+          'materialsOf',
+          'targetsOf',
+          'howMoved'
+        );
+      for (const f of list) ask([f, x], 0, null);
+      for (const k of ['activate', 'trigger', 'passive']) ask(['spellsOfKind', x, k], 0, null);
+      ask(['canBeTargeted', x, ['self'], ['noObjects'], ['players', 'me']], r.int(0, 1), r.pick(ids));
+      ask(['damageTo', x, ['value', 3], ['string', 'spell']], 0, null);
+      ask(['canMove', x, ['string', 'gy'], ['self'], ['noObjects'], ['players', 'me'], ['string', '']], 1, r.pick(ids));
+    }
+    for (const p of [0, 1]) {
+      const x = ['$v', [p]];
+      for (const f of ['canActivate', 'attackSpeed', 'canResolve', 'canArrive', 'canCastSlow']) ask([f, x], p, null);
+      for (const k of ['activate', 'trigger', 'passive']) ask(['spellsOfKind', x, k], p, null);
+    }
+    for (const k in st.zones) for (const f of ['hp', 'canUseZone', 'visibleTo']) ask([f, ['$v', k]], 0, null);
+    for (let i = 0, tries = 0; i < 12 && tries < 200; tries++) {
+      const tree = Fuzz.gen(r, r.pick(['num', 'set', 'num', 'set', 'str']), 0, {
+        tokens: { unit: [], ench: [] },
+        spellIds: cards,
+        checkIds: [],
+      });
+      if (!Array.isArray(tree) || holds(tree, WAITS.concat(LEFT_OUT, ['check', 'capsule']))) continue;
+      if (
+        NodeCatalog.checkPure(tree, [], [], 'x').length ||
+        NodeCatalog.check(tree, 'any', [], []).some(e => e.level === 'error')
+      )
+        continue;
+      ask(tree, r.int(0, 1), r.chance(0.9) ? r.pick(ids) : null);
+      i++;
+    }
+    return out;
+  }
   // states of one golden game: {game, step, hash: the golden one, keep: how many events of the line before stay, events: the new
   // ones, state: all the rest, objs as a list (their order counts)}. The first 3, then every 25th, every 10th question, the last
   function states(entry, file, pool, write) {
@@ -130,7 +200,15 @@ const CppFiles = (function () {
         delete rest.events;
         had = st.events.slice();
         write(
-          JSON.stringify({ game: file, step: k, hash: entry.hashes[k], keep, events: had.slice(keep), state: rest })
+          JSON.stringify({
+            game: file,
+            step: k,
+            hash: entry.hashes[k],
+            keep,
+            events: had.slice(keep),
+            state: rest,
+            asks: asks(st, k * 7919 + had.length),
+          })
         );
       },
     });

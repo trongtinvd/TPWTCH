@@ -7,16 +7,16 @@
 #include <string_view>
 #include <unordered_map>
 
-namespace tpw {
+#include "core/words.hpp"
 
-struct Text {
-  std::uint32_t n = 0;  // 0 = the empty text
-  friend bool operator==(Text, Text) = default;
-};
+namespace tpw {
 
 class Texts {
  public:
-  Texts() { of(""); }
+  Texts() {
+    of("");
+    for (const std::string_view s : w::kAll) of(s);  // the words of the rules first: their numbers are fixed (words.hpp)
+  }
   Texts(const Texts&) = delete;  // the views in the map point into this table
   Texts& operator=(const Texts&) = delete;
 
@@ -28,6 +28,7 @@ class Texts {
     return Text{n};
   }
   const std::string& str(Text t) const { return list_[t.n]; }
+  std::size_t size() const { return list_.size(); }
 
  private:
   std::deque<std::string> list_;  // a deque never moves its texts

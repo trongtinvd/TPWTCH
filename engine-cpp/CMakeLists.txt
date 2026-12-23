@@ -12,13 +12,19 @@ endif()
 add_library(tpwtch STATIC 
   core/canon.cpp core/hash.cpp core/value.cpp
   cards/loader.cpp
-  state/state.cpp state/state_json.cpp)
+  state/state.cpp state/state_json.cpp
+  rules/pool.cpp rules/eval.cpp rules/board.cpp rules/targets.cpp rules/stats.cpp
+  nodes/math.cpp nodes/flow.cpp nodes/sets.cpp nodes/values.cpp nodes/history.cpp nodes/cards.cpp nodes/passives.cpp
+  nodes/choices.cpp)
 target_include_directories(tpwtch PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(tpwtch SYSTEM PUBLIC third_party)
 if(MSVC)
   target_compile_options(tpwtch PRIVATE /W4 /utf-8)
 else()
   target_compile_options(tpwtch PRIVATE -Wall -Wextra -Wpedantic)
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")  # a false alarm of GCC about std::variant in initializer lists
+    target_compile_options(tpwtch PRIVATE -Wno-maybe-uninitialized)
+  endif()
 endif()
 
 add_executable(tpwtch-cli cli/main.cpp cli/states.cpp)
@@ -30,7 +36,7 @@ add_test(NAME vectors COMMAND tpwtch-cli vectors ${CMAKE_CURRENT_SOURCE_DIR})
 find_program(NODE node)
 if(NODE)
   add_test(NAME write-states COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-states=${CMAKE_BINARY_DIR}/states.jsonl)
-  add_test(NAME states COMMAND tpwtch-cli states ${CMAKE_BINARY_DIR}/states.jsonl)
+  add_test(NAME states COMMAND tpwtch-cli states ${CMAKE_BINARY_DIR}/states.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(write-states PROPERTIES FIXTURES_SETUP states)
   set_tests_properties(states PROPERTIES FIXTURES_REQUIRED states)
 endif()

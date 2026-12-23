@@ -74,4 +74,22 @@ Value toValue(const Json& j, Texts& texts) {
   return {};
 }
 
+Value toTree(const Json& j, Texts& texts) {
+  if (j.is_string()) return texts.of(j.get_ref<const std::string&>());
+  if (j.is_array()) {
+    if (j.size() == 2 && j[0] == "$v") return List{w::v, toValue(j[1], texts)};
+    List out;
+    out.reserve(j.size());
+    for (const Json& x : j) out.push_back(toTree(x, texts));
+    return out;
+  }
+  if (j.is_object()) {
+    Record out;
+    out.reserve(j.size());
+    for (const auto& [k, x] : j.items()) out.emplace_back(texts.of(k), toTree(x, texts));
+    return out;
+  }
+  return toValue(j, texts);
+}
+
 }  // namespace tpw

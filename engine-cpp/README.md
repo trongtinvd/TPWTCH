@@ -21,6 +21,8 @@ GitHub does the same on Linux and Windows for every push that touches this folde
 | `core/` | the canonical text and hash of a state, the random numbers, texts as numbers, `Ref` (a player, zone or object) and `Value` |
 | `cards/` | the card loader (capsules and checks written out in place, type words); `catalog.json` = the node catalog, made from JS |
 | `state/` | everything a game is at one moment, and the undo log |
+| `rules/` | the card pool ready to play, the evaluator of spell trees, the dictionary of maps, what the rules read off the board |
+| `nodes/` | one function per catalog node, grouped as in `js/engine/nodes/` |
 | `cli/` | the command line; the only part that reads files |
 | `tests/golden/` | the golden set: recorded games with the hash of the state after every command |
 | `tests/vectors.json` | inputs with the JS engine's answers, made from JS |
@@ -34,6 +36,12 @@ Reading gives a const reference. The only way to change a part of the state is i
 
 `ctest` checks it with about 2500 states of the golden games, which the JS engine writes first (needs Node): each is taken over, turned into the next one and undone again, and every hash is compared.
 
+## Spell trees and maps
+
+A spell tree is a `Value`: a list that starts with the name of its node, never changed. `Rules::eval` looks the name up in the dictionary of its context and calls the function with the arguments not worked out yet (`Args`). A map makes a new dictionary over the old one; `Rules::dictionary()` is the game dictionary (every working passive and every map lying on something, in the order of time), built again when `State::version()` changed. A player inside a `Value` is the number 0 or 1, as in JS.
+
+`ctest` also asks every state what the JS engine asked it (values of cards, maps, random trees that only read) and compares the answers.
+
 ## Rules for the code
 
 - Standard C++20 only: no Windows, Android or Godot calls, no files outside `cli/`, no clock in a rule, no threads.
@@ -41,4 +49,4 @@ Reading gives a const reference. The only way to change a part of the state is i
 
 ## Not built yet
 
-The rules. Next: spell trees and maps, then board, turn and stack.
+What changes the game: actions, triggers, the stack, the turn, combat. The node `wouldCastSummon`.

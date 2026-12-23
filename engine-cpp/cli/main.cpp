@@ -1,7 +1,7 @@
 // main.cpp - the command line. The only part that reads files.
 //   tpwtch-cli vectors DIR   DIR = engine-cpp: checks the library against the values the JS engine gave (tests/vectors.json, made by
 //                            node tests/run.js --cpp-files) and loads the cards of every golden game (tests/golden/)
-//   tpwtch-cli states FILE   states.cpp
+//   tpwtch-cli states FILE DIR   states.cpp
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -20,7 +20,7 @@ namespace fs = std::filesystem;
 using tpw::Json;
 
 namespace tpw::cli {
-int states(const std::filesystem::path& file);
+int states(const std::filesystem::path& file, const std::filesystem::path& dir);
 }
 
 namespace {
@@ -80,8 +80,8 @@ int vectors(const fs::path& dir) {
 int main(int argc, char** argv) {
   try {
     if (argc == 3 && std::string(argv[1]) == "vectors") return vectors(argv[2]);
-    if (argc == 3 && std::string(argv[1]) == "states") return tpw::cli::states(argv[2]);
-    std::cerr << "usage: tpwtch-cli vectors ENGINE_CPP_DIR | states FILE\n";
+    if (argc == 4 && std::string(argv[1]) == "states") return tpw::cli::states(argv[2], argv[3]);
+    std::cerr << "usage: tpwtch-cli vectors ENGINE_CPP_DIR | states FILE ENGINE_CPP_DIR\n";
     return 2;
   } catch (const std::exception& e) {
     std::cerr << "error: " << e.what() << "\n";

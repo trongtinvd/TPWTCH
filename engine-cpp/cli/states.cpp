@@ -1,5 +1,6 @@
-// states.cpp - tpwtch-cli states FILE: takes over states the JS engine wrote (node tests/run.js --cpp-states=FILE), turns each one
-// into the next one and undoes that again. The hashes must be the golden ones, and after an undo the one from before.
+// states.cpp - tpwtch-cli states FILE ENGINE_CPP_DIR: takes over states the JS engine wrote (node tests/run.js --cpp-states=FILE),
+// turns each one into the next one and undoes that again. The hashes must be the golden ones, and after an undo the one from before.
+// Then it asks each state what JS asked it (values of cards, random trees that only read): the answers must be the same.
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -11,6 +12,7 @@
 
 #include "cli/check.hpp"
 #include "core/random.hpp"
+#include "rules/rules.hpp"
 #include "state/state.hpp"
 #include "state/state_json.hpp"
 
@@ -61,7 +63,7 @@ Json eventJson(const Event& e, const Texts& texts) {
 
 }  // namespace
 
-int states(const std::filesystem::path& file) {
+int states(const std::filesystem::path& file, const std::filesystem::path& dir) {
   std::ifstream in(file, std::ios::binary);
   if (!in) throw std::runtime_error("cannot read " + file.string());
   Check check;
@@ -69,7 +71,14 @@ int states(const std::filesystem::path& file) {
   StepHasher hasher;
   std::string line, game, before;
   std::uint32_t rng = 1;
-  int count = 0, undone = 0;
+  int count = 0, undone = 0, asked = 0;
+  const auto read = [&](const std::string& name) {
+    std::ifstream f(dir / name, std::ios::binary);
+    if (!f) throw std::runtime_error("cannot read " + (dir / name).string());
+    return Json::parse(f);
+  };
+  const Json catalog = read("cards/catalog.json"), realCards = read("tests/golden/pool.json");
+  std::shared_ptr<const Pool> pool;
   while (std::getline(in, line)) {
     const Json j = Json::parse(line);
     const std::string thisGame = j.at("game").get<std::string>(), name = thisGame + ", step " + j.at("step").dump(),
@@ -77,8 +86,15 @@ int states(const std::filesystem::path& file) {
     const auto keep = j.at("keep").get<std::size_t>();
     // another game, or a step back since the last line: a new state, with the events that stayed
     const bool fresh = !st || game != thisGame || keep != st->events().size() || j["state"]["objs"].size() < st->objects().size();
+    if (game != thisGame) {  // the cards of that game
+      const Json rep = read("tests/golden/" + thisGame)["replay"];
+      const Json& src = rep["cards"].is_string() ? realCards : rep;
+      LoadOptions o;
+      o.types = &src.at("types");
+      pool = std::make_shared<const Pool>(loadPool(src.at("cards"), catalog, o), catalog, std::make_shared<Texts>());
+    }
     if (fresh) {
-      auto next = std::make_unique<State>(std::make_shared<Texts>());
+      auto next = std::make_unique<State>(pool->sharedTexts());
       for (std::size_t i = 0; i < keep; ++i) next->addEvent(toEvent(eventJson(st->events()[i], st->texts()), next->texts()));
       st = std::move(next);
     }
@@ -120,8 +136,25 @@ int states(const std::filesystem::path& file) {
       std::cout << "  " << (d.empty() ? "(in the events)" : d) << "\n";
     }
     ++count;
+    Rules rules(pool, *st);
+    for (const Json& q : j.at("asks")) {
+      std::string got;
+      try {
+        Ctx c = rules.context(q[1].get<int>());
+        if (const Object* self = q[2].is_string() ? st->find(Ref::parse(q[2].get<std::string>())) : nullptr) {
+          c.self = self->id;
+          c.run->cardId = self->cardId ? *self->cardId : self->sourceCard ? *self->sourceCard : Text{};
+          c.run->cardOwner = self->owner;
+        }
+        got = canon(toJson(rules.run(toTree(q[0], st->texts()), c), st->texts()));
+      } catch (const std::exception& e) {
+        got = std::string("threw: ") + e.what();
+      }
+      check.eq(name + ", " + q[0].dump() + " for player " + q[1].dump() + ", self " + q[2].dump(), got, canon(q[3]));
+      ++asked;
+    }
   }
-  return check.report(std::to_string(count) + " states, " + std::to_string(undone) + " undone", count > 0);
+  return check.report(std::to_string(count) + " states, " + std::to_string(undone) + " undone, " + std::to_string(asked) + " questions", count > 0);
 }
 
 }  // namespace tpw::cli

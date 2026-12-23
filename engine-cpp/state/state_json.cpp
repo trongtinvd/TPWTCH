@@ -242,7 +242,7 @@ struct Reader {
     }
     MapInfo m;
     m.name = must<Text>(j, "name");
-    m.to = must<Value>(j, "to");
+    m.to = toTree(j.at("to"), texts);
     m.params = must<Value>(j, "params");
     m.controller = get<int>(j, "controller");
     m.spell = get<Text>(j, "spell");

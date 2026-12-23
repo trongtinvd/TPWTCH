@@ -6,10 +6,10 @@
 namespace tpw::cli {
 
 struct Check {
-  int passed = 0, failed = 0;
+  int passed = 0, failed = 0, limit = 20;
   bool eq(const std::string& what, const std::string& got, const std::string& want) {
     if (got == want) return ++passed, true;
-    if (++failed <= 20) std::cout << "FAIL " << what << "\n  expected " << want << "\n  got      " << got << "\n";
+    if (++failed <= limit) std::cout << "FAIL " << what << "\n  expected " << want << "\n  got      " << got << "\n";
     return false;
   }
   // the last line; the exit code. enough: whether there was anything to check

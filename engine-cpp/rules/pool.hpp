@@ -1,0 +1,76 @@
+// pool.hpp - the cards of a game, ready to play: the loader's cards (cards/loader.hpp) as structs. A spell tree is a Value: a list
+// that starts with the name of its node. Nothing here changes during a game.
+#pragma once
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "cards/loader.hpp"
+#include "core/value.hpp"
+
+namespace tpw {
+
+enum class SpellKind : std::uint8_t { activate, trigger, passive, default_ };
+
+struct Param {
+  Text name;
+  Value value;
+};
+struct Card;
+struct Spell {
+  Text ref;  // "92_prisoner:activate:1", what the state names it by
+  const Card* card = nullptr;
+  SpellKind kind = SpellKind::default_;
+  Text name, speed, role, desc;
+  double hp = 0;
+  bool oncePerTurn = false, may = true, oneOrMore = false;
+  Value cond, when;  // null = none
+  std::vector<Value> cost, effect;
+  std::vector<Param> params;
+  std::vector<Text> in;  // where it works
+  bool worksIn(Text place) const;
+};
+struct Slot {
+  Text name;
+  Value where;
+};
+struct Card {
+  Text id, name, art, frame;
+  bool token = false, capsule = false;
+  std::vector<Text> types, typeKeys;
+  double spellHp = 0, summonPower = 0, summonHp = 0, life = 0;
+  Value race;
+  std::unique_ptr<Spell> defaultSpell;
+  std::vector<std::unique_ptr<Spell>> spells[3];  // by SpellKind: activate, trigger, passive
+  bool hasSummonRule = false;
+  Value summonCondition;
+  std::vector<Slot> materials;
+};
+
+class Pool {
+ public:
+  // catalog: cards/catalog.json. order: the cards in the order JS walks them (as loaded)
+  Pool(const LoadedPool& loaded, const Json& catalog, std::shared_ptr<Texts> texts);
+
+  Texts& texts() const { return *texts_; }
+  const std::shared_ptr<Texts>& sharedTexts() const { return texts_; }
+  const Card* card(Text id) const;
+  const std::vector<std::unique_ptr<Card>>& cards() const { return cards_; }
+  const Spell* spell(Text ref) const;  // "cardId:activate:0" or "cardId:default"
+  // the names of the arguments of a function a map can change (callArg)
+  const std::vector<Text>& argNames(Text fn) const;
+  // the passives that hold a map on spellsOf (Rules::granted)
+  bool grantsSpells(const Spell* s) const;
+  bool anyGrants() const { return !granters_.empty(); }
+
+ private:
+  std::shared_ptr<Texts> texts_;
+  std::vector<std::unique_ptr<Card>> cards_;
+  std::unordered_map<std::uint32_t, const Card*> byId_;
+  std::unordered_map<std::uint32_t, const Spell*> byRef_;
+  std::unordered_map<std::uint32_t, std::vector<Text>> args_;
+  std::vector<const Spell*> granters_;
+};
+
+}  // namespace tpw
