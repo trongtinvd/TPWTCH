@@ -1,6 +1,7 @@
 // main.cpp - the command line. The only part that reads files.
 //   tpwtch-cli vectors DIR   DIR = engine-cpp: checks the library against the values the JS engine gave (tests/vectors.json, made by
 //                            node tests/run.js --cpp-files) and loads the cards of every golden game (tests/golden/)
+//   tpwtch-cli states FILE   states.cpp
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -10,12 +11,17 @@
 #include <string>
 
 #include "cards/loader.hpp"
+#include "cli/check.hpp"
 #include "core/canon.hpp"
 #include "core/hash.hpp"
 #include "core/random.hpp"
 
 namespace fs = std::filesystem;
 using tpw::Json;
+
+namespace tpw::cli {
+int states(const std::filesystem::path& file);
+}
 
 namespace {
 
@@ -25,18 +31,11 @@ Json readJson(const fs::path& file) {
   return Json::parse(in);
 }
 
-int passed = 0, failed = 0;
-void eq(const std::string& what, const std::string& got, const std::string& want) {
-  if (got == want) {
-    ++passed;
-    return;
-  }
-  if (++failed <= 20) std::cout << "FAIL " << what << "\n  expected " << want << "\n  got      " << got << "\n";
-}
-
 std::string lines(const std::vector<std::string>& list) { return tpw::plainText(Json(list)); }
 
 int vectors(const fs::path& dir) {
+  tpw::cli::Check check;
+  const auto eq = [&](const std::string& what, const std::string& got, const std::string& want) { check.eq(what, got, want); };
   const Json v = readJson(dir / "tests/vectors.json"), catalog = readJson(dir / "cards/catalog.json");
   for (const Json& x : v.at("fnv")) eq("fnv", tpw::hex(tpw::fnv(x[0].get<std::string>())), x[1].get<std::string>());
   for (const Json& x : v.at("canon")) eq("canon", tpw::canon(x[0]), x[1].get<std::string>());
@@ -73,9 +72,7 @@ int vectors(const fs::path& dir) {
       ++cards;
     }
   }
-  std::cout << "---- " << passed << " passed, " << failed << " failed (" << cards << " cards of "
-            << v.at("golden").size() << " golden files)\n";
-  return failed ? 1 : 0;
+  return check.report(std::to_string(cards) + " cards of " + std::to_string(v.at("golden").size()) + " golden files", cards > 0);
 }
 
 }  // namespace
@@ -83,7 +80,8 @@ int vectors(const fs::path& dir) {
 int main(int argc, char** argv) {
   try {
     if (argc == 3 && std::string(argv[1]) == "vectors") return vectors(argv[2]);
-    std::cerr << "usage: tpwtch-cli vectors ENGINE_CPP_DIR\n";
+    if (argc == 3 && std::string(argv[1]) == "states") return tpw::cli::states(argv[2]);
+    std::cerr << "usage: tpwtch-cli vectors ENGINE_CPP_DIR | states FILE\n";
     return 2;
   } catch (const std::exception& e) {
     std::cerr << "error: " << e.what() << "\n";

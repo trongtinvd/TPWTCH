@@ -18,14 +18,21 @@ GitHub does the same on Linux and Windows for every push that touches this folde
 
 | Folder | Content |
 |---|---|
-| `core/` | the canonical text and hash of a state, the random numbers |
+| `core/` | the canonical text and hash of a state, the random numbers, texts as numbers, `Ref` (a player, zone or object) and `Value` |
 | `cards/` | the card loader (capsules and checks written out in place, type words); `catalog.json` = the node catalog, made from JS |
+| `state/` | everything a game is at one moment, and the undo log |
 | `cli/` | the command line; the only part that reads files |
 | `tests/golden/` | the golden set: recorded games with the hash of the state after every command |
 | `tests/vectors.json` | inputs with the JS engine's answers, made from JS |
 | `third_party/` | nlohmann/json 3.11.3 (MIT) |
 
 **After a change to a node, a card or a rule in JS:** `node tests/run.js --golden=engine-cpp/tests/golden --fuzz=100` (about 20 minutes, only when a rule or the cards change), then `node tests/run.js --cpp-files`.
+
+## The state and undo
+
+Reading gives a const reference. The only way to change a part of the state is its `edit..()` / `add..()` function, which first notes the part for the undo log, so a write that skips the log does not compile. `Trial trial(state);` undoes everything at the end of its block unless `trial.keep()` was called; trials can stand inside trials.
+
+`ctest` checks it with about 2500 states of the golden games, which the JS engine writes first (needs Node): each is taken over, turned into the next one and undone again, and every hash is compared.
 
 ## Rules for the code
 
@@ -34,4 +41,4 @@ GitHub does the same on Linux and Windows for every push that touches this folde
 
 ## Not built yet
 
-The card check, the state with its undo log, the rules. Next: the state and the undo log, then board, turn and stack.
+The rules. Next: spell trees and maps, then board, turn and stack.

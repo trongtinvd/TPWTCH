@@ -9,6 +9,7 @@
 //                 ([#step seq<frame] line {ids}, indented under the frame it happened in: a spell being put on the stack / resolving)
 //   --golden=DIR [--fuzz=N]  make the golden set in DIR (tests/golden.js: about 200 games with the hash after every command; minutes)
 //   --golden-check=DIR  play every golden game again and compare every hash
+//   --cpp-states=FILE   write states of every golden game for the C++ engine's tests (a line of JSON each)
 //   --cpp-files   write what the C++ engine takes from the JS side (tests/cpp-files.js): do it after a change to a node or the golden set
 //   --bot-game[=seed] [--max=N] [--export=DIR]  one full greedy-vs-greedy game (the bot-game suite, minutes; owner 2026-12-22 G12),
 //                 its replay written to DIR/bot-game-seed<S>.json with --export
@@ -37,6 +38,7 @@ for (const a of [
   '--max',
   '--golden',
   '--golden-check',
+  '--cpp-states',
 ])
   if (flag(a) && !args.find(x => x.startsWith(a + '='))) skip.add(args[args.indexOf(a) + 1]);
 const testFile = args.find(a => !a.startsWith('--') && !skip.has(a));
@@ -173,6 +175,25 @@ if (flag('--cpp-files')) {
   write('cards/catalog.json', vm.runInContext('CppFiles.catalog()', sandbox));
   write('tests/vectors.json', vm.runInContext('CppFiles.vectors(CPP_GOLDEN)', sandbox));
   console.log('written: engine-cpp/cards/catalog.json, engine-cpp/tests/vectors.json');
+  process.exit(0);
+}
+// states of the golden games (engine-cpp/cli/states.cpp)
+if (flag('--cpp-states')) {
+  vm.runInContext(fs.readFileSync(path.join(root, 'tests/cpp-files.js'), 'utf8'), sandbox, {
+    filename: 'tests/cpp-files.js',
+  });
+  const dir = path.join(root, 'engine-cpp/tests/golden'),
+    read = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')),
+    out = fs.openSync(opt('--cpp-states'), 'w'),
+    pool = read('pool.json');
+  let n = 0;
+  sandbox.CPP_POOL = pool;
+  pool.loaded = vm.runInContext('EngineLoader.load(CPP_POOL.cards, { types: CPP_POOL.types }).cards', sandbox);
+  const states = vm.runInContext('CppFiles.states', sandbox);
+  for (const g of read('index.json').games)
+    states(read(g.file), g.file, pool, line => (fs.writeSync(out, line + '\n'), n++));
+  fs.closeSync(out);
+  console.log(n + ' states written');
   process.exit(0);
 }
 // the golden set (tests/golden.js)

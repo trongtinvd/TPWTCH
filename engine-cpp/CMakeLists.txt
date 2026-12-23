@@ -9,7 +9,10 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-add_library(tpwtch STATIC core/canon.cpp core/hash.cpp cards/loader.cpp)
+add_library(tpwtch STATIC 
+  core/canon.cpp core/hash.cpp core/value.cpp
+  cards/loader.cpp
+  state/state.cpp state/state_json.cpp)
 target_include_directories(tpwtch PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(tpwtch SYSTEM PUBLIC third_party)
 if(MSVC)
@@ -18,8 +21,16 @@ else()
   target_compile_options(tpwtch PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-add_executable(tpwtch-cli cli/main.cpp)
+add_executable(tpwtch-cli cli/main.cpp cli/states.cpp)
 target_link_libraries(tpwtch-cli PRIVATE tpwtch)
 
 enable_testing()
 add_test(NAME vectors COMMAND tpwtch-cli vectors ${CMAKE_CURRENT_SOURCE_DIR})
+# states of the golden games, written by the JS engine first (needs Node; without it this test is left out)
+find_program(NODE node)
+if(NODE)
+  add_test(NAME write-states COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-states=${CMAKE_BINARY_DIR}/states.jsonl)
+  add_test(NAME states COMMAND tpwtch-cli states ${CMAKE_BINARY_DIR}/states.jsonl)
+  set_tests_properties(write-states PROPERTIES FIXTURES_SETUP states)
+  set_tests_properties(states PROPERTIES FIXTURES_REQUIRED states)
+endif()

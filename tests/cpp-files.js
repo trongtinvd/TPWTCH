@@ -110,5 +110,30 @@ const CppFiles = (function () {
       ),
     };
   }
-  return { catalog, vectors };
+  // states of one golden game: {game, step, hash: the golden one, keep: how many events of the line before stay, events: the new
+  // ones, state: all the rest, objs as a list (their order counts)}. The first 3, then every 25th, every 10th question, the last
+  function states(entry, file, pool, write) {
+    const real = entry.replay.cards === 'pool',
+      rep = Object.assign({}, entry.replay, real ? { cards: pool.cards, types: pool.types } : null);
+    let i = 0,
+      asked = 0,
+      had = [];
+    Replay.play(rep, {
+      loaded: real ? pool.loaded : undefined,
+      each: st => {
+        const k = i++;
+        if (!(k < 3 || k % 25 === 0 || k === rep.cmds.length || (st.choice && asked++ % 10 === 0))) return;
+        let keep = 0;
+        while (keep < had.length && keep < st.events.length && had[keep] === st.events[keep]) keep++;
+        const rest = Object.assign({}, st, { objs: Object.values(st.objs) });
+        delete rest.pool;
+        delete rest.events;
+        had = st.events.slice();
+        write(
+          JSON.stringify({ game: file, step: k, hash: entry.hashes[k], keep, events: had.slice(keep), state: rest })
+        );
+      },
+    });
+  }
+  return { catalog, vectors, states };
 })();
