@@ -2,10 +2,11 @@ class_name DeckStore
 ## The player's decks: {name, cards, extra, avatar}. The built-in ones come first and are never overwritten.
 
 const FILE := "user://decks.json"
+const PRESETS := "res://config/decks.json"
 
 static func all() -> Array:
 	var out: Array = [Library.full_pool.duplicate(true)]
-	var preset: Variant = Settings.read_json("res://config/decks.json")
+	var preset: Variant = Settings.read_json(PRESETS)
 	if preset is Dictionary:
 		for d: Dictionary in preset.decks:
 			d.builtin = true

@@ -43,12 +43,12 @@ static func read_json(path: String) -> Variant:
 		return null
 	return whole(JSON.parse_string(FileAccess.get_file_as_string(path)))
 
-static func write_json(path: String, value: Variant) -> bool:
+static func write_json(path: String, value: Variant, indent := "") -> bool:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		push_warning("cannot write %s: %s" % [path, error_string(FileAccess.get_open_error())])
 		return false
-	file.store_string(JSON.stringify(value))
+	file.store_string(JSON.stringify(value, indent))
 	return true
 
 ## JSON has one kind of number and Godot reads it as 3.0: whole ones are made 3 again.

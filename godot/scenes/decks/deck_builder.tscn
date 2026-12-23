@@ -60,6 +60,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Delete"
 
+[node name="IntoGame" type="Button" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Put into the game"
+
 [node name="Problem" type="Label" parent="Rows/Top"]
 unique_name_in_owner = true
 layout_mode = 2

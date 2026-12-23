@@ -1,12 +1,18 @@
 // library.hpp - the whole library behind one function, for clients in another language (Godot, a web page): a request as JSON,
 // the answer as JSON. {do: "..", ..} ->
-//   load   {cards, types, stages: the files}     {list, avatars, arts, stages, fullPool}   first of all; games go on with their
-//   cards deck   {deck}                                 {problem, warning}                        "" = none new    {game: options
-//   of api/game.hpp}        {game: its number} replay {replay, n?}                           {game} a replay played up to its
-//   command n send   {game, seat, cmd, rev?}                {why}                                     "" = done state  {game,
-//   seat, all?}                     the state for a seat think  {game, ms, limit?}                     {more} the bot thinks
-//   about ms long; more = not done bot    {game}                                 {sent}                                    the
-//   bot plays what it decided save   {game}                                 the replay close  {game} {}
+// clang-format off
+//   load    {cards, types, stages: the files}   {list, avatars, arts, stages, fullPool}   first of all; games go on with theirs
+//   deck    {deck}                              {problem, warning}                        "" = none
+//   new     {game: options of api/game.hpp}     {game: its number}
+//   replay  {replay, n?}                        {game}                                    a replay played up to its command n
+//   send    {game, seat, cmd, rev?}             {why}                                     "" = done
+//   state   {game, seat, all?}                  the state for a seat
+//   left    {game, seat}                        {life, cards, extra}                      its cards still in hand, deck, extra deck
+//   think   {game, ms, limit?}                  {more}                                    the bot thinks about ms long
+//   bot     {game}                              {sent}                                    the bot plays what it decided
+//   save    {game}                              the replay
+//   close   {game}                              {}
+// clang-format on
 // Something wrong: {error: why}. While one thread is inside, a request from another gets {error: "busy"}.
 #pragma once
 #include <chrono>

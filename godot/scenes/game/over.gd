@@ -3,7 +3,13 @@ extends PanelContainer
 
 func show_result(text: String, session: GameSession) -> void:
 	%Result.text = text
+	var battle: bool = GameScreen.next_options.has("battle") and not GameScreen.next_replay
+	if battle:
+		%Again.text = "Go on"
 	%Again.pressed.connect(func() -> void:
+		if battle:
+			get_tree().change_scene_to_file("res://scenes/battles/battles.tscn")
+			return
 		GameScreen.next_options.seed = randi() % 1000000000
 		get_tree().reload_current_scene())
 	%Look.pressed.connect(hide)

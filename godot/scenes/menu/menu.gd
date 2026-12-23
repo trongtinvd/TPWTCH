@@ -16,12 +16,24 @@ func _ready() -> void:
 	%Quit.visible = not OS.has_feature("web")
 	for m: String in MODES:
 		%Mode.add_item(m)
-	%Play.disabled = true
+	for b: Button in [%Play, %Decks, %Tournament, %Market]:
+		b.disabled = true
+	if not Library.is_loaded and not Library.problem:
+		await Library.loaded
 	if Library.problem:
 		%Problem.text = Library.problem
 		return
-	if not Library.is_loaded:
-		await Library.loaded
+	for b: Button in [%Decks, %Tournament, %Market]:
+		b.disabled = false
+	for id in Progress.lists():
+		var b := Button.new()
+		b.text = Progress.load_list(id).title
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.theme_type_variation = "GoButton"
+		b.pressed.connect(func() -> void:
+			BattlesScreen.list_id = id
+			get_tree().change_scene_to_file("res://scenes/battles/battles.tscn"))
+		%Lists.add_child(b)
 	decks = DeckStore.all()
 	for box: OptionButton in [%Mine, %Foe]:
 		for d: Dictionary in decks:

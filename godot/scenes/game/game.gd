@@ -109,7 +109,11 @@ func _bar(bar: Control, prefix: String, p: int, state: Dictionary) -> void:
 	get_node("%" + prefix + "Ap").text = "✦ %d" % player.ap
 	get_node("%" + prefix + "Hand").text = "Hand %d" % player.counts.hand
 	var life: ProgressBar = get_node("%" + prefix + "Life")
-	life.max_value = maxi(player.startLife, player.life)
+	var full: int = player.startLife
+	for a: Dictionary in Library.avatars:  # life carried over from the battle before: the bar shows what is gone
+		if next_options.has("battle") and p == 0 and a.id == next_options.decks[0].avatar:
+			full = maxi(full, a.life)
+	life.max_value = maxi(full, player.life)
 	life.value = maxi(player.life, 0)
 	life.get_node("Number").text = str(player.life)
 	life.modulate = Color.WHITE if p == view.seat else Color(1.6, 0.75, 0.75)
@@ -382,7 +386,13 @@ func _over(result: Dictionary) -> void:
 	panel.name = "Over"
 	add_child(panel)
 	var winner: Variant = result.get("winner")
+	if next_options.has("battle") and not next_replay:
+		var battle: Dictionary = next_options.battle
+		var won: bool = winner != null and winner == 0
+		Progress.finish(battle.list, battle.at, won, Library.request({"do": "left", "game": session.id, "seat": 0}))
+		BattlesScreen.list_id = battle.list
+		BattlesScreen.last = {"at": battle.at, "won": won}
 	panel.show_result("A draw" if winner == null else "You won" if winner == view.seat else "You lost", session)
 
 func _leave() -> void:
-	get_tree().change_scene_to_file("res://scenes/menu/menu.tscn")
+	get_tree().change_scene_to_file("res://scenes/battles/battles.tscn" if next_options.has("battle") and not next_replay else "res://scenes/menu/menu.tscn")

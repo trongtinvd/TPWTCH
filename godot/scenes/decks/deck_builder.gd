@@ -27,6 +27,8 @@ func _ready() -> void:
 	%New.pressed.connect(func() -> void: _open({"name": "", "cards": [], "extra": [], "avatar": "92_prisoner"}))
 	%Save.pressed.connect(_save)
 	%Delete.pressed.connect(_delete)
+	%IntoGame.visible = OS.has_feature("editor")  # for the maker of the game
+	%IntoGame.pressed.connect(_into_game)
 	%Leave.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/menu/menu.tscn"))
 	_list()
 	_open(decks[0])
@@ -131,6 +133,20 @@ func _save() -> void:
 		DeckStore.save(deck.duplicate(true))
 		_list()
 		%Problem.text = "Saved"
+
+## Writes the deck into config/decks.json: a built-in deck, which a Battle can name.
+func _into_game() -> void:
+	deck.name = %DeckName.text.strip_edges()
+	if deck.name == "" or deck.name == Library.full_pool.name:
+		%Problem.text = "Give the deck a name of its own first"
+		return
+	var file: Variant = Settings.read_json(DeckStore.PRESETS)
+	var list: Array = file.decks if file is Dictionary else []
+	list = list.filter(func(d: Dictionary) -> bool: return d.name != deck.name)
+	list.append(deck.duplicate(true))
+	Settings.write_json(DeckStore.PRESETS, {"decks": list}, "  ")
+	_list()
+	%Problem.text = "\"%s\" is a built-in deck now (config/decks.json)" % deck.name
 
 func _delete() -> void:
 	if DeckStore.is_builtin(deck.name):

@@ -30,6 +30,7 @@ class Cards {
   const Json* card(const std::string& id) const;
   // a boss's avatar with the spells of a stage too, as a card of its own
   Json onStage(const std::string& avatar, const std::string& stage) const;
+  static Json withLife(const Json& avatar, int life);  // the avatar card with this much life, under an id of its own
 
  private:
   Json catalog_, cards_, types_, stages_, list_, avatars_, arts_;

@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="BattleList" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://game/battle_list.gd" id="1"]
+[ext_resource type="Script" path="res://game/battle.gd" id="2"]
+
+[sub_resource type="Resource" id="battle_1"]
+script = ExtResource("2")
+name = "Boss 1"
+avatar = "92_prisoner"
+life = 8
+
+[sub_resource type="Resource" id="battle_2"]
+script = ExtResource("2")
+name = "Boss 2"
+avatar = "93_village_maiden"
+life = 10
+
+[sub_resource type="Resource" id="battle_3"]
+script = ExtResource("2")
+name = "Boss 3"
+avatar = "92_prisoner"
+life = 12
+
+[sub_resource type="Resource" id="battle_4"]
+script = ExtResource("2")
+name = "Boss 4"
+avatar = "93_village_maiden"
+life = 15
+
+[sub_resource type="Resource" id="battle_5"]
+script = ExtResource("2")
+name = "Boss 5"
+avatar = "92_prisoner"
+stage = "1_test_stage"
+
+[resource]
+script = ExtResource("1")
+title = "Boss gauntlet"
+about = "Five bosses in a row. Your life carries over. A card that is not in your hand or deck when a battle ends is spent. After each win, choose 3 of 9 new cards. One loss ends the run."
+battles = Array[ExtResource("2")]([SubResource("battle_1"), SubResource("battle_2"), SubResource("battle_3"), SubResource("battle_4"), SubResource("battle_5")])
+is_run = true
+length = 5

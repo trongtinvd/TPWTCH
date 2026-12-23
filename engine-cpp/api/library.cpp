@@ -65,6 +65,7 @@ Json Library::done(const Json& r) {
     return {{"more", more}};
   }
   if (what == "bot") return {{"sent", g.game->botSend()}};
+  if (what == "left") return g.game->left(r.at("seat").get<int>());
   if (what == "save") return g.game->replay();
   if (what == "close") {
     games_.erase(it);

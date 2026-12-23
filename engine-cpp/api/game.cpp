@@ -1,6 +1,8 @@
 #include "api/game.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <set>
 
 #include "core/hash.hpp"
 #include "core/random.hpp"
@@ -45,6 +47,16 @@ Game::Game(const Cards& cards, const Json& o) {
     Json boss = cards.onStage(avatars.at(1), o["stage"].get<std::string>());
     avatars[1] = boss["id"];
     used.push_back(std::move(boss));
+  }
+  const Json lives = o.value("lives", Json::array());
+  for (std::size_t p = 0; p < 2 && p < lives.size(); ++p) {
+    if (lives[p].is_null()) continue;
+    const auto a = std::find_if(used.begin(), used.end(), [&](const Json& c) { return c["id"] == avatars[p]; });
+    if (a == used.end()) throw std::runtime_error("a life needs an avatar");
+    Json own = Cards::withLife(*a, lives[p].get<int>());
+    avatars[p] = own["id"];
+    if (std::none_of(used.begin(), used.end(), [&](const Json& c) { return c["id"] == own["id"]; }))
+      used.push_back(std::move(own));
   }
   if (avatars.at(0) != "" && avatars.at(1) != "") cfg["avatars"] = avatars;
   Json meta = {{"kind", o.value("mode", "self")},
@@ -173,6 +185,21 @@ Json Game::state(int seat, bool all) {
           {"log", std::move(log)},
           {"game", info_},
           {"bot", botDue()}};
+}
+Json Game::left(int seat) const {
+  Json out = {{"life", static_cast<int>(rules_->life(seat))}, {"cards", Json::array()}, {"extra", Json::array()}};
+  const Json& deck = replay_["decks"].at(static_cast<std::size_t>(seat));
+  std::set<std::string> kept;
+  for (const Object& o : st_->objects()) {
+    const At at = o.place.at;
+    if (o.type != Type::card || o.owner != seat || !o.cardId || (at != At::hand && at != At::deck && at != At::extra)) continue;
+    kept.insert(st_->texts().str(*o.cardId));
+  }
+  for (const Json& id : deck) {
+    const Card* card = pool_->card(st_->texts().of(id.get<std::string>()));
+    if (kept.contains(id.get<std::string>())) out[card && card->frame == w::extraDeckUnit ? "extra" : "cards"].push_back(id);
+  }
+  return out;
 }
 Json Game::replay() {
   Json out = replay_;

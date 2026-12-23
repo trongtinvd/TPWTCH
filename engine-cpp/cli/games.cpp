@@ -24,6 +24,23 @@ int games(const std::filesystem::path& file, const std::filesystem::path& dir, c
   check.eq("the cards of the deck builder", difference(cards.list(), first.at("list")), "");
   check.eq("the avatars", difference(cards.avatars(), first.at("avatars")), "");
   int messages = 0;
+  {  // lives of their own, and what is left of a deck
+    const Json deck = cards.fullPool();
+    api::Game g(cards, {{"seed", 5}, {"decks", {deck, deck}}, {"lives", {70, nullptr}}, {"bots", {"greedy", "greedy"}}});
+    const Json players = g.state(0).at("view").at("players");
+    check.eq("a life of its own",
+             std::to_string(players[0]["life"].get<int>()) + " " + std::to_string(players[1]["life"].get<int>()), "70 20");
+    const auto count = [&] { return g.left(0)["cards"].size() + g.left(0)["extra"].size(); };
+    const std::size_t all = deck["cards"].size() + deck["extra"].size();
+    check.eq("the whole deck is left at first", std::to_string(count()), std::to_string(all));
+    for (int i = 0; i < 300 && g.botDue(); ++i) g.botSend();
+    std::size_t away = 0;  // on the board, in the graveyard, exiled: the cards seat 0 sees that it owns
+    const Json view = g.state(0).at("view");
+    for (const char* pile : {"gy", "exile"}) away += view["piles"][pile][0].size();
+    check.eq("a card played is not left", count() < all && away > 0 && count() + away <= all ? "yes" : "no", "yes");
+    const Json rep = g.replay();
+    check.eq("from its replay", plainText(api::Game(cards.catalog(), rep).replay()["end"]), plainText(rep["end"]));
+  }
   while (std::getline(in, line)) {
     const Json j = Json::parse(line);
     const std::string name = "game " + j.at("name").get<std::string>();

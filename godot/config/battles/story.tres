@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="BattleList" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://game/battle_list.gd" id="1"]
+[ext_resource type="Script" path="res://game/battle.gd" id="2"]
+
+[sub_resource type="Resource" id="battle_1"]
+script = ExtResource("2")
+name = "First battle"
+before = "Your text before the battle goes here."
+after = "Your text after a win goes here."
+avatar = "92_prisoner"
+life = 10
+
+[sub_resource type="Resource" id="battle_2"]
+script = ExtResource("2")
+name = "Second battle"
+before = "Your text before the battle goes here."
+avatar = "93_village_maiden"
+life = 15
+
+[sub_resource type="Resource" id="battle_3"]
+script = ExtResource("2")
+name = "Third battle"
+before = "The boss fights on the test stage."
+avatar = "92_prisoner"
+stage = "1_test_stage"
+
+[resource]
+script = ExtResource("1")
+title = "Story"
+about = "Placeholder battles. Yours go in config/battles/story.tres."
+battles = Array[ExtResource("2")]([SubResource("battle_1"), SubResource("battle_2"), SubResource("battle_3")])
+is_run = false

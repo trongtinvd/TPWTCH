@@ -15,7 +15,8 @@ namespace tpw::api {
 class Game {
  public:
   // o: {seed, decks: [deck, deck] ({name, cards, extra, avatar}), names?, shuffle?, mode?, bots? ([null or "greedy", ..]), stage?
-  // (seat 1 is its boss), date?, cfg?: {life, hand, drawPhase, drawAction, strikeBack, noStrikeBack, stops}}
+  // (seat 1 is its boss), lives? ([20, null]: a seat's own instead of its avatar's), date?, cfg?: {life, hand, drawPhase,
+  // drawAction, strikeBack, noStrikeBack, stops}}
   Game(const Cards& cards, const Json& o);
   // a replay played up to its command n (-1 = all of it): the game goes on from there
   Game(Json catalog, const Json& replay, int n = -1);
@@ -28,6 +29,8 @@ class Game {
   // {seat, rev, waiting, view, actions, log, game, bot}: log = the entries this seat was not given yet (all: every one), each {n,
   // p, cmd, turn, step, tp, words: {say, ev, minor, debug}}
   Json state(int seat, bool all = false);
+  // {life, cards, extra}: the life of a seat and which cards of its deck are in its hand, deck or extra deck now
+  Json left(int seat) const;
   // the replay so far, with the result and the hash of its end
   Json replay();
 

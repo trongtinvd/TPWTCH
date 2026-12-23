@@ -152,6 +152,12 @@ std::string Cards::avatarOf(const Json& deck) const {
   if (deck.contains("avatar") && deck["avatar"].is_string() && is(deck["avatar"])) return deck["avatar"];
   return is("92_prisoner") ? "92_prisoner" : "";
 }
+Json Cards::withLife(const Json& avatar, int life) {
+  Json out = avatar;
+  out["id"] = avatar.at("id").get<std::string>() + "_life" + std::to_string(life);
+  out["life"] = life;
+  return out;
+}
 Json Cards::onStage(const std::string& avatar, const std::string& stage) const {
   const auto s = std::find_if(stages_.begin(), stages_.end(), [&](const Json& x) { return x["id"] == stage; });
   if (s == stages_.end()) throw std::runtime_error("no stage \"" + stage + "\"");
