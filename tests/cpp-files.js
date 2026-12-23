@@ -213,5 +213,124 @@ const CppFiles = (function () {
       },
     });
   }
-  return { catalog, vectors, states };
+
+  // ---- what the test suites do, for the C++ engine to do again (engine-cpp/cli/suites.cpp): every command (Turn.act) and every spell
+  // tree a suite runs (Engine.run), with the state before it, what it gave and the hash after it. The suites reach the rare cases no
+  // random game does. Lines: {pool: number, cards: [the loaded cards]} once for each pool, then {name, pool, state, events, .., hash}.
+  // The questions of a run are written with the answers the test gave. Left out: runs inside other runs, the long games of bots and fuzz
+  // (the golden set and --cpp-fuzz are for those), and a tree that only reads after its third time
+  const BIG = 1500; // events: a state later than that says nothing new
+  function record(write) {
+    const pools = new Map(),
+      seen = new Map(),
+      count = { acts: 0, runs: 0, left: 0 },
+      act = Turn.act,
+      run = Engine.run;
+    let suite = '',
+      busy = 0;
+    const poolOf = pool => {
+      if (!pools.has(pool)) {
+        pools.set(pool, pools.size);
+        write(JSON.stringify({ pool: pools.size - 1, cards: Object.values(pool) }));
+      }
+      return pools.get(pool);
+    };
+    const before = st => {
+      const rest = Object.assign({}, st, { objs: Object.values(st.objs) });
+      delete rest.pool;
+      delete rest.events;
+      return JSON.stringify(rest) + ',"events":' + JSON.stringify(st.events);
+    };
+    const line = (st, was, more) =>
+      write(
+        JSON.stringify(
+          Object.assign({ name: suite, pool: poolOf(st.pool) }, more, { hash: Replay.hasher().step(st) })
+        ).slice(0, -1) +
+          ',"state":' +
+          was +
+          '}'
+      );
+    // nor what only a test makes: a kind of status the engine has not got, a status but a map that keeps, another resolver
+    const KINDS = ['map', 'damage', 'counter', 'life', 'paid', 'revealed', 'stackDamage', 'bonus'],
+      real = x => x.statuses.every(s => KINDS.includes(s.kind) && (s.kind === 'map' || !s.keep));
+    const whole = st =>
+      st &&
+      st.zones &&
+      st.objs &&
+      st.events &&
+      st.pool &&
+      st.cfg &&
+      st.events.length < BIG &&
+      !Turn.resolver &&
+      (!st.turn || st.turn.n != null) &&
+      [st.objs, st.zones, st.players].every(l => Object.values(l).every(real));
+    const actionIn = new WeakMap();
+    const acts = t => {
+      if (!Array.isArray(t)) return false;
+      if (!actionIn.has(t)) {
+        const d = NodeCatalog.byId[t[0]];
+        actionIn.set(t, (!!d && d.ret === 'action') || t.some(acts));
+      }
+      return actionIn.get(t);
+    };
+    const plain = x => {
+      try {
+        return JSON.stringify(JSON.parse(JSON.stringify(x))) === JSON.stringify(x);
+      } catch (e) {
+        return false;
+      }
+    };
+    const FIELDS = ['state', 'controller', 'self', 'card', 'event', 'it', 'choose', 'params'];
+    Turn.act = function (st, p, cmd) {
+      if (busy || !whole(st)) return act(st, p, cmd);
+      busy++;
+      try {
+        const was = before(st),
+          why = act(st, p, cmd);
+        line(st, was, { act: [p, cmd === undefined ? null : cmd], out: why });
+        count.acts++;
+        return why;
+      } finally {
+        busy--;
+      }
+    };
+    Engine.run = function (tree, ctx) {
+      const st = ctx && ctx.state;
+      const ok =
+        !busy &&
+        whole(st) &&
+        Array.isArray(tree) &&
+        Object.keys(ctx).every(k => FIELDS.includes(k) || ctx[k] === undefined) &&
+        (acts(tree) || (seen.get(JSON.stringify(tree)) || 0) < 3);
+      if (!ok) return run(tree, ctx);
+      busy++;
+      try {
+        if (!acts(tree)) seen.set(JSON.stringify(tree), (seen.get(JSON.stringify(tree)) || 0) + 1);
+        const was = before(st),
+          cx = { controller: ctx.controller, self: ctx.self, card: ctx.card, event: ctx.event, it: ctx.it },
+          asked = [];
+        if (ctx.params) cx.params = ctx.params;
+        const text = plain([tree, ctx.event, ctx.params]) && JSON.stringify([tree, cx]);
+        // who, the options, the most, the fewest, the answer
+        const choose =
+          ctx.choose &&
+          ((who, options, n, about, min) => {
+            const q = [who == null ? null : who, options.slice(), n, min == null ? n : min];
+            const a = ctx.choose(who, options, n, about, min);
+            asked.push(JSON.parse(JSON.stringify(q.concat([a || []]))));
+            return a;
+          });
+        const out = run(tree, choose ? Object.assign({}, ctx, { choose }) : ctx);
+        if (!text || (out !== undefined && !plain(out))) return (count.left++, out);
+        const [t, c] = JSON.parse(text);
+        line(st, was, { run: t, ctx: c, asked: choose ? asked : null, out: out === undefined ? null : out });
+        count.runs++;
+        return out;
+      } finally {
+        busy--;
+      }
+    };
+    return { suite: name => (suite = name), count };
+  }
+  return { catalog, vectors, states, record };
 })();

@@ -28,7 +28,7 @@ else()
   endif()
 endif()
 
-add_executable(tpwtch-cli cli/main.cpp cli/states.cpp cli/play.cpp)
+add_executable(tpwtch-cli cli/main.cpp cli/states.cpp cli/play.cpp cli/suites.cpp)
 target_link_libraries(tpwtch-cli PRIVATE tpwtch)
 
 enable_testing()
@@ -42,4 +42,9 @@ if(NODE)
   add_test(NAME states COMMAND tpwtch-cli states ${CMAKE_BINARY_DIR}/states.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(write-states PROPERTIES FIXTURES_SETUP states)
   set_tests_properties(states PROPERTIES FIXTURES_REQUIRED states)
+  # every command and spell node the JS test suites run, done again
+  add_test(NAME write-suites COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-suites=${CMAKE_BINARY_DIR}/suites.jsonl)
+  add_test(NAME suites COMMAND tpwtch-cli suites ${CMAKE_BINARY_DIR}/suites.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
+  set_tests_properties(write-suites PROPERTIES FIXTURES_SETUP suites)
+  set_tests_properties(suites PROPERTIES FIXTURES_REQUIRED suites)
 endif()

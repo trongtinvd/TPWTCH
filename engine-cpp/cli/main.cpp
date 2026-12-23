@@ -2,6 +2,7 @@
 //   tpwtch-cli vectors DIR   DIR = engine-cpp: checks the library against the values the JS engine gave (tests/vectors.json, made by
 //                            node tests/run.js --cpp-files) and loads the cards of every golden game (tests/golden/)
 //   tpwtch-cli states FILE DIR   states.cpp
+//   tpwtch-cli suites FILE DIR   suites.cpp
 //   tpwtch-cli play DIR [FILE ..]   play.cpp
 //   tpwtch-cli dump DIR FILE N   the state of a golden game after N commands, as JSON
 #include <cstdint>
@@ -23,6 +24,7 @@ using tpw::Json;
 
 namespace tpw::cli {
 int states(const std::filesystem::path& file, const std::filesystem::path& dir);
+int suites(const std::filesystem::path& file, const std::filesystem::path& dir);
 int play(const std::filesystem::path& dir, std::vector<std::string> files, int dump);
 }
 
@@ -84,9 +86,10 @@ int main(int argc, char** argv) {
   try {
     if (argc == 3 && std::string(argv[1]) == "vectors") return vectors(argv[2]);
     if (argc == 4 && std::string(argv[1]) == "states") return tpw::cli::states(argv[2], argv[3]);
+    if (argc == 4 && std::string(argv[1]) == "suites") return tpw::cli::suites(argv[2], argv[3]);
     if (argc >= 3 && std::string(argv[1]) == "play") return tpw::cli::play(argv[2], {argv + 3, argv + argc}, -1);
     if (argc == 5 && std::string(argv[1]) == "dump") return tpw::cli::play(argv[2], {argv[3]}, std::stoi(argv[4]));
-    std::cerr << "usage: tpwtch-cli vectors ENGINE_CPP_DIR | states FILE ENGINE_CPP_DIR | play ENGINE_CPP_DIR [FILE ..] | dump ENGINE_CPP_DIR FILE N\n";
+    std::cerr << "usage: tpwtch-cli vectors ENGINE_CPP_DIR | states FILE ENGINE_CPP_DIR | suites FILE ENGINE_CPP_DIR | play ENGINE_CPP_DIR [FILE ..] | dump ENGINE_CPP_DIR FILE N\n";
     return 2;
   } catch (const std::exception& e) {
     std::cerr << "error: " << e.what() << "\n";

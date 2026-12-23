@@ -147,6 +147,12 @@ const Golden = (function () {
         .sort(),
     };
   }
+  // a fuzz game as an entry (--cpp-fuzz)
+  function fuzzGame(seed) {
+    const g = Fuzz.game(seed);
+    if (!g.ok) return { problem: g.problem };
+    return Object.assign({ name: 'made-up cards, fuzz seed ' + seed, replay: g.replay }, hashes(g.replay));
+  }
   // check(entry, pool): null = every hash the same, else where it went wrong first
   function check(entry, pool) {
     const real = entry.replay.cards === 'pool',
@@ -161,5 +167,5 @@ const Golden = (function () {
     if (k >= 0) return 'differs after ' + at(k);
     return Replay.hash(res.state) === entry.end.hash ? null : 'the end differs';
   }
-  return { names, watch, hashes, make, check };
+  return { names, watch, hashes, make, check, fuzzGame };
 })();

@@ -3,7 +3,12 @@ name: C++ engine
 
 on:
   push:
-    paths: ['engine-cpp/**', '.github/workflows/engine-cpp.yml']
+    paths:
+      - 'engine-cpp/**'
+      - 'js/engine/**'
+      - 'js/dev/node-catalog.js'
+      - 'tests/**'
+      - '.github/workflows/engine-cpp.yml'
   workflow_dispatch:
 
 permissions:
@@ -29,3 +34,9 @@ jobs:
         run: cmake --build engine-cpp/build --config Release
       - name: Compare with the JS engine
         run: ctest --test-dir engine-cpp/build -C Release --output-on-failure
+      # other random games every time; a failure names the seed
+      - name: New random games in both engines
+        if: runner.os == 'Linux'
+        run: |
+          node tests/run.js --cpp-fuzz=engine-cpp/build/fuzz --fuzz=40 --seed=$((1000000 + GITHUB_RUN_NUMBER * 100))
+          engine-cpp/build/tpwtch-cli play engine-cpp engine-cpp/build/fuzz

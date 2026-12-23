@@ -1,6 +1,6 @@
-// play.cpp - tpwtch-cli play ENGINE_CPP_DIR [FILE ..]: plays the golden games (tests/golden/, or only these files) and compares
-// the hash after the setup and after every command with the one the JS engine gave. The first one that differs names the game and
-// the command.
+// play.cpp - tpwtch-cli play ENGINE_CPP_DIR [FILE or FOLDER ..]: plays the golden games (tests/golden/, or only these files) and
+// compares the hash after the setup and after every command with the one the JS engine gave. The first one that differs names the
+// game and the command.
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
@@ -34,16 +34,25 @@ std::shared_ptr<const Pool> makePool(const Json& src, const Json& catalog) {
 // dump: stop after that many commands (0 = after the setup) and print the state
 int play(const std::filesystem::path& dir, std::vector<std::string> files, int dump) {
   const Json catalog = readFile(dir / "cards/catalog.json"), real = readFile(dir / "tests/golden/pool.json");
-  if (files.empty()) {
-    for (const auto& f : std::filesystem::directory_iterator(dir / "tests/golden"))
-      if (const std::string n = f.path().filename().string(); n.rfind("golden-", 0) == 0) files.push_back(n);
-    std::sort(files.begin(), files.end());
+  const std::filesystem::path golden = dir / "tests/golden";
+  if (files.empty()) files.push_back(golden.string());
+  std::vector<std::filesystem::path> list;  // a file by its name is one of the golden set
+  for (const std::string& f : files) {
+    const std::filesystem::path p = std::filesystem::exists(f) ? std::filesystem::path(f) : golden / f;
+    if (!std::filesystem::is_directory(p)) {
+      list.push_back(p);
+      continue;
+    }
+    for (const auto& x : std::filesystem::directory_iterator(p))
+      if (x.path().filename().string().rfind("golden-", 0) == 0) list.push_back(x.path());
   }
+  std::sort(list.begin(), list.end());
   Check check;
   int games = 0, commands = 0;
   double seconds = 0;
-  for (const std::string& file : files) {
-    const Json j = readFile(dir / "tests/golden" / file), &rep = j.at("replay"), &want = j.at("hashes"), &cmds = rep.at("cmds");
+  for (const std::filesystem::path& path : list) {
+    const std::string file = path.filename().string();
+    const Json j = readFile(path), &rep = j.at("replay"), &want = j.at("hashes"), &cmds = rep.at("cmds");
     const auto pool = makePool(rep.at("cards").is_string() ? real : rep, catalog);
     State st(pool->sharedTexts());
     Rules rules(pool, st);
