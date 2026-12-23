@@ -8,6 +8,9 @@ var decks: Array = []
 func _ready() -> void:
 	%Play.pressed.connect(_play)
 	%Decks.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/decks/deck_builder.tscn"))
+	%Tournament.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/tournament/tournament.tscn"))
+	%Tournament.visible = not OS.has_feature("web")
+	%Market.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/market/market.tscn"))
 	%SettingsButton.pressed.connect(func() -> void: add_child(preload("res://scenes/menu/settings_panel.tscn").instantiate()))
 	%Quit.pressed.connect(func() -> void: get_tree().quit())
 	%Quit.visible = not OS.has_feature("web")

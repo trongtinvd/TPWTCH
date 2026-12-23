@@ -85,6 +85,16 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Decks"
 
+[node name="Tournament" type="Button" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Bot tournament"
+
+[node name="Market" type="Button" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Stock market"
+
 [node name="SettingsButton" type="Button" parent="Center/Panel/Column"]
 unique_name_in_owner = true
 layout_mode = 2

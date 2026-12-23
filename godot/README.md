@@ -35,6 +35,10 @@ The game asks for its things by name. For `cards/3_zap` it takes the first file 
 
 Animations of a model are found by name, in any style and with any skeleton: `enter`, `idle`, `idle_wounded`, `attack`, `hit`, `dies`, `playing_card`.
 
+## Card values
+
+Every game of the bot tournament is one line in `user://matches.jsonl` (`Project > Open User Data Folder`). The values are worked out from all of them each time, so the formula at the top of `game/market.gd` can be changed without losing anything. Cards of the packs that begin with MTG or YGO have no value.
+
 ## Building
 
 `Project > Export` has Windows, Android and Web. For the web copy `tpwtch.js` and `tpwtch.wasm` (from `build/web` after `get-library.bat`) beside `index.html`. GitHub does it after every push: https://trongtinvd.github.io/TPWTCH/play/

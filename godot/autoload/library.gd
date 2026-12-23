@@ -15,6 +15,7 @@ var is_loaded := false
 
 var _native: RefCounted
 var _page: JavaScriptObject
+var _files := {}
 
 func _ready() -> void:
 	if ClassDB.class_exists("Tpw"):
@@ -41,11 +42,19 @@ func request(r: Dictionary) -> Dictionary:
 func has_threads() -> bool:
 	return _native != null and OS.has_feature("threads")
 
+## Another library of its own with the same cards, for a thread that plays games beside this one; null in the browser.
+func another() -> RefCounted:
+	if _native == null:
+		return null
+	var other: RefCounted = ClassDB.instantiate("Tpw")
+	other.request(_files)
+	return other
+
 func _load_cards() -> void:
-	var files := {"do": "load", "cards": _folder("res://cards/", "cards"), "stages": _folder("res://stages/", "stages"), "types": []}
+	_files = {"do": "load", "cards": _folder("res://cards/", "cards"), "stages": _folder("res://stages/", "stages"), "types": []}
 	for file: String in Settings.read_json("res://config/types/index.json").files:
-		files.types.append(Settings.read_json("res://config/types/" + file))
-	var got := request(files)
+		_files.types.append(Settings.read_json("res://config/types/" + file))
+	var got := request(_files)
 	if got.has("error"):
 		problem = "The cards could not be read: " + str(got.error)
 		push_error(problem)
