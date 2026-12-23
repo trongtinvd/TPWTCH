@@ -438,9 +438,9 @@ static func fusion(v: Dictionary) -> Dictionary:
 		return {"step": "unit"}
 	return {}
 
-## The new objects of the stack, the life and HP that changed, the cards milled, the arrivals refused.
+## The new objects of the stack, the summons that came and died, the life and HP that changed, the cards milled, the arrivals refused.
 static func changes(a: Dictionary, b: Dictionary) -> Dictionary:
-	var out := {"stack": [], "hits": [], "mills": [], "refused": []}
+	var out := {"stack": [], "enters": [], "dies": [], "hits": [], "mills": [], "refused": []}
 	if a.is_empty() or a.seat != b.seat:
 		return out
 	out.stack = b.stack.filter(func(x: String) -> bool: return not x in a.stack)
@@ -453,6 +453,12 @@ static func changes(a: Dictionary, b: Dictionary) -> Dictionary:
 	for x: String in b.objs:
 		var was := object(a, x)
 		var now := object(b, x)
+		var here: bool = now.get("place") is Dictionary and now.place.get("at") == "board"
+		var there: bool = was.get("place") is Dictionary and was.place.get("at") == "board"
+		if here and not there and not now.get("suppressed", false):
+			out.enters.append(x)
+		if there and not here and now.get("died"):
+			out.dies.append(x)
 		if now.get("type") == "summon" and was.get("hp") != null and now.get("hp") != null and was.hp != now.hp:
 			out.hits.append({"id": x, "n": now.hp - was.hp})
 	var seen: Array = (a.refused if a.get("refused") is Array else []).map(func(r: Dictionary) -> int: return r.seq)

@@ -13,7 +13,7 @@ extends Node
 signal style_changed
 
 const FOLDER := "res://assets/styles/"
-const EXTENSIONS := [".tscn", ".scn", ".glb", ".gltf", ".tres", ".res", ".gdshader", ".png", ".webp", ".jpg", ".svg", ".ogg", ".wav"]
+const EXTENSIONS := [".tscn", ".scn", ".glb", ".gltf", ".tres", ".res", ".gdshader", ".png", ".webp", ".jpg", ".svg", ".ogg", ".mp3", ".wav"]
 const ANIMATIONS := ["enter", "idle", "idle_wounded", "attack", "hit", "dies", "playing_card"]
 const BLEND := 0.15  ## seconds from one animation to the next
 
@@ -57,6 +57,15 @@ func path(asset: String) -> String:
 				_found[asset] = file
 				return file
 	_found[asset] = ""
+	return ""
+
+## The file of a style's own folder (or its platform folder), without the default style and the placeholders; "" = none.
+func own_path(asset: String, of_style: String) -> String:
+	for folder: String in [of_style + "/" + platform + "/", of_style + "/"]:
+		for ext: String in EXTENSIONS:
+			var file := FOLDER + folder + asset + ext
+			if ResourceLoader.exists(file) or _is_new(file):
+				return file
 	return ""
 
 ## The asset itself (a scene, a material, a texture ..), or null.

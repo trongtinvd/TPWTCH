@@ -190,6 +190,14 @@ custom_minimum_size = Vector2(150, 44)
 text = "Make a stage"
 size_flags_horizontal = 3
 
+[node name="Missing" type="Button" parent="Center/Column/Buttons/RowMakers"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuButton_"
+custom_minimum_size = Vector2(150, 44)
+text = "What is missing"
+size_flags_horizontal = 3
+
 [node name="RowMarket" type="HBoxContainer" parent="Center/Column/Buttons"]
 layout_mode = 2
 theme_override_constants/separation = 9

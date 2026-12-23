@@ -27,7 +27,7 @@ class Game {
   int rev() const { return static_cast<int>(replay_["cmds"].size()); }
   int waiting() const;  // the seat that must act; -1 = the game is over
   // {seat, rev, waiting, view, actions, log, game, bot}: log = the entries this seat was not given yet (all: every one), each {n,
-  // p, cmd, turn, step, tp, words: {say, ev, minor, debug}}
+  // p, cmd, turn, step, tp, words: {say, ev, minor, debug}, done?: [{what: a stack object, how: resolve or counter}]}
   Json state(int seat, bool all = false);
   // {life, cards, extra}: the life of a seat and which cards of its deck are in its hand, deck or extra deck now
   Json left(int seat) const;

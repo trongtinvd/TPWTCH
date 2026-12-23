@@ -1,0 +1,37 @@
+[gd_scene load_steps=4 format=3]
+
+[sub_resource type="StandardMaterial3D" id="glow"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="SphereMesh" id="bit"]
+material = SubResource("glow")
+radius = 0.12
+height = 0.24
+radial_segments = 8
+rings = 4
+
+[sub_resource type="Curve" id="shrink"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[node name="Counter" type="Node3D"]
+
+[node name="Break" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 22
+lifetime = 0.6
+one_shot = true
+explosiveness = 1.0
+mesh = SubResource("bit")
+direction = Vector3(0, 1, 0)
+spread = 180.0
+gravity = Vector3(0, -4, 0)
+initial_velocity_min = 2.0
+initial_velocity_max = 4.0
+scale_amount_min = 0.96
+scale_amount_max = 1.60
+scale_amount_curve = SubResource("shrink")
+color = Color(0.6, 0.55, 0.9, 1)

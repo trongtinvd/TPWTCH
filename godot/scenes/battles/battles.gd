@@ -16,6 +16,7 @@ var picks: Array = []
 func _ready() -> void:
 	list = Progress.load_list(list_id)
 	%Title.text = list.title
+	Sounds.music(["battles", "menu"])
 	%Leave.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/menu/menu.tscn"))
 	%Fight.pressed.connect(_fight)
 	%GiveUp.pressed.connect(_give_up)

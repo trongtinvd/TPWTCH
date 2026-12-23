@@ -22,6 +22,7 @@ Settings="*res://autoload/settings.gd"
 Assets="*res://autoload/assets.gd"
 Library="*res://autoload/library.gd"
 Pictures="*res://autoload/pictures.gd"
+Sounds="*res://autoload/sounds.gd"
 
 [display]
 

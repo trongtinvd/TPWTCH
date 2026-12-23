@@ -103,6 +103,7 @@ func _ready() -> void:
 	if not Library.is_loaded:
 		await Library.loaded
 	var why := ""
+	Sounds.music([str((next_replay.get("meta", {}) if next_replay else next_options).get("stage", "")), "battle"].filter(func(x: String) -> bool: return x != ""))
 	%Board.stage = str((next_replay.get("meta", {}) if next_replay else next_options).get("stage", ""))
 	if next_replay:
 		_at = clampi(next_at, 0, next_replay.cmds.size())
@@ -227,6 +228,9 @@ func _show(state: Dictionary) -> void:
 		var from: Variant = x if o.type == "card" else o.get("source")
 		var at: Variant = %Board.screen_place(from) if from != null and not before.is_empty() else null
 		spots[x] = at if at != null else %Board.screen_place("hand%d" % o.get("owner", 0))
+	var done := []  # what left the stack since the last picture
+	for e: Dictionary in state.log.slice(-1) if watching() else state.log:
+		done.append_array(e.get("done", []))
 	view = state.view
 	view.rev = state.rev
 	names = state.game.names
@@ -260,7 +264,7 @@ func _show(state: Dictionary) -> void:
 	_side()
 	_status()
 	_arrange.call_deferred()
-	time = maxf(time, _animate(before, new, spots))
+	time = maxf(time, _animate(before, new, spots, done))
 	session.hold_until = Time.get_ticks_msec() + int(time * 1000)
 	if view.get("result"):
 		_finish(view.result, time)
@@ -351,23 +355,83 @@ func _marks() -> void:
 			tags.append([x, n.text, Color("d9b3ff") if n.kind == "secret" else Color("8db8f5") if n.mine else Color("f0a09c")])
 	%Overlay.tags = tags
 
-func _animate(before: Dictionary, new: Dictionary, spots: Dictionary) -> float:
+## The card a thing on the stack or the table is of, for its own effects and sounds; "" = hidden or a player's spell.
+func _card_of(v: Dictionary, o: Dictionary) -> String:
+	if o.get("cardId"):
+		return str(o.cardId)
+	return str(Words.object(v, o.get("source")).get("cardId", "")) if o.get("source") is String else ""
+
+## Where the source of a thing on the stack is: its summon or card, else its player's hand.
+func _spot(o: Dictionary) -> Variant:
+	var at: Variant = %Board.table_place(o.get("source")) if o.get("source") is String else null
+	return at if at != null else %Board.table_place(o.get("controller", o.get("owner", 0)))
+
+## An effect and a sound for something at one place. Returns how long the effect takes.
+func _happens(what: String, o: Dictionary, at: Variant) -> float:
+	var card := _card_of(view, o)
+	Sounds.play(what, card)
+	return %Board.effect(what, card, at if at is Vector3 else %Board.table_place(at)).get("time", 0.0)
+
+func _hit(h: Dictionary) -> void:
+	var x: Variant = h.player if h.has("player") else h.id
+	var at: Variant = _place(x)
+	if at != null:
+		%Overlay.number(at, h.n)
+	var piece: Piece = %Board.pieces.get(h.get("id"))
+	if piece and h.n < 0:
+		piece.play("hit")
+	_happens("hit" if h.n < 0 else "heal", Words.object(view, h.id) if h.has("id") else {}, x)
+
+func _later(seconds: float, what: Callable) -> void:
+	if seconds <= 0.0:
+		what.call()
+	else:
+		get_tree().create_timer(seconds).timeout.connect(func() -> void:
+			if is_inside_tree():
+				what.call())
+
+## The sounds of the player's own side: a turn, a question, a card drawn.
+func _own_sounds(before: Dictionary) -> void:
+	if view.turn.n != before.turn.n and view.turn.player == view.seat:
+		Sounds.play("turn")
+	if view.piles.hand[view.seat].size() > before.piles.hand[view.seat].size():
+		Sounds.play("draw")
+	if Words.is_asked(view) and not Words.is_asked(before) and not watching():
+		Sounds.play("question")
+
+func _animate(before: Dictionary, new: Dictionary, spots: Dictionary, done: Array) -> float:
 	if before.is_empty() or before.seat != view.seat:
 		return 0.0
+	_own_sounds(before)
 	var time := 0.0
+	# what left the stack: at its source, or from there to each target
+	var wait := 0.0  # until what flies has arrived
+	for d: Dictionary in done:
+		var o := Words.object(before, d.what)
+		var card := _card_of(before, o)
+		var how: String = "attack_lands" if o.get("type") == "attack" and d.how == "resolve" else d.how
+		var from: Variant = _spot(o)
+		var targets := [] if d.how == "counter" else Words.targets(o).map(%Board.table_place).filter(func(p: Variant) -> bool: return p != null)
+		for to: Variant in targets if targets else [null]:
+			var got: Dictionary = %Board.effect(how, card, from, to)
+			time = maxf(time, got.get("time", 0.0))
+			wait = maxf(wait, got.get("arrives", 0.0))
+		Sounds.play(how, card)
 	for h: Dictionary in new.hits:
-		var at: Variant = _place(h.player if h.has("player") else h.id)
-		if at != null:
-			%Overlay.number(at, h.n)
-			time = maxf(time, 0.7)
-		if h.has("id") and h.n < 0 and %Board.pieces.has(h.id):
-			%Board.pieces[h.id].play("hit")
+		_later(wait, func() -> void: _hit(h))
+		time = maxf(time, wait + 0.7)
+	for x: String in new.enters:
+		time = maxf(time, _happens("enter", Words.object(view, x), x))
+	for x: String in new.dies:
+		time = maxf(time, _happens("dies", Words.object(before, x), x))
 	for x: String in new.stack:
 		var o := Words.object(view, x)
 		if o.type == "attack":
 			if %Board.pieces.has(o.get("source")):
 				%Board.pieces[o.source].play("attack")
+				time = maxf(time, _happens("attack", Words.object(view, o.source), o.source))
 			continue
+		_happens("cast" if o.type == "card" else "activate", o, _spot(o))
 		if %Board.pieces.has(o.get("source")):
 			%Board.pieces[o.source].play("playing_card")
 		var source := o if o.get("cardId") else Words.object(view, o.get("source"))
@@ -802,6 +866,7 @@ func _finish(result: Dictionary, time: float) -> void:
 		BattlesScreen.list_id = battle.list
 		BattlesScreen.last = {"at": battle.at, "won": winner != null and winner == 0, "draw": winner == null}
 	await get_tree().create_timer(time + 0.5).timeout
+	Sounds.play("draw_game" if winner == null else "win" if winner == view.seat or session.state.game.kind != "bot" else "lose")
 	var panel := preload("res://scenes/game/over.tscn").instantiate()
 	panel.name = "Over"
 	add_child(panel)

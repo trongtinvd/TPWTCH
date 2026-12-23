@@ -80,5 +80,20 @@ func _initialize() -> void:
 		if stage and board._acts >= 0:
 			eq("the half of the player who must act is lit", board._pads.map(func(p: Node) -> bool: return p.get_node("Lit").visible), [board._acts == 0, board._acts == 1])
 	DirAccess.remove_absolute("user://table_test.tscn")
+	# effects and sounds
+	change_scene_to_file("res://scenes/game/game.tscn")
+	await create_timer(1.5).timeout
+	var on: Node = current_scene.get_node("%Board")
+	var got: Dictionary = on.effect("resolve", "3_zap", on.table_place("z0f0"), on.table_place("z1f0"))
+	eq("what flies arrives", got.arrives, 0.35)
+	var scene_: Node = on.get_child(-1)
+	await create_timer(0.3).timeout
+	eq("it flies", scene_.find_child("Flies").global_position.distance_to(scene_.global_position) > 0.5, true)
+	await create_timer(0.5).timeout
+	eq("and is taken away", is_instance_valid(scene_), false)
+	eq("no scene, no effect", on.effect("no_such_thing", "", Vector3.ZERO), {})
+	var sounds: Node = root.get_node("Sounds")
+	eq("a sound", sounds.play("hit", "3_zap"), true)
+	eq("no sound", sounds.play("no_such_thing"), false)
 	print("models: ", "ok" if bad == 0 else "%d failed" % bad)
 	quit(mini(bad, 1))

@@ -23,7 +23,7 @@ int games(const std::filesystem::path& file, const std::filesystem::path& dir, c
   const api::Cards cards(readFile(dir / "cards/catalog.json"), first.at("files"));
   check.eq("the cards of the deck builder", difference(cards.list(), first.at("list")), "");
   check.eq("the avatars", difference(cards.avatars(), first.at("avatars")), "");
-  int messages = 0;
+  int messages = 0, finished = 0;
   {  // lives of their own, and what is left of a deck
     const Json deck = cards.fullPool();
     api::Game g(cards, {{"seed", 5}, {"decks", {deck, deck}}, {"lives", {70, nullptr}}, {"bots", {"greedy", "greedy"}}});
@@ -98,6 +98,7 @@ int games(const std::filesystem::path& file, const std::filesystem::path& dir, c
       for (int s = 0; s < 2; ++s) {
         Json got = game.state(s);
         got.erase("bot");
+        for (Json& e : got["log"]) finished += static_cast<int>(e.value("done", Json::array()).size()), e.erase("done");
         const std::string text = plainText(got);
         if (show == where + " " + std::to_string(s)) std::cout << text << "\n";
         ok = check.eq(where + " seat " + std::to_string(s), hex(fnv(text)),
@@ -113,6 +114,7 @@ int games(const std::filesystem::path& file, const std::filesystem::path& dir, c
     api::Game again(cards.catalog(), rep);
     check.eq(name + " from its replay", plainText(again.replay()["end"]), plainText(rep["end"]));
   }
+  check.eq("the logs say what resolved", finished > 100 ? "yes" : "no", "yes");
   return check.report(std::to_string(messages) + " messages of whole games", messages > 0);
 }
 

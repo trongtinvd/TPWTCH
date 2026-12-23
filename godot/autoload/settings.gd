@@ -14,6 +14,8 @@ var values := {
 	"stops": {"own": {}, "opp": {"passing": true, "stackEmpty": true}},  # where the game waits for you: value, combat, passing, stackEmpty
 	"all_events": false,
 	"card_text": "written",  # written, generated, nodes
+	"sound": 70,  # 0 to 100
+	"music": 50,
 	"quality": "auto",
 }
 

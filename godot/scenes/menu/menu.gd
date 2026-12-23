@@ -2,13 +2,14 @@ extends Control
 ## The main menu. Every list of battles in config/battles gets a button of its own.
 
 func _ready() -> void:
+	Sounds.music(["menu"])
 	for mode: String in ["bot", "self", "botbot"]:
 		var b: Button = {"bot": %VsBot, "self": %VsSelf, "botbot": %BotVsBot}[mode]
 		b.pressed.connect(func() -> void:
 			var panel := preload("res://scenes/menu/start_panel.tscn").instantiate()
 			panel.mode = mode
 			add_child(panel))
-	for b: Array in [[%Decks, "decks/deck_builder"], [%Replays, "replays/replays"], [%Tournament, "tournament/tournament"], [%Market, "market/market"], [%Table, "table/test_table"]]:
+	for b: Array in [[%Decks, "decks/deck_builder"], [%Replays, "replays/replays"], [%Tournament, "tournament/tournament"], [%Market, "market/market"], [%Table, "table/test_table"], [%Missing, "missing/missing"]]:
 		b[0].pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/%s.tscn" % b[1]))
 	TestTable.from_maker = false
 	%Tournament.visible = not OS.has_feature("web")
@@ -22,7 +23,7 @@ func _ready() -> void:
 	%Quit.visible = not OS.has_feature("web")
 	resized.connect(_arrange)
 	_arrange()
-	var needs := [%VsBot, %VsSelf, %BotVsBot, %Decks, %Replays, %Tournament, %Market, %Table, %CardMaker, %BossMaker, %StageMaker]
+	var needs := [%VsBot, %VsSelf, %BotVsBot, %Decks, %Replays, %Tournament, %Market, %Table, %Missing, %CardMaker, %BossMaker, %StageMaker]
 	for b: Button in needs:
 		b.disabled = true
 	if not Library.is_loaded and not Library.problem:

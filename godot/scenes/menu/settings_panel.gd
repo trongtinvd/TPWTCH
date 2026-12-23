@@ -12,6 +12,10 @@ func _ready() -> void:
 		if s.id == Assets.style:
 			%Style.select(%Style.item_count - 1)
 	%Style.item_selected.connect(func(i: int) -> void: Assets.set_style(Assets.styles[i].id))
+	for x: Array in [[%Sound, "sound"], [%Music, "music"]]:
+		x[0].value = Settings.get_value(x[1])
+		x[0].value_changed.connect(func(v: float) -> void: Settings.put(x[1], int(v)))
+	%Sound.drag_ended.connect(func(_c: bool) -> void: Sounds.play("button"))
 	var ways := ["off", "normal", "always"]
 	for t in ["Pass everything", "Wait when a card could be used", "Never pass for me"]:
 		%Actions_.add_item(t)

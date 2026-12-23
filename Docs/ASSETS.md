@@ -16,6 +16,8 @@ Never change these: `addons/tpwtch`, `.godot`, `build`. Every imported file gets
 | The card itself (frame, title, numbers) | `assets/styles/<style>/ui/card_face.tscn` |
 | Colours, buttons, panels, fonts of all screens | `scenes/ui/theme.tres` |
 | The layout of one screen | its scene in `scenes/` (section 7) |
+| Effects of spells, hits, deaths | `assets/styles/<style>/effects/` (section 9) |
+| Sounds, music | `assets/styles/<style>/sounds/`, `assets/styles/<style>/music/` (section 10) |
 | Small icons | `assets/icons/` |
 | The list of styles | `config/styles.json` |
 | Story and gauntlet | `config/battles/*.tres` (Inspector) |
@@ -168,18 +170,56 @@ Your own decks, settings, replays and logs are not in the project. Godot: Projec
 
 **Smaller builds:** every style and every platform folder goes into every build. To leave one out: Project > Export > Resources, and add it to "Filters to exclude", for example `assets/styles/*/android/*` in the Windows build.
 
-## 9. Not built yet
+## 9. Effects
 
-- Sound and music.
+An effect is a scene that the game puts on the table when something happens, and takes away when it is done. Look at the examples in `assets/styles/default/effects/`: copy one and change it. Particles, shaders, meshes, lights and an `AnimationPlayer` all work.
+
+| Name | When | Where |
+|---|---|---|
+| `effects/cast` | a card is put on the stack | its player's hand |
+| `effects/activate` | an activate or trigger spell is put on the stack | its card, or its player's hand |
+| `effects/resolve` | a spell resolves | from its card (or hand) to each target |
+| `effects/counter` | a spell is countered | its card, or its player's hand |
+| `effects/enter` | a summon comes to the board | on it |
+| `effects/attack` | an attack begins | the attacker |
+| `effects/attack_lands` | the attack resolves | the attacker |
+| `effects/hit`, `effects/heal` | HP or life goes down or up | the summon or the player |
+| `effects/dies` | a summon dies | where it was |
+
+**For one card only:** put its id in front: `effects/3_zap_resolve.tscn`, `effects/4_archer_attack.tscn`.
+
+- The root is a `Node3D`. A tile is 2 wide, up is +Y.
+- Particles start by themselves. Turn **One Shot** on.
+- An animation plays when it is set to **Autoplay**. The scene is taken away after the longest animation or particles, 6 seconds at most.
+- **Things that fly:** give the root the script `game/effect.gd`, set **Arrives** (seconds), and add two child nodes: `Flies` (what moves) and `Target` (is put on what the spell hits). The number of the damage waits until it has arrived. The root looks at the target (-Z), so a beam can be drawn along -Z.
+- `CPUParticles3D` works everywhere. Test `GPUParticles3D` on the web and on a phone.
+
+## 10. Sounds and music
+
+Files: `.ogg` (best), `.mp3`, `.wav`. The sounds in the default style are placeholders, replace them.
+
+- **Sounds** have the names of the effects above, without `effects/`: `sounds/hit.ogg`, `sounds/cast.ogg`. For one card: `sounds/3_zap_resolve.ogg`.
+- More names: `button`, `draw` (you draw), `question` (you are asked something), `turn` (your turn starts), `win`, `lose`, `draw_game`.
+- **Variety:** add `hit_2.ogg`, `hit_3.ogg` and the game takes one by chance.
+- **Music:** `music/menu`, `music/battles` (the story and gauntlet screen), `music/battle`, and `music/<stage id>` for the battles on one stage. It loops by itself and fades from one to the next.
+- The volumes are in the settings of the game.
+
+## 11. What is missing
+
+The menu has **What is missing** when the game runs from Godot. Choose a style, and it lists every card, boss, stage and shared thing with what it has: ✓ its own, • from the default style, – a placeholder or nothing. Click a sign to see which file to make, and open its folder.
+
+## 12. Not built yet
+
 - Models for bosses: they have only the round picture.
 - Screens and theme for each style.
 - Trying the Android or web files on your PC: the game started from Godot on Windows always takes the `windows` folder.
 - Cutscenes, the 3D home.
 
-## 10. A good order to start
+## 13. A good order to start
 
 1. One card model in `assets/styles/default/cards`, to learn the way it goes.
 2. The same model as a scene with your toon shader, looked at in all three renderers.
 3. Its animations: `idle` first, then `attack`, `hit`, `dies`.
 4. The table: `board/table` with your sky and light.
-5. `theme.tres` and the card face.
+5. `hit` and `resolve` effects, then a few sounds.
+6. `theme.tres` and the card face.

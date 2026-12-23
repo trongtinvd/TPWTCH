@@ -57,6 +57,30 @@ theme_type_variation = &"Small"
 unique_name_in_owner = true
 layout_mode = 2
 
+[node name="Volumes" type="GridContainer" parent="Column/Scroll/Inner"]
+layout_mode = 2
+columns = 2
+
+[node name="SoundLabel" type="Label" parent="Column/Scroll/Inner/Volumes"]
+layout_mode = 2
+text = "Sound"
+
+[node name="Sound" type="HSlider" parent="Column/Scroll/Inner/Volumes"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+
+[node name="MusicLabel" type="Label" parent="Column/Scroll/Inner/Volumes"]
+layout_mode = 2
+text = "Music"
+
+[node name="Music" type="HSlider" parent="Column/Scroll/Inner/Volumes"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+
 [node name="ActLabel" type="Label" parent="Column/Scroll/Inner"]
 layout_mode = 2
 text = "When you could act"

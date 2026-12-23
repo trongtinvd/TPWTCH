@@ -513,6 +513,50 @@ func _frame() -> void:
 		_camera.transform = Transform3D(around, Vector3.ZERO) * t
 
 ## Where a thing is on the screen: a card, a zone key, "0gy" (a pile), "hand0"; null = nowhere.
+## Where something is on the table: a card, a summon, a zone, a pile, "hand0", a player (0, 1); null = nowhere.
+func table_place(x: Variant) -> Variant:
+	if Words.is_player(x):
+		return hand_place(int(x))
+	if pieces.has(x):
+		return pieces[x].position
+	for p in _leaving:
+		if p.id == x:
+			return p.position
+	if _zones.has(x):
+		return _zones[x].tile.position
+	if _piles.has(x):
+		return _piles[x].tile.position
+	if x is String and x.begins_with("hand"):
+		return hand_place(int(x[4]))
+	return null
+
+## Plays the scene effects/<card>_<what>, else effects/<what>, at a place; "to" = where it goes. Returns {time, arrives}, empty = there is
+## no such scene.
+func effect(what: String, card: String, from: Variant, to: Variant = null) -> Dictionary:
+	var scene := Assets.make("effects/%s_%s" % [card, what]) if card else null
+	if scene == null:
+		scene = Assets.make("effects/" + what)
+	if scene == null:
+		return {}
+	add_child(scene)
+	var time := Effect.length(scene)
+	if scene is Node3D:
+		var a: Vector3 = (from if from != null else Vector3.ZERO) + Vector3(0, 0.25, 0)
+		var b: Vector3 = (to if to != null else a - Vector3(0, 0.25, 0)) + Vector3(0, 0.25, 0)
+		scene.position = a
+		if a.distance_to(b) > 0.1:
+			scene.look_at(to_global(b))
+		var target := scene.find_child("Target", true, false) as Node3D
+		if target:
+			target.global_position = to_global(b)
+	for n: Node in scene.find_children("*", "", true, false):
+		if n is GPUParticles3D or n is CPUParticles3D:
+			n.restart()
+	get_tree().create_timer(time).timeout.connect(func() -> void:
+		if is_instance_valid(scene):
+			scene.queue_free())
+	return {"time": time, "arrives": minf(scene.arrives, time) if scene is Effect else 0.0}
+
 func screen_place(x: Variant) -> Variant:
 	if pieces.has(x):
 		return _camera.unproject_position(pieces[x].position + Vector3(0, 0.1, 0))
