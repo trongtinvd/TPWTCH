@@ -2,7 +2,7 @@
 // give the same hashes; the first one that differs names the game and the command. Made and checked by tests/run.js:
 //   node tests/run.js --golden=DIR         makes the set in DIR (about 200 games; the old files there are replaced)
 //   node tests/run.js --golden-check=DIR   plays every game of DIR again and compares every hash
-// The set lives outside the repo (large). A wanted rule change makes it anew; a check that fails without one is a bug.
+// The set lives in engine-cpp/tests/golden (3.6 MB). A wanted rule change makes it anew; a check that fails without one is a bug.
 // Files: pool.json {cards, types, commit?}: the real cards, once; golden-NNN.json: {name, replay, hashes, end}; index.json: the list.
 // A game played with the real cards has no cards of its own: replay.cards = 'pool' (and types = 'pool').
 const Golden = (function () {
