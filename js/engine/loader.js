@@ -45,7 +45,7 @@ const EngineLoader = (function () {
       const at = new Map();
       for (const e of v.entries) {
         const entry = {
-          words: [e.name].concat(e.aliases).map(w => w.toLowerCase()),
+          words: [e.name].concat(e.aliases).map(Engine.lower),
           up: e.parent ? at.get(e.parent) : null,
         };
         at.set(e.name, entry);
@@ -55,8 +55,8 @@ const EngineLoader = (function () {
     return types => {
       const out = new Set();
       for (const t of types || []) {
-        out.add(t.toLowerCase());
-        for (let e of byWord.get(t.toLowerCase()) || []) for (; e; e = e.up) e.words.forEach(w => out.add(w));
+        out.add(Engine.lower(t));
+        for (let e of byWord.get(Engine.lower(t)) || []) for (; e; e = e.up) e.words.forEach(w => out.add(w));
       }
       return [...out].sort();
     };

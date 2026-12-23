@@ -93,4 +93,13 @@ Tests.add('engine-small-decks', () => {
     got.map(x => x.slice(5)),
     ['a b', 'a-b', 'Aa', 'ab', 'Zed', 'Émile']
   );
+  // small letters are A to Z only: É and é are two letters in every engine
+  const typed = Board.addCard(st, 'a', 0, 'hand');
+  eq(
+    'hasType: A to Z in any case, other letters as written',
+    ['zED', 'Émile', 'émile', 'ÉMILE'].map(t =>
+      Engine.run(['hasType', ['$v', [typed]], t], { state: st, controller: 0 })
+    ),
+    [1, 1, 0, 1]
+  );
 });

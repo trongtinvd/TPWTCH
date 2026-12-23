@@ -27,6 +27,8 @@ const Engine = (function () {
   const truthy = v => (Array.isArray(v) ? v.length > 0 : !!v);
   // a value as a number: a set counts its objects; anything else that is not a finite number is 0
   const num = v => (Array.isArray(v) ? v.length : typeof v === 'number' && isFinite(v) ? v : 0);
+  // types compare in small letters: A to Z only, so every language the engine is written in gives the same (owner 2026-12-23, C++)
+  const lower = x => String(x).replace(/[A-Z]/g, c => c.toLowerCase());
   function ev(ctx, tree) {
     if (deadline && (expired || ((++ticks & 255) === 0 && Date.now() > deadline)))
       throw (expired = expired || new Error('time limit: the command ran longer than ' + limitMs / 1000 + ' s'));
@@ -103,6 +105,6 @@ const Engine = (function () {
       working.pop();
     }
   }
-  return { LIMITS, timed, truthy, num, run, runSpell, call, value: ev, withDict, withFields, ctx: makeCtx };
+  return { LIMITS, timed, truthy, num, lower, run, runSpell, call, value: ev, withDict, withFields, ctx: makeCtx };
 })();
 Dict.register('$v', (ctx, a) => a[0]); // internal: a value passed by Engine.call

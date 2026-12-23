@@ -279,7 +279,7 @@ Enum choices are written `a/b`.
 | `rollDie(sides: num)` | num | A random whole number from 1 to sides. Only where it runs once, like shuffled. Keep it with remember to read it more than once. |
 | `wasDrawn(what: set)` | num | 1 if the latest move of every object was a draw (the opening hand is not drawn; any other way from the deck to the hand is no draw); none = 0. In a trigger on a move to the hand it reads that move. |
 | `isFaceDown(what: set)` | num | 1 if every object is a card exiled face down (move to exileFaceDown); none = 0. |
-| `hasType(what: set, type: "str")` | num | 1 if every object has the type (any case; a type also counts as every group above it in the type vocabularies, and by their aliases: a Dog is a Mammal). |
+| `hasType(what: set, type: "str")` | num | 1 if every object has the type (A to Z in any case, other letters as written; a type also counts as every group above it in the type vocabularies, and by their aliases: a Dog is a Mammal). |
 | `row(what: obj)` | num | Front 0, back 1. |
 | `column(what: obj)` | num | Column 0-4: thumb, index, middle, ring, pinky (each player’s right hand). The same for both players: same column = facing. |
 | `history(who: player, kind: draws/casts/summons/mainSummons/deaths/unitDeaths/toGy/damageDealt/damageTaken/lifeGained/lifePaid/lifeLost/mills/discards/attacks/moves/addedFromDeck, scope: game/turn)` | num | How much of it happened to the player this game / turn (several players: the sum). lifeLost = damage taken + life paid; the opening hand is not drawn. |

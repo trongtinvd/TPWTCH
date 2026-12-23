@@ -64,7 +64,7 @@
     const seen = new Map();
     for (const c of Object.values(st.pool))
       for (const t of (c.types || []).concat(c.typeKeys || []))
-        if (t && !seen.has(String(t).toLowerCase())) seen.set(String(t).toLowerCase(), String(t));
+        if (t && !seen.has(Engine.lower(t))) seen.set(Engine.lower(t), String(t));
     seen.delete('summoned');
     // by their characters, not by a language's rules: the C++ engine must offer the same order
     return [...seen.keys()].sort().map(k => seen.get(k));

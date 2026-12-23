@@ -505,13 +505,13 @@
   // type vocabularies) a type also counts as its other names and every group above it: a Dog has type "Mammal" (owner 2026-12-12)
   R('hasType', (ctx, a) => {
     const ids = set(ctx, a[0]),
-      type = String(ctx.ev(a[1])).toLowerCase(),
+      type = Engine.lower(ctx.ev(a[1])),
       has = x => {
         const o = Board.obj(ctx.state, x),
           c = o && o.printed && ctx.state.pool[o.cardId || (o.source && o.source.cardId)];
         if (!o || !o.printed) return false;
         if (type === 'summoned' && Board.isSummon(o)) return true; // the summon rule (owner 2026-12-13)
-        if ((c && c.typeKeys ? c.typeKeys : o.printed.types.map(t => t.toLowerCase())).includes(type)) return true;
+        if ((c && c.typeKeys ? c.typeKeys : o.printed.types.map(Engine.lower)).includes(type)) return true;
         return Dict.mapped(ctx.dict, 'typesOf') && typesNow(ctx, x).includes(type); // a type gained through a typesOf map (Mudragon)
       };
     return ids.length && ids.every(has) ? 1 : 0;
@@ -529,7 +529,7 @@
   const typesNow = (ctx, x) =>
     []
       .concat(ctx.ev(['typesOf', ['$v', [x]]]) || [])
-      .map(t => String(t).toLowerCase())
+      .map(Engine.lower)
       .filter(t => t && t !== 'summoned');
   // sharesType(what, with): 1 if every object of "what" has a type now in common with some object of "with" (exact names, any
   // case; no type tree, never "summoned"); none = 0. sharesType(x, x) = x has a type
