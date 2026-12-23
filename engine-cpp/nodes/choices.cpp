@@ -1,4 +1,4 @@
-// choices.cpp - the nodes a player answers (js/engine/targets.js, nodes/fusion.js), and what was settled when a spell was put on the
+// choices.cpp - the nodes a player answers, and what was settled when a spell was put on the
 // stack.
 #include <algorithm>
 #include <cmath>
@@ -27,9 +27,9 @@ List pick(Ctx& c, const Args& a, const Value& text, const Value& need) {
   const Node node = c.node.list();
   const int p = who(c, c.arg(a, 0)), n = count(c, a, 2);
   const List real = c.set(a, 1);
-  const List options = c.secret ? c.rules->offer(c, p, a.raw(1), real) : real;  // a secret pick: no option tells what a cloud hides
-  if (n > 0 && options.empty())
-    c.rules->foundNothing(c, w::pick, node, with(p, c.rules->nothingToDo(c, c.node, text, p)));
+  const List options =
+      c.secret ? c.rules->offer(c, p, a.raw(1), real) : real;  // a secret pick: no option tells what a cloud hides
+  if (n > 0 && options.empty()) c.rules->foundNothing(c, w::pick, node, with(p, c.rules->nothingToDo(c, c.node, text, p)));
   return c.rules->choose(c, p, options, n, c.rules->askAbout(c, w::pick, c.node, text, p), minOf(need));
 }
 
@@ -119,8 +119,8 @@ Value pickTotal(Ctx& c, const Args& a) {
     Record about = r.askAbout(c, w::pick, c.node, a.raw(5), p);
     if (r.wording) {
       const Value said = about.back().second;
-      about.back().second = r.texts.of((said.isNull() ? "Choose" : r.texts.str(*said.text())) + " (" + jsText(sum, r.texts) + " of " +
-                                       jsText(need, r.texts) + ")");
+      about.back().second = r.texts.of((said.isNull() ? "Choose" : r.texts.str(*said.text())) + " (" + jsText(sum, r.texts) +
+                                       " of " + jsText(need, r.texts) + ")");
     }
     const List got = r.choose(c, p, options, 1, std::move(about), 0);
     if (got.empty()) return List{};
@@ -182,7 +182,9 @@ void choiceNodes(const Adder& add) {
       return Value(std::move(out));
     }
     const int p = who(c, c.arg(a, 0));
-    return Value(r.resolve(c, r.choose(c, p, r.cloudOptions(c, p, from, false), count(c, a, 2), r.askAbout(c, w::target, c.node, a.raw(4), p), minOf(a.raw(3))),
+    return Value(r.resolve(c,
+                           r.choose(c, p, r.cloudOptions(c, p, from, false), count(c, a, 2),
+                                    r.askAbout(c, w::target, c.node, a.raw(4), p), minOf(a.raw(3))),
                            from));
   });
   // one of the modes: picked when the spell was put on the stack, or now (chooseNow, or a run without the stack)

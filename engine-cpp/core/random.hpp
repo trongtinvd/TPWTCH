@@ -1,4 +1,4 @@
-// random.hpp - the game's random numbers: mulberry32 on one 32-bit number that is part of the state (js/engine/board.js random).
+// random.hpp - the game's random numbers: mulberry32 on one 32-bit number that is part of the state.
 // The same seed gives the same game in both engines, so nothing else in the library may make a random number.
 #pragma once
 #include <cstdint>

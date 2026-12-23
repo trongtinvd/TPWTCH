@@ -1,5 +1,5 @@
 // statuses.cpp - the nodes that put things on a card, a zone or a player: maps, counters, action points, control
-// (js/engine/stats.js, nodes/extra.js, nodes/board.js).
+//.
 #include "rules/common.hpp"
 
 namespace tpw {

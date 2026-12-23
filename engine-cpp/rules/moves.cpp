@@ -1,4 +1,4 @@
-// moves.cpp - everything that changes a place (js/engine/board.js). Every change goes through moveTo and makes one move event;
+// moves.cpp - everything that changes a place. Every change goes through moveTo and makes one move event;
 // triggers look at the game just before it and just after it.
 #include "core/random.hpp"
 #include "rules/common.hpp"

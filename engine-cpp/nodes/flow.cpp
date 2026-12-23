@@ -1,4 +1,4 @@
-// flow.cpp - if, orElse, map, force, note and the parameters (js/engine/nodes/flow.js, meta.js). then, combine, repeat and loop:
+// flow.cpp - if, orElse, map, force, note and the parameters. then, combine, repeat and loop:
 // actions.cpp.
 #include <algorithm>
 

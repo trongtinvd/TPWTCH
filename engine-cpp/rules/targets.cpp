@@ -1,4 +1,4 @@
-// targets.cpp - who may touch, target and see what, and the questions to a player (js/engine/targets.js).
+// targets.cpp - who may touch, target and see what, and the questions to a player.
 #include "rules/common.hpp"
 
 namespace tpw {
@@ -202,7 +202,8 @@ int Rules::askMode(Ctx& c, const Value& node) {
   const int p = whoIs(c, c.eval(t[1]));
   List options;
   for (std::size_t i = 2; i < t.size(); ++i)
-    if (modeOk(c, t[i]) || (p >= 0 && hidden((*t[i].list())[1], c, p))) options.push_back(texts.of("mode" + std::to_string(i - 1)));
+    if (modeOk(c, t[i]) || (p >= 0 && hidden((*t[i].list())[1], c, p)))
+      options.push_back(texts.of("mode" + std::to_string(i - 1)));
   if (options.empty()) return -1;
   Record about{{w::kind, w::mode}};
   if (wording) {  // each mode in words: its written text, else what it does

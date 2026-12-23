@@ -1,5 +1,5 @@
-// views.cpp - tpwtch-cli views FILE ENGINE_CPP_DIR: plays the golden games and compares what the seats see with the hashes the JS
-// engine wrote (node tests/run.js --cpp-views=FILE). tpwtch-cli view prints one of them.
+// views.cpp - tpwtch-cli views FILE ENGINE_CPP_DIR [NEW FILE]: plays the golden games and compares what the seats see with the
+// kept hashes (tests/answers.tar.xz). tpwtch-cli view prints one of them.
 #include <filesystem>
 #include <fstream>
 #include <iostream>

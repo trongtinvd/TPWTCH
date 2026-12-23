@@ -1,4 +1,4 @@
-// combat.cpp - attacks (js/engine/combat.js). An attack is a stack object with no HP. It goes down the attacker's column: the
+// combat.cpp - attacks. An attack is a stack object with no HP. It goes down the attacker's column: the
 // front and back zone of the foe, then the foe; what is more than a summon's HP goes on. Main units hit deal their power back at
 // once.
 #include "rules/common.hpp"

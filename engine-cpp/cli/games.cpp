@@ -1,5 +1,5 @@
-// games.cpp - tpwtch-cli games FILE ENGINE_CPP_DIR: whole games through the API (api/game.hpp), as a client plays them, compared
-// with the JS game manager (node tests/run.js --cpp-games=FILE): every message to both seats, the words of their logs, the bots'
+// games.cpp - tpwtch-cli games FILE ENGINE_CPP_DIR [NEW FILE] [SHOW]: whole games through the API (api/game.hpp), as a client
+// plays them, compared with the kept ones (tests/answers.tar.xz): every message to both seats, the words of their logs, the bots'
 // commands.
 #include <filesystem>
 #include <fstream>

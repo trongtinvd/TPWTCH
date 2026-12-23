@@ -1,4 +1,4 @@
-// math.cpp - Math and Values literals (js/engine/nodes/math.js). Bad input gives 0; division rounds toward minus infinity.
+// math.cpp - Math and Values literals. Bad input gives 0; division rounds toward minus infinity.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

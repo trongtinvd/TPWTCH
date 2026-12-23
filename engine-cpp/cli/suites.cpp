@@ -1,6 +1,5 @@
-// suites.cpp - tpwtch-cli suites FILE ENGINE_CPP_DIR: does again what the JS test suites did (node tests/run.js
-// --cpp-suites=FILE): takes over the state before each command or spell node, runs it, and compares the answer and the hash of
-// the state after it.
+// suites.cpp - tpwtch-cli suites FILE ENGINE_CPP_DIR [NEW FILE]: does again what 3200 older tests did (tests/answers.tar.xz):
+// takes over the state before each command or spell node, runs it, and compares the answer and the hash of the state after it.
 #include <filesystem>
 #include <fstream>
 #include <iostream>

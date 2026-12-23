@@ -1,10 +1,11 @@
-// dict.hpp - the dictionary of functions and the maps over it (js/engine/dict.js). Every node and every rule is a name. A dictionary
-// is never changed: a map makes a new one over the old, the newest is asked first, and its "previousValue" is the next older meaning.
+// dict.hpp - the dictionary of functions and the maps over it. Every node and every rule is a name. A dictionary
+// is never changed: a map makes a new one over the old, the newest is asked first, and its "previousValue" is the next older
+// meaning.
 #pragma once
 #include <cstdint>
 #include <memory>
-#include <vector>
 #include <stdexcept>
+#include <vector>
 
 #include "core/value.hpp"
 
@@ -55,9 +56,9 @@ struct MapFunction {
 struct Dict {
   enum class Kind : std::uint8_t { base, live, map, alias };  // live = the game dictionary as it is at that moment
   Kind kind = Kind::base;
-  DictPtr parent;  // map, alias: the dictionary below
-  Text name;       // map, alias
-  Text to;         // alias: the name it points to, looked up below
+  DictPtr parent;                         // map, alias: the dictionary below
+  Text name;                              // map, alias
+  Text to;                                // alias: the name it points to, looked up below
   std::shared_ptr<const MapFunction> fn;  // map
   std::uint64_t names = 0;                // which names are mapped here or below (a bit per name, shared): a quick no
 

@@ -1,4 +1,4 @@
-// known.cpp - does a value depend on something a player cannot see? (js/engine/known.js) What a player may try must never tell
+// known.cpp - does a value depend on something a player cannot see? What a player may try must never tell
 // them what lies under a cloud or in a hidden hand. A watched run marks every read of hidden things; the maps and passives it
 // asks run on their own, so the power of a visible summon stays known whatever changes it.
 #include "rules/common.hpp"
@@ -158,7 +158,9 @@ Json Rules::judge(const Value& tree, const Ctx& c, int player) {
       const List* fixed = (*l)[2].list();
       if (!fixed || fixed->size() < 2 || !(*fixed)[0].is(w::value) || !(*fixed)[1].number()) return;
       const auto [v, hides] = look((*l)[1]);
-      nums.push_back({{"who", names((*l)[1], w::me) ? "me" : names((*l)[1], w::foe) ? "foe" : ""},
+      nums.push_back({{"who", names((*l)[1], w::me)    ? "me"
+                              : names((*l)[1], w::foe) ? "foe"
+                                                       : ""},
                       {"a", hides ? Json("?") : Json(num(v))},
                       {"need", *(*fixed)[1].number() + (more ? 1 : -1)},
                       {"op", more ? ">=" : "<="}});

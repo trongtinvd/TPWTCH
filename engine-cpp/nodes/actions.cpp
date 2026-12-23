@@ -1,4 +1,4 @@
-// actions.cpp - the nodes that move and summon (js/engine/nodes/board.js, look.js), and what only runs in a spell that resolves:
+// actions.cpp - the nodes that move and summon, and what only runs in a spell that resolves:
 // then, combine, repeat, loop (flow.js), random results, remembering, declaring a name.
 #include <map>
 #include <set>
@@ -323,7 +323,8 @@ void actionNodes(const Adder& add) {
       const auto& hand = c.st().pile(At::hand, playerOf(p));
       Record about{{w::kind, w::pick}};
       if (c.rules->wording)
-        about.emplace_back(w::prompt, c.rules->texts.of("Discard " + std::to_string(n) + (n == 1 ? " card" : " cards") + " from your hand"));
+        about.emplace_back(w::prompt,
+                           c.rules->texts.of("Discard " + std::to_string(n) + (n == 1 ? " card" : " cards") + " from your hand"));
       for (const Value& x : c.rules->choose(c, playerOf(p), List(hand.begin(), hand.end()), n, about))
         k += c.rules->move(c, *x.ref(), w::gy, w::effect, {{w::as, w::discard}});
     }

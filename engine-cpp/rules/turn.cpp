@@ -1,5 +1,5 @@
 // turn.cpp - the game from its start, turns, action points, priority and windows, and the commands of a player
-// (js/engine/turn.js).
+//.
 #include "core/random.hpp"
 #include "rules/common.hpp"
 #include "state/state_json.hpp"
@@ -232,7 +232,7 @@ void Rules::setUp(const Json& cfg, const Json& decks) {
       for (int n = setup["ap"].at(static_cast<std::size_t>(p)).get<int>(); n > 0; --n) gainAP(p);
   flow();
 }
-// A test table (not in JS): cards that are somewhere when the game starts, besides the decks. {hand, gy, exile: [ids of player 0,
+// A test table: cards that are somewhere when the game starts, besides the decks. {hand, gy, exile: [ids of player 0,
 // ids of player 1], board: [{zone: "z0f0", cards: [the main summon, what lies beneath it, from the top]}], life, ap: [n, n],
 // first}. Nothing triggers on it
 void Rules::putTable(const Json& setup) {

@@ -1,5 +1,5 @@
 // stack.cpp - casting, activating, triggers going on the stack, resolving, and questions in the middle of a spell
-// (js/engine/stack.js). A step (a cast, an activation, a resolution, the pending triggers) that needs an answer it does not have
+//. A step (a cast, an activation, a resolution, the pending triggers) that needs an answer it does not have
 // stops, everything it did is undone and the question is kept (State::choice); the answer runs the step again from the start with
 // every answer so far.
 #include "rules/common.hpp"
@@ -941,7 +941,8 @@ void Rules::answer(int p, const Record& cmd) {
   const Choice c = *st.choice();
   const Record& s = *c.step.record();
   Record e{{w::type, w::answer}, {w::player, p}, {w::ids, field(cmd, w::ids)}};
-  if (wording) e.emplace_back(w::say, wording->said(c, *field(cmd, w::ids).list(), p));  // now: the picks may move or hide with it
+  if (wording)
+    e.emplace_back(w::say, wording->said(c, *field(cmd, w::ids).list(), p));  // now: the picks may move or hide with it
   st.editChoice() = Maybe<Choice>::null();
   if (c.about && truthy(field(*c.about->record(), w::secret))) e.emplace_back(w::secret, p);
   log(std::move(e));

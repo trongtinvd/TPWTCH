@@ -1,4 +1,4 @@
-// canon.hpp - the canonical text of a JSON value (js/engine/replay.js canon): no spaces, the keys of every object sorted, and the
+// canon.hpp - the canonical text of a JSON value: no spaces, the keys of every object sorted, and the
 // keys that change no play left out at any depth. The hash of a state is the FNV of this text.
 #pragma once
 #include <string>

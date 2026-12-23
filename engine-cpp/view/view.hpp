@@ -1,4 +1,4 @@
-// view.hpp - what one seat may see, as plain JSON (js/engine/view.js, events.js, the names of narrate.js). A screen draws this,
+// view.hpp - what one seat may see, as plain JSON. A screen draws this,
 // never the state. A hidden card is a stub {id: "h..", hidden: true, owner, place}: its id is a hash of the seed, the seat and
 // the real id, so it says nothing about which card it is. Decks are counts only. A question is shown in full only to its chooser.
 #pragma once

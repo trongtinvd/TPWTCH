@@ -1,4 +1,4 @@
-// state_json.hpp - the state in the shape of the JS engine: for its hash, for looking at it, and for taking over a state JS wrote.
+// state_json.hpp - the state as JSON: for its hash, for looking at it, and for taking one over.
 #pragma once
 #include <cstdint>
 #include <string>
@@ -18,7 +18,7 @@ Json eventsJson(const State& st);
 void become(State& st, const Json& j);
 Event toEvent(const Json& j, Texts& texts);
 
-// the hash after every command (js/engine/replay.js hasher): the history as a running value, the rest in full
+// the hash after every command: the history as a running value, the rest in full
 class StepHasher {
  public:
   std::string step(const State& st);

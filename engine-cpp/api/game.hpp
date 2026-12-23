@@ -1,4 +1,4 @@
-// game.hpp - one game, as a client talks to it (js/game/engine-match.js, engine-host.js, engine-manager.js): commands in, what a
+// game.hpp - one game, as a client talks to it: commands in, what a
 // seat may see out, all JSON. It keeps each seat's log and the replay, and plays the bot seats. One thread at a time.
 #pragma once
 #include <functional>

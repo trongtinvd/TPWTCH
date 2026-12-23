@@ -1,7 +1,7 @@
 // main.cpp - the command line. The only part that reads files.
-//   tpwtch-cli vectors DIR   DIR = engine-cpp: checks the library against the values the JS engine gave (tests/vectors.json, made
-//   by
-//                            node tests/run.js --cpp-files) and loads the cards of every golden game (tests/golden/)
+//   tpwtch-cli vectors DIR   DIR = engine-cpp: checks the small parts against kept values (tests/vectors.json) and loads the
+//   cards of every
+//                            golden game (tests/golden/)
 //   tpwtch-cli states FILE DIR   states.cpp
 //   tpwtch-cli suites FILE DIR   suites.cpp
 //   tpwtch-cli views FILE DIR   views.cpp
@@ -9,6 +9,9 @@
 //   tpwtch-cli botgame REPLAY DIR [SEED]   bots.cpp
 //   tpwtch-cli games FILE DIR [SHOW]   games.cpp
 //   tpwtch-cli checks FILE DIR   checks.cpp
+//   tpwtch-cli scenes DIR [NAME]   scenes.cpp
+//   tpwtch-cli fuzz DIR GAMES SEED   fuzz.cpp
+//   tpwtch-cli replay DIR   play.cpp: writes the hashes of now into the golden games (tests/bless.sh)
 //   tpwtch-cli view DIR FILE N WHAT [FROM]   what a seat sees after N commands, as JSON ("seat 0", "events 1", ..)
 //   tpwtch-cli play DIR [FILE ..]   play.cpp
 //   tpwtch-cli dump DIR FILE N   the state of a golden game after N commands, as JSON

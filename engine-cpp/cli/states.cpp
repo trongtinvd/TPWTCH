@@ -1,7 +1,7 @@
-// states.cpp - tpwtch-cli states FILE ENGINE_CPP_DIR: takes over states the JS engine wrote (node tests/run.js
-// --cpp-states=FILE), turns each one into the next one and undoes that again. The hashes must be the golden ones, and after an
-// undo the one from before. Then it asks each state what JS asked it (values of cards, random trees that only read): the answers
-// must be the same.
+// states.cpp - tpwtch-cli states FILE ENGINE_CPP_DIR [NEW FILE]: takes over states of the golden games (tests/answers.tar.xz),
+// turns each one into the next one and undoes that again: the hashes must be the kept ones, and after an undo the one from
+// before. Then it asks each state many questions (values of cards, random trees that only read): the answers must be the kept
+// ones.
 #include <cstdint>
 #include <filesystem>
 #include <fstream>

@@ -1,8 +1,6 @@
-// bots.cpp - tpwtch-cli bots FILE ENGINE_CPP_DIR: the greedy bot at the same moments of the golden games as in JS (node
-// tests/run.js
-// --cpp-bots=FILE): the same decisions, scores and reasoning.
-// tpwtch-cli botgame REPLAY ENGINE_CPP_DIR [SEED]: two greedy bots play a new game with the cards, config and decks of a replay,
-// and how long they thought.
+// bots.cpp - tpwtch-cli bots FILE ENGINE_CPP_DIR [NEW FILE]: the greedy bot at some moments of the golden games: the same
+// decisions, scores and reasoning as before (tests/answers.tar.xz). tpwtch-cli botgame REPLAY ENGINE_CPP_DIR [SEED]: two greedy
+// bots play a new game with the cards, config and decks of a replay, and how long they thought.
 #include <algorithm>
 #include <chrono>
 #include <filesystem>

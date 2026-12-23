@@ -1,6 +1,6 @@
-// stats.cpp - the game dictionary (js/engine/stats.js): the base, then every map in the order of the game clock: the passives that
-// work (time = when the summon entered) and the maps lying on things (time = when they were put there). Built again when the state
-// changes. A map reads its own numbers in the dictionary below it, so it never reads itself.
+// stats.cpp - the game dictionary: the base, then every map in the order of the game clock: the passives that
+// work (time = when the summon entered) and the maps lying on things (time = when they were put there). Built again when the
+// state changes. A map reads its own numbers in the dictionary below it, so it never reads itself.
 #include <algorithm>
 #include <cmath>
 
@@ -217,7 +217,7 @@ std::unordered_map<std::uint64_t, SpellsNow> Rules::grantRound() {
   }
   std::unordered_map<std::uint64_t, SpellsNow> by;
   for (const auto& [key, grants] : of) {  // the maps on the thing and the granting passives, folded in the order of time
-    const auto h = key;  // a lambda below holds it
+    const auto h = key;                   // a lambda below holds it
     struct Fold {
       int seq;
       const Status* status;
@@ -251,7 +251,7 @@ std::unordered_map<std::uint64_t, SpellsNow> Rules::grantRound() {
 
 struct Rules::Layer {
   int seq;
-  Ref holder;                    // of the status, or whose passive it is
+  Ref holder;  // of the status, or whose passive it is
   const Status* status = nullptr;
   const Spell* spell = nullptr;
 };
@@ -313,9 +313,10 @@ DictPtr Rules::dictionary() {
     if (l.status) {
       d = extendStatus(d, l.holder, *l.status);
       const Status& s = *l.status;
-      maps.push_back({s.map->name, s.source ? Value::of(*s.source) : Value(), s.map->spell && s.map->spell->n ? Value(*s.map->spell) : Value(),
-                      [x = Value::of(l.holder)] { return List{x}; }, d, l.seq,
-                      s.map->desc ? Value(*s.map->desc) : Value(), s.until && s.until->n ? Value(*s.until) : Value(), s.map->to, s.secret, false});
+      maps.push_back({s.map->name, s.source ? Value::of(*s.source) : Value(),
+                      s.map->spell && s.map->spell->n ? Value(*s.map->spell) : Value(),
+                      [x = Value::of(l.holder)] { return List{x}; }, d, l.seq, s.map->desc ? Value(*s.map->desc) : Value(),
+                      s.until && s.until->n ? Value(*s.until) : Value(), s.map->to, s.secret, false});
       if (maps.back().name == w::hp) maps.back().name = w::maxHp;
       continue;
     }
@@ -333,8 +334,17 @@ DictPtr Rules::dictionary() {
     for (std::size_t i = 0; i < made.size(); ++i)
       if (const auto* e = dynamic_cast<const MapEntry*>(made[i].boxed())) {
         d = extend(d, e->name, e->fn);
-        maps.push_back({e->name, Value::of(l.holder), l.spell->name.n ? Value(l.spell->name) : Value(), e->held, d, l.seq,
-                        l.spell->desc.n ? Value(l.spell->desc) : Value(), Value(), l.spell->effect[i], {}, true});
+        maps.push_back({e->name,
+                        Value::of(l.holder),
+                        l.spell->name.n ? Value(l.spell->name) : Value(),
+                        e->held,
+                        d,
+                        l.seq,
+                        l.spell->desc.n ? Value(l.spell->desc) : Value(),
+                        Value(),
+                        l.spell->effect[i],
+                        {},
+                        true});
       }
   }
   if (d->parent) link(d);
@@ -373,7 +383,8 @@ std::vector<Text> Rules::workingPassives(const Object& o) {
   const Text at = where(o.place);
   if (!at.n || at == w::support) return out;
   for (const SpellNow& s : spellsOf(o.id, SpellKind::passive))
-    if (at == w::board ? worksOnBoard(*s.spell) : s.spell->worksIn(at)) out.push_back(s.spell->name.n ? s.spell->name : w::passive);
+    if (at == w::board ? worksOnBoard(*s.spell) : s.spell->worksIn(at))
+      out.push_back(s.spell->name.n ? s.spell->name : w::passive);
   return out;
 }
 

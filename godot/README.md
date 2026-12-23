@@ -72,6 +72,6 @@ Every game of the bot tournament is one line in `user://matches.jsonl` (`Project
 
 ## Building
 
-`Project > Export` has Windows, Android and Web. For the web copy `tpwtch.js` and `tpwtch.wasm` (from `build/web` after `get-library.bat`) beside `index.html`. GitHub does it after every push: https://trongtinvd.github.io/TPWTCH/play/
+`Project > Export` has Windows, Android and Web. For the web copy `tpwtch.js` and `tpwtch.wasm` (from `build/web` after `get-library.bat`) beside `index.html`. GitHub does it after every push: https://trongtinvd.github.io/TPWTCH/
 
 Tests: `godot --path godot --script res://tests/play.gd -- 1` plays a game with random clicks; `tests/screens.gd` opens every screen; `tests/look.gd` takes pictures of a replay; `tests/models.gd` checks animations and the table of a stage; `tests/story.gd` checks cutscenes and the lines of a boss; `tests/table.gd` plays from the test table; `tests/maker.gd` makes a stage, a boss and a card.

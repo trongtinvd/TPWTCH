@@ -1,4 +1,4 @@
-// greedy.hpp - B1, the greedy bot (js/game/bot-greedy.js, project doc claude/BOT_B1_DESIGN.md). One step deep: every legal move
+// greedy.hpp - B1, the greedy bot. One step deep: every legal move
 // is tried on the bot's own copy of the game, played until the stack is empty again (a play-out), and the result scored; the best
 // move wins only when it scores more than doing nothing. The bot knows what is public, its own private cards, and which cards the
 // foe has left, not where they are. The same seed and game give the same decision as in JS (when no deadline cuts it).

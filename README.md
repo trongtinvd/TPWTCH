@@ -28,27 +28,15 @@ Many independent systems (position, stack, card HP, zone HP, base stats, D/S/A, 
 
 ## Tech
 
-Godot (final presentation; the engine as a C++ dll behind the same JSON); this three.js prototype settles the rules and the feel. Principle: **rules are data + an engine, not presentation code.** Live build: https://trongtinvd.github.io/TPWTCH/
+Godot 4.8 for the game (`godot/`), a rules library in C++ (`engine-cpp/`). Principle: **rules are data + an engine, not presentation code.** Live build: https://trongtinvd.github.io/TPWTCH/
 
 ## Files (`Docs/`)
 
 - `RULES.md` the rules as the engine plays them, what is not built yet, open questions
 - `CARD_DATA.md` how cards are written: frames, spells, nodes, maps, the card files, the Card Builder
-- `ARCHITECTURE.md` engine / manager / client, a map of the code, replays, bots, tests
-
-## Code
-
-Plain scripts loaded in order by `index.html` (menu, deck editor, Card Builder, game manager) and `client.html` (one player's board), no build step. The cards are JSON files in `cards/`. Folder by folder: `ARCHITECTURE.md` "Code map".
-
-- `js/engine/` the engine (no THREE / DOM), `js/game/` host, manager, link, menu games, `js/client/` + `js/screens/engine-board.js` the client
-- `js/screens/` menu, deck editor, game page, dev table; `js/view/` drawing helpers; `js/dev/` node catalog and Card Builder; `js/content/` card and deck loading; `js/core/` theme, storage, settings, camera config, Back button
-- `css/theme.css` every colour, distance and sprite setting as a CSS variable; `config/camera.json` the cameras
+- `ARCHITECTURE.md` what is where, who does what, replays, bots, tests
+- `ASSETS.md` looks, models, animations, effects, sounds, cutscenes, settings: everything made by hand
 
 ## Running
 
-Serve the folder over http (`python -m http.server`) and open `index.html`; a page opened by double-click cannot read the card files. The Card Builder and the Dev Table show on localhost, a `file:` page or with `?dev`.
-
-## Running the tests
-
-`node tests/run.js` (Node 18+, no dependencies). The same tests run in the browser console with `cardGame.selfTest()`. `node tests/run.js --replay=FILE` checks a replay file, `--trace=FILE` prints it command by command, `--fuzz=N` plays N random games.
-`npm run format` formats the code (see `.prettierrc.json`); CI runs the tests and `npm run format:check` before each deploy.
+Open the folder `godot/` in Godot 4.8 (the standard version), after `godot/get-library.bat` has downloaded the rules library: `godot/README.md`. The rules library itself, and its tests: `engine-cpp/README.md`.

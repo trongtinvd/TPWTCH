@@ -1,4 +1,4 @@
-// passives.cpp - the passive nodes (js/engine/stats.js): each gives a map; the game dictionary folds it in while the passive works.
+// passives.cpp - the passive nodes: each gives a map; the game dictionary folds it in while the passive works.
 #include <algorithm>
 #include <cmath>
 
@@ -55,11 +55,13 @@ Value statPassive(Ctx& c, const Args& a) {
 }
 
 // passiveMap(what, name, to)
-// is one of these things what the call is about (its first argument)? held may change while an argument is worked out: a copy then
+// is one of these things what the call is about (its first argument)? held may change while an argument is worked out: a copy
+// then
 bool touches(const List& held, Ctx& c, const Args& a) {
   const auto in = [](const List& xs, const Value& v) {
     const List* l = v.list();
-    return l ? std::any_of(l->begin(), l->end(), [&](const Value& x) { return includes(xs, x); }) : !v.isNull() && !v.is(Text{}) && includes(xs, v);
+    return l ? std::any_of(l->begin(), l->end(), [&](const Value& x) { return includes(xs, x); })
+             : !v.isNull() && !v.is(Text{}) && includes(xs, v);
   };
   if (a.quoted()) return in(held, a.raw(0));
   const List xs = held;

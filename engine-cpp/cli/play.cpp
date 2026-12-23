@@ -1,5 +1,5 @@
 // play.cpp - tpwtch-cli play ENGINE_CPP_DIR [FILE or FOLDER ..]: plays the golden games (tests/golden/, or only these files) and
-// compares the hash after the setup and after every command with the one the JS engine gave. The first one that differs names the
+// compares the hash after the setup and after every command with the kept one. The first one that differs names the
 // game and the command.
 #include <algorithm>
 #include <chrono>

@@ -5,7 +5,7 @@ project(tpwtch_engine CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-# a * b + c is two roundings on every computer, as in JS. Compilers may make one step of it where the processor can (newer PCs, phones):
+# a * b + c is two roundings on every computer. Compilers may make one step of it where the processor can (newer PCs, phones):
 # the last digit differs then, and the same game would not be the same everywhere
 if(MSVC)
   add_compile_options(/fp:precise)
@@ -75,8 +75,8 @@ add_test(NAME scenes COMMAND tpwtch-cli scenes ${CMAKE_CURRENT_SOURCE_DIR})
 # random games: nothing stops the engine, and a replay is the same game
 set(FUZZ_SEED 1 CACHE STRING "the first random game")
 add_test(NAME fuzz COMMAND tpwtch-cli fuzz ${CMAKE_CURRENT_SOURCE_DIR} 20 ${FUZZ_SEED})
-# what the engine answered before: states of the golden games, the commands and spell nodes of the old test suites (3200 tests of the JS
-# engine this one was made from), what the seats see, the greedy bot, whole games, the card check. tests/bless.sh writes them again
+# what the engine answered before: states of the golden games, the commands and spell nodes of the old test suites (3200
+# tests of the JavaScript engine this one was made from), what the seats see, the greedy bot, whole games, the card check. tests/bless.sh writes them again
 add_test(NAME answers COMMAND ${CMAKE_COMMAND} -E tar xf ${CMAKE_CURRENT_SOURCE_DIR}/tests/answers.tar.xz WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 set_tests_properties(answers PROPERTIES FIXTURES_SETUP answers)
 foreach(name states suites views bots games checks)

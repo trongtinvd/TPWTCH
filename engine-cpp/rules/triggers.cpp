@@ -1,4 +1,4 @@
-// triggers.cpp - the trigger spells an event sets off (js/engine/triggers.js), and the event nodes ("when"). A move is looked at
+// triggers.cpp - the trigger spells an event sets off, and the event nodes ("when"). A move is looked at
 // twice, just before it and just after it: a summon that leaves still triggers, one that enters sees itself. A spell is pending
 // once per event.
 #include "rules/common.hpp"

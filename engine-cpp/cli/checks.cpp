@@ -1,5 +1,5 @@
-// checks.cpp - tpwtch-cli checks FILE ENGINE_CPP_DIR: cards, most of them with mistakes, and what the JS card check says of them
-// (node tests/run.js --cpp-check=FILE).
+// checks.cpp - tpwtch-cli checks FILE ENGINE_CPP_DIR [NEW FILE]: cards, most of them with mistakes, and what the card check says
+// of them (tests/answers.tar.xz); then every card and stage file of the game.
 #include <filesystem>
 #include <fstream>
 #include <map>

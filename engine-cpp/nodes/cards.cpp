@@ -1,5 +1,4 @@
-// cards.cpp - the nodes that look inside cards: their spells, the materials an extra deck unit asks for (js/engine/stats.js,
-// nodes/fusion.js, nodes/extra.js).
+// cards.cpp - the nodes that look inside cards: their spells, the materials an extra deck unit asks for.
 #include <algorithm>
 #include <cmath>
 
@@ -78,7 +77,8 @@ bool met(Ctx& c, const Rule& r, const List& from, const List& must) {
 }
 const Slot* slotOf(const Rule& r, double n) {
   const double i = std::floor(n) - 1;
-  return r.card && i >= 0 && i < static_cast<double>(r.card->materials.size()) ? &r.card->materials[static_cast<std::size_t>(i)] : nullptr;
+  return r.card && i >= 0 && i < static_cast<double>(r.card->materials.size()) ? &r.card->materials[static_cast<std::size_t>(i)]
+                                                                               : nullptr;
 }
 bool usesName(const Value& t) {
   const List* l = t.list();

@@ -1,4 +1,4 @@
-// sets.cpp - the nodes that give things: objects, zones, players (js/engine/nodes/board.js, targets.js, fusion.js).
+// sets.cpp - the nodes that give things: objects, zones, players.
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -129,7 +129,7 @@ void setNodes(const Adder& add) {
       const Object* o = object(c, x);
       if (!isSummon(o)) continue;  // a plain card put beneath a summon
       if (p >= 0 && c.rules->controllerOf(c, o->id) != p) continue;
-      if (role.is(w::main) ? o->place.role != Role::main
+      if (role.is(w::main)      ? o->place.role != Role::main
           : role.is(w::support) ? o->place.role != Role::support
                                 : role.is(w::lesser) && !(o->lesser && *o->lesser))
         continue;
@@ -230,10 +230,10 @@ void setNodes(const Adder& add) {
     List out;
     for (const Ref r : c.st().stack()) {
       const Object& o = c.st().object(r);
-      const Text is = o.type == Type::card || o.copy  ? w::spell
-                      : o.type == Type::ability       ? w::ability
-                      : o.type == Type::trigger       ? w::trigger
-                                                      : w::attack;
+      const Text is = o.type == Type::card || o.copy ? w::spell
+                      : o.type == Type::ability      ? w::ability
+                      : o.type == Type::trigger      ? w::trigger
+                                                     : w::attack;
       if (kind.is(w::any) || kind.is(is)) out.push_back(r);
     }
     return Value(std::move(out));
@@ -298,9 +298,8 @@ void setNodes(const Adder& add) {
     List out;
     for (const Value& x : c.set(a, 0)) {
       const Object* ab = object(c, x);
-      const Value id = ab && (ab->type == Type::ability || ab->type == Type::trigger)
-                           ? (ab->source ? Value::of(*ab->source) : Value())
-                           : x;
+      const Value id =
+          ab && (ab->type == Type::ability || ab->type == Type::trigger) ? (ab->source ? Value::of(*ab->source) : Value()) : x;
       const Object* o = object(c, id);
       if (!o) continue;
       if (o->cardId && (isCard(o) || (isSummon(o) && !(o->lesser && *o->lesser)))) {

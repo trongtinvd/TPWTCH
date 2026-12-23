@@ -1,4 +1,4 @@
-// values.cpp - the nodes that say something about things (js/engine/nodes/board.js, extra.js, fusion.js, damage.js, stack.js), and
+// values.cpp - the nodes that say something about things, and
 // the base meaning of the rules that only answer.
 #include <algorithm>
 #include <cmath>
@@ -23,9 +23,7 @@ Text wordOf(At at) {
   constexpr Text words[] = {w::none, w::board, w::stack, w::hand, w::deck, w::extra, w::gy, w::exile};
   return words[static_cast<int>(at)];
 }
-bool flagged(const Status& s, Text f) {
-  return s.flags && std::find(s.flags->begin(), s.flags->end(), f) != s.flags->end();
-}
+bool flagged(const Status& s, Text f) { return s.flags && std::find(s.flags->begin(), s.flags->end(), f) != s.flags->end(); }
 // 1 when there are some and the test holds for every one
 template <class F>
 Value every(Ctx& c, const Args& a, F test) {
@@ -157,7 +155,8 @@ void valueNodes(const Adder& add) {
       [](Ctx& c, const Args& a) { return every(c, a, [](const Object* o, auto&) { return isKind(o, w::enchantment); }); });
   add("isFrame", [](Ctx& c, const Args& a) {
     return every(c, a, [&](const Object* o, auto&) {
-      return (isCard(o) || (isSummon(o) && !(o->lesser && *o->lesser))) && o->printed->frame && c.arg(a, 1).is(*o->printed->frame);
+      return (isCard(o) || (isSummon(o) && !(o->lesser && *o->lesser))) && o->printed->frame &&
+             c.arg(a, 1).is(*o->printed->frame);
     });
   });
   add("isIn", [](Ctx& c, const Args& a) {

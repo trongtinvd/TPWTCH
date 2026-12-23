@@ -1,4 +1,4 @@
-// text.hpp - card text in plain English, made from the spell trees (js/engine/text.js). The words of a node are in the catalog
+// text.hpp - card text in plain English, made from the spell trees. The words of a node are in the catalog
 // (cards/catalog.json); sets, sums and the order of statements are written in text.cpp. Works on the cards as JSON, outside a
 // game too.
 #pragma once

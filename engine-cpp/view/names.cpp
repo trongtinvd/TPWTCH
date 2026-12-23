@@ -1,5 +1,5 @@
-// names.cpp - names of things as a seat saw them, answers in words, and one event as a seat may know it (js/engine/narrate.js,
-// events.js). Names of an event: {player}, {zone, ..}, {id, kind, owner, name} or {id, kind, owner, hidden}, {text}.
+// names.cpp - names of things as a seat saw them, answers in words, and one event as a seat may know it. Names of an event:
+// {player}, {zone, ..}, {id, kind, owner, name} or {id, kind, owner, hidden}, {text}.
 #include <algorithm>
 
 #include "rules/common.hpp"

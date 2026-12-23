@@ -167,7 +167,7 @@ void Game::note(int p, const Json& command) {
     if (n == 0 && setup_) e["start"] = events(0, setup_);
     if (!lastBot_.is_null()) e["bot"] = lastBot_;
     said.update({{"n", n}, {"p", p}, {"cmd", views_->command(command, s)}, {"words", log::entry(e, s)}});
-    Json done = Json::array();  // what left the stack: resolved or countered (not in the JS messages)
+    Json done = Json::array();  // what left the stack: resolved or countered
     for (std::size_t i = from; i < to; ++i)
       if (const Value type = field(*st_->events()[i], w::type); type.is(w::resolve) || type.is(w::countered))
         done.push_back(

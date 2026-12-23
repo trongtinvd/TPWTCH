@@ -1,4 +1,4 @@
-// hash.hpp - FNV-1a, 32 bits, over the UTF-8 bytes of a text: the same digits as Replay.fnv in js/engine/replay.js.
+// hash.hpp - FNV-1a, 32 bits, over the UTF-8 bytes of a text.
 #pragma once
 #include <cstdint>
 #include <string>

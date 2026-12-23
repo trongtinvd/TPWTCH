@@ -3,9 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <cmath>
 #include <string_view>
 
 namespace tpw {
@@ -27,9 +27,8 @@ std::string numberText(double d) {
 
 namespace {
 
-// js/engine/replay.js SKIP
-constexpr std::array<std::string_view, 13> kSkip = {"pool", "ver",  "cmdN", "parent", "frames",  "cmds",
-                                                    "cmdAt", "text", "say",  "prompt", "prompt1", "desc", "labels"};
+constexpr std::array<std::string_view, 13> kSkip = {"pool", "ver", "cmdN",   "parent",  "frames", "cmds",  "cmdAt",
+                                                    "text", "say", "prompt", "prompt1", "desc",   "labels"};
 bool skipped(const std::string& key) { return std::find(kSkip.begin(), kSkip.end(), key) != kSkip.end(); }
 
 // a text as JSON.stringify writes it: only the quote, the backslash and the control characters are escaped
@@ -39,13 +38,27 @@ void quote(const std::string& s, std::string& out) {
   for (const char ch : s) {
     const auto c = static_cast<unsigned char>(ch);
     switch (c) {
-      case '"': out += "\\\""; break;
-      case '\\': out += "\\\\"; break;
-      case '\b': out += "\\b"; break;
-      case '\f': out += "\\f"; break;
-      case '\n': out += "\\n"; break;
-      case '\r': out += "\\r"; break;
-      case '\t': out += "\\t"; break;
+      case '"':
+        out += "\\\"";
+        break;
+      case '\\':
+        out += "\\\\";
+        break;
+      case '\b':
+        out += "\\b";
+        break;
+      case '\f':
+        out += "\\f";
+        break;
+      case '\n':
+        out += "\\n";
+        break;
+      case '\r':
+        out += "\\r";
+        break;
+      case '\t':
+        out += "\\t";
+        break;
       default:
         if (c < 0x20) {
           out += "\\u00";
@@ -96,12 +109,19 @@ void write(const Json& x, bool all, std::string& out) {
       out += ']';
       break;
     }
-    case Json::value_t::string: quote(x.get_ref<const std::string&>(), out); break;
-    case Json::value_t::boolean: out += x.get<bool>() ? "true" : "false"; break;
+    case Json::value_t::string:
+      quote(x.get_ref<const std::string&>(), out);
+      break;
+    case Json::value_t::boolean:
+      out += x.get<bool>() ? "true" : "false";
+      break;
     case Json::value_t::number_integer:
     case Json::value_t::number_unsigned:
-    case Json::value_t::number_float: number(x.get<double>(), out); break;
-    default: out += "null";
+    case Json::value_t::number_float:
+      number(x.get<double>(), out);
+      break;
+    default:
+      out += "null";
   }
 }
 

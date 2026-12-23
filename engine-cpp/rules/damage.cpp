@@ -1,4 +1,4 @@
-// damage.cpp - damage, life and who dies (js/engine/damage.js). Damage is a status on a main summon, a zone with a bar or a
+// damage.cpp - damage, life and who dies. Damage is a status on a main summon, a zone with a bar or a
 // player; deaths and losses are checked after a spell, not by the nodes.
 #include "rules/common.hpp"
 

@@ -1,4 +1,4 @@
-// log.hpp - the log in words, from seat events alone (js/game/log-words.js): no game state is read here. Two levels: line = what
+// log.hpp - the log in words, from seat events alone: no game state is read here. Two levels: line = what
 // a player reads; debug = every event, with its command, number, frame and ids. seat 0 / 1: that seat's words ("you", "your
 // foe"); kEverybody: players P1 / P2.
 #pragma once

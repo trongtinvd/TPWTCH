@@ -1,4 +1,4 @@
-// check.hpp - what is wrong or missing in a card (NodeCatalog.validateCard in js/dev/node-catalog.js): for the makers and the
+// check.hpp - what is wrong or missing in a card: for the makers and the
 // tests. Same rules, same words, same order.
 #pragma once
 #include <functional>

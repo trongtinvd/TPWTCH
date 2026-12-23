@@ -1,5 +1,5 @@
 // rules.hpp - the rules at work on one state: runs spell trees, keeps the game dictionary, answers what cards and the board ask.
-// A run has a context (Ctx): who controls it, what "this card" is, the parameters .. (js/engine/eval.js).
+// A run has a context (Ctx): who controls it, what "this card" is, the parameters ...
 #pragma once
 #include <array>
 #include <functional>
@@ -114,9 +114,9 @@ struct Ctx {
   std::shared_ptr<SecretPick> secret;
   Watch* watch = nullptr;
   bool paying = false;  // the costs of a spell: what moves now moves as a cost
-  bool quiet = false;  // in repeat / loop: a failed check is how it ends, not worth a note
-  Value statement;     // the statement being run
-  Value node;          // the node being run
+  bool quiet = false;   // in repeat / loop: a failed check is how it ends, not worth a note
+  Value statement;      // the statement being run
+  Value node;           // the node being run
 
   State& st() const;
   // the value of a tree, of the i-th argument, of a set (a value that is no list = a set of one; null and "" = none)
@@ -151,7 +151,7 @@ double num(const Value& v);  // a list counts, what is no number is 0
 List asSet(const Value& v);
 bool includes(const List& l, const Value& v);
 List unique(List l);
-int playerOf(const Value& v);          // 0, 1 or -1
+int playerOf(const Value& v);                            // 0, 1 or -1
 std::string jsText(const Value& v, const Texts& texts);  // String(v)
 
 // a map a passive spell makes: what a passive node gives
@@ -226,7 +226,7 @@ class Rules {
   // a value asked by the rules: kept while the state stays the same; asked again while it is worked out, it is the base meaning
   Value ask(Ctx& c, Text name, const std::vector<Value>& values);
 
-  // ---- the game dictionary (js/engine/stats.js)
+  // ---- the game dictionary
   const DictPtr& live() const { return live_; }
   const DictPtr& base() const { return base_; }
   DictPtr dictionary();
@@ -238,7 +238,7 @@ class Rules {
   bool hasStat(Ref x, bool power) const;
   bool usable(Ref object);
 
-  // ---- the board (js/engine/board.js)
+  // ---- the board
   int controllerOf(Ctx& c, Ref x);  // with the maps of that context
   int controllerOf(Ref x);
   Value rule(Ctx& c, Text name, std::vector<Value> values) { return c.call(name, std::move(values)); }
@@ -322,7 +322,7 @@ class Rules {
   List offer(Ctx& c, int player, const Value& tree, const List& real);
 
   // ---- the stack (rules/stack.cpp)
-  const Spell* spellOf(const Object& o) const;  // what a stack object runs
+  const Spell* spellOf(const Object& o) const;                                             // what a stack object runs
   Text putFree(Ctx& c, Ref id, const Spell& s, Ctx in, Skip skip, Text kind, int player);  // .. settled inside a frame
   int castFree(Ctx& c, const List& cards, const Value& ignore, int by);
   int copySpell(Ctx& c, const List& cards);
@@ -345,7 +345,8 @@ class Rules {
   bool canAttack(Ref x);
 
   // ---- for the views (view/)
-  // runs fn in the game as it is at the open question, in the middle of its step; then all is undone. mid: only when a spell resolves
+  // runs fn in the game as it is at the open question, in the middle of its step; then all is undone. mid: only when a spell
+  // resolves
   bool isGranted(Ref holder) { return granted() && granted()->contains(keyOf(holder)); }  // a passive gives it spells
   bool atQuestion(bool mid, const std::function<void()>& fn);
   bool canCancel() const;
@@ -353,7 +354,7 @@ class Rules {
   Value cancelName();
   bool over() const;
   std::vector<std::pair<int, int>> turnOrder(int n);  // {turn, player}, the current one first
-  struct MapRecord {  // a map of the game dictionary: whose it is
+  struct MapRecord {                                  // a map of the game dictionary: whose it is
     Text name;
     Value source, spell;
     std::function<List()> held;
@@ -368,7 +369,7 @@ class Rules {
   // a condition as a player sees it: {ok: true / false / "?", nums: [{who, a, need, op}]}, null when it cannot be told
   Json judge(const Value& tree, const Ctx& c, int player);
 
-  // ---- targets (js/engine/targets.js)
+  // ---- targets
   List touch(Ctx& c, const List& xs);  // those an action may change
   bool sees(int player, Ref x);        // through the clouds
   // n of the options (min: the fewest, -1 = n); asked only when there is something to choose
@@ -491,7 +492,7 @@ class Rules {
   } granted_;
   std::uint64_t askVersion_ = 0;
   std::unordered_map<std::string, std::pair<DictPtr, Value>> asked_;
-  int depth_ = 0;       // nodes inside nodes now
+  int depth_ = 0;  // nodes inside nodes now
   unsigned calls_ = 0;
   std::vector<std::string> asking_;
   std::uint64_t fitVersion_ = 0;

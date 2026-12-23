@@ -1,5 +1,5 @@
 // cards.hpp - the cards of the game as a client needs them: loaded once from the card files, for the deck builder and for every
-// game (js/content/engine-cards.js, engine-decks.js, engine-stages.js). JSON in, JSON out, no files.
+// game. JSON in, JSON out, no files.
 #pragma once
 #include <memory>
 #include <string>

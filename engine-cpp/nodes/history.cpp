@@ -1,4 +1,4 @@
-// history.cpp - what happened, read from the events (js/engine/nodes/history.js, look.js, stack.js): never kept on the objects.
+// history.cpp - what happened, read from the events: never kept on the objects.
 #include <algorithm>
 
 #include "rules/rules.hpp"
@@ -37,30 +37,45 @@ double amount(const State& st, const Record& e, Text kind, int p) {
   const auto moved = [&](Text as) { return move && field(e, w::as).is(as) && mine() ? 1.0 : 0.0; };
   const bool here = playerOf(field(e, w::player)) == p;
   switch (kind.n) {
-    case w::n_draws: return moved(w::draw);
-    case w::n_mills: return moved(w::mill);
-    case w::n_discards: return moved(w::discard);
-    case w::n_attacks: return moved(w::attack);
+    case w::n_draws:
+      return moved(w::draw);
+    case w::n_mills:
+      return moved(w::mill);
+    case w::n_discards:
+      return moved(w::discard);
+    case w::n_attacks:
+      return moved(w::attack);
     case w::n_addedFromDeck:
       return move && at(e, w::from, w::deck) && at(e, w::to, w::hand) && !field(e, w::as).is(w::draw) &&
              !field(e, w::as).is(w::deal) && mine();
-    case w::n_casts: return type.is(w::cast) && here;
-    case w::n_summons: return move && !at(e, w::from, w::board) && at(e, w::to, w::board) && here;
+    case w::n_casts:
+      return type.is(w::cast) && here;
+    case w::n_summons:
+      return move && !at(e, w::from, w::board) && at(e, w::to, w::board) && here;
     case w::n_mainSummons:
-      return move && !at(e, w::from, w::board) && at(e, w::to, w::board) && field(*field(e, w::to).record(), w::role).is(w::main) &&
-             here;
-    case w::n_deaths: return move && at(e, w::from, w::board) && at(e, w::to, w::gy) && mine();
+      return move && !at(e, w::from, w::board) && at(e, w::to, w::board) &&
+             field(*field(e, w::to).record(), w::role).is(w::main) && here;
+    case w::n_deaths:
+      return move && at(e, w::from, w::board) && at(e, w::to, w::gy) && mine();
     case w::n_unitDeaths:
       return move && at(e, w::from, w::board) && at(e, w::to, w::gy) && mine() && truthy(field(e, w::summon)) &&
              field(e, w::kind).is(w::unit);
-    case w::n_toGy: return move && at(e, w::to, w::gy) && !at(e, w::from, w::gy) && thing() && mine();
-    case w::n_moves: return move && thing() && mine();
-    case w::n_damageDealt: return type.is(w::damage) && here ? num(field(e, w::n)) : 0;
-    case w::n_damageTaken: return by(w::damage);
-    case w::n_lifeGained: return by(w::life);
-    case w::n_lifePaid: return by(w::paid);
-    case w::n_lifeLost: return by(w::damage) + by(w::paid);
-    default: return 0;
+    case w::n_toGy:
+      return move && at(e, w::to, w::gy) && !at(e, w::from, w::gy) && thing() && mine();
+    case w::n_moves:
+      return move && thing() && mine();
+    case w::n_damageDealt:
+      return type.is(w::damage) && here ? num(field(e, w::n)) : 0;
+    case w::n_damageTaken:
+      return by(w::damage);
+    case w::n_lifeGained:
+      return by(w::life);
+    case w::n_lifePaid:
+      return by(w::paid);
+    case w::n_lifeLost:
+      return by(w::damage) + by(w::paid);
+    default:
+      return 0;
   }
 }
 
@@ -69,7 +84,8 @@ template <class F>
 void newestFirst(Ctx& c, F f) {
   const auto& ev = c.st().events();
   const Event& now = c.run->event;
-  if (now && isMove(*now) && std::none_of(ev.rbegin(), ev.rend(), [&](const Event& e) { return same(field(*e, w::seq), field(*now, w::seq)); }))
+  if (now && isMove(*now) &&
+      std::none_of(ev.rbegin(), ev.rend(), [&](const Event& e) { return same(field(*e, w::seq), field(*now, w::seq)); }))
     if (f(*now, ev.size())) return;
   for (std::size_t i = ev.size(); i-- > 0;)
     if (f(*ev[i], i)) return;

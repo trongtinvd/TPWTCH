@@ -1,6 +1,6 @@
-// state.hpp - everything a game is at one moment: what js/engine/ keeps in "st". Plain structs without pointers between the parts;
-// an object is named by its Ref. Reading: the const functions. Changing: edit..() and add..(), which feed the undo log (undo.hpp).
-// "Maybe" is for a field JS leaves out or sets to null: the two are different in the hash.
+// state.hpp - everything a game is at one moment. Plain structs without pointers between the parts;
+// an object is named by its Ref. Reading: the const functions. Changing: edit..() and add..(), which feed the undo log
+// (undo.hpp). "Maybe" is for a field JS leaves out or sets to null: the two are different in the hash.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -59,13 +59,13 @@ struct Status {
   Maybe<double> amount;
   Maybe<Text> until;
   Maybe<Ref> source;
-  Maybe<int> player;                    // damage: who dealt it
-  Maybe<double> orig;                   // damage: as it was dealt
-  Maybe<Text> name;                     // counter
-  Maybe<int> secret;                    // map: the number of its secret
-  std::shared_ptr<const MapInfo> map;   // map
+  Maybe<int> player;                       // damage: who dealt it
+  Maybe<double> orig;                      // damage: as it was dealt
+  Maybe<Text> name;                        // counter
+  Maybe<int> secret;                       // map: the number of its secret
+  std::shared_ptr<const MapInfo> map;      // map
   std::optional<std::vector<Text>> flags;  // damage
-  std::vector<int> to;                  // revealed: to which players
+  std::vector<int> to;                     // revealed: to which players
 };
 
 // what a card or summon has printed on it; a change makes a new one
@@ -217,7 +217,7 @@ class State {
   // the counters and the history are read as they are, never through a cached value: they do not count as a change of the state
   Game& editGame() { return game_.edit(0); }
   void addEvent(Event e) { events_.push_back(std::move(e)); }
-  void changed() { touch(); }  // something a cached value may have read from the history
+  void changed() { touch(); }                          // something a cached value may have read from the history
   void setConfig(Value v) { config_ = std::move(v); }  // at the setup only: not undone
 
   // becomes a full copy of another game with the same table of texts (a bot's own game to try things in); no mark may be open
