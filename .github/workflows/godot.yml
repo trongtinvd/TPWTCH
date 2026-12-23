@@ -34,13 +34,22 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
+      # built only when the engine changed, not for every new scene or model
+      - name: The library of last time
+        id: kept
+        uses: actions/cache@v4
+        with:
+          path: |
+            godot/addons/tpwtch/bin
+            godot/build/web
+          key: library-${{ matrix.name }}-${{ hashFiles('engine-cpp/**', '!engine-cpp/cli/**', '!engine-cpp/tests/**', '!engine-cpp/**/*.md', '.github/workflows/godot.yml') }}
       - name: Build
-        if: matrix.name == 'windows' || matrix.name == 'linux'
+        if: steps.kept.outputs.cache-hit != 'true' && (matrix.name == 'windows' || matrix.name == 'linux')
         run: |
           cmake -S engine-cpp/godot -B out -DCMAKE_BUILD_TYPE=Release
           cmake --build out --config Release --parallel 4
       - name: Build (Android)
-        if: matrix.name == 'android'
+        if: steps.kept.outputs.cache-hit != 'true' && matrix.name == 'android'
         run: |
           cmake -S engine-cpp/godot -B out -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake \
@@ -48,12 +57,12 @@ jobs:
             -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384
           cmake --build out --parallel 4
       - name: Emscripten
-        if: matrix.name == 'web'
+        if: steps.kept.outputs.cache-hit != 'true' && matrix.name == 'web'
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk ~/emsdk
           ~/emsdk/emsdk install 4.0.20 && ~/emsdk/emsdk activate 4.0.20
       - name: Build (web)
-        if: matrix.name == 'web'
+        if: steps.kept.outputs.cache-hit != 'true' && matrix.name == 'web'
         run: |
           source ~/emsdk/emsdk_env.sh
           emcmake cmake -S engine-cpp -B out -DCMAKE_BUILD_TYPE=Release
@@ -69,12 +78,16 @@ jobs:
 
   release:
     needs: library
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}  # what could be built, when one of them failed
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
+      # one that failed today stays as it was
+      - name: The release of last time
+        run: |
+          gh release download library --pattern tpwtch-library.zip --dir /tmp && (cd godot && unzip -qo /tmp/tpwtch-library.zip) || echo "the first one"
       - uses: actions/download-artifact@v5
         with:
           pattern: library-*

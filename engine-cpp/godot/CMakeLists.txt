@@ -7,6 +7,8 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 set(TPWTCH_CLI OFF)
+# one Windows runtime for the engine and godot-cpp, inside the library: the player needs to install nothing
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded" CACHE STRING "")
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 add_subdirectory(.. engine)
 

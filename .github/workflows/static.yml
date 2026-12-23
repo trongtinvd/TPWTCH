@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The headless rules tests run first: a failing check blocks the deploy
+  # The headless rules tests run beside the build: a failing check blocks the deploy
   test:
     runs-on: ubuntu-latest
     steps:
@@ -42,13 +42,21 @@ jobs:
   # re-runs only the deploy, which reuses this upload. Upload and deploy in one job uploaded a second "github-pages" artifact on
   # every re-run, and deploy-pages refuses a run with two (run #131)
   build:
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
       # the Godot game at /play/ ; when a step fails the page itself is still published
+      - name: The web library of last time
+        id: kept
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/web/tpwtch.js
+            ~/web/tpwtch.wasm
+          key: web-library-${{ hashFiles('engine-cpp/**', '!engine-cpp/cli/**', '!engine-cpp/tests/**', '!engine-cpp/**/*.md', '.github/workflows/static.yml') }}
       - name: Rules library for the web
+        if: steps.kept.outputs.cache-hit != 'true'
         continue-on-error: true
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk ~/emsdk
@@ -76,7 +84,7 @@ jobs:
           # Upload entire repository
           path: '.'
   deploy:
-    needs: build
+    needs: [test, build]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

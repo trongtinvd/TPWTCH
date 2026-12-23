@@ -25,7 +25,11 @@ func _ready() -> void:
 		while JavaScriptBridge.eval("typeof window.tpwRequest === 'function' ? 1 : 0") != 1:
 			await get_tree().create_timer(0.05).timeout
 	else:
-		problem = "The rules library is missing: run get-library.bat in the project folder, then open the project again."
+		var v := Engine.get_version_info()
+		if v.major == 4 and v.minor < 8:
+			problem = "This project needs Godot 4.8, this is Godot %d.%d. Close it and open the project with 4.8." % [v.major, v.minor]
+		else:
+			problem = "The rules library is missing. Close Godot, run get-library.bat in the project folder, then open the project again."
 		push_error(problem)
 		return
 	_load_cards()

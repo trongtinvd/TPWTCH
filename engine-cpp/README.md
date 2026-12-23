@@ -78,7 +78,7 @@ A spell tree is a `Value`: a list that starts with the name of its node, never c
 | what the greedy bot decides in golden games: the commands, scores and reasoning | `node tests/run.js --cpp-bots=FILE`, then `tpwtch-cli bots FILE engine-cpp` | `ctest` |
 | whole games through the API: every message to both seats, their logs in words, the bots | `node tests/run.js --cpp-games=FILE`, then `tpwtch-cli games FILE engine-cpp` | `ctest` |
 | what every JS test suite does: each command and spell node, with the state before it; what the seats see after every 5th command (`--step=1`: every one) | `node tests/run.js --cpp-suites=FILE`, then `tpwtch-cli suites FILE engine-cpp` | `ctest` |
-| new random games | `node tests/run.js --cpp-fuzz=DIR --fuzz=100 --seed=5000`, then `tpwtch-cli play engine-cpp DIR` | GitHub, 40 other games on every push |
+| new random games | `node tests/run.js --cpp-fuzz=DIR --fuzz=100 --seed=5000`, then `tpwtch-cli play engine-cpp DIR` | GitHub, 10 other games on every push |
 
 So a new JS test tests both engines. Rare cases no game reaches stand in `tests/suites/engine-corners.js`.
 

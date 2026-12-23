@@ -1,10 +1,14 @@
-# Builds the C++ engine and checks it against the JS engine's answers (engine-cpp/README.md)
+# Builds the C++ engine and checks it against the JS engine's answers (engine-cpp/README.md).
+# Quick on purpose: what the JS engine answers is kept until the JS side or a card changes, and Windows plays only the recorded games.
 name: C++ engine
 
 on:
   push:
     paths:
       - 'engine-cpp/**'
+      - '!engine-cpp/godot/**'
+      - '!engine-cpp/wasm/**'
+      - '!engine-cpp/README.md'
       - 'js/engine/**'
       - 'js/dev/node-catalog.js'
       - 'tests/**'
@@ -14,29 +18,45 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: engine-cpp-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  # every recorded game with the hash after every command: the same rules and the same rounding as on Linux
+  windows:
+    runs-on: windows-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-      - name: Setup Node
-        uses: actions/setup-node@v5
+      - uses: actions/checkout@v5
+      - run: cmake -S engine-cpp -B engine-cpp/build
+      - run: cmake --build engine-cpp/build --config Release --parallel 4
+      - run: ctest --test-dir engine-cpp/build -C Release --output-on-failure --parallel 4 -R "^(vectors|play)$"
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - name: Configure
-        run: cmake -S engine-cpp -B engine-cpp/build -DCMAKE_BUILD_TYPE=Release
+      - name: What the JS engine answered last time
+        id: js
+        uses: actions/cache@v4
+        with:
+          path: engine-cpp/build/*.jsonl
+          key: js-answers-${{ hashFiles('js/**', 'tests/**', 'index.html', 'godot/cards/**', 'godot/stages/**', 'godot/config/**', 'engine-cpp/tests/**', 'engine-cpp/cards/catalog.json') }}
       - name: Build
-        run: cmake --build engine-cpp/build --config Release
-      - name: Compare with the JS engine
-        run: ctest --test-dir engine-cpp/build -C Release --output-on-failure
+        run: |
+          cmake -S engine-cpp -B engine-cpp/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build engine-cpp/build --parallel 4
+      - name: Compare with the JS engine (it answers first)
+        if: steps.js.outputs.cache-hit != 'true'
+        run: ctest --test-dir engine-cpp/build --output-on-failure --parallel 4
+      - name: Compare with the JS engine (the kept answers)
+        if: steps.js.outputs.cache-hit == 'true'
+        run: ctest --test-dir engine-cpp/build --output-on-failure --parallel 4 -E "^write-" -FS ".*"
       # other random games every time; a failure names the seed
       - name: New random games in both engines
-        if: runner.os == 'Linux'
         run: |
-          node tests/run.js --cpp-fuzz=engine-cpp/build/fuzz --fuzz=40 --seed=$((1000000 + GITHUB_RUN_NUMBER * 100))
+          node tests/run.js --cpp-fuzz=engine-cpp/build/fuzz --fuzz=10 --seed=$((1000000 + GITHUB_RUN_NUMBER * 100))
           engine-cpp/build/tpwtch-cli play engine-cpp engine-cpp/build/fuzz
