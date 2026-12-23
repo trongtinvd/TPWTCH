@@ -23,6 +23,7 @@ GitHub does the same on Linux and Windows for every push that touches this folde
 | `state/` | everything a game is at one moment, and the undo log |
 | `rules/` | the card pool ready to play, the evaluator of spell trees, the dictionary of maps, moves, triggers, damage, the stack, combat, the turn and the commands |
 | `nodes/` | one function per catalog node, grouped as in `js/engine/nodes/` |
+| `view/` | what one seat may see, as JSON: the view, the events, the commands open to a player; the card text in plain English |
 | `cli/` | the command line; the only part that reads files |
 | `tests/golden/` | the golden set: recorded games with the hash of the state after every command |
 | `tests/vectors.json` | inputs with the JS engine's answers, made from JS |
@@ -53,16 +54,23 @@ A spell tree is a `Value`: a list that starts with the name of its node, never c
 
 `tpwtch-cli play engine-cpp` plays every golden game and compares the hash after every command (part of `ctest`). `tpwtch-cli dump engine-cpp golden-007.json 12` prints the state of that game after 12 commands.
 
-## Compared with JS in three ways
+## What a seat sees
+
+`Views views(rules);` (made before `setUp`, it also gives the questions their words) then `views.see(seat)`, `views.event(e, seat)` and `views.actions(player)` give the same JSON as `EngineView` and `EngineEvents` in JS. A client draws this and never the state: a hidden card is only a stub whose id says nothing about the card; `views.real(seat, id)` turns that id back when it comes in an answer. While a question waits in the middle of a resolution, the view shows the board as it is at that moment. The texts of a view are never part of the hash.
+
+`tpwtch-cli view engine-cpp golden-004.json 150 "seat 0"` prints what seat 0 sees after 150 commands (also `all`, `"events 1"`, `"commands 0"`).
+
+## Compared with JS in four ways
 
 | What | Command | Where |
 |---|---|---|
 | the golden games | `tpwtch-cli play engine-cpp` | `ctest` |
-| what every JS test suite does: each command and spell node, with the state before it | `node tests/run.js --cpp-suites=FILE`, then `tpwtch-cli suites FILE engine-cpp` | `ctest` |
+| what each seat sees in the golden games: views, events, open commands, ids | `node tests/run.js --cpp-views=FILE`, then `tpwtch-cli views FILE engine-cpp` | `ctest` |
+| what every JS test suite does: each command and spell node, with the state before it; what the seats see after every 5th command (`--step=1`: every one) | `node tests/run.js --cpp-suites=FILE`, then `tpwtch-cli suites FILE engine-cpp` | `ctest` |
 | new random games | `node tests/run.js --cpp-fuzz=DIR --fuzz=100 --seed=5000`, then `tpwtch-cli play engine-cpp DIR` | GitHub, 40 other games on every push |
 
 So a new JS test tests both engines. Rare cases no game reaches stand in `tests/suites/engine-corners.js`.
 
 ## Not built yet
 
-What a seat sees (the views), the words of the log, the bot, the Godot and browser builds.
+The words of the log (`js/game/log-words.js`, made from the events of a seat alone), the bot, the Godot and browser builds.

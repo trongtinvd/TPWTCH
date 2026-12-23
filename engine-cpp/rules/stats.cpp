@@ -309,7 +309,9 @@ DictPtr Rules::dictionary() {
       d = extendStatus(d, l.holder, *l.status);
       const Status& s = *l.status;
       maps.push_back({s.map->name, s.source ? Value::of(*s.source) : Value(), s.map->spell && s.map->spell->n ? Value(*s.map->spell) : Value(),
-                      [x = Value::of(l.holder)] { return List{x}; }, d});
+                      [x = Value::of(l.holder)] { return List{x}; }, d, l.seq,
+                      s.map->desc ? Value(*s.map->desc) : Value(), s.until && s.until->n ? Value(*s.until) : Value(), s.map->to, s.secret, false});
+      if (maps.back().name == w::hp) maps.back().name = w::maxHp;
       continue;
     }
     Ctx c = context(-1, d);
@@ -322,14 +324,21 @@ DictPtr Rules::dictionary() {
       c.controller = l.holder.number();
       c.self = Value::of(l.holder);
     }
-    for (const Value& v : runSpell(*l.spell, c))
-      if (const auto* e = dynamic_cast<const MapEntry*>(v.boxed())) {
+    const auto made = runSpell(*l.spell, c);
+    for (std::size_t i = 0; i < made.size(); ++i)
+      if (const auto* e = dynamic_cast<const MapEntry*>(made[i].boxed())) {
         d = extend(d, e->name, e->fn);
-        maps.push_back({e->name, Value::of(l.holder), l.spell->name.n ? Value(l.spell->name) : Value(), e->held, d});
+        maps.push_back({e->name, Value::of(l.holder), l.spell->name.n ? Value(l.spell->name) : Value(), e->held, d, l.seq,
+                        l.spell->desc.n ? Value(l.spell->desc) : Value(), Value(), l.spell->effect[i], {}, true});
       }
   }
   dict_ = {st.version(), d, std::move(maps)};
   return d;
+}
+
+const std::vector<Rules::MapRecord>& Rules::maps() {
+  dictionary();
+  return dict_.maps;
 }
 
 // what refused: the newest map on a rule that holds this thing and turned the answer from yes to no: {whose it is, its spell}

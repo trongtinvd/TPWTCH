@@ -141,13 +141,15 @@ List Rules::byAge(const List& ids) const {
   return list;
 }
 
+// an avatar's own life, else what the game gives, else 20
+int Rules::startLife(int p) const {
+  if (st.player(p).life) return *st.player(p).life;
+  const Value& given = st.config(w::life);
+  return given.isNull() ? 20 : static_cast<int>(num(given));
+}
 double Rules::life(int p) {
   const Player& pl = st.player(p);
-  double n = 20;
-  if (pl.life)
-    n = *pl.life;
-  else if (const Record* cfg = st.config().record())
-    if (const Value* v = get(*cfg, w::life); v && !v->isNull()) n = num(*v);
+  double n = startLife(p);
   for (const Status& s : pl.statuses) {
     if (s.kind == StatusKind::life) n += *s.amount;
     if (s.kind == StatusKind::damage || s.kind == StatusKind::paid) n -= *s.amount;

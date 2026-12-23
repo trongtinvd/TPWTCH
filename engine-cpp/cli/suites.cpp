@@ -10,8 +10,11 @@
 #include <string>
 
 #include "cli/check.hpp"
+#include "cli/look.hpp"
+#include "core/hash.hpp"
 #include "rules/common.hpp"
 #include "state/state_json.hpp"
+#include "view/view.hpp"
 
 namespace tpw::cli {
 namespace {
@@ -72,7 +75,9 @@ int suites(const std::filesystem::path& file, const std::filesystem::path& dir) 
       become(st, j["state"]);
       for (const Json& e : j.at("events")) st.addEvent(toEvent(e, texts));
       Rules rules(pool, st);
+      std::unique_ptr<Views> views;
       if (act) {
+        views = std::make_unique<Views>(rules);
         ++acts;
         const Value cmd = toValue(j["act"][1], texts);
         const int p = j["act"][0].is_number_integer() ? j["act"][0].get<int>() : -1;
@@ -98,6 +103,16 @@ int suites(const std::filesystem::path& file, const std::filesystem::path& dir) 
         if (!answers.wrong.empty()) got = answers.wrong;
       }
       hash = StepHasher().step(st);
+      if (j.contains("seen"))
+        for (std::size_t i = 0; i < kLooks.size(); ++i) {
+          std::string saw;
+          try {
+            saw = hex(fnv(plainText(look(*views, st, kLooks[i], j["from"].get<int>()))));
+          } catch (const std::exception& e) {
+            saw = std::string("stopped: ") + e.what();
+          }
+          check.eq(name + ": " + kLooks[i], saw, j["seen"][i].get<std::string>());
+        }
     } catch (const std::exception& e) {
       got = std::string("stopped: ") + e.what();
     }

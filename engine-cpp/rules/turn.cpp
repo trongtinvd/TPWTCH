@@ -74,6 +74,30 @@ int Rules::pickRace(Maybe<int> last) {
   log({{w::type, w::raceAdvanced}, {w::player, q}, {w::by, speed}, {w::distance, distance}, {w::speed, next}});
   return p;
 }
+// the next n turns, the current one first: the race played on, nothing changed
+std::vector<std::pair<int, int>> Rules::turnOrder(int n) {
+  if (!st.turn() || !st.turn()->player) return {};
+  int turn = st.turn()->n, p = *st.turn()->player;
+  std::vector<std::pair<int, int>> out{{turn, p}};
+  double race[2][3] = {};
+  const bool races = static_cast<bool>(st.game().race);
+  if (races)
+    for (int q = 0; q < 2; ++q)
+      for (int k = 0; k < 3; ++k) race[q][k] = num(in(at(*st.game().race, q), kRace[k]));
+  for (int i = 1; i < n; ++i) {
+    int next = 1 - p;
+    if (races) {
+      for (int k = 2; k >= 0; --k)
+        if (race[0][k] != race[1][k]) next = race[0][k] > race[1][k] ? 0 : 1;
+      double* other = race[1 - next];
+      other[0] += other[1];
+      other[1] += other[2];
+    }
+    p = next;
+    out.emplace_back(++turn, p);
+  }
+  return out;
+}
 int Rules::nextPlayer(Maybe<int> last) {
   if (st.game().race) return pickRace(last);
   return last ? 1 - *last : tpw::whole(num(st.config(w::first)));

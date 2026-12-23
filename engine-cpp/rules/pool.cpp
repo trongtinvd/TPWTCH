@@ -73,7 +73,9 @@ struct Compiler {
 
 bool Spell::worksIn(Text place) const { return std::find(in.begin(), in.end(), place) != in.end(); }
 
-Pool::Pool(const LoadedPool& loaded, const Json& catalog, std::shared_ptr<Texts> texts) : texts_(std::move(texts)) {
+Pool::Pool(LoadedPool given, const Json& catalog, std::shared_ptr<Texts> texts)
+    : loaded_(std::move(given)), catalog_(catalog), texts_(std::move(texts)) {
+  const LoadedPool& loaded = loaded_;
   const Compiler c{*texts_};
   for (const std::string& id : loaded.order) {
     const Json& j = loaded.cards.at(id);
@@ -134,6 +136,10 @@ bool Pool::onlyReads(const Value& t) const {
   return std::all_of(l->begin(), l->end(), [&](const Value& x) { return onlyReads(x); });
 }
 
+const Json* Pool::source(const std::string& id) const {
+  const auto it = loaded_.cards.find(id);
+  return it == loaded_.cards.end() ? nullptr : &it->second;
+}
 const Card* Pool::card(Text id) const {
   const auto it = byId_.find(id.n);
   return it == byId_.end() ? nullptr : it->second;

@@ -47,6 +47,7 @@ Value addMap(Ctx& c, const Args& a) {
         called = k->name;
     }
     e.emplace_back(w::spell, called);
+    if (r.wording) e.emplace_back(w::text_, r.wording->expr(c.node, false, false));
     r.editStatuses(on).push_back(std::move(y));
     r.note(std::move(e));
     ++n;

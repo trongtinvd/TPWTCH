@@ -122,4 +122,52 @@ bool Rules::hidden(const Value& tree, Ctx c, int player) {
   return k.any;
 }
 
+// ---- a condition as a player sees it. nums: one for each comparison with a fixed number under and / or / not ("You 6 of 8")
+namespace {
+bool names(const Value& t, Text who) {  // does it hold player(who)?
+  const List* l = t.list();
+  if (!l) return false;
+  if (l->size() == 2 && (*l)[0].is(w::player) && (*l)[1].is(who)) return true;
+  return std::any_of(l->begin(), l->end(), [&](const Value& x) { return names(x, who); });
+}
+}  // namespace
+
+Json Rules::judge(const Value& tree, const Ctx& c, int player) {
+  const auto look = [&](const Value& t) {
+    Watch k;
+    k.player = player;
+    Ctx in = c;
+    in.watch = &k;
+    Value v = in.eval(t);
+    return std::pair{std::move(v), k.any};
+  };
+  try {
+    const auto [all, unsure] = look(tree);
+    Json nums = Json::array();
+    const std::function<void(const Value&)> walk = [&](const Value& t) {
+      const List* l = t.list();
+      if (!l || l->empty()) return;
+      const Value& node = (*l)[0];
+      if (node.is(w::and_) || node.is(w::or_)) {
+        for (std::size_t i = 1; i < l->size(); ++i) walk((*l)[i]);
+        return;
+      }
+      if (node.is(w::not_)) return l->size() > 1 ? walk((*l)[1]) : void();
+      const bool more = node.is(w::greaterThan);
+      if ((!more && !node.is(w::lessThan)) || l->size() < 3) return;
+      const List* fixed = (*l)[2].list();
+      if (!fixed || fixed->size() < 2 || !(*fixed)[0].is(w::value) || !(*fixed)[1].number()) return;
+      const auto [v, hides] = look((*l)[1]);
+      nums.push_back({{"who", names((*l)[1], w::me) ? "me" : names((*l)[1], w::foe) ? "foe" : ""},
+                      {"a", hides ? Json("?") : Json(num(v))},
+                      {"need", *(*fixed)[1].number() + (more ? 1 : -1)},
+                      {"op", more ? ">=" : "<="}});
+    };
+    walk(tree);
+    return {{"ok", unsure ? Json("?") : Json(truthy(all))}, {"nums", std::move(nums)}};
+  } catch (const std::exception&) {
+    return nullptr;
+  }
+}
+
 }  // namespace tpw

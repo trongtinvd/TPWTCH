@@ -16,9 +16,9 @@ int who(const Ctx& c, const Value& word) {
   return word.is(w::me) ? c.controller : word.is(w::foe) ? 1 - c.controller : -1;
 }
 Value playerValue(int p) { return p < 0 ? Value() : Value(p); }
-// a written question: any text but blanks
-bool written(const Value& v, const Texts& texts) {
-  return v.text() && texts.str(*v.text()).find_first_not_of(" \t\r\n") != std::string::npos;
+Record with(int p, Record more) {
+  more.emplace_back(w::player, playerValue(p));
+  return more;
 }
 int minOf(const Value& need) { return need.is(w::optional_) ? 0 : -1; }
 int count(Ctx& c, const Args& a, std::size_t i) { return static_cast<int>(std::clamp(std::floor(c.num(a, i)), -1e9, 1e9)); }
@@ -29,8 +29,8 @@ List pick(Ctx& c, const Args& a, const Value& text, const Value& need) {
   const List real = c.set(a, 1);
   const List options = c.secret ? c.rules->offer(c, p, a.raw(1), real) : real;  // a secret pick: no option tells what a cloud hides
   if (n > 0 && options.empty())
-    c.rules->foundNothing(c, w::pick, node, {{w::player, playerValue(p)}, {w::quoted, written(text, c.rules->texts)}});
-  return c.rules->choose(c, p, options, n, {{w::kind, w::pick}}, minOf(need));
+    c.rules->foundNothing(c, w::pick, node, with(p, c.rules->nothingToDo(c, c.node, text, p)));
+  return c.rules->choose(c, p, options, n, c.rules->askAbout(c, w::pick, c.node, text, p), minOf(need));
 }
 
 // ---- pickTotal: with total s and smallest worth m picked so far, is there a choice among the groups (one of each) that reaches
@@ -109,10 +109,20 @@ Value pickTotal(Ctx& c, const Args& a) {
       if (it->second) options.push_back(i->x);
     }
     if (options.empty()) {
-      r.foundNothing(c, w::pick, node, {{w::player, playerValue(p)}, {w::quoted, written(a.raw(5), r.texts)}});
+      // only a written text says what it was
+      const Value text = r.written(a.raw(5));
+      Record note{{w::player, playerValue(p)}, {w::quoted, !text.isNull()}};
+      if (r.wording) note.insert(note.end(), {{w::prompt, text}, {w::prompt1, text}});
+      r.foundNothing(c, w::pick, node, std::move(note));
       return List{};
     }
-    const List got = r.choose(c, p, options, 1, {{w::kind, w::pick}}, 0);
+    Record about = r.askAbout(c, w::pick, c.node, a.raw(5), p);
+    if (r.wording) {
+      const Value said = about.back().second;
+      about.back().second = r.texts.of((said.isNull() ? "Choose" : r.texts.str(*said.text())) + " (" + jsText(sum, r.texts) + " of " +
+                                       jsText(need, r.texts) + ")");
+    }
+    const List got = r.choose(c, p, options, 1, std::move(about), 0);
     if (got.empty()) return List{};
     const auto i = std::find_if(items.begin(), items.end(), [&](const Item& x) { return same(x.x, got[0]); });
     out.push_back(*i);
@@ -172,7 +182,7 @@ void choiceNodes(const Adder& add) {
       return Value(std::move(out));
     }
     const int p = who(c, c.arg(a, 0));
-    return Value(r.resolve(c, r.choose(c, p, r.cloudOptions(c, p, from, false), count(c, a, 2), {{w::kind, w::target}}, minOf(a.raw(3))),
+    return Value(r.resolve(c, r.choose(c, p, r.cloudOptions(c, p, from, false), count(c, a, 2), r.askAbout(c, w::target, c.node, a.raw(4), p), minOf(a.raw(3))),
                            from));
   });
   // one of the modes: picked when the spell was put on the stack, or now (chooseNow, or a run without the stack)
@@ -201,6 +211,7 @@ void choiceNodes(const Adder& add) {
     if (ps.empty()) return Value(0);
     Record about{{w::kind, w::sayYes}};
     if (!c.it.isNull()) about.emplace_back(w::it_, c.it);
+    if (const Value text = c.rules->written(a.raw(1)); !text.isNull()) about.emplace_back(w::prompt, text);
     const List got = c.rules->choose(c, playerOf(ps[0]), {w::yes, w::no}, 1, std::move(about));
     return Value(!got.empty() && got[0].is(w::yes) ? 1 : 0);
   });

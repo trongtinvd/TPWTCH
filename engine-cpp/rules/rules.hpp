@@ -18,6 +18,7 @@
 
 namespace tpw {
 
+inline std::uint64_t keyOf(Ref r) { return static_cast<std::uint64_t>(r.kind()) << 32 | static_cast<std::uint32_t>(r.number()); }
 using Params = std::vector<std::pair<Text, Value>>;
 
 // what the nodes of one run of a spell tell each other
@@ -71,6 +72,15 @@ struct Watch {
   bool any = false;    // something hidden was read
   bool board = false;  // the set itself takes in hidden zones
   std::shared_ptr<const std::vector<int>> hiddenZones;
+};
+
+// the words of questions and of the log, made while playing (view/view.hpp). Without one nothing is worded: bots, trials
+struct Wording {
+  virtual ~Wording() = default;
+  // a tree as one line, null when it has no words. swapped: as the other player reads it; names: with the names of cards
+  virtual Value expr(const Value& tree, bool swapped, bool names) = 0;
+  // an answer in words, for player 0, player 1 and a full log
+  virtual Value said(const struct Choice& c, const List& ids, int player) = 0;
 };
 
 struct Thunk;  // previousValue: worked out when it is read
@@ -195,6 +205,8 @@ class Rules {
   State& st;
   const Pool& pool;
   Texts& texts;
+
+  Wording* wording = nullptr;
 
   // ---- running
   Ctx context(int controller = -1, DictPtr dict = nullptr);  // no dict: the game dictionary, live
@@ -326,6 +338,30 @@ class Rules {
   void declareAttack(Ref attacker);
   bool canAttack(Ref x);
 
+  // ---- for the views (view/)
+  // runs fn in the game as it is at the open question, in the middle of its step; then all is undone. mid: only when a spell resolves
+  bool isGranted(Ref holder) { return granted() && granted()->contains(keyOf(holder)); }  // a passive gives it spells
+  bool atQuestion(bool mid, const std::function<void()>& fn);
+  bool canCancel() const;
+  bool canBack() const { return st.choice() && !st.choice()->answers.list()->empty() && !st.choice()->told; }
+  Value cancelName();
+  bool over() const;
+  std::vector<std::pair<int, int>> turnOrder(int n);  // {turn, player}, the current one first
+  struct MapRecord {  // a map of the game dictionary: whose it is
+    Text name;
+    Value source, spell;
+    std::function<List()> held;
+    DictPtr after;  // the dictionary with this map
+    int seq = 0;
+    Value desc, until, tree;
+    Maybe<int> secret;
+    bool passive = false;
+  };
+  const std::vector<MapRecord>& maps();  // oldest first
+  int startLife(int player) const;
+  // a condition as a player sees it: {ok: true / false / "?", nums: [{who, a, need, op}]}, null when it cannot be told
+  Json judge(const Value& tree, const Ctx& c, int player);
+
   // ---- targets (js/engine/targets.js)
   List touch(Ctx& c, const List& xs);  // those an action may change
   bool sees(int player, Ref x);        // through the clouds
@@ -336,6 +372,13 @@ class Rules {
   List cloudOptions(Ctx& c, int player, const List& from, bool board);
   List resolve(Ctx& c, const List& declared, const List& from);  // what declared targets stand for now
   void foundNothing(Ctx& c, Text kind, Node node, Record more);
+  // a tree as a player reads it; the text written for a question (without spaces around it), null when there is none
+  Value worded(const Ctx& c, int player, const Value& tree);
+  Value written(const Value& text);
+  // what a question is about: its kind, and its written text or else the statement that asks
+  Record askAbout(const Ctx& c, Text kind, const Value& node, const Value& text, int player);
+  // the prompts of a foundNothing note, one per player
+  Record nothingToDo(const Ctx& c, const Value& node, const Value& text, int player);
 
   const Card* cardOf(const Object& o) const { return o.cardId ? pool.card(*o.cardId) : nullptr; }
   // the card a card or summon is of (a Lesser Summon: the card it was made from)
@@ -383,6 +426,7 @@ class Rules {
   void leaveStack(Ref id, Text as);
   void resolveTop(Chooser* ch);
   void resolveStack();
+  Text perform(const Record& step, Asker& asker);
   Text step(const Value& step, const List& answers, bool fixed);
   Text tryStep(const Value& step);
   Text whyAnswer(int p, const Record& cmd);
@@ -390,8 +434,6 @@ class Rules {
   Text whyBack(int p);
   void back(int p);
   void cancel(int p);
-  bool canCancel() const;
-  Value cancelName();
   // the turn
   void turnStep(Text s);
   void drawByRule(int p, int n, Text as, Text how);
@@ -404,7 +446,6 @@ class Rules {
   void added(int p);
   void afterResolve();
   Text openFor(int p) const;
-  bool over() const;
   Text whyCommand(int p, Text t, const Record& cmd);
   void run(int p, Text t, const Record& cmd);
   void pass(int p);
@@ -413,12 +454,6 @@ class Rules {
   void attack(int p, Ref id);
   void resolveAttack(const Object& o);
 
-  struct MapRecord {  // a map of the game dictionary: whose it is (blame)
-    Text name;
-    Value source, spell;
-    std::function<List()> held;
-    DictPtr after;  // the dictionary with this map
-  };
   struct Layer;
   const SpellsNow& printedSpells(Text cardId);
   const SpellsNow& ownSpells(Ref holder);
@@ -469,7 +504,5 @@ void statusNodes(const Adder& add);
 void damageNodes(const Adder& add);
 void eventNodes(const Adder& add);
 void stackNodes(const Adder& add);
-
-inline std::uint64_t keyOf(Ref r) { return static_cast<std::uint64_t>(r.kind()) << 32 | static_cast<std::uint32_t>(r.number()); }
 
 }  // namespace tpw

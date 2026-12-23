@@ -35,6 +35,14 @@ bool reads(const Value& t) {  // does a cost read something that is only settled
   return std::any_of(l->begin(), l->end(), reads);
 }
 
+// no words while something is only tried
+struct Silent {
+  Rules& r;
+  Wording* was;
+  explicit Silent(Rules& rules) : r(rules), was(std::exchange(rules.wording, nullptr)) {}
+  ~Silent() { r.wording = was; }
+};
+
 struct Asked {};  // a cost asks something
 struct Refuser : Chooser {
   List ask(const Question&) override { throw Asked{}; }
@@ -85,6 +93,7 @@ struct Rules::Asker : Chooser {
   std::vector<Ref> seen;
   std::uint32_t rng = 0;
   bool drew = false;
+  std::function<void()> look;  // run when the step stops, in the middle of it
   Asker(Rules& rules, const List& a, int p) : r(rules), answers(a), player(p), events(rules.st.events().size()) {}
   std::vector<Ref> known() const {
     std::vector<Ref> out;
@@ -105,6 +114,7 @@ struct Rules::Asker : Chooser {
     const auto& ev = r.st.events();
     for (std::size_t i = events; i < ev.size(); ++i)
       drew |= field(*ev[i], w::type).is(w::move) && wasAt(*ev[i], w::from, w::deck);
+    if (look) look();
     throw Stop{};
   }
 };
@@ -217,6 +227,7 @@ Maybe<int> Rules::materialJob(const Ctx& c) const {
 
 // can the costs that need no answer be paid? Tried and undone, so a cast that cannot be paid is refused before any question
 bool Rules::costsPayable(const Spell& s, const Ctx& c) {
+  const Silent silent(*this);
   std::vector<const Value*> free;
   for (const Value& t : s.cost)
     if (!reads(t)) free.push_back(&t);
@@ -535,6 +546,7 @@ Text Rules::placeTrigger(const Pending& t, Chooser* ch) {
 }
 // could it go on the stack now? Tried with the first options as answers, and undone
 Text Rules::canPlace(const Pending& t) {
+  const Silent silent(*this);
   Trial trial(st);
   FirstOptions first;
   return placeTrigger(t, &first);
@@ -761,6 +773,44 @@ void Rules::resolveTop(Chooser* ch) {
 void Rules::resolveStack() { step(Record{{w::kind, w::resolve}, {w::p, st.object(st.stack().front()).controller}}, {}, false); }
 
 // ---- steps
+Text Rules::perform(const Record& s, Asker& asker) {
+  const Value kind = field(s, w::kind), command = field(s, w::cmd);
+  const int p = playerOf(field(s, w::p));
+  static const Record none;
+  const Record& cmd = command.record() ? *command.record() : none;
+  if (kind.is(w::cast)) return cast(p, cmd, &asker);
+  if (kind.is(w::activate)) return activate(p, cmd, &asker);
+  if (kind.is(w::resolve))
+    resolveTop(&asker);
+  else
+    putTriggers(&asker);
+  return {};
+}
+
+// the step runs once more up to the question, as it did the first time: the note of the question itself came after it
+bool Rules::atQuestion(bool mid, const std::function<void()>& fn) {
+  if (!st.choice()) return false;
+  const Choice c = *st.choice();
+  const Record& s = *c.step.record();
+  if (mid && !field(s, w::kind).is(w::resolve)) return false;
+  const Silent silent(*this);
+  Trial trial(st);
+  st.editChoice() = Maybe<Choice>::null();
+  --st.editGame().seq;
+  Asker asker(*this, *c.answers.list(), playerOf(field(s, w::p)));
+  bool there = false;
+  asker.look = [&] {
+    st.editChoice() = c;
+    there = true;
+    fn();
+  };
+  try {
+    perform(s, asker);
+  } catch (const Asker::Stop&) {
+  }
+  return there;
+}
+
 // runs a step with these answers. Why it cannot (nothing changed), or nothing: done, or a question waits
 // fixed: an earlier question of the step told its chooser something, or was the other player's, so it cannot be cancelled any
 // more
@@ -774,15 +824,7 @@ Text Rules::step(const Value& what, const List& answers, bool fixed) {
   {
     Trial trial(st);
     try {
-      Text no;
-      if (kind.is(w::cast))
-        no = cast(p, cmd, &asker);
-      else if (kind.is(w::activate))
-        no = activate(p, cmd, &asker);
-      else if (kind.is(w::resolve))
-        resolveTop(&asker);
-      else
-        putTriggers(&asker);
+      const Text no = perform(s, asker);
       if (!no.n) trial.keep();
       return no;
     } catch (const Asker::Stop&) {
@@ -818,6 +860,7 @@ Text Rules::step(const Value& what, const List& answers, bool fixed) {
                       : kind.is(w::resolve) ? Value(st.stack().front())
                                             : commandThing(cmd);
   if (truthy(about)) e.emplace_back(w::about, about);
+  if (const Value prompt = field(q.about, w::prompt); truthy(prompt)) e.emplace_back(w::prompt, prompt);
   log(std::move(e));
   return {};
 }
@@ -825,6 +868,7 @@ Text Rules::step(const Value& what, const List& answers, bool fixed) {
 // would a cast or an activation work? When it asks something, each single pick is tried: with none that works it is refused now,
 // not after the answer. Not looked into (= fine): the other player's questions, ones that tell something, several picks at once
 Text Rules::tryStep(const Value& what) {
+  const Silent silent(*this);
   const int p = playerOf(field(*what.record(), w::p));
   int left = 24;
   const std::function<Text(const List&)> look = [&](const List& answers) -> Text {
@@ -878,6 +922,7 @@ Text Rules::whyAnswer(int p, const Record& cmd) {
     if (!includes(*c.options.list(), x)) return w::answerOption;
   if (unique(ids).size() < ids.size()) return w::answerTwice;
   if (static_cast<double>(ids.size()) < c.min || static_cast<double>(ids.size()) > c.n) return w::answerCount;
+  const Silent silent(*this);
   Trial trial(st);
   st.editChoice() = Maybe<Choice>::null();
   const Text no = step(c.step, withAnswer(c, cmd), false);
@@ -886,8 +931,9 @@ Text Rules::whyAnswer(int p, const Record& cmd) {
 void Rules::answer(int p, const Record& cmd) {
   const Choice c = *st.choice();
   const Record& s = *c.step.record();
-  st.editChoice() = Maybe<Choice>::null();
   Record e{{w::type, w::answer}, {w::player, p}, {w::ids, field(cmd, w::ids)}};
+  if (wording) e.emplace_back(w::say, wording->said(c, *field(cmd, w::ids).list(), p));  // now: the picks may move or hide with it
+  st.editChoice() = Maybe<Choice>::null();
   if (c.about && truthy(field(*c.about->record(), w::secret))) e.emplace_back(w::secret, p);
   log(std::move(e));
   if (const Text no = step(c.step, withAnswer(c, cmd), c.fixed); no.n) {
@@ -906,6 +952,7 @@ Text Rules::whyBack(int p) {
   if (!st.choice() || st.choice()->player != p) return w::choice;
   const Choice c = *st.choice();
   if (c.answers.list()->empty() || c.told) return w::back;
+  const Silent silent(*this);
   Trial trial(st);
   st.editChoice() = Maybe<Choice>::null();
   const Text no = step(c.step, withoutLast(c), c.fixed);

@@ -372,6 +372,7 @@ Event toEvent(const Json& j, Texts& texts) {
   return std::make_shared<const Record>(std::move(r));
 }
 
+Json statusJson(const Status& s, const Texts& texts) { return Writer{texts}.out(s); }
 Json eventsJson(const State& st) { return Writer{st.texts()}.out(st.events()); }
 
 Json toJson(const State& st, const Json& events) {

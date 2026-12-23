@@ -253,11 +253,14 @@ void unmet(Ctx& c, const Value& t) {
     return;
   const Object* self = readsSelf(t) ? objectOf(c, c.self) : nullptr;
   const Value at = self ? Value(placeRecord(self->place)) : Value();
-  r.foundNothing(c, w::check, t.list(),
-                 {{w::player, playerOrNull(c.controller)},
-                  {w::self_, self ? Value(self->id) : Value()},
-                  {w::selfAt, at},
-                  {w::selfOwner, self ? Value(self->owner) : Value()}});
+  Record note = r.wording ? Record{{w::prompt, r.worded(c, c.controller, t)},
+                                   {w::prompt1, c.controller < 0 ? Value() : r.worded(c, 1 - c.controller, t)}}
+                          : Record{};
+  note.insert(note.end(), {{w::player, playerOrNull(c.controller)},
+                           {w::self_, self ? Value(self->id) : Value()},
+                           {w::selfAt, at},
+                           {w::selfOwner, self ? Value(self->owner) : Value()}});
+  r.foundNothing(c, w::check, t.list(), std::move(note));
 }
 bool isForce(const Value& t) {
   const List* l = t.list();
@@ -318,7 +321,10 @@ void actionNodes(const Adder& add) {
     for (const Value& p : touched(c, a)) {
       if (n < 1) continue;
       const auto& hand = c.st().pile(At::hand, playerOf(p));
-      for (const Value& x : c.rules->choose(c, playerOf(p), List(hand.begin(), hand.end()), n, {{w::kind, w::pick}}))
+      Record about{{w::kind, w::pick}};
+      if (c.rules->wording)
+        about.emplace_back(w::prompt, c.rules->texts.of("Discard " + std::to_string(n) + (n == 1 ? " card" : " cards") + " from your hand"));
+      for (const Value& x : c.rules->choose(c, playerOf(p), List(hand.begin(), hand.end()), n, about))
         k += c.rules->move(c, *x.ref(), w::gy, w::effect, {{w::as, w::discard}});
     }
     return Value(k ? 1 : 0);

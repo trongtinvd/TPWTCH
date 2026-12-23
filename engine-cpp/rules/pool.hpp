@@ -52,11 +52,14 @@ struct Card {
 class Pool {
  public:
   // catalog: cards/catalog.json. order: the cards in the order JS walks them (as loaded)
-  Pool(const LoadedPool& loaded, const Json& catalog, std::shared_ptr<Texts> texts);
+  Pool(LoadedPool loaded, const Json& catalog, std::shared_ptr<Texts> texts);
 
   Texts& texts() const { return *texts_; }
   const std::shared_ptr<Texts>& sharedTexts() const { return texts_; }
   const Card* card(Text id) const;
+  // the card as it was loaded, null when there is none; the node catalog (for card text)
+  const Json* source(const std::string& id) const;
+  const Json& catalog() const { return catalog_; }
   // the cards in the order they were loaded
   const std::vector<std::unique_ptr<Card>>& cards() const { return cards_; }
   const Spell* spell(Text ref) const;  // "cardId:activate:0" or "cardId:default"
@@ -69,6 +72,8 @@ class Pool {
   bool anyGrants() const { return !granters_.empty(); }
 
  private:
+  LoadedPool loaded_;
+  Json catalog_;
   std::shared_ptr<Texts> texts_;
   std::vector<std::unique_ptr<Card>> cards_;
   std::unordered_map<std::uint32_t, const Card*> byId_;

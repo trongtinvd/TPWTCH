@@ -17,7 +17,7 @@ add_library(tpwtch STATIC
   rules/moves.cpp rules/triggers.cpp rules/damage.cpp rules/stack.cpp rules/combat.cpp rules/turn.cpp
   nodes/math.cpp nodes/flow.cpp nodes/sets.cpp nodes/values.cpp nodes/history.cpp nodes/cards.cpp nodes/passives.cpp
   nodes/choices.cpp nodes/statuses.cpp nodes/actions.cpp
-  view/text.cpp)
+  view/text.cpp view/names.cpp view/view.cpp)
 target_include_directories(tpwtch PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(tpwtch SYSTEM PUBLIC third_party)
 if(MSVC)
@@ -29,7 +29,7 @@ else()
   endif()
 endif()
 
-add_executable(tpwtch-cli cli/main.cpp cli/states.cpp cli/play.cpp cli/suites.cpp)
+add_executable(tpwtch-cli cli/main.cpp cli/states.cpp cli/play.cpp cli/suites.cpp cli/views.cpp)
 target_link_libraries(tpwtch-cli PRIVATE tpwtch)
 
 enable_testing()
@@ -48,4 +48,9 @@ if(NODE)
   add_test(NAME suites COMMAND tpwtch-cli suites ${CMAKE_BINARY_DIR}/suites.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(write-suites PROPERTIES FIXTURES_SETUP suites)
   set_tests_properties(suites PROPERTIES FIXTURES_REQUIRED suites)
+  # what each seat sees in the golden games
+  add_test(NAME write-views COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-views=${CMAKE_BINARY_DIR}/views.jsonl)
+  add_test(NAME views COMMAND tpwtch-cli views ${CMAKE_BINARY_DIR}/views.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
+  set_tests_properties(write-views PROPERTIES FIXTURES_SETUP views)
+  set_tests_properties(views PROPERTIES FIXTURES_REQUIRED views)
 endif()

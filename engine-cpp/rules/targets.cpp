@@ -107,6 +107,45 @@ void Rules::foundNothing(Ctx& c, Text kind, Node node, Record more) {
   note(std::move(e));
 }
 
+// ---- the words of a question
+namespace {
+bool holds(const Value& t, const Value& node) {
+  if (same(t, node)) return true;
+  const List* l = t.list();
+  return l && std::any_of(l->begin(), l->end(), [&](const Value& x) { return holds(x, node); });
+}
+}  // namespace
+
+Value Rules::written(const Value& v) {
+  if (!v.text()) return {};
+  const std::string& s = texts.str(*v.text());
+  const std::size_t from = s.find_first_not_of(" \t\r\n");
+  if (from == std::string::npos) return {};
+  return texts.of(s.substr(from, s.find_last_not_of(" \t\r\n") - from + 1));
+}
+Value Rules::worded(const Ctx& c, int p, const Value& tree) {
+  if (!wording || tree.isNull()) return {};
+  return wording->expr(tree, p >= 0 && c.controller >= 0 && p != c.controller, true);
+}
+Record Rules::askAbout(const Ctx& c, Text kind, const Value& node, const Value& text, int p) {
+  Record out{{w::kind, kind}};
+  if (!wording) return out;
+  Value prompt = written(text);
+  if (prompt.isNull()) prompt = worded(c, p, !c.statement.isNull() && holds(c.statement, node) ? c.statement : node);
+  out.emplace_back(w::prompt, prompt);
+  return out;
+}
+// a written text is on the card, so both read it as it is; a made one is worded for each
+Record Rules::nothingToDo(const Ctx& c, const Value& node, const Value& text, int p) {
+  const Value own = written(text);
+  Record out{{w::quoted, !own.isNull()}};
+  if (!wording) return out;
+  const Value& about = !c.statement.isNull() && holds(c.statement, node) ? c.statement : node;
+  out.emplace_back(w::prompt, own.isNull() ? worded(c, p, about) : own);
+  out.emplace_back(w::prompt1, own.isNull() ? worded(c, p < 0 ? 1 : 1 - p, about) : own);
+  return out;
+}
+
 // ---- settling a spell for the stack
 namespace {
 bool isNode(const Value& t, Text name) {
@@ -165,7 +204,18 @@ int Rules::askMode(Ctx& c, const Value& node) {
   for (std::size_t i = 2; i < t.size(); ++i)
     if (modeOk(c, t[i]) || (p >= 0 && hidden((*t[i].list())[1], c, p))) options.push_back(texts.of("mode" + std::to_string(i - 1)));
   if (options.empty()) return -1;
-  const List got = choose(c, p, options, 1, {{w::kind, w::mode}});
+  Record about{{w::kind, w::mode}};
+  if (wording) {  // each mode in words: its written text, else what it does
+    Record labels;
+    for (const Value& o : options) {
+      const Value& m = t[static_cast<std::size_t>(std::stoi(texts.str(*o.text()).substr(4))) + 1];
+      Value label = isNode(m, w::mode) && m.list()->size() > 3 ? written((*m.list())[3]) : Value();
+      if (label.isNull()) label = worded(c, p, modeDo(m));
+      labels.emplace_back(*o.text(), label.isNull() ? o : label);
+    }
+    about.emplace_back(w::labels, std::move(labels));
+  }
+  const List got = choose(c, p, options, 1, std::move(about));
   return got.empty() ? -1 : std::stoi(texts.str(*got[0].text()).substr(4)) - 1;
 }
 
@@ -219,6 +269,12 @@ List Rules::offer(Ctx& c, int p, const Value& tree, const List& real) {
 bool Rules::declare(const Spell& s, Ctx& c) {
   c.params = c.params ? std::make_shared<Params>(*c.params) : std::make_shared<Params>();
   for (const Value& node : targetNodes(s, &c.run->modes)) {
+    if (wording) {  // the statement that holds it words the question
+      c.statement = node;
+      parts(s, true, [&](const Value& x) {
+        if (same(c.statement, node) && holds(x, node)) c.statement = x;
+      });
+    }
     const List& t = *node.list();
     const auto arg = [&](std::size_t i) { return i < t.size() ? t[i] : Value(); };
     const int p = whoIs(c, c.eval(arg(1)));
@@ -229,7 +285,7 @@ bool Rules::declare(const Spell& s, Ctx& c) {
     const int n = whole(num(c.eval(arg(3))));
     const bool optional = arg(4).is(w::optional_);
     if (!optional && n > 0 && from.empty()) return false;
-    const List ids = choose(c, p, from, n, {{w::kind, w::target}}, optional ? 0 : -1);
+    const List ids = choose(c, p, from, n, askAbout(c, w::target, node, arg(5), p), optional ? 0 : -1);
     c.run->targets[t.empty() ? nullptr : &t] = ids;
     for (const Param& q : s.params)
       if (same(q.value, node)) {

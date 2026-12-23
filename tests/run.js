@@ -10,7 +10,9 @@
 //   --golden=DIR [--fuzz=N]  make the golden set in DIR (tests/golden.js: about 200 games with the hash after every command; minutes)
 //   --golden-check=DIR  play every golden game again and compare every hash
 //   --cpp-states=FILE   write states of every golden game for the C++ engine's tests (a line of JSON each)
-//   --cpp-suites=FILE   write what every suite does (each command and spell node, the state before, the hash after) for the C++ engine
+//   --cpp-suites=FILE [--step=N]   write what every suite does (each command and spell node, the state before, the hash after; what the
+//                 seats see after every Nth command, 5) for the C++ engine
+//   --cpp-views=FILE [--step=N]   the hashes of what the seats see in every golden game, every N commands (150), for the C++ engine
 //   --cpp-fuzz=DIR [--fuzz=N] [--seed=S]   N new fuzz games in DIR as golden files, for tpwtch-cli play
 //   --cpp-files   write what the C++ engine takes from the JS side (tests/cpp-files.js): do it after a change to a node or the golden set
 //   --bot-game[=seed] [--max=N] [--export=DIR]  one full greedy-vs-greedy game (the bot-game suite, minutes; owner 2026-12-22 G12),
@@ -42,6 +44,8 @@ for (const a of [
   '--golden-check',
   '--cpp-states',
   '--cpp-suites',
+  '--cpp-views',
+  '--step',
   '--cpp-fuzz',
 ])
   if (flag(a) && !args.find(x => x.startsWith(a + '='))) skip.add(args[args.indexOf(a) + 1]);
@@ -200,6 +204,30 @@ if (flag('--cpp-states')) {
   console.log(n + ' states written');
   process.exit(0);
 }
+// what the seats see in the golden games (engine-cpp/cli/views.cpp)
+if (flag('--cpp-views')) {
+  vm.runInContext(fs.readFileSync(path.join(root, 'tests/cpp-files.js'), 'utf8'), sandbox, {
+    filename: 'tests/cpp-files.js',
+  });
+  const dir = path.join(root, 'engine-cpp/tests/golden'),
+    read = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')),
+    pool = read('pool.json'),
+    out = fs.openSync(opt('--cpp-views'), 'w'),
+    F = vm.runInContext('CppFiles', sandbox),
+    load = x => vm.runInContext('EngineLoader', sandbox).load(x.cards, { types: x.types }).cards,
+    real = load(pool);
+  let n = 0;
+  for (const g of read('index.json').games) {
+    const rep = read(g.file).replay,
+      own = rep.cards !== 'pool';
+    const at = F.views(own ? rep : Object.assign({}, rep, pool), own ? load(rep) : real, +opt('--step') || 150);
+    fs.writeSync(out, JSON.stringify({ game: g.file, what: Object.keys(F.seen), at }) + '\n');
+    n += at.length;
+  }
+  fs.closeSync(out);
+  console.log(n + ' moments of the golden games written');
+  process.exit(0);
+}
 // new random games for both engines, with the hash after every command (engine-cpp/cli/play.cpp)
 if (flag('--cpp-fuzz')) {
   vm.runInContext(fs.readFileSync(path.join(root, 'tests/golden.js'), 'utf8'), sandbox, {
@@ -226,7 +254,7 @@ if (flag('--cpp-suites')) {
   });
   const out = fs.openSync(opt('--cpp-suites'), 'w');
   sandbox.CPP_WRITE = line => fs.writeSync(out, line + '\n');
-  vm.runInContext('globalThis.CPP_RECORD = CppFiles.record(CPP_WRITE)', sandbox);
+  vm.runInContext('globalThis.CPP_RECORD = CppFiles.record(CPP_WRITE, ' + (+opt('--step') || 5) + ')', sandbox);
   const LONG = ['engine-fuzz', 'engine-match', 'bot-game', 'bot-greedy-think', 'bot-greedy-wiring'];
   sandbox.CPP_LONG = LONG;
   const res = JSON.parse(

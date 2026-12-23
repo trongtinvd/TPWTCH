@@ -54,7 +54,8 @@
   X(distance,"distance") X(speed,"speed") X(acceleration,"acceleration") X(race,"race") X(noRace,"noRace") X(avatars,"avatars") X(first,"first") X(drawPhase,"drawPhase") X(drawAction,"drawAction") X(stops,"stops") X(seed,"seed") X(noStrikeBack,"noStrikeBack") \
   X(action,"action") X(printedSpells,"printedSpells") X(union_,"union") X(previousValue,"previousValue") X(chooseNow,"chooseNow") X(pickTotal,"pickTotal") X(force,"force") X(both,"both") X(dealDamage,"dealDamage") X(counters,"counters") X(removeCounter,"removeCounter") \
   X(zones,"zones") X(summonsIn,"summonsIn") X(adjacent,"adjacent") X(nthOldest,"nthOldest") X(hasType,"hasType") X(sharesType,"sharesType") X(isFrame,"isFrame") X(printedPower,"printedPower") X(printedHp,"printedHp") \
-  X(spellsOfKind,"spellsOfKind") X(lastPower,"lastPower") X(isUnit,"isUnit") X(isEnchantment,"isEnchantment") X(isLesser,"isLesser") X(hasStatus,"hasStatus") X(column,"column")
+  X(spellsOfKind,"spellsOfKind") X(lastPower,"lastPower") X(isUnit,"isUnit") X(isEnchantment,"isEnchantment") X(isLesser,"isLesser") X(hasStatus,"hasStatus") X(column,"column") \
+  X(and_,"and") X(or_,"or") X(not_,"not") X(greaterThan,"greaterThan") X(lessThan,"lessThan") X(pickMaterials,"pickMaterials") X(prompt,"prompt") X(prompt1,"prompt1") X(labels,"labels") X(say,"say") X(text_,"text")
 // clang-format on
 
 namespace tpw {

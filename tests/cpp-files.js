@@ -264,13 +264,68 @@ const CppFiles = (function () {
     });
   }
 
+  // ---- what the seats see (engine-cpp/cli/views.cpp): the hash of each seat's view, of the view with nothing hidden, of the events since
+  // the last time as each seat and a full log read them, and of the commands each player could send. After the setup, every "step"
+  // commands, at every third question and at the end. "ver" is left out: it counts changes, and C++ counts others
+  const whole = x => {
+    if (Array.isArray(x)) return '[' + x.map(y => (y === undefined ? 'null' : whole(y))).join(',') + ']';
+    if (!x || typeof x !== 'object') return JSON.stringify(x);
+    const keys = Object.keys(x).filter(k => x[k] !== undefined && k !== 'ver');
+    return (
+      '{' +
+      keys
+        .sort()
+        .map(k => JSON.stringify(k) + ':' + whole(x[k]))
+        .join(',') +
+      '}'
+    );
+  };
+  // every object by the id a seat names it with, and what such an id in an answer stands for
+  const ids = (st, seat) =>
+    Object.fromEntries(
+      Object.keys(st.objs)
+        .map(id => EngineView.idFor(st, seat, id))
+        .map(id => [id, EngineView.real(st, seat, id)])
+    );
+  const seen = {
+    'seat 0': st => EngineView.see(st, 0),
+    'seat 1': st => EngineView.see(st, 1),
+    all: st => EngineView.see(st, 0, { all: true }),
+    'events 0': (st, from) => st.events.slice(from).map(e => EngineEvents.forSeat(st, e, 0)),
+    'events 1': (st, from) => st.events.slice(from).map(e => EngineEvents.forSeat(st, e, 1)),
+    'events all': (st, from) => st.events.slice(from).map(e => EngineEvents.forSeat(st, e, null)),
+    'commands 0': st => EngineView.actions(st, 0),
+    'commands 1': st => EngineView.actions(st, 1),
+    'ids 0': st => ids(st, 0),
+    'ids 1': st => ids(st, 1),
+  };
+  const look = (st, from) => Object.keys(seen).map(k => Replay.fnv(whole(seen[k](st, from))));
+  function views(rep, loaded, step) {
+    const out = [];
+    let i = 0,
+      asked = 0,
+      from = 0;
+    Replay.play(rep, {
+      loaded,
+      each: st => {
+        const k = i++;
+        from = Math.min(from, st.events.length);
+        if (!(k % step === 0 || k === rep.cmds.length || (st.choice && asked++ % 3 === 0))) return;
+        out.push([k, from].concat(look(st, from)));
+        from = st.events.length;
+      },
+    });
+    return out;
+  }
+
   // ---- what the test suites do, for the C++ engine to do again (engine-cpp/cli/suites.cpp): every command (Turn.act) and every spell
   // tree a suite runs (Engine.run), with the state before it, what it gave and the hash after it. The suites reach the rare cases no
   // random game does. Lines: {pool: number, cards: [the loaded cards]} once for each pool, then {name, pool, state, events, .., hash}.
+  // seen: what the seats see after a command (views above; every so many commands, --step=N), from = the events before it.
   // The questions of a run are written with the answers the test gave. Left out: runs inside other runs, the long games of bots and fuzz
   // (the golden set and --cpp-fuzz are for those), and a tree that only reads after its third time
   const BIG = 1500; // events: a state later than that says nothing new
-  function record(write) {
+  function record(write, every = 1) {
     const pools = new Map(),
       seen = new Map(),
       count = { acts: 0, runs: 0, left: 0 },
@@ -336,8 +391,16 @@ const CppFiles = (function () {
       busy++;
       try {
         const was = before(st),
+          from = st.events.length,
           why = act(st, p, cmd);
-        line(st, was, { act: [p, cmd === undefined ? null : cmd], out: why });
+        line(
+          st,
+          was,
+          Object.assign(
+            { act: [p, cmd === undefined ? null : cmd], out: why },
+            count.acts % every ? {} : { from, seen: look(st, Math.min(from, st.events.length)) }
+          )
+        );
         count.acts++;
         return why;
       } finally {
@@ -382,5 +445,5 @@ const CppFiles = (function () {
     };
     return { suite: name => (suite = name), count };
   }
-  return { catalog, vectors, states, record };
+  return { catalog, vectors, states, record, views, seen, whole };
 })();

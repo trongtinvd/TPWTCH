@@ -10,6 +10,7 @@ namespace tpw {
 
 // everything but the pool. events: the history, or any other value to put in its place
 Json toJson(const State& st, const Json& events);
+Json statusJson(const Status& s, const Texts& texts);
 Json eventsJson(const State& st);
 
 // makes st the state of j (as JS writes it, but "objs" is a list, in the order the objects were made). Only through the changing
