@@ -56,7 +56,7 @@ struct Compiler {
     if (const auto it = j.find("desc"); it != j.end() && it->is_object()) s->desc = text(*it, "text");
     s->hp = number(j, "hp");
     s->oncePerTurn = yes(j, "oncePerTurn");
-    s->may = yes(j, "may", true);
+    s->may = yes(j, "may");
     s->oneOrMore = yes(j, "oneOrMore");
     s->cond = tree(j, "cond");
     s->when = tree(j, "when");
@@ -115,12 +115,23 @@ Pool::Pool(const LoadedPool& loaded, const Json& catalog, std::shared_ptr<Texts>
   for (const Json& n : catalog.at("nodes")) {
     auto& list = args_[texts_->of(n.at("id").get<std::string>()).n];
     for (const Json& a : n.at("args")) list.push_back(texts_->of(a.at("n").get<std::string>()));
+    if (n.at("ret") == "action") notOnlyReading_.insert(texts_->of(n.at("id").get<std::string>()).n);
   }
+  for (const Json& id : catalog.at("random")) notOnlyReading_.insert(texts_->of(id.get<std::string>()).n);
+  for (const char* id : {"target", "pick", "forPicked", "pickTotal", "choose", "chooseNow", "mode", "sayYes", "readWhenPut"})
+    notOnlyReading_.insert(texts_->of(id).n);
   for (const auto& [name, args] : catalog.at("engineRules").items()) {
     auto& list = args_[texts_->of(name).n];
     list.clear();
     for (const Json& a : args) list.push_back(texts_->of(a.get<std::string>()));
   }
+}
+
+bool Pool::onlyReads(const Value& t) const {
+  const List* l = t.list();
+  if (!l) return true;
+  if (const Text* name = l->empty() ? nullptr : (*l)[0].text(); name && notOnlyReading_.contains(name->n)) return false;
+  return std::all_of(l->begin(), l->end(), [&](const Value& x) { return onlyReads(x); });
 }
 
 const Card* Pool::card(Text id) const {

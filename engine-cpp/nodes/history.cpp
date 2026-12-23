@@ -69,7 +69,7 @@ template <class F>
 void newestFirst(Ctx& c, F f) {
   const auto& ev = c.st().events();
   const Event& now = c.run->event;
-  if (now && isMove(*now) && std::find(ev.rbegin(), ev.rend(), now) == ev.rend())
+  if (now && isMove(*now) && std::none_of(ev.rbegin(), ev.rend(), [&](const Event& e) { return same(field(*e, w::seq), field(*now, w::seq)); }))
     if (f(*now, ev.size())) return;
   for (std::size_t i = ev.size(); i-- > 0;)
     if (f(*ev[i], i)) return;

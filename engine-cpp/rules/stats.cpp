@@ -298,6 +298,7 @@ DictPtr Rules::dictionary() {
   std::stable_sort(layers.begin(), layers.end(), [](const Layer& a, const Layer& b) { return a.seq < b.seq; });
 
   DictPtr d = base_;
+  std::vector<MapRecord> maps;
   building_ = true;
   struct Done {
     bool& b;
@@ -306,6 +307,9 @@ DictPtr Rules::dictionary() {
   for (const Layer& l : layers) {
     if (l.status) {
       d = extendStatus(d, l.holder, *l.status);
+      const Status& s = *l.status;
+      maps.push_back({s.map->name, s.source ? Value::of(*s.source) : Value(), s.map->spell && s.map->spell->n ? Value(*s.map->spell) : Value(),
+                      [x = Value::of(l.holder)] { return List{x}; }, d});
       continue;
     }
     Ctx c = context(-1, d);
@@ -319,10 +323,43 @@ DictPtr Rules::dictionary() {
       c.self = Value::of(l.holder);
     }
     for (const Value& v : runSpell(*l.spell, c))
-      if (const auto* e = dynamic_cast<const MapEntry*>(v.boxed())) d = extend(d, e->name, e->fn);
+      if (const auto* e = dynamic_cast<const MapEntry*>(v.boxed())) {
+        d = extend(d, e->name, e->fn);
+        maps.push_back({e->name, Value::of(l.holder), l.spell->name.n ? Value(l.spell->name) : Value(), e->held, d});
+      }
   }
-  dict_ = {st.version(), d};
+  dict_ = {st.version(), d, std::move(maps)};
   return d;
+}
+
+// what refused: the newest map on a rule that holds this thing and turned the answer from yes to no: {whose it is, its spell}
+std::pair<Value, Value> Rules::blame(Text rule, const Value& holder, const std::vector<Value>& values) {
+  const DictPtr all = dictionary();
+  const std::vector<MapRecord> maps = dict_.maps;
+  const auto yes = [&](const DictPtr& d) {
+    Ctx c = context(-1, d);
+    return truthy(c.call(rule, values));
+  };
+  bool before = yes(base_);
+  std::pair<Value, Value> by;
+  for (const MapRecord& m : maps) {
+    if (!(m.name == rule) || !includes(m.held(), holder)) continue;
+    const bool now = yes(m.after);
+    if (before && !now) by = {m.source, m.spell};
+    before = now;
+  }
+  return by;
+}
+
+// the names of the passives that work where an object is now
+std::vector<Text> Rules::workingPassives(const Object& o) {
+  std::vector<Text> out;
+  if (!isCard(&o) && !isSummon(&o)) return out;
+  const Text at = where(o.place);
+  if (!at.n || at == w::support) return out;
+  for (const SpellNow& s : spellsOf(o.id, SpellKind::passive))
+    if (at == w::board ? worksOnBoard(*s.spell) : s.spell->worksIn(at)) out.push_back(s.spell->name.n ? s.spell->name : w::passive);
+  return out;
 }
 
 bool Rules::usable(Ref o) {

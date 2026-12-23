@@ -13,9 +13,10 @@ add_library(tpwtch STATIC
   core/canon.cpp core/hash.cpp core/value.cpp
   cards/loader.cpp
   state/state.cpp state/state_json.cpp
-  rules/pool.cpp rules/eval.cpp rules/board.cpp rules/targets.cpp rules/stats.cpp
+  rules/pool.cpp rules/eval.cpp rules/board.cpp rules/targets.cpp rules/stats.cpp rules/known.cpp
+  rules/moves.cpp rules/triggers.cpp rules/damage.cpp rules/stack.cpp rules/combat.cpp rules/turn.cpp
   nodes/math.cpp nodes/flow.cpp nodes/sets.cpp nodes/values.cpp nodes/history.cpp nodes/cards.cpp nodes/passives.cpp
-  nodes/choices.cpp)
+  nodes/choices.cpp nodes/statuses.cpp nodes/actions.cpp)
 target_include_directories(tpwtch PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(tpwtch SYSTEM PUBLIC third_party)
 if(MSVC)
@@ -27,11 +28,13 @@ else()
   endif()
 endif()
 
-add_executable(tpwtch-cli cli/main.cpp cli/states.cpp)
+add_executable(tpwtch-cli cli/main.cpp cli/states.cpp cli/play.cpp)
 target_link_libraries(tpwtch-cli PRIVATE tpwtch)
 
 enable_testing()
 add_test(NAME vectors COMMAND tpwtch-cli vectors ${CMAKE_CURRENT_SOURCE_DIR})
+# every golden game from start to end, a hash after every command
+add_test(NAME play COMMAND tpwtch-cli play ${CMAKE_CURRENT_SOURCE_DIR})
 # states of the golden games, written by the JS engine first (needs Node; without it this test is left out)
 find_program(NODE node)
 if(NODE)

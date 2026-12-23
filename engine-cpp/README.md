@@ -21,7 +21,7 @@ GitHub does the same on Linux and Windows for every push that touches this folde
 | `core/` | the canonical text and hash of a state, the random numbers, texts as numbers, `Ref` (a player, zone or object) and `Value` |
 | `cards/` | the card loader (capsules and checks written out in place, type words); `catalog.json` = the node catalog, made from JS |
 | `state/` | everything a game is at one moment, and the undo log |
-| `rules/` | the card pool ready to play, the evaluator of spell trees, the dictionary of maps, what the rules read off the board |
+| `rules/` | the card pool ready to play, the evaluator of spell trees, the dictionary of maps, moves, triggers, damage, the stack, combat, the turn and the commands |
 | `nodes/` | one function per catalog node, grouped as in `js/engine/nodes/` |
 | `cli/` | the command line; the only part that reads files |
 | `tests/golden/` | the golden set: recorded games with the hash of the state after every command |
@@ -47,6 +47,12 @@ A spell tree is a `Value`: a list that starts with the name of its node, never c
 - Standard C++20 only: no Windows, Android or Godot calls, no files outside `cli/`, no clock in a rule, no threads.
 - Random numbers only from `core/random.hpp`. Sorting only with `std::stable_sort`. Never walk an unordered container where the order can reach the state.
 
+## Playing
+
+`Rules::setUp` starts a game from the config and the decks of a replay, `Rules::act` runs one command of a player, `Rules::why` says why a command is refused (nothing = it is legal). A cast, an activation, a resolution and the pending triggers are steps: one that needs an answer stops, everything it did is undone, and the question waits in `State::choice()`; the answer runs the step again with every answer so far.
+
+`tpwtch-cli play engine-cpp` plays every golden game and compares the hash after every command (part of `ctest`). `tpwtch-cli dump engine-cpp golden-007.json 12` prints the state of that game after 12 commands.
+
 ## Not built yet
 
-What changes the game: actions, triggers, the stack, the turn, combat. The node `wouldCastSummon`.
+What a seat sees (the views), the words of the log, the bot, the Godot and browser builds.

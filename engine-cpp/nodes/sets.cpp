@@ -44,9 +44,10 @@ bool isMove(const Event& e) {
   return t && t->is(w::move);
 }
 const Event* bySeq(const State& st, int seq) {
-  const auto& ev = st.events();  // the seqs only grow
-  const auto it = std::lower_bound(ev.begin(), ev.end(), seq, [](const Event& e, int s) { return num(*get(*e, w::seq)) < s; });
-  return it != ev.end() && num(*get(**it, w::seq)) == seq ? &*it : nullptr;
+  const auto& ev = st.events();  // almost in order: moves made together get their seqs first
+  for (std::size_t i = ev.size(); i-- > 0;)
+    if (num(*get(*ev[i], w::seq)) == seq) return &ev[i];
+  return nullptr;
 }
 
 }  // namespace
@@ -83,6 +84,10 @@ void setNodes(const Adder& add) {
   add("filter", [](Ctx& c, const Args& a) {
     List out;
     for (Value& x : c.set(a, 0)) {
+      if (c.watch && !a.quoted()) {
+        if (c.rules->watchedTest(c, x, a.raw(1))) out.push_back(std::move(x));
+        continue;
+      }
       Ctx in = c.each(x);
       if (in.truthy(a, 1)) out.push_back(std::move(x));
     }

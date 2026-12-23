@@ -150,7 +150,9 @@ Value Rules::eval(Ctx& c, const Value& tree) {
     Value outer;
     ~Node() { c.node = std::move(outer); }
   } const node{c, std::exchange(c.node, tree)};
-  return invoke(c, *c.dict, *name, Args(t->data() + 1, t->size() - 1, false));
+  Value out = invoke(c, *c.dict, *name, Args(t->data() + 1, t->size() - 1, false));
+  if (c.watch) watched(tree, out, c);
+  return out;
 }
 
 Value Rules::run(const Value& tree, Ctx c) {

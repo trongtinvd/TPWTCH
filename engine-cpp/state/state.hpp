@@ -193,6 +193,12 @@ class State {
   const Game& game() const { return game_[0]; }
   const std::vector<Event>& events() const { return events_; }
   const Value& config() const { return config_; }
+  // an entry of the config, null when it has none
+  const Value& config(Text key) const {
+    static const Value none;
+    const Value* v = config_.record() ? get(*config_.record(), key) : nullptr;
+    return v ? *v : none;
+  }
   // counts the changes: a cached value is good while this is the same. An undo is a change too, so an old number never comes back
   std::uint64_t version() const { return version_; }
 
@@ -203,13 +209,15 @@ class State {
   Player& editPlayer(int p) { return touch(), players_.edit(static_cast<std::size_t>(p)); }
   std::vector<Ref>& editPile(At at, int owner) { return touch(), piles_.edit(pileIndex(at, owner)); }
   std::vector<Ref>& editStack() { return touch(), stack_.edit(0); }
-  std::vector<Pending>& editPending() { return touch(), pending_.edit(0); }
+  std::vector<Pending>& editPending() { return pending_.edit(0); }  // no rule reads them: no change either
   Maybe<std::vector<Secret>>& editSecrets() { return touch(), secrets_.edit(0); }
   Maybe<Choice>& editChoice() { return touch(), choice_.edit(0); }
   Maybe<std::array<std::vector<ActionPoint>, 2>>& editActionPoints() { return touch(), ap_.edit(0); }
   Maybe<Turn>& editTurn() { return touch(), turn_.edit(0); }
-  Game& editGame() { return touch(), game_.edit(0); }
-  void addEvent(Event e) { touch(), events_.push_back(std::move(e)); }
+  // the counters and the history are read as they are, never through a cached value: they do not count as a change of the state
+  Game& editGame() { return game_.edit(0); }
+  void addEvent(Event e) { events_.push_back(std::move(e)); }
+  void changed() { touch(); }  // something a cached value may have read from the history
   void setConfig(Value v) { config_ = std::move(v); }  // at the setup only: not undone
 
   // ---- undo. Marks close in the opposite order they were opened, each by undoTo or keep

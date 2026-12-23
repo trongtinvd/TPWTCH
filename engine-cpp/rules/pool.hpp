@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "cards/loader.hpp"
@@ -24,7 +25,7 @@ struct Spell {
   SpellKind kind = SpellKind::default_;
   Text name, speed, role, desc;
   double hp = 0;
-  bool oncePerTurn = false, may = true, oneOrMore = false;
+  bool oncePerTurn = false, may = false, oneOrMore = false;
   Value cond, when;  // null = none
   std::vector<Value> cost, effect;
   std::vector<Param> params;
@@ -56,12 +57,15 @@ class Pool {
   Texts& texts() const { return *texts_; }
   const std::shared_ptr<Texts>& sharedTexts() const { return texts_; }
   const Card* card(Text id) const;
+  // the cards in the order they were loaded
   const std::vector<std::unique_ptr<Card>>& cards() const { return cards_; }
   const Spell* spell(Text ref) const;  // "cardId:activate:0" or "cardId:default"
   // the names of the arguments of a function a map can change (callArg)
   const std::vector<Text>& argNames(Text fn) const;
   // the passives that hold a map on spellsOf (Rules::granted)
   bool grantsSpells(const Spell* s) const;
+  // does a tree only read the game, and ask nobody (a failed check in a then is worth a note)
+  bool onlyReads(const Value& tree) const;
   bool anyGrants() const { return !granters_.empty(); }
 
  private:
@@ -71,6 +75,7 @@ class Pool {
   std::unordered_map<std::uint32_t, const Spell*> byRef_;
   std::unordered_map<std::uint32_t, std::vector<Text>> args_;
   std::vector<const Spell*> granters_;
+  std::unordered_set<std::uint32_t> notOnlyReading_;  // the nodes that act, ask or make something random
 };
 
 }  // namespace tpw

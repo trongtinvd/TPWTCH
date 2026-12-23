@@ -1,5 +1,5 @@
 // choices.cpp - the nodes a player answers (js/engine/targets.js, nodes/fusion.js), and what was settled when a spell was put on the
-// stack. choose, chooseNow, mode, sayYes and secretly come with the stack.
+// stack.
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -26,7 +26,8 @@ int count(Ctx& c, const Args& a, std::size_t i) { return static_cast<int>(std::c
 List pick(Ctx& c, const Args& a, const Value& text, const Value& need) {
   const Node node = c.node.list();
   const int p = who(c, c.arg(a, 0)), n = count(c, a, 2);
-  const List options = c.set(a, 1);
+  const List real = c.set(a, 1);
+  const List options = c.secret ? c.rules->offer(c, p, a.raw(1), real) : real;  // a secret pick: no option tells what a cloud hides
   if (n > 0 && options.empty())
     c.rules->foundNothing(c, w::pick, node, {{w::player, playerValue(p)}, {w::quoted, written(text, c.rules->texts)}});
   return c.rules->choose(c, p, options, n, {{w::kind, w::pick}}, minOf(need));
@@ -173,6 +174,35 @@ void choiceNodes(const Adder& add) {
     const int p = who(c, c.arg(a, 0));
     return Value(r.resolve(c, r.choose(c, p, r.cloudOptions(c, p, from, false), count(c, a, 2), {{w::kind, w::target}}, minOf(a.raw(3))),
                            from));
+  });
+  // one of the modes: picked when the spell was put on the stack, or now (chooseNow, or a run without the stack)
+  add("mode", [](Ctx& c, const Args& a) { return c.arg(a, 1); });
+  add("choose", [](Ctx& c, const Args& a) {
+    const Value node = c.node;
+    const auto it = c.run->modes.find(node.list());
+    const bool settled = it != c.run->modes.end();
+    const int i = settled ? it->second : c.rules->askMode(c, node);
+    if (i < 0 || i + 1 >= std::ssize(*node.list()) - 1) return Value(0);
+    const Value mode = a.raw(static_cast<std::size_t>(i) + 1);
+    if (settled ? c.run->duds.contains(node.list()) : !c.rules->modeOk(c, mode)) return Value(0);
+    return c.eval(Rules::modeDo(mode));
+  });
+  add("chooseNow", [](Ctx& c, const Args& a) {
+    const int i = c.rules->askMode(c, c.node);
+    const Value mode = i < 0 ? Value() : a.raw(static_cast<std::size_t>(i) + 1);
+    return i < 0 || !c.rules->modeOk(c, mode) ? Value(0) : c.eval(Rules::modeDo(mode));
+  });
+  // yes = 1, no = 0; nobody to ask = yes
+  add("sayYes", [](Ctx& c, const Args& a) {
+    List ps;
+    for (const Value& x : unique(c.set(a, 0)))
+      if (playerOf(x) >= 0) ps.push_back(x);
+    ps = c.rules->touch(c, ps);
+    if (ps.empty()) return Value(0);
+    Record about{{w::kind, w::sayYes}};
+    if (!c.it.isNull()) about.emplace_back(w::it_, c.it);
+    const List got = c.rules->choose(c, playerOf(ps[0]), {w::yes, w::no}, 1, std::move(about));
+    return Value(!got.empty() && got[0].is(w::yes) ? 1 : 0);
   });
   // the number read when the spell was put on the stack
   add("readWhenPut", [](Ctx& c, const Args& a) {

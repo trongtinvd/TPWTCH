@@ -5,8 +5,11 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
+#include <variant>
 #include <vector>
 
 #include "rules/dict.hpp"
@@ -52,6 +55,22 @@ struct Run {
   std::unordered_set<std::uint64_t> nothing;
   std::unordered_map<Node, List> targets;
   std::unordered_map<Node, double> fixed;
+  std::unordered_map<Node, int> modes;  // choose -> the mode picked
+  std::unordered_set<Node> duds;        // choose whose picked mode does nothing
+  Maybe<int> grant;                     // the map that gave a zone the trigger that runs
+};
+// secretly: the player who knows, and what the last pick could have been put on
+struct SecretPick {
+  int by = 0;
+  List cands;
+};
+// a watched run (rules/known.cpp): does it read something this player cannot see?
+struct Watch {
+  int player = 0;
+  bool open = false;   // a filter keeps what it cannot rule out
+  bool any = false;    // something hidden was read
+  bool board = false;  // the set itself takes in hidden zones
+  std::shared_ptr<const std::vector<int>> hiddenZones;
 };
 
 struct Thunk;  // previousValue: worked out when it is read
@@ -82,6 +101,9 @@ struct Ctx {
   const CallArgs* callArgs = nullptr;
   const MapHeld* map = nullptr;
   Chooser* chooser = nullptr;  // nobody to ask: the first options are taken
+  std::shared_ptr<SecretPick> secret;
+  Watch* watch = nullptr;
+  bool paying = false;  // the costs of a spell: what moves now moves as a cost
   bool quiet = false;  // in repeat / loop: a failed check is how it ends, not worth a note
   Value statement;     // the statement being run
   Value node;          // the node being run
@@ -138,7 +160,31 @@ struct SpellNow {
   const Spell* spell;
   int since = 0;
 };
+// speedOf reads the spell itself
+struct SpellBox : Boxed {
+  const Spell* spell;
+  explicit SpellBox(const Spell* s) : spell(s) {}
+};
 using SpellsNow = std::array<std::vector<SpellNow>, 3>;  // activate, trigger, passive
+
+// where a move goes: a place, and which end of a deck
+struct Dest {
+  Place place;
+  Text end;
+};
+// a move that is about to happen or happening: its event, still open, and which triggers it has set off
+struct Move {
+  std::shared_ptr<Record> event;
+  Ref what;
+  Dest to;
+  Text as;
+  std::set<std::tuple<std::uint64_t, std::uint32_t, int>> matched;
+};
+using Places = std::vector<std::pair<Ref, Place>>;
+// what is left out when a spell is settled
+struct Skip {
+  bool cond = false, cost = false;
+};
 
 class Rules {
  public:
@@ -189,6 +235,96 @@ class Rules {
   List byAge(const List& ids) const;
   double life(int player);
   Event note(Record e);  // an event for the log only: the next seq, the command and the frame it is in
+  Event log(Record e);   // the same, and what was read from the history before is read again
+  Text label(Ref x) const;
+
+  // ---- moves (rules/moves.cpp). The only writer of places; 1 if it moved
+  Text asText(const Value& v) const;  // a word, also when it looks like the name of a thing
+  static bool isCard(const Object* o) { return o && o->type == Type::card; }
+  static bool isSummon(const Object* o) { return o && o->type == Type::summon; }
+  static bool onBoard(const Object* o) { return o && o->place.at == At::board; }
+  static bool isMain(const Object* o) { return isSummon(o) && onBoard(o) && o->place.role == Role::main; }
+  bool summonable(const Object& o) const;
+  int move(Ctx& c, Ref id, Text to, Text by, Record as);
+  int moveAll(Ctx& c, const std::vector<Ref>& ids, Text to, Text by, Text as);
+  int placeMain(Ctx& c, Ref id, int zone);  // an object already in the game, onto the board
+  int beneath(Ctx& c, Ref id, Ref main, Record as);
+  int rise(Ctx& c, Ref id);
+  int shiftPile(Ctx& c, Ref id, int zone);
+  List shiftOptions(Ctx& c, Ref id, const List& allowed, const Value& mode);
+  // a new summon of a card; none if the zone cannot take it. top: on top of the main there; self: the card that is summoned
+  Ref summon(Ctx& c, Text cardId, int owner, int controller, int zone, Text role, bool lesser, bool anyRow, Ref self);
+  bool mayArrive(Ctx& c, int player, Ref id, Text cardId);
+  Ref addCard(Text cardId, int owner, At pile);
+  Ref addAbility(Ctx& c, Ref source, Maybe<int> index, int controller, Type type, Text spell, Text as);
+  int vanish(Ctx& c, Ref id);
+  int supportLeaves(Ctx& c, Ref id);  // its main left: it dies
+  int fromTop(Ctx& c, int player, int n, Text to, Text as, Text by, Text how);
+  int shuffle(int player);
+  int reveal(const List& ids, const std::vector<int>& players);
+  bool visible(const Object& o, int player) const;
+  int nextSeq() { return ++st.editGame().seq; }
+  double random();
+  int expire(Text when);
+  Text untilOf(const Ctx& c, Text until);
+  int newSecret(Ctx& c, Ref x, Text what, Ref source, Text spell);
+  const Secret* secretOf(const Status& s) const;
+  void openSecrets(const std::vector<int>& ids);
+  void decide(Maybe<int> winner, Text why);
+  std::vector<Text> workingPassives(const Object& o);
+
+  // ---- triggers (rules/triggers.cpp)
+  Event emit(Record e);  // an event triggers can see
+  void lost(const Event& e);
+  // the maps on something that give it a spell
+  std::vector<Status> grantedBy(Ref holder, const Spell& s) const;
+
+  // ---- damage (rules/damage.cpp)
+  void check();  // deaths, and who has lost
+  bool canTakeDamage(Ctx& c, const Value& x);
+  int damageTo(Ctx& c, const Value& x, double n, Text mode);
+  Value hpLeft(const Ctx& c, const Value& x);
+
+  // ---- what a player cannot see (rules/known.cpp)
+  bool hidden(const Value& tree, Ctx c, int player);
+  void watched(const Value& tree, const Value& out, Ctx& c);
+  bool watchedTest(Ctx& c, const Value& x, const Value& test);
+  std::shared_ptr<const std::vector<int>> hiddenZones(int player);
+
+  // ---- settling a spell for the stack (rules/targets.cpp)
+  static std::vector<Value> targetNodes(const Spell& s, const std::unordered_map<Node, int>* modes);
+  static std::vector<Value> fixedNodes(const Spell& s);
+  struct Modes {
+    std::unordered_map<Node, int> modes;
+    List list, duds;  // the picks in order; which of them do nothing
+    std::unordered_set<Node> dudNodes;
+  };
+  std::optional<Modes> pickModes(const Spell& s, Ctx c, const Value* given, const Value* givenDuds);
+  int askMode(Ctx& c, const Value& node);
+  bool modeOk(Ctx& c, const Value& mode);
+  static Value modeDo(const Value& mode);
+  bool declare(const Spell& s, Ctx& c);  // the targets and the parameters that are targets; false = no legal target
+  List offer(Ctx& c, int player, const Value& tree, const List& real);
+
+  // ---- the stack (rules/stack.cpp)
+  const Spell* spellOf(const Object& o) const;  // what a stack object runs
+  Text putFree(Ctx& c, Ref id, const Spell& s, Ctx in, Skip skip, Text kind, int player);  // .. settled inside a frame
+  int castFree(Ctx& c, const List& cards, const Value& ignore, int by);
+  int copySpell(Ctx& c, const List& cards);
+  int activateRole(Ctx& c, const List& players, const Value& role);
+  int loseThisSpell(Ctx& c);
+  static bool noStackHp(const Object& o) { return o.type == Type::attack || (o.role && o.role->n); }
+
+  // ---- the turn (rules/turn.cpp) and combat (rules/combat.cpp)
+  void gainAP(int player);
+  bool spendAP(int player, const Value& why);
+  int unspentAP(int player) const;
+  void setUp(const Json& cfg, const Json& decks);  // a new game: the decks, the opening hands, turn 1
+  // a command of a player: {t: what, ..}. The empty text = done / legal; else why not, and nothing changed
+  Text act(int player, const Record& command);
+  Text why(int player, const Record& command);
+  void declareAttack(Ref attacker);
+  bool canAttack(Ref x);
 
   // ---- targets (js/engine/targets.js)
   List touch(Ctx& c, const List& xs);  // those an action may change
@@ -206,6 +342,83 @@ class Rules {
   Text cardIdOf(const Object& o) const;
 
  private:
+  // moves
+  Move prepare(const Object& o, Dest to, Text by, Record as);
+  int moveTo(Ctx& c, Ref id, Dest to, Text by, Record as, Move* prepared = nullptr);
+  Dest ruleDest(Ctx& c, const Object& o, Text to);
+  bool canStand(Ctx& c, Ref id, int zone, bool main);
+  void stamp(Record& e) const;
+  Ref summonCard(Ctx& c, const Card& card, int owner, int controller, int zone, Text role, bool anyRow, Ref self);
+  std::pair<Value, Value> blame(Text rule, const Value& holder, const std::vector<Value>& values);
+  // triggers
+  using Matched = std::set<std::tuple<std::uint64_t, std::uint32_t, int>>;
+  void before(Move& m, const Places* lookBack);
+  void after(Move& m);
+  void match(const Event& e, Matched& done, const std::function<Place(const Object&)>& placeOf);
+  void pend(const Spell& s, Pending p);
+  const Spell* spellOf(const Pending& p) const { return pool.spell(p.spell); }
+  static bool optional(const Pending& p, const Spell& s) { return p.cast || s.may; }
+  // damage
+  bool held(const std::vector<Status>& list) const;
+  // the stack
+  struct Asker;
+  std::variant<StackInfo, Text> settle(const Spell& s, Ctx& c, Skip skip, bool tried);
+  std::variant<StackInfo, Text> settleIn(Record frame, const Spell& s, Ctx& c, Skip skip, bool tried);
+  bool costsPayable(const Spell& s, const Ctx& c);
+  Maybe<int> materialJob(const Ctx& c) const;
+  Text onto(int p, Ref id, const Spell& s, Ctx& c, Text type);
+  void switchControl(int p, Ref id, const Spell& s, Ctx& c);
+  bool mayCast(int p, Ref id);
+  Text timing(int p, const Spell& s);
+  Text cast(int p, const Record& cmd, Chooser* ch);
+  Text activate(int p, const Record& cmd, Chooser* ch);
+  Text activatePlayer(int p, const Record& cmd, Chooser* ch);
+  bool usedThisTurn(Ref source, Text spell) const;
+  Value setOffBy(const Event& e) const;
+  void putTrigger(const Pending& t, Chooser* ch, bool said);
+  Text placeTrigger(const Pending& t, Chooser* ch);
+  Text canPlace(const Pending& t);
+  void putTriggers(Chooser* ch);
+  bool triggers();
+  void leaveStack(Ref id, Text as);
+  void resolveTop(Chooser* ch);
+  void resolveStack();
+  Text step(const Value& step, const List& answers, bool fixed);
+  Text tryStep(const Value& step);
+  Text whyAnswer(int p, const Record& cmd);
+  void answer(int p, const Record& cmd);
+  Text whyBack(int p);
+  void back(int p);
+  void cancel(int p);
+  bool canCancel() const;
+  Value cancelName();
+  // the turn
+  void turnStep(Text s);
+  void drawByRule(int p, int n, Text as, Text how);
+  bool openDue();
+  void startTurn(int p);
+  int pickRace(Maybe<int> last);
+  int nextPlayer(Maybe<int> last);
+  void endNow();
+  void flow();
+  void added(int p);
+  void afterResolve();
+  Text openFor(int p) const;
+  bool over() const;
+  Text whyCommand(int p, Text t, const Record& cmd);
+  void run(int p, Text t, const Record& cmd);
+  void pass(int p);
+  // combat
+  Text whyAttack(int p, const Record& cmd);
+  void attack(int p, Ref id);
+  void resolveAttack(const Object& o);
+
+  struct MapRecord {  // a map of the game dictionary: whose it is (blame)
+    Text name;
+    Value source, spell;
+    std::function<List()> held;
+    DictPtr after;  // the dictionary with this map
+  };
   struct Layer;
   const SpellsNow& printedSpells(Text cardId);
   const SpellsNow& ownSpells(Ref holder);
@@ -222,6 +435,7 @@ class Rules {
   struct Cached {
     std::uint64_t version = 0;
     DictPtr dict;
+    std::vector<MapRecord> maps;  // oldest first
   } dict_;
   bool building_ = false;
   std::unordered_map<std::uint32_t, SpellsNow> printed_;
@@ -250,6 +464,11 @@ void historyNodes(const Adder& add);
 void cardNodes(const Adder& add);
 void passiveNodes(const Adder& add);
 void choiceNodes(const Adder& add);
+void actionNodes(const Adder& add);
+void statusNodes(const Adder& add);
+void damageNodes(const Adder& add);
+void eventNodes(const Adder& add);
+void stackNodes(const Adder& add);
 
 inline std::uint64_t keyOf(Ref r) { return static_cast<std::uint64_t>(r.kind()) << 32 | static_cast<std::uint32_t>(r.number()); }
 

@@ -21,6 +21,11 @@ Rules::Rules(std::shared_ptr<const Pool> pool, State& state)
   cardNodes(adder);
   passiveNodes(adder);
   choiceNodes(adder);
+  actionNodes(adder);
+  statusNodes(adder);
+  damageNodes(adder);
+  eventNodes(adder);
+  stackNodes(adder);
 }
 
 void Rules::add(std::string_view name, Function f) {
@@ -151,14 +156,34 @@ double Rules::life(int p) {
 }
 
 Event Rules::note(Record e) {
-  Game& g = st.editGame();
-  const int seq = ++g.seq;
-  e.emplace_back(w::seq, seq);
-  if (g.cmdAt && !get(e, w::cmdN)) e.emplace_back(w::cmdN, *g.cmdAt);
-  if (!g.frames.empty() && g.frames.back() != seq && !get(e, w::parent)) e.emplace_back(w::parent, g.frames.back());
+  e.emplace_back(w::seq, nextSeq());
+  stamp(e);
   auto out = std::make_shared<const Record>(std::move(e));
   st.addEvent(out);
   return out;
+}
+
+Event Rules::log(Record e) {
+  Event out = note(std::move(e));
+  st.changed();
+  return out;
+}
+
+// the command an event belongs to, and the frame it happened in (a spell being put on the stack, or resolving)
+void Rules::stamp(Record& e) const {
+  const Game& g = st.game();
+  if (g.cmdAt && !get(e, w::cmdN)) e.emplace_back(w::cmdN, *g.cmdAt);
+  if (!g.frames.empty() && !get(e, w::parent) && !same(*get(e, w::seq), Value(g.frames.back())))
+    e.emplace_back(w::parent, g.frames.back());
+}
+
+Text Rules::label(Ref x) const {
+  const Object* o = st.find(x);
+  return o && o->printed ? o->printed->name : Text{};
+}
+Text Rules::asText(const Value& v) const {
+  if (const Text* t = v.text()) return *t;
+  return v.ref() ? texts.of(v.ref()->text()) : Text{};
 }
 
 }  // namespace tpw

@@ -99,6 +99,46 @@ std::vector<const Spell*> spellsIn(Ctx& c, const Object& o) {
   return out;
 }
 
+// ---- wouldCastSummon: the castCards of a tree, with "it" as each thing of the set around it. Nobody answers its questions
+struct Nobody : Chooser {
+  List ask(const Question&) override { return {}; }
+};
+struct CastFinder {
+  bool hit = false;
+  int n = 0;
+  void walk(const Value& tree, const std::vector<Ctx>& runs) {
+    const List* t = tree.list();
+    if (!t || t->empty() || hit || n > 2000) return;
+    ++n;
+    if ((*t)[0].is(w::castCards) && t->size() > 1)
+      for (Ctx in : runs)
+        for (const Value& x : asSet(in.eval((*t)[1]))) {
+          const Object* o = object(in, x);
+          const Card* k = o ? in.rules->cardOf(*o) : nullptr;
+          if (k && (k->frame == w::summonUnit || k->frame == w::summonEnchantment || k->frame == w::extraDeckUnit)) {
+            hit = true;
+            return;
+          }
+        }
+    const bool one = (*t)[0].is(w::forEach) || (*t)[0].is(w::filter), picked = (*t)[0].is(w::forPicked);
+    for (std::size_t i = 1; i < t->size(); ++i) {
+      if (!(*t)[i].list()) continue;
+      if (!(one && i == 2) && !(picked && i == 4)) {
+        walk((*t)[i], runs);
+        continue;
+      }
+      std::vector<Ctx> each;
+      for (Ctx in : runs) {
+        List xs = asSet(in.eval((*t)[picked ? 2 : 1]));
+        if (xs.size() > 60) xs.resize(60);
+        for (const Value& x : xs)
+          if (each.size() < 200) each.push_back(in.each(x));
+      }
+      walk((*t)[i], each);
+    }
+  }
+};
+
 }  // namespace
 
 void cardNodes(const Adder& add) {
@@ -184,6 +224,31 @@ void cardNodes(const Adder& add) {
           for (const SpellNow& s : c.rules->spellsOf(x.asRef(), static_cast<SpellKind>(k)))
             if (!name.n || s.spell->name == name) out.push_back(s.spell->ref);
     return Value(unique(std::move(out)));
+  });
+  // would a castCards in the spells of the objects cast a card that summons? Its cards are read as the state is now
+  add("wouldCastSummon", [](Ctx& c, const Args& a) {
+    Rules& r = *c.rules;
+    const std::uint32_t rng = r.st.game().rng;
+    bool hit = false;
+    try {
+      for (const Value& x : c.set(a, 0)) {
+        const Object* o = object(c, x);
+        if (!o || hit) continue;
+        Nobody nobody;
+        Ctx in = r.context(r.controllerOf(o->id));
+        in.self = o->type == Type::ability || o->type == Type::trigger ? Value::of(*o->source) : Value(o->id);
+        in.chooser = &nobody;
+        CastFinder find;
+        for (const Spell* s : spellsIn(c, *o))
+          if (s)
+            for (const Value& t : s->effect) find.walk(t, {in});
+        hit = find.hit;
+      }
+    } catch (const std::exception&) {
+      hit = false;
+    }
+    if (r.st.game().rng != rng) r.st.editGame().rng = rng;
+    return Value(hit ? 1 : 0);
   });
   add("spellUses", [](Ctx& c, const Args& a) {
     const Value node = c.arg(a, 1), given = a.has(2) ? c.arg(a, 2) : Value();
