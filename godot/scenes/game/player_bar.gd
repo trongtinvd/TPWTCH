@@ -20,7 +20,7 @@ func show_player(p: int, who: String, player: Dictionary, full: int, is_turn: bo
 		fill.from = LIFE[p]
 		fill.to = LIFE[p]
 	%Number.text = str(player.life)
-	%Portrait.show_player(p, who, str(player.avatar.id) if player.get("avatar") and player.avatar.get("id") else "", is_turn)
+	%Portrait.show_player(p, who, picture_id(str(player.avatar.cardId)) if player.get("avatar") else "", is_turn)
 	for n in %Points.get_children():
 		n.queue_free()
 	for i in mini(player.ap, 12):
@@ -40,3 +40,11 @@ func _process(_d: float) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		pressed.emit()
+
+## The id an avatar's picture is named after: in a battle its card can be 93_village_maiden_on_1_test_stage_life15.
+static func picture_id(card_id: String) -> String:
+	var out := card_id
+	for a: Dictionary in Library.avatars:
+		if card_id.begins_with(a.id + "_on_") or card_id.begins_with(a.id + "_life"):
+			out = a.id
+	return out

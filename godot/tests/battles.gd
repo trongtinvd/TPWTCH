@@ -39,6 +39,9 @@ func _initialize() -> void:
 
 func _run(library: Node) -> void:
 	var p := _progress
+	var bar: Script = load("res://scenes/game/player_bar.gd")
+	eq("the picture of a boss on a stage", bar.picture_id("92_prisoner_on_1_test_stage_life12"), "92_prisoner")
+	eq("the picture of a boss", bar.picture_id("93_village_maiden"), "93_village_maiden")
 	eq("the lists", p.lists(), ["story", "gauntlet"] as Array[String])
 	var screen: Script = load("res://scenes/battles/battles.gd")
 	var game: Script = load("res://scenes/game/game.gd")

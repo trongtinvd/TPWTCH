@@ -15,6 +15,8 @@ Open this folder in **Godot 4.8** (Import, `project.godot`): the standard versio
 
 ## Changing the look
 
+The full guide for models, animations, the board, the card face, screens and settings: [Docs/ASSETS.md](../Docs/ASSETS.md). In short:
+
 The game asks for its things by name. For `cards/3_zap` it takes the first file it finds:
 
 1. `assets/styles/<style>/<platform>/cards/3_zap.glb` (platform: `windows`, `android`, `web`)
@@ -36,7 +38,7 @@ The game asks for its things by name. For `cards/3_zap` it takes the first file 
 
 Colours, fonts, buttons and panels of every screen are in one file, `scenes/ui/theme.tres` (open it in Godot, or change one part of a screen in its scene). Panels with a gradient use `GradientBox`, a style box of this project. The fonts in `assets/fonts` are free (their licences are beside them).
 
-Animations of a model are found by name, in any style and with any skeleton: `enter`, `idle`, `idle_wounded`, `attack`, `hit`, `dies`, `playing_card`.
+Animations of a model are found by name, in any style and with any skeleton: `enter`, `idle`, `attack`, `hit`, `dies` (`idle_wounded` and `playing_card` are not played yet).
 
 ## Bosses and stages
 

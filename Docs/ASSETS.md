@@ -1,0 +1,186 @@
+# Your manual work in Godot: looks, models, animations, settings
+
+All folders below are inside `godot/` (Godot calls that folder `res://`). Use the standard Godot 4.8. "Card id" is the name of the card's file without `.json`, for example `3_zap`.
+
+Never change these: `addons/tpwtch`, `.godot`, `build`. Every imported file gets a `.import` file beside it: commit both.
+
+## 1. Where everything is
+
+| I want to change | Where |
+|---|---|
+| The model of a card or summon | `assets/styles/<style>/cards/<card id>.glb` |
+| The picture on the card face | `assets/styles/<style>/cards/<card id>_picture.png` |
+| The round picture of a boss or avatar | `assets/styles/<style>/avatars/<avatar id>.png` |
+| Table, sky, light, everything around the board | `assets/styles/<style>/board/table.tscn` |
+| The tiles, the attack sword, the glow | `assets/styles/<style>/board/`, `assets/styles/<style>/materials/` |
+| The card itself (frame, title, numbers) | `assets/styles/<style>/ui/card_face.tscn` |
+| Colours, buttons, panels, fonts of all screens | `scenes/ui/theme.tres` |
+| The layout of one screen | its scene in `scenes/` (section 7) |
+| Small icons | `assets/icons/` |
+| The list of styles | `config/styles.json` |
+| Story and gauntlet | `config/battles/*.tres` (Inspector) |
+| Bosses and stages | menu: "Make a boss", "Make a stage" |
+| Built-in decks | deck editor: "Put into the game" (writes `config/decks.json`) |
+
+The placeholder models are in `assets/3dModels/cards/`. Leave them: the game uses them for every card that has no model of yours yet.
+
+## 2. Styles (the asset profiles)
+
+A style is a folder in `assets/styles/`. It only needs the files that are different. The rest comes from the `default` style, then from the placeholders.
+
+The game asks for a thing by its name, for example `cards/3_zap`, and takes the first file it finds:
+
+1. `assets/styles/anime_3d/windows/cards/3_zap` : this style, made for this platform
+2. `assets/styles/anime_3d/cards/3_zap` : this style
+3. `assets/styles/default/windows/cards/3_zap`
+4. `assets/styles/default/cards/3_zap`
+5. the placeholder
+
+The platform folder is `windows`, `android` or `web`. You need it only for a lighter or heavier version of one thing.
+
+These styles are on the list already. Their folders do not exist yet, so create the one you need:
+
+| Folder | Name in the settings |
+|---|---|
+| `default` | Default |
+| `anime_3d` | 3D anime |
+| `anime_2d` | 2D anime |
+| `realistic` | Realistic |
+| `outside` | Outside assets (AI, store, free: anything you did not make yourself) |
+
+**A new style:** add a line to `config/styles.json`. `id` is the folder, `name` is what the player sees.
+
+**Switch the style:** in the game, Settings, Style. It changes at once, also during a battle.
+
+**File types:** `.tscn`, `.glb`, `.gltf`, `.tres`, `.gdshader`, `.png`, `.webp`, `.jpg`, `.svg`. When one name has several, `.tscn` comes first, then `.glb`.
+
+### Try it in two minutes
+
+1. Create the folder `assets/styles/anime_3d/cards`.
+2. Copy any model into it and name it `3_zap.glb`.
+3. Go to the Godot window and wait for the import.
+4. Start the game, Settings, Style: 3D anime.
+5. Zap now shows your model in the deck editor and on its card. The other cards look as before.
+
+If nothing changes, check the spelling: the name must be exactly the card id, in small letters.
+
+## 3. Models
+
+- **Size does not matter.** The game scales a model so that its longest side is 1.5 (a tile is 2 × 2.8), puts it on the ground and centres it.
+- **Front:** in Blender the face looks to **-Y** (front view, numpad 1). Apply rotation and scale (Ctrl+A) before the export.
+- **On the board** a model stands on its card in the **side view** only. It looks towards the player who controls it: you see the front of yours and the back of your foe's.
+- **On the card face** the game takes a photo of the model, a little from the right and from above, with a light of its own. The photo is taken **before any animation plays**, so a rigged character stands in its rest pose (T-pose). For those, make a `<card id>_picture.png`: square, transparent background, 512 × 512 is plenty.
+- Lights inside a model are not measured for its size, but particles are: large particle boxes make the model small.
+
+### With your own shaders
+
+A shader cannot come with a `.glb`. Make a scene from the model:
+
+1. Put the `.glb` somewhere else, for example `assets/models/archer/archer.glb`.
+2. Right-click it, **New Inherited Scene**.
+3. Click the mesh. In the Inspector, put your material in **Surface Material Override** (outline: the material's **Next Pass**).
+4. Save the scene as `assets/styles/anime_3d/cards/4_archer.tscn`.
+
+The game finds the scene, and when you export the `.glb` again from Blender the scene keeps your materials.
+
+Test shaders on every renderer the game uses: **Forward+** on Windows, **Mobile** on Android, **Compatibility** on the web. Switch it at the top right of the Godot window, and put it back to Forward+ when you are done. If a shader needs a simpler version on one platform, put that scene in the platform folder.
+
+## 4. Animations
+
+Put them in the model (Blender: one action for each) or in an `AnimationPlayer` of its scene. The game finds them by name. Capital letters do not matter, and skeletons can be different for every model and style.
+
+| Name | When | Now |
+|---|---|---|
+| `enter` | it comes to the board, or you switch to the side view | plays |
+| `idle` | it stands there | plays **only when the model has no `enter`** |
+| `attack` | its attack begins | plays |
+| `hit` | it takes damage | plays |
+| `dies` | it dies | plays, for 0.85 seconds, while the game also moves the card |
+| `idle_wounded` | it stands there with damage | not built yet |
+| `playing_card` | it uses a spell | not built yet |
+
+- A missing animation is no problem, the game skips it.
+- **Loop:** name the action `idle-loop` in Blender. Godot makes it a loop and calls it `idle`.
+- **Not built yet:** after `enter`, `attack` or `hit` the model does not go back to `idle`. It stays in the last pose. Until then, let those three end in the idle pose.
+- Animations in separate files (like `assets/models/ShieldArmy/Idle.glb`) are not found by themselves. Bring them into one file or into the `AnimationPlayer` of the scene.
+
+## 5. The board
+
+Open `scenes/board/table.tscn`, save a copy as `assets/styles/<style>/board/table.tscn`, and change the copy.
+
+| Name | What it is | Size |
+|---|---|---|
+| `board/table` | ground, sky (`WorldEnvironment`), lights, anything around the board | the table is 21 × 25, its top at height -0.1 |
+| `board/zone` | one of the 20 zones | 2 × 0.12 × 2.8 |
+| `board/pile` | deck, GY, extra deck, exile | 2 × 0.12 × 2.8 |
+| `board/hand` | the strip under a hand | 11.2 × 0.12 × 2.8 |
+| `board/role` | the Combat and Passing buttons in the middle | 2.4 × 0.12 × 0.8 |
+| `board/sword` | the sword over a summon that can attack | about 1.7 long |
+| `materials/zone` | only the material of all tiles, without a new shape | |
+| `materials/glow` | the glow round a card that can be used (now `default/materials/glow.gdshader`) | the plane is 2.1 × 2.8 |
+
+- The middle of the board is 0, 0, 0. The near player is on the +Z side.
+- **A tile of your own** has a `Node3D` as its root. The game colours a `MeshInstance3D` named exactly `Mesh`: blue and red for the players, green and gold when a zone can be picked. For that, its **Material Override** must be a `StandardMaterial3D` with **Resource > Local To Scene** on. With another material it keeps your colours, but then it does **not** show which zones can be picked.
+- Your own tiles have no words ("Front", "Deck") and no gold line. Add them to the scene if you want them.
+- `materials/zone` must be a `StandardMaterial3D` too. The game sets its colour. A very metallic one looks black unless the sky gives it something to reflect.
+- Two large coloured plates (the two halves) lie on the table and light up for the player who must act. They are made by code (`PAD_DIM` and `PAD_LIT` in `scenes/board/board.gd`).
+- Where the side view starts: `scenes/board/board.tscn`, node `Board`, **Side From** and **Turn Speed** in the Inspector.
+- Shadows of the light are off. On the web and with Compatibility, a light with shadows comes out much brighter: look at it there before you turn them on.
+
+## 6. The card face
+
+Copy `scenes/ui/card_face.tscn` to `assets/styles/<style>/ui/card_face.tscn` and change the copy. It is drawn at 320 × 460, and the art window is 220 × 220.
+
+Move, restyle or replace any part, but keep these nodes, their type and their `%` sign: `Front`, `Paper`, `Art`, `Title`, `Kind`, `Power`, `Hp`, `Back`, `Glow`. To get rid of one, make it transparent instead of deleting it. Do not hide `Front`, `Back`, `Glow`: the game shows and hides those itself.
+
+`Paper` and `Back` have their colours in the Inspector.
+
+A style’s own card face is used for the cards on the board and in the hands. The reward and market screens still use the one in `scenes/ui/`.
+
+## 7. The screens
+
+| Screen | Scene |
+|---|---|
+| Main menu, start window, settings | `scenes/menu/menu.tscn`, `start_panel.tscn`, `settings_panel.tscn` |
+| The battle | `scenes/game/game.tscn` |
+| Its parts | `scenes/game/`: `player_bar`, `stack_panel`, `inspector`, `pile_panel`, `question`, `over` |
+| Story and gauntlet | `scenes/battles/battles.tscn` |
+| Deck editor, replays, market, tournament | `scenes/decks`, `scenes/replays`, `scenes/market`, `scenes/tournament` |
+
+- Move things, change sizes, add pictures and decoration: all fine. **Do not rename or delete a node with a `%` sign**, the code looks for it.
+- To restyle every screen at once, open `scenes/ui/theme.tres`. The looks of buttons are named: `GoButton` (green), `PassButton` (gold), `ExitButton` and `AttackButton` (red), `MenuButton_`, `MenuGo`, `SmallButton`, `PlainButton`. Texts: `BigTitle`, `Heading`, `Title`, `Bold`, `Small`, `Tiny`.
+- Panels with a gradient use `GradientBox`: click the style box to change its two colours, border, corners and shadow.
+- Fonts: `assets/fonts/text.tres` and its bold versions for text, `title.tres` for titles. Change the base font there and it changes everywhere. Keep the fallbacks: they hold Vietnamese letters and signs such as ▶.
+- The screens do not change with the style yet. Only the board, the cards, the models and the portraits do.
+
+## 8. Settings
+
+| What | Where |
+|---|---|
+| What the player can choose | Settings in the game. How it starts for a new player: `values` at the top of `autoload/settings.gd` |
+| Renderer, window size, app name and icon | Godot: Project > Project Settings |
+| What goes into a Windows, Android or web build | Godot: Project > Export |
+| Rules of the story or gauntlet (9 offered, 3 chosen ..) | the `.tres` in `config/battles`, group Rules |
+| Formula of the card values | the top of `game/market.gd` |
+
+Your own decks, settings, replays and logs are not in the project. Godot: Project > Open User Data Folder. Delete `settings.json` there to start with the default settings.
+
+**Smaller builds:** every style and every platform folder goes into every build. To leave one out: Project > Export > Resources, and add it to "Filters to exclude", for example `assets/styles/*/android/*` in the Windows build.
+
+## 9. Not built yet
+
+- Going back to `idle`, `idle_wounded`, `playing_card` (section 4).
+- Sound and music.
+- Another table for each stage: all battles use `board/table` of the style.
+- Models for bosses: they have only the round picture.
+- Screens and theme for each style.
+- Trying the Android or web files on your PC: the game started from Godot on Windows always takes the `windows` folder.
+- Cutscenes, the 3D home.
+
+## 10. A good order to start
+
+1. One card model in `assets/styles/default/cards`, to learn the way it goes.
+2. The same model as a scene with your toon shader, looked at in all three renderers.
+3. Its animations: `idle-loop` first, without `enter`, then `attack`, `hit`, `dies`.
+4. The table: `board/table` with your sky and light.
+5. `theme.tres` and the card face.
