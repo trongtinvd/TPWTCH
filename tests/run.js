@@ -15,6 +15,7 @@
 //   --cpp-views=FILE [--step=N]   the hashes of what the seats see in every golden game, every N commands (150), for the C++ engine
 //   --cpp-bots=FILE [--step=N] [--games=N]   what the greedy bot decides every N commands (100) of every Nth golden game (1)
 //   --cpp-games=FILE   whole games as clients play them: every message to both seats, for the C++ engine
+//   --cpp-check=FILE [--cards=N] [--seed=S]   cards, most of them with mistakes, and what the card check says of them
 //   --cpp-fuzz=DIR [--fuzz=N] [--seed=S]   N new fuzz games in DIR as golden files, for tpwtch-cli play
 //   --cpp-files   write what the C++ engine takes from the JS side (tests/cpp-files.js): do it after a change to a node or the golden set
 //   --bot-game[=seed] [--max=N] [--export=DIR]  one full greedy-vs-greedy game (the bot-game suite, minutes; owner 2026-12-22 G12),
@@ -49,6 +50,8 @@ for (const a of [
   '--cpp-views',
   '--cpp-bots',
   '--cpp-games',
+  '--cpp-check',
+  '--cards',
   '--show',
   '--games',
   '--step',
@@ -189,6 +192,25 @@ if (flag('--cpp-files')) {
   write('cards/catalog.json', vm.runInContext('CppFiles.catalog()', sandbox));
   write('tests/vectors.json', vm.runInContext('CppFiles.vectors(CPP_GOLDEN)', sandbox));
   console.log('written: engine-cpp/cards/catalog.json, engine-cpp/tests/vectors.json');
+  process.exit(0);
+}
+// cards with mistakes, and what the card check says of them (engine-cpp/cards/check.cpp)
+if (flag('--cpp-check')) {
+  vm.runInContext(fs.readFileSync(path.join(root, 'tests/cpp-files.js'), 'utf8'), sandbox, {
+    filename: 'tests/cpp-files.js',
+  });
+  const godot = path.join(root, 'godot'),
+    read = f => JSON.parse(fs.readFileSync(path.join(godot, f), 'utf8')),
+    out = fs.openSync(opt('--cpp-check'), 'w');
+  let n = 0;
+  sandbox.CPP_CARDS = read('cards/index.json').cards.map(id => read('cards/' + id + '.json'));
+  sandbox.CPP_STAGES = read('stages/index.json').stages.map(id => read('stages/' + id + '.json'));
+  sandbox.CPP_WRITE = line => (fs.writeSync(out, line + '\n'), n++);
+  sandbox.CPP_N = +opt('--cards') || 4000;
+  sandbox.CPP_SEED = +opt('--seed') || 1;
+  vm.runInContext('CppFiles.checks(CPP_CARDS, CPP_STAGES, CPP_N, CPP_SEED, CPP_WRITE)', sandbox);
+  fs.closeSync(out);
+  console.log(n + ' cards written');
   process.exit(0);
 }
 // states of the golden games (engine-cpp/cli/states.cpp)

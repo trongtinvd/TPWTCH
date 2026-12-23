@@ -30,6 +30,9 @@ class Cards {
   const Json* card(const std::string& id) const;
   // a boss's avatar with the spells of a stage too, as a card of its own
   Json onStage(const std::string& avatar, const std::string& stage) const;
+  // a card or a stage being made: {problems: [{path, level, msg}] (cards/check.hpp), boxes: {"activate.0": its text boxes, ..},
+  // nodes: {"activate.0.desc": {of, caps?, old: the text was written for other nodes}, ..}}
+  Json check(const Json& draft, bool stage) const;
   static Json withLife(const Json& avatar, int life);  // the avatar card with this much life, under an id of its own
 
  private:

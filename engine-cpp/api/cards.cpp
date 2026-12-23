@@ -4,6 +4,7 @@
 #include <set>
 #include <stdexcept>
 
+#include "cards/check.hpp"
 #include "view/text.hpp"
 
 namespace tpw::api {
@@ -151,6 +152,100 @@ std::string Cards::avatarOf(const Json& deck) const {
   };
   if (deck.contains("avatar") && deck["avatar"].is_string() && is(deck["avatar"])) return deck["avatar"];
   return is("92_prisoner") ? "92_prisoner" : "";
+}
+Json Cards::check(const Json& draft, bool stage) const {
+  Json card = draft, problems;
+  std::map<std::string, std::size_t> own;  // of a stage: how many spells of each list are its own
+  if (stage) {                             // on a plain character
+    card = {{"v", 2}, {"frame", "character"}, {"id", draft.value("id", "")}, {"name", draft.value("name", "")}};
+    const Json ap = {"gainAP", {"player", "me"}, {"value", 1}};
+    Json value = {{"name", ""},
+                  {"kind", "trigger"},
+                  {"hp", 0},
+                  {"when", {"onTurnStart", {"player", "me"}}},
+                  {"may", false},
+                  {"cond", nullptr},
+                  {"cost", Json::array()},
+                  {"params", Json::array()},
+                  {"effect", {ap}},
+                  {"role", "value"}},
+         act = {{"name", ""},      {"kind", "activate"},    {"speed", "Slow"},         {"hp", 0},        {"oncePerTurn", false},
+                {"cond", nullptr}, {"cost", Json::array()}, {"params", Json::array()}, {"effect", {ap}}, {"role", "combat"}};
+    for (const char* l : {"activate", "trigger", "passive"}) {
+      card[l] = listed(draft, l);
+      own[l] = card[l].size();
+    }
+    card["trigger"].push_back(value);
+    card["activate"].push_back(act);
+    act["role"] = "passing";
+    card["activate"].push_back(act);
+  }
+  card = whole(card);
+  problems = checkCard(catalog_, card);
+  if (stage) {
+    for (const char* l : {"activate", "trigger"})
+      for (std::size_t i = 0; i < own[l]; ++i)
+        if (card[l][i].is_object() && card[l][i].contains("role"))
+          problems.push_back({{"path", {l, i, "role"}},
+                              {"level", "error"},
+                              {"msg", "a role spell (Value, Combat, Passing) is the avatar’s, not a stage’s"}});
+    problems.erase(
+        std::remove_if(problems.begin(), problems.end(),
+                       [](const Json& p) { return p["msg"].get_ref<const std::string&>().rfind("a character has", 0) == 0; }),
+        problems.end());
+  }
+  // with the other cards, as the game loads it: its capsules and checks
+  const std::string id = card["id"].is_string() ? card["id"].get<std::string>() : "";
+  Json all = Json::array(), shown = card;
+  std::map<std::string, const Json*> byId;
+  for (const Json& c : cards_) {
+    if (c["id"] == id) continue;
+    all.push_back(c);
+    byId[c["id"].get<std::string>()] = &c;
+  }
+  LoadedPool loaded;
+  if (std::none_of(problems.begin(), problems.end(), [](const Json& p) { return p["level"] != "warn"; })) {
+    all.push_back(card);
+    LoadOptions o;
+    o.types = &types_;
+    loaded = loadPool(all, catalog_, o);
+    for (const std::string& e : loaded.errors) problems.push_back({{"path", Json::array()}, {"level", "error"}, {"msg", e}});
+    if (const auto it = loaded.cards.find(id); it != loaded.cards.end()) shown = it->second;
+  }
+  const CardText text(catalog_, [&](const std::string& x) -> const Json* {
+    if (const auto it = loaded.cards.find(x); it != loaded.cards.end()) return &it->second;
+    const auto it = byId.find(x);
+    return it == byId.end() ? nullptr : it->second;
+  });
+  const auto find = [&](const std::string& x) -> const Json* {
+    if (x == id) return &card;
+    const auto it = byId.find(x);
+    return it == byId.end() ? nullptr : it->second;
+  };
+  Json boxes = Json::object(), nodes = Json::object();
+  const auto one = [&](const Json& s, const Json& flat, const std::string& path) {
+    if (!s.is_object()) return;
+    try {
+      boxes[path] = text.spellBoxes(flat, &shown);
+    } catch (const std::exception&) {
+      boxes[path] = Json::array();  // no text yet: something is missing in it
+    }
+    for (const char* k : {"desc", "matDesc"}) {
+      if (k[0] == 'm' && s.value("kind", "") != "rule") continue;
+      Json d = describedNodes(catalog_, s, k, find);
+      if (s.contains(k) && s[k].is_object()) {
+        const Json caps = s[k].value("caps", Json()), now = d.value("caps", Json());
+        d["old"] = s[k].value("of", Json()) != d["of"] || (caps.is_object() && caps != now);
+      }
+      nodes[path + "." + k] = std::move(d);
+    }
+  };
+  if (card["frame"] != "character") one(card["defaultSpell"], shown["defaultSpell"], "defaultSpell");
+  if (card["frame"] == "extraDeckUnit") one(card["summonRule"], shown["summonRule"], "summonRule");
+  for (const char* l : {"activate", "trigger", "passive"})
+    for (std::size_t i = 0; i < listed(card, l).size() && (!stage || i < own[l]); ++i)
+      one(card[l][i], shown[l][i], std::string(l) + "." + std::to_string(i));
+  return {{"problems", problems}, {"boxes", boxes}, {"nodes", nodes}};
 }
 Json Cards::withLife(const Json& avatar, int life) {
   Json out = avatar;

@@ -24,15 +24,21 @@ const CppFiles = (function () {
           },
         ])
       ),
+      // for the card check (engine-cpp/cards/check.cpp) and the makers in Godot
+      accepts: C.ACCEPTS,
+      cats: C.CATS,
       nodes: C.NODES.map(n => ({
         id: n.id,
         cat: n.cat,
         ret: n.ret,
         label: n.label,
+        doc: n.doc,
+        ...(Dict.lookup(Dict.BASE, n.id) ? {} : { missing: true }), // the engine has no code for it yet
         text: n.text, // its words (js/engine/text.js)
         args: n.args.map(a => {
           const o = {};
-          for (const k of ['n', 'kind', 't', 'opts', 'opt', 'tail', 'rest']) if (a[k] !== undefined) o[k] = a[k];
+          for (const k of ['n', 'kind', 't', 'opts', 'opt', 'tail', 'rest', 'ask', 'def'])
+            if (a[k] !== undefined) o[k] = a[k];
           return o;
         }),
       })),
@@ -584,5 +590,106 @@ const CppFiles = (function () {
     };
     return { suite: name => (suite = name), count };
   }
-  return { catalog, vectors, states, record, views, bots, games, seen, whole };
+  // ---- the card check: cards, and what NodeCatalog.validateCard says of them and which nodes their descriptions are written for.
+  // The real cards, a boss on every stage, then n random changes to them
+  function checks(cards, stages, n, seed, write) {
+    let g = seed >>> 0;
+    const rnd = k => ((g = (Math.imul(g, 1664525) + 1013904223) >>> 0), Math.floor((g / 4294967296) * k)),
+      pick = l => l[rnd(l.length)],
+      clone = x => JSON.parse(JSON.stringify(x)),
+      byId = new Map(cards.map(c => [c.id, c])),
+      find = id => byId.get(id) || null;
+    const all = cards.map(c => C.importCard(c));
+    for (const s of stages)
+      for (const c of cards.filter(c => c.frame === 'character')) {
+        const x = clone(c);
+        for (const l of ['activate', 'trigger', 'passive']) x[l] = x[l].concat(clone(s[l] || []));
+        all.push(C.importCard(x));
+      }
+    const one = c => {
+      const of = {};
+      for (const [p, s] of C.spellsOf(c))
+        for (const k of C.descKeys(s)) {
+          const x = clone(s);
+          C.setDesc(x, k, 'x', find);
+          of[p.concat(k).join('.')] = [x[k].of, x[k].caps || null];
+        }
+      write(JSON.stringify({ card: c, problems: C.validateCard(c), of }));
+    };
+    all.forEach(one);
+    // every tree of a card: [the list or object it is in, its key]
+    const trees = c => {
+      const out = [],
+        visit = (o, k) => {
+          out.push([o, k]);
+          if (Array.isArray(o[k])) o[k].forEach((_, i) => i && visit(o[k], i));
+        };
+      for (const [, s] of C.spellsOf(c)) {
+        for (const k of ['when', 'cond', 'condition']) if (s[k]) visit(s, k);
+        for (const k of ['cost', 'effect']) (s[k] || []).forEach((_, i) => visit(s[k], i));
+        (s.params || []).forEach(p => visit(p, 'value'));
+        (s.materials || []).forEach(p => visit(p, 'where'));
+      }
+      return out;
+    };
+    const pool = all.flatMap(c => trees(c).map(([o, k]) => o[k]));
+    const spellOf = c => pick(C.spellsOf(c))[1];
+    const changes = [
+      c => (([o, k]) => (o[k] = clone(pick(pool))))(pick(trees(c))),
+      c => (([o, k]) => (o[k] = clone(pick(pool))))(pick(trees(c))),
+      c => (([o, k]) => (o[k] = null))(pick(trees(c))),
+      c => (([o, k]) => (o[k] = C.make(pick(C.NODES).id)))(pick(trees(c))),
+      c => (([o, k]) => Array.isArray(o[k]) && o[k].push(clone(pick(pool))))(pick(trees(c))),
+      c => (([o, k]) => Array.isArray(o[k]) && o[k].pop())(pick(trees(c))),
+      c => (([o, k]) => (o[k] = pick([0, -1, 2.5, 'x', '', 'main', 'me', true])))(pick(trees(c))),
+      c => (c.frame = pick(C.FRAMES.concat('wand'))),
+      c => C.setFrame(c, pick(C.FRAMES)),
+      c => (c[pick(['id', 'name', 'art'])] = pick(['', 'a b', '17', 'x_1', 'a.glb', 'a.txt', 3])),
+      c => (c[pick(['packs', 'types'])] = pick([null, ['a', 'a'], [''], ['b'], 'x'])),
+      c =>
+        (c[pick(['spellHp', 'summonHp', 'summonPower', 'life', 'token', 'capsule'])] = pick([-1, 0, 2.5, 'x', true])),
+      c => (c.race = pick([null, {}, { distance: 0, speed: 1, acceleration: 0.5 }])),
+      c => (spellOf(c).in = pick([null, [], ['hand'], ['board', 'gy'], ['extra'], ['deck'], ['nowhere']])),
+      c => (spellOf(c).role = pick(['value', 'combat', 'passing', 'x'])),
+      c =>
+        delete spellOf(c)[
+          pick(['role', 'may', 'hp', 'speed', 'params', 'cost', 'effect', 'when', 'oncePerTurn', 'in'])
+        ],
+      c =>
+        (spellOf(c)[pick(['hp', 'speed', 'may', 'oncePerTurn', 'oneOrMore', 'on'])] = pick([
+          0,
+          -1,
+          'Slow',
+          'Fast',
+          'Quick',
+          true,
+        ])),
+      c => (spellOf(c).desc = pick([{ text: 'x', of: 'y' }, { text: '' }, { text: 'x', of: 'y', caps: { a: 1 } }])),
+      c => {
+        const s = spellOf(c);
+        if (s.params) s.params.push({ name: pick(['n', 'x', '1a', '']), value: clone(pick(pool)) });
+        if (s.materials) s.materials.push({ name: pick(['a', 'b', '1a', '']), where: clone(pick(pool)) });
+      },
+      c => c[pick(['activate', 'trigger'])].push(clone(spellOf(pick(all)))),
+      c => (c[pick(['activate', 'trigger', 'passive'])] = []),
+    ];
+    for (let i = 0; i < n; i++) {
+      const c = clone(pick(all));
+      let ok = true;
+      for (let k = rnd(3) + 1; k > 0 && ok; k--)
+        try {
+          pick(changes)(c);
+        } catch (e) {
+          ok = false; // the change needs a part this card has not
+        }
+      if (!ok) continue;
+      try {
+        C.validateCard(c);
+      } catch (e) {
+        continue; // so broken that the JS check cannot read it
+      }
+      one(c);
+    }
+  }
+  return { catalog, checks, vectors, states, record, views, bots, games, seen, whole };
 })();

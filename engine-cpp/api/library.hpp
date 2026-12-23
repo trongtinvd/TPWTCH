@@ -2,6 +2,8 @@
 // the answer as JSON. {do: "..", ..} ->
 // clang-format off
 //   load    {cards, types, stages: the files}   {list, avatars, arts, stages, fullPool}   first of all; games go on with theirs
+//   catalog {}                                  cards/catalog.json: every node a spell can have
+//   check   {card} or {stage}: a file being made   {problems, boxes, nodes}: Cards::check in api/cards.hpp
 //   deck    {deck}                              {problem, warning}                        "" = none
 //   new     {game: options of api/game.hpp}     {game: its number}
 //   replay  {replay, n?}                        {game}                                    a replay played up to its command n

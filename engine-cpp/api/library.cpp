@@ -27,6 +27,7 @@ std::string Library::request(const std::string& text) {
 Json Library::done(const Json& r) {
   using Clock = std::chrono::steady_clock;
   const std::string what = r.at("do").get<std::string>();
+  if (what == "catalog") return catalog();
   if (what == "load") {
     cards_.emplace(catalog(), r);
     return {{"list", cards_->list()},
@@ -40,6 +41,7 @@ Json Library::done(const Json& r) {
     return *cards_;
   };
   if (what == "deck") return {{"problem", cards().problem(r.at("deck"))}, {"warning", cards().warning(r.at("deck"))}};
+  if (what == "check") return r.contains("stage") ? cards().check(r["stage"], true) : cards().check(r.at("card"), false);
   if (what == "new" || what == "replay") {
     auto game = what == "new" ? std::make_unique<Game>(cards(), r.at("game"))
                               : std::make_unique<Game>(catalog(), r.at("replay"), r.value("n", -1));

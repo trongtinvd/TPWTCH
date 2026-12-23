@@ -18,7 +18,7 @@ endif()
 
 add_library(tpwtch STATIC 
   core/canon.cpp core/hash.cpp core/value.cpp
-  cards/loader.cpp
+  cards/loader.cpp cards/check.cpp
   state/state.cpp state/state_json.cpp
   rules/pool.cpp rules/eval.cpp rules/board.cpp rules/targets.cpp rules/stats.cpp rules/known.cpp
   rules/moves.cpp rules/triggers.cpp rules/damage.cpp rules/stack.cpp rules/combat.cpp rules/turn.cpp
@@ -62,7 +62,8 @@ option(TPWTCH_CLI "The command line: tests, bot games" ON)
 if(NOT TPWTCH_CLI)
   return()
 endif()
-add_executable(tpwtch-cli cli/main.cpp cli/states.cpp cli/play.cpp cli/suites.cpp cli/views.cpp cli/bots.cpp cli/games.cpp)
+add_executable(tpwtch-cli cli/main.cpp cli/states.cpp cli/play.cpp cli/suites.cpp cli/views.cpp cli/bots.cpp cli/games.cpp
+               cli/checks.cpp)
 target_link_libraries(tpwtch-cli PRIVATE tpwtch)
 
 enable_testing()
@@ -86,6 +87,11 @@ if(NODE)
   add_test(NAME views COMMAND tpwtch-cli views ${CMAKE_BINARY_DIR}/views.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(write-views PROPERTIES FIXTURES_SETUP views)
   set_tests_properties(views PROPERTIES FIXTURES_REQUIRED views)
+  # cards with mistakes: what the card check says of them
+  add_test(NAME write-checks COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-check=${CMAKE_BINARY_DIR}/checks.jsonl)
+  add_test(NAME checks COMMAND tpwtch-cli checks ${CMAKE_BINARY_DIR}/checks.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
+  set_tests_properties(write-checks PROPERTIES FIXTURES_SETUP checks)
+  set_tests_properties(checks PROPERTIES FIXTURES_REQUIRED checks)
   # what the greedy bot decides in some of them
   add_test(NAME write-bots COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/../tests/run.js --cpp-bots=${CMAKE_BINARY_DIR}/bots.jsonl --games=12 --step=60)
   add_test(NAME bots COMMAND tpwtch-cli bots ${CMAKE_BINARY_DIR}/bots.jsonl ${CMAKE_CURRENT_SOURCE_DIR})
