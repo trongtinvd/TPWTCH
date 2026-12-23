@@ -1,0 +1,89 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/menu/settings_panel.gd" id="1"]
+
+[node name="SettingsPanel" type="PanelContainer"]
+script = ExtResource("1")
+z_index = 50
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.06
+anchor_right = 0.5
+anchor_bottom = 0.94
+offset_left = -190.0
+offset_right = 190.0
+
+[node name="Column" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Head" type="HBoxContainer" parent="Column"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Column/Head"]
+layout_mode = 2
+text = "Settings"
+theme_type_variation = &"Heading"
+size_flags_horizontal = 3
+
+[node name="Close" type="Button" parent="Column/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "✕"
+
+[node name="Scroll" type="ScrollContainer" parent="Column"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Inner" type="VBoxContainer" parent="Column/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="NameLabel" type="Label" parent="Column/Scroll/Inner"]
+layout_mode = 2
+text = "Your name"
+theme_type_variation = &"Small"
+
+[node name="PlayerName" type="LineEdit" parent="Column/Scroll/Inner"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="StyleLabel" type="Label" parent="Column/Scroll/Inner"]
+layout_mode = 2
+text = "Look of the game"
+theme_type_variation = &"Small"
+
+[node name="Style" type="OptionButton" parent="Column/Scroll/Inner"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ActLabel" type="Label" parent="Column/Scroll/Inner"]
+layout_mode = 2
+text = "When you could act"
+theme_type_variation = &"Small"
+
+[node name="Actions_" type="OptionButton" parent="Column/Scroll/Inner"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Boxes" type="VBoxContainer" parent="Column/Scroll/Inner"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="AnsLabel" type="Label" parent="Column/Scroll/Inner"]
+layout_mode = 2
+text = "Questions"
+theme_type_variation = &"Small"
+
+[node name="Answers" type="VBoxContainer" parent="Column/Scroll/Inner"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="StopLabel" type="Label" parent="Column/Scroll/Inner"]
+layout_mode = 2
+text = "Stops: always wait here"
+theme_type_variation = &"Small"
+
+[node name="Stops" type="VBoxContainer" parent="Column/Scroll/Inner"]
+unique_name_in_owner = true
+layout_mode = 2

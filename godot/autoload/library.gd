@@ -1,0 +1,71 @@
+extends Node
+## The rules of the game (engine-cpp): one function, a request and its answer as dictionaries (engine-cpp/api/library.hpp says which).
+## On Windows, Android and Linux it is the C++ library in addons/tpwtch, in the browser tpwtch.js beside the page.
+
+signal loaded
+
+var list: Array = []  ## the cards a deck may have
+var by_id := {}
+var avatars: Array = []
+var arts := {}  ## card id -> its own art file
+var stages: Array = []
+var full_pool := {}
+var problem := ""  ## why the game cannot start
+var is_loaded := false
+
+var _native: RefCounted
+var _page: JavaScriptObject
+
+func _ready() -> void:
+	if ClassDB.class_exists("Tpw"):
+		_native = ClassDB.instantiate("Tpw")
+	elif OS.has_feature("web"):
+		_page = JavaScriptBridge.get_interface("window")
+		while JavaScriptBridge.eval("typeof window.tpwRequest === 'function' ? 1 : 0") != 1:
+			await get_tree().create_timer(0.05).timeout
+	else:
+		problem = "The rules library is missing: run get-library.bat in the project folder, then open the project again."
+		push_error(problem)
+		return
+	_load_cards()
+
+func request(r: Dictionary) -> Dictionary:
+	if _native:
+		return _native.request(r)
+	if _page:
+		var answer: Variant = JSON.parse_string(str(_page.tpwRequest(JSON.stringify(r))))
+		return Settings.whole(answer) if answer is Dictionary else {"error": "no answer"}
+	return {"error": problem}
+
+## Can the bot think in a thread of its own? (not in the browser)
+func has_threads() -> bool:
+	return _native != null and OS.has_feature("threads")
+
+func _load_cards() -> void:
+	var files := {"do": "load", "cards": _folder("res://cards/", "cards"), "stages": _folder("res://stages/", "stages"), "types": []}
+	for file: String in Settings.read_json("res://config/types/index.json").files:
+		files.types.append(Settings.read_json("res://config/types/" + file))
+	var got := request(files)
+	if got.has("error"):
+		problem = "The cards could not be read: " + str(got.error)
+		push_error(problem)
+		return
+	list = got.list
+	avatars = got.avatars
+	arts = got.arts
+	stages = got.stages
+	full_pool = got.fullPool
+	for card: Dictionary in list:
+		by_id[card.id] = card
+	is_loaded = true
+	loaded.emit()
+
+func _folder(dir: String, key: String) -> Array:
+	var out := []
+	for id: String in Settings.read_json(dir + "index.json")[key]:
+		var file: Variant = Settings.read_json(dir + id + ".json")
+		if file is Dictionary:
+			out.append(file)
+		else:
+			push_error("cannot read " + dir + id + ".json")
+	return out

@@ -1,0 +1,9 @@
+{
+  "styles": [
+    { "id": "default", "name": "Default" },
+    { "id": "anime_3d", "name": "3D anime" },
+    { "id": "anime_2d", "name": "2D anime" },
+    { "id": "realistic", "name": "Realistic" },
+    { "id": "outside", "name": "Outside assets" }
+  ]
+}

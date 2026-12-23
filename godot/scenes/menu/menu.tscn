@@ -1,0 +1,102 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/menu/menu.gd" id="1"]
+
+[node name="Menu" type="Control"]
+script = ExtResource("1")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Ground" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.043, 0.059, 0.15, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+layout_mode = 2
+custom_minimum_size = Vector2(340, 0)
+
+[node name="Column" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Center/Panel/Column"]
+layout_mode = 2
+text = "TPWTCH"
+theme_type_variation = &"BigTitle"
+horizontal_alignment = 1
+
+[node name="Sub" type="Label" parent="Center/Panel/Column"]
+layout_mode = 2
+text = "The Places Where They Call Home"
+theme_type_variation = &"Small"
+horizontal_alignment = 1
+
+[node name="Mode" type="OptionButton" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="MineLabel" type="Label" parent="Center/Panel/Column"]
+layout_mode = 2
+text = "Your deck"
+theme_type_variation = &"Small"
+
+[node name="Mine" type="OptionButton" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FoeLabel" type="Label" parent="Center/Panel/Column"]
+layout_mode = 2
+text = "Your foe's deck"
+theme_type_variation = &"Small"
+
+[node name="Foe" type="OptionButton" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Stage" type="OptionButton" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Seed" type="LineEdit" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Seed (empty = random)"
+
+[node name="Play" type="Button" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Play"
+theme_type_variation = &"GoButton"
+custom_minimum_size = Vector2(0, 46)
+
+[node name="Decks" type="Button" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Decks"
+
+[node name="SettingsButton" type="Button" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Settings"
+
+[node name="Quit" type="Button" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Quit"
+
+[node name="Problem" type="Label" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+theme_override_colors/font_color = Color(1, 0.6, 0.55, 1)

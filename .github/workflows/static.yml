@@ -47,6 +47,27 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      # the Godot game at /play/ ; when a step fails the page itself is still published
+      - name: Rules library for the web
+        continue-on-error: true
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk ~/emsdk
+          ~/emsdk/emsdk install 4.0.20 && ~/emsdk/emsdk activate 4.0.20
+          source ~/emsdk/emsdk_env.sh
+          emcmake cmake -S engine-cpp -B ~/web -DCMAKE_BUILD_TYPE=Release
+          cmake --build ~/web --parallel 4
+      - name: Godot game for the web
+        continue-on-error: true
+        run: |
+          G=https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable
+          curl -sSL -o ~/g.zip ${G}_linux.x86_64.zip && unzip -q ~/g.zip -d ~/g
+          curl -sSL -o ~/t.tpz ${G}_export_templates.tpz
+          D=~/.local/share/godot/export_templates/4.8.stable && mkdir -p $D
+          unzip -ojq ~/t.tpz templates/web_nothreads_release.zip templates/version.txt -d $D && rm ~/t.tpz
+          mkdir -p play && rm -f godot/addons/tpwtch/tpwtch.gdextension
+          ~/g/Godot* --headless --path godot --import || true
+          ~/g/Godot* --headless --path godot --export-release Web ../play/index.html
+          cp ~/web/tpwtch.js ~/web/tpwtch.wasm play/ && rm -rf godot/.godot && ls -la play
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

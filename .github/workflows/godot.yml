@@ -1,0 +1,108 @@
+# Builds the rules library for Godot (engine-cpp/godot, engine-cpp/wasm) and puts it in the release "library", where
+# godot/get-library.bat takes it from. Then tries the game itself for Android from it.
+name: Godot library
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'engine-cpp/**'
+      - 'godot/**'
+      - '.github/workflows/godot.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: godot-library
+  cancel-in-progress: true
+
+env:
+  GODOT: https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable
+
+jobs:
+  library:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest }
+          - { name: linux, os: ubuntu-latest }
+          - { name: android, os: ubuntu-latest }
+          - { name: web, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        if: matrix.name == 'windows' || matrix.name == 'linux'
+        run: |
+          cmake -S engine-cpp/godot -B out -DCMAKE_BUILD_TYPE=Release
+          cmake --build out --config Release --parallel 4
+      - name: Build (Android)
+        if: matrix.name == 'android'
+        run: |
+          cmake -S engine-cpp/godot -B out -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_static \
+            -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384
+          cmake --build out --parallel 4
+      - name: Emscripten
+        if: matrix.name == 'web'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk ~/emsdk
+          ~/emsdk/emsdk install 4.0.20 && ~/emsdk/emsdk activate 4.0.20
+      - name: Build (web)
+        if: matrix.name == 'web'
+        run: |
+          source ~/emsdk/emsdk_env.sh
+          emcmake cmake -S engine-cpp -B out -DCMAKE_BUILD_TYPE=Release
+          cmake --build out --parallel 4
+          mkdir -p godot/build/web && cp out/tpwtch.js out/tpwtch.wasm godot/build/web/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: library-${{ matrix.name }}
+          path: |
+            godot/addons/tpwtch/bin/*
+            godot/build/web/*
+            godot/addons/tpwtch/tpwtch.gdextension
+
+  release:
+    needs: library
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: library-*
+          path: godot
+          merge-multiple: true
+      - name: Put it in the release "library"
+        run: |
+          find godot/addons/tpwtch/bin godot/build -type f | xargs ls -la
+          (cd godot && zip -r ../tpwtch-library.zip addons/tpwtch/bin build/web)
+          gh release view library >/dev/null 2>&1 ||
+            gh release create library --prerelease --title "Rules library for Godot" --notes "Made by GitHub after every change. godot/get-library.bat downloads it."
+          gh release upload library tpwtch-library.zip --clobber
+      # the game itself for a phone; a failure here does not matter for the library
+      - name: Godot
+        continue-on-error: true
+        run: |
+          curl -sSL -o godot.zip ${GODOT}_linux.x86_64.zip && unzip -q godot.zip && mv Godot_v4.8* ~/godot
+          curl -sSL -o t.tpz ${GODOT}_export_templates.tpz
+          D=~/.local/share/godot/export_templates/4.8.stable && mkdir -p $D
+          unzip -ojq t.tpz templates/android_debug.apk templates/version.txt -d $D && rm t.tpz
+      - name: Android game
+        continue-on-error: true
+        run: |
+          keytool -genkey -v -keystore ~/debug.keystore -alias androiddebugkey -storepass android -keypass android \
+            -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p ~/.config/godot godot/build/android
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' \
+            "$JAVA_HOME_17_X64" "$ANDROID_HOME" "$HOME/debug.keystore" > ~/.config/godot/editor_settings-4.8.tres
+          ~/godot --headless --path godot --import || true
+          ~/godot --headless --path godot --export-debug Android build/android/TPWTCH.apk
+          gh release upload library godot/build/android/TPWTCH.apk --clobber

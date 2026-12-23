@@ -1,0 +1,147 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/decks/deck_builder.gd" id="1"]
+
+[node name="DeckBuilder" type="Control"]
+script = ExtResource("1")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Ground" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.043, 0.059, 0.15, 1)
+
+[node name="Rows" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = -8.0
+
+[node name="Top" type="HFlowContainer" parent="Rows"]
+layout_mode = 2
+
+[node name="Leave" type="Button" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Menu"
+
+[node name="DeckList" type="OptionButton" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="New" type="Button" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "New"
+
+[node name="DeckName" type="LineEdit" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 0)
+placeholder_text = "Name of the deck"
+
+[node name="Save" type="Button" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save"
+theme_type_variation = &"GoButton"
+
+[node name="Delete" type="Button" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Delete"
+
+[node name="Problem" type="Label" parent="Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Middle" type="HBoxContainer" parent="Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Left" type="VBoxContainer" parent="Rows/Middle"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.2
+
+[node name="Filters" type="HFlowContainer" parent="Rows/Middle/Left"]
+layout_mode = 2
+
+[node name="Search" type="LineEdit" parent="Rows/Middle/Left/Filters"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(180, 0)
+placeholder_text = "Search"
+
+[node name="Type" type="OptionButton" parent="Rows/Middle/Left/Filters"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Pack" type="OptionButton" parent="Rows/Middle/Left/Filters"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Sort" type="OptionButton" parent="Rows/Middle/Left/Filters"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PoolScroll" type="ScrollContainer" parent="Rows/Middle/Left"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Pool" type="HFlowContainer" parent="Rows/Middle/Left/PoolScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CardText" type="RichTextLabel" parent="Rows/Middle"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(250, 0)
+bbcode_enabled = true
+
+[node name="Right" type="ScrollContainer" parent="Rows/Middle"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="Rows/Middle/Right"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MainTitle" type="Label" parent="Rows/Middle/Right/List"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Main" type="HFlowContainer" parent="Rows/Middle/Right/List"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ExtraTitle" type="Label" parent="Rows/Middle/Right/List"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Extra" type="HFlowContainer" parent="Rows/Middle/Right/List"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="AvatarTitle" type="Label" parent="Rows/Middle/Right/List"]
+layout_mode = 2
+text = "Avatar"
+
+[node name="Avatars" type="HFlowContainer" parent="Rows/Middle/Right/List"]
+unique_name_in_owner = true
+layout_mode = 2

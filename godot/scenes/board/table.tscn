@@ -1,0 +1,31 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="Environment" id="room"]
+background_mode = 1
+background_color = Color(0.06, 0.08, 0.2, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.72, 0.78, 1, 1)
+ambient_light_energy = 0.38
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="ground"]
+albedo_color = Color(0.12, 0.15, 0.32, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="plane"]
+material = SubResource("ground")
+size = Vector2(60, 40)
+
+[node name="Table" type="Node3D"]
+
+[node name="Room" type="WorldEnvironment" parent="."]
+environment = SubResource("room")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.35, 0.354, 0, 0.711, 0.703, -0.5, -0.609, 0.616, 0, 10, 0)
+light_energy = 0.55
+shadow_enabled = true
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.03, 0)
+mesh = SubResource("plane")
