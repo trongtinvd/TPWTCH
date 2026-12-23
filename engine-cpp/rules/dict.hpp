@@ -3,6 +3,7 @@
 #pragma once
 #include <cstdint>
 #include <memory>
+#include <vector>
 #include <stdexcept>
 
 #include "core/value.hpp"
@@ -42,7 +43,7 @@ using DictPtr = std::shared_ptr<const Dict>;
 
 // the older meaning of the name a map changes
 struct Previous {
-  const Dict* older;
+  const Dict* map;  // the older one is below it
   Text name;
   Value operator()(Ctx& c, const Args& a) const;
 };
@@ -60,10 +61,24 @@ struct Dict {
   std::shared_ptr<const MapFunction> fn;  // map
   std::uint64_t names = 0;                // which names are mapped here or below (a bit per name, shared): a quick no
 
+  // the finished game dictionary (link): the newest entry of every name, and from each entry the next older one of the same name
+  struct Index {
+    std::vector<const Dict*> slots;  // open addressing, a power of 2 long
+    const Dict* find(Text t) const {
+      const std::size_t mask = slots.size() - 1;
+      for (std::size_t i = t.n * 0x9e3779b1u >> 7 & mask;; i = (i + 1) & mask)
+        if (!slots[i] || slots[i]->name == t) return slots[i];
+    }
+  };
+  mutable std::unique_ptr<const Index> index;  // on the newest entry
+  mutable const Dict* nextSame = nullptr;
+  mutable bool linked = false;
+
   static std::uint64_t bit(Text t) { return std::uint64_t{1} << (t.n * 0x9e3779b1u >> 26); }
 };
 
 DictPtr extend(const DictPtr& below, Text name, std::shared_ptr<const MapFunction> fn);
+void link(const DictPtr& newest);  // no entry may be made over it by then
 DictPtr extendAlias(const DictPtr& below, Text name, Text to);
 
 }  // namespace tpw

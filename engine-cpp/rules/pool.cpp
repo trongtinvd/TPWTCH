@@ -1,6 +1,7 @@
 #include "rules/pool.hpp"
 
 #include <algorithm>
+#include <functional>
 
 namespace tpw {
 namespace {
@@ -73,6 +74,22 @@ struct Compiler {
 
 bool Spell::worksIn(Text place) const { return std::find(in.begin(), in.end(), place) != in.end(); }
 
+namespace {
+bool isEventNode(Text t) {
+  for (const Text x : {w::onMove, w::onEnter, w::onLeave, w::onDies, w::onDamaged, w::onAttack, w::onGainLife, w::onTurnStart, w::onRoleSpell,
+                       w::onDraw, w::onCast, w::anyEvent})
+    if (t == x) return true;
+  return false;
+}
+// no parameter of another name in a tree
+bool readsOnly(const Value& t, Text param) {
+  const List* l = t.list();
+  if (!l) return true;
+  if (l->size() > 1 && (*l)[0].is(w::param)) return (*l)[1].is(param);
+  return std::all_of(l->begin(), l->end(), [&](const Value& x) { return readsOnly(x, param); });
+}
+}  // namespace
+
 Pool::Pool(LoadedPool given, const Json& catalog, std::shared_ptr<Texts> texts)
     : loaded_(std::move(given)), catalog_(catalog), texts_(std::move(texts)) {
   const LoadedPool& loaded = loaded_;
@@ -104,16 +121,34 @@ Pool::Pool(LoadedPool given, const Json& catalog, std::shared_ptr<Texts> texts)
       card->hasSummonRule = true;
       card->summonCondition = c.tree(*it, "condition");
       if (const auto m = it->find("materials"); m != it->end() && m->is_array())
-        for (const Json& x : *m) card->materials.push_back({c.text(x, "name"), c.tree(x, "where")});
+        for (const Json& x : *m) {
+          Slot s{c.text(x, "name"), c.tree(x, "where")};
+          s.alone = readsOnly(s.where, s.name);
+          card->materials.push_back(std::move(s));
+        }
     }
-    byId_[card->id.n] = card.get();
-    if (card->defaultSpell) byRef_[card->defaultSpell->ref.n] = card->defaultSpell.get();
+    const auto put = [](auto& list, Text key, auto* x) {
+      if (key.n >= list.size()) list.resize(key.n + 1);
+      list[key.n] = x;
+    };
+    put(byId_, card->id, card.get());
+    if (card->defaultSpell) put(byRef_, card->defaultSpell->ref, card->defaultSpell.get());
     for (const auto& list : card->spells)
-      for (const auto& s : list) byRef_[s->ref.n] = s.get();
+      for (const auto& s : list) put(byRef_, s->ref, s.get());
     for (const auto& s : card->spells[static_cast<int>(SpellKind::passive)])
       if (std::any_of(s->effect.begin(), s->effect.end(), holdsSpellsMap)) granters_.push_back(s.get());
     cards_.push_back(std::move(card));
   }
+  // the name of an event node as an argument: a map on it
+  const std::function<bool(const Json&)> namesEvent = [&](const Json& x) {
+    if (x.is_string()) return isEventNode(texts_->of(x.get<std::string>()));
+    if (!x.is_array() && !x.is_object()) return false;
+    std::size_t i = 0;
+    for (const Json& y : x)
+      if (!(x.is_array() && i++ == 0 && y.is_string()) && namesEvent(y)) return true;
+    return false;
+  };
+  for (const auto& [id, card] : loaded_.cards) mapsEvents_ = mapsEvents_ || namesEvent(card);
   for (const Json& n : catalog.at("nodes")) {
     auto& list = args_[texts_->of(n.at("id").get<std::string>()).n];
     for (const Json& a : n.at("args")) list.push_back(texts_->of(a.at("n").get<std::string>()));
@@ -141,12 +176,10 @@ const Json* Pool::source(const std::string& id) const {
   return it == loaded_.cards.end() ? nullptr : &it->second;
 }
 const Card* Pool::card(Text id) const {
-  const auto it = byId_.find(id.n);
-  return it == byId_.end() ? nullptr : it->second;
+  return id.n < byId_.size() ? byId_[id.n] : nullptr;
 }
 const Spell* Pool::spell(Text ref) const {
-  const auto it = byRef_.find(ref.n);
-  return it == byRef_.end() ? nullptr : it->second;
+  return ref.n < byRef_.size() ? byRef_[ref.n] : nullptr;
 }
 const std::vector<Text>& Pool::argNames(Text fn) const {
   static const std::vector<Text> none;

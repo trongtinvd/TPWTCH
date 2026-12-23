@@ -24,6 +24,7 @@ GitHub does the same on Linux and Windows for every push that touches this folde
 | `rules/` | the card pool ready to play, the evaluator of spell trees, the dictionary of maps, moves, triggers, damage, the stack, combat, the turn and the commands |
 | `nodes/` | one function per catalog node, grouped as in `js/engine/nodes/` |
 | `view/` | what one seat may see, as JSON: the view, the events, the commands open to a player; the card text in plain English |
+| `bot/` | the greedy bot |
 | `cli/` | the command line; the only part that reads files |
 | `tests/golden/` | the golden set: recorded games with the hash of the state after every command |
 | `tests/vectors.json` | inputs with the JS engine's answers, made from JS |
@@ -60,12 +61,19 @@ A spell tree is a `Value`: a list that starts with the name of its node, never c
 
 `tpwtch-cli view engine-cpp golden-004.json 150 "seat 0"` prints what seat 0 sees after 150 commands (also `all`, `"events 1"`, `"commands 0"`).
 
-## Compared with JS in four ways
+## The greedy bot
+
+`GreedyBot bot(pool, seed);` then `bot.choose(state, player, stop)` gives the commands it would send, best first. It plays on its own copy of the game, never on yours. The library has no clock: `stop` is asked after every command it tries, and `true` ends the thinking with the best move so far. With the last argument `true` the decision also says why (the note of a replay).
+
+`tpwtch-cli botgame REPLAY.json engine-cpp 29` lets two of them play a new game with the cards and decks of a replay and says how long they thought. The full greedy game with seed 29 (Full Pool decks, no deadline, 120 decisions, 3100 endings; 2026-12-23, the same machine): 381 s in JS, 10 s in C++; the slowest decision 41 s and 1 s.
+
+## Compared with JS in five ways
 
 | What | Command | Where |
 |---|---|---|
 | the golden games | `tpwtch-cli play engine-cpp` | `ctest` |
 | what each seat sees in the golden games: views, events, open commands, ids | `node tests/run.js --cpp-views=FILE`, then `tpwtch-cli views FILE engine-cpp` | `ctest` |
+| what the greedy bot decides in golden games: the commands, scores and reasoning | `node tests/run.js --cpp-bots=FILE`, then `tpwtch-cli bots FILE engine-cpp` | `ctest` |
 | what every JS test suite does: each command and spell node, with the state before it; what the seats see after every 5th command (`--step=1`: every one) | `node tests/run.js --cpp-suites=FILE`, then `tpwtch-cli suites FILE engine-cpp` | `ctest` |
 | new random games | `node tests/run.js --cpp-fuzz=DIR --fuzz=100 --seed=5000`, then `tpwtch-cli play engine-cpp DIR` | GitHub, 40 other games on every push |
 
@@ -73,4 +81,4 @@ So a new JS test tests both engines. Rare cases no game reaches stand in `tests/
 
 ## Not built yet
 
-The words of the log (`js/game/log-words.js`, made from the events of a seat alone), the bot, the Godot and browser builds.
+The words of the log (`js/game/log-words.js`, made from the events of a seat alone), the Godot and browser builds.

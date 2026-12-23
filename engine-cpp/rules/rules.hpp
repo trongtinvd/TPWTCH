@@ -215,6 +215,7 @@ class Rules {
   std::vector<Value> runSpell(const Spell& s, Ctx& ctx);
   Value eval(Ctx& c, const Value& tree);
   Value invoke(Ctx& c, const Dict& dict, Text name, const Args& a);
+  Value invoke(Ctx& c, const Dict* entry, Text name, const Args& a);
   // what a name means in a dictionary: fn = its own function, or map = the newest map
   struct Meaning {
     Function function = nullptr;
@@ -229,6 +230,8 @@ class Rules {
   const DictPtr& live() const { return live_; }
   const DictPtr& base() const { return base_; }
   DictPtr dictionary();
+  // whether something fits a material slot, worked out once for a state (nodes/cards.cpp): empty = not known yet
+  std::optional<bool>& slotFit(int controller, Ref card, std::size_t slot, Ref x);
   const std::vector<SpellNow>& spellsOf(Ref holder, SpellKind kind);
   const std::vector<Status>* statusesOf(Ref holder) const;
   std::vector<Status>& editStatuses(Ref holder);
@@ -334,7 +337,7 @@ class Rules {
   void setUp(const Json& cfg, const Json& decks);  // a new game: the decks, the opening hands, turn 1
   // a command of a player: {t: what, ..}. The empty text = done / legal; else why not, and nothing changed
   Text act(int player, const Record& command);
-  Text why(int player, const Record& command);
+  Text why(int player, const Record& command) { return why(player, command, nullptr); }
   void declareAttack(Ref attacker);
   bool canAttack(Ref x);
 
@@ -428,8 +431,10 @@ class Rules {
   void resolveStack();
   Text perform(const Record& step, Asker& asker);
   Text step(const Value& step, const List& answers, bool fixed);
-  Text tryStep(const Value& step);
-  Text whyAnswer(int p, const Record& cmd);
+  Text tryStep(const Value& step, bool* done);
+  // done: the command runs right after, so what a look at it would do twice is left to the run; true = it ran already
+  Text why(int p, const Record& cmd, bool* done);
+  Text whyAnswer(int p, const Record& cmd, bool tried);
   void answer(int p, const Record& cmd);
   Text whyBack(int p);
   void back(int p);
@@ -446,7 +451,7 @@ class Rules {
   void added(int p);
   void afterResolve();
   Text openFor(int p) const;
-  Text whyCommand(int p, Text t, const Record& cmd);
+  Text whyCommand(int p, Text t, const Record& cmd, bool* done);
   void run(int p, Text t, const Record& cmd);
   void pass(int p);
   // combat
@@ -473,7 +478,7 @@ class Rules {
     std::vector<MapRecord> maps;  // oldest first
   } dict_;
   bool building_ = false;
-  std::unordered_map<std::uint32_t, SpellsNow> printed_;
+  std::vector<std::unique_ptr<const SpellsNow>> printed_;  // by the number of the card id
   std::uint64_t ownVersion_ = 0;
   std::unordered_map<std::uint64_t, SpellsNow> own_;
   struct {
@@ -484,6 +489,8 @@ class Rules {
   std::uint64_t askVersion_ = 0;
   std::unordered_map<std::string, std::pair<DictPtr, Value>> asked_;
   std::vector<std::string> asking_;
+  std::uint64_t fitVersion_ = 0;
+  std::unordered_map<std::uint64_t, std::vector<std::optional<bool>>> fit_;
 
   friend void registerNodes(Rules& r);
   void add(std::string_view name, Function f);

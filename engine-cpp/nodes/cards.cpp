@@ -21,7 +21,9 @@ Rule ruleOf(Ctx& c, const List& xs) {
   return k && k->frame == w::extraDeckUnit && k->hasSummonRule ? Rule{o->id, k} : Rule{};
 }
 Params with(const Params& bound, Text slot, const Value& x) {
-  Params out = bound;
+  Params out;
+  out.reserve(bound.size() + 1);
+  out = bound;
   for (auto& [k, v] : out)
     if (k == slot) {
       v = List{x};
@@ -36,10 +38,21 @@ Ctx slots(const Ctx& c, const Rule& r, Params bound) {
   in.params = std::make_shared<Params>(std::move(bound));
   return in;
 }
-bool fits(Ctx& c, const Rule& r, std::size_t i, const Params& bound, const Value& x) {
+// c: with the slots filled so far (filled)
+bool fits(Ctx& c, const Rule& r, std::size_t i, const Value& x) {
+  const auto ask = [&] { return truthy(c.call(w::canFillSlot, {List{x}, List{r.id}, static_cast<double>(i + 1)})); };
+  // a watched run notes what it reads, and another dictionary may say something else
+  if (!r.card->materials[i].alone || c.watch || c.dict != c.rules->live() || !x.ref()) return ask();
+  if (const auto known = c.rules->slotFit(c.controller, r.id, i, *x.ref())) return *known;
+  const std::uint64_t version = c.st().version();
+  const bool out = ask();
+  if (c.st().version() == version) c.rules->slotFit(c.controller, r.id, i, *x.ref()) = out;
+  return out;
+}
+Ctx filled(const Ctx& c, const Params& bound) {
   Ctx in = c;
   in.materialsBound = std::make_shared<Params>(bound);
-  return truthy(in.call(w::canFillSlot, {List{x}, List{r.id}, static_cast<double>(i + 1)}));
+  return in;
 }
 // can slots i.. be filled with different objects of "from", so that every object of "must" is among them?
 bool fillable(Ctx& c, const Rule& r, const List& from, std::size_t i, const Params& bound, const List& must) {
@@ -50,8 +63,9 @@ bool fillable(Ctx& c, const Rule& r, const List& from, std::size_t i, const Para
   for (const Value& x : must) missing += !includes(used, x);
   if (i >= r.card->materials.size()) return missing == 0;
   if (missing > r.card->materials.size() - i) return false;
+  Ctx in = filled(c, bound);
   for (const Value& x : from)
-    if (!includes(used, x) && fits(c, r, i, bound, x) && fillable(c, r, from, i + 1, with(bound, r.card->materials[i].name, x), must))
+    if (!includes(used, x) && fits(in, r, i, x) && fillable(c, r, from, i + 1, with(bound, r.card->materials[i].name, x), must))
       return true;
   return false;
 }
@@ -172,8 +186,9 @@ void cardNodes(const Adder& add) {
     List out;
     for (std::size_t i = 0; i < list.size(); ++i) {
       List options;
+      Ctx in = filled(c, bound);
       for (const Value& x : from)
-        if (!includes(out, x) && fits(c, r, i, bound, x) && fillable(c, r, from, i + 1, with(bound, list[i].name, x), must))
+        if (!includes(out, x) && fits(in, r, i, x) && fillable(c, r, from, i + 1, with(bound, list[i].name, x), must))
           options.push_back(x);
       const List got = c.rules->choose(c, p, options, 1,
                                        {{w::kind, w::material},

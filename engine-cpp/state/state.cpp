@@ -51,6 +51,25 @@ Object& State::addObject(Object o) {
   return objects_.add(std::move(o));
 }
 
+void State::copyFrom(const State& o) {
+  if (clock_.open || texts_ != o.texts_) throw std::logic_error("a copy inside a trial or with other texts");
+  objects_.copyFrom(o.objects_);
+  index_ = o.index_;
+  zones_.copyFrom(o.zones_);
+  players_.copyFrom(o.players_);
+  piles_.copyFrom(o.piles_);
+  stack_.copyFrom(o.stack_);
+  pending_.copyFrom(o.pending_);
+  secrets_.copyFrom(o.secrets_);
+  choice_.copyFrom(o.choice_);
+  ap_.copyFrom(o.ap_);
+  turn_.copyFrom(o.turn_);
+  game_.copyFrom(o.game_);
+  events_ = o.events_;
+  config_ = o.config_;
+  touch();
+}
+
 State::Mark State::mark() {
   const Mark m{objects_.mark(), zones_.mark(), players_.mark(), piles_.mark(), stack_.mark(), pending_.mark(),
                secrets_.mark(), choice_.mark(), ap_.mark(),      turn_.mark(),  game_.mark(),  events_.size()};

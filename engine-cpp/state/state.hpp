@@ -220,6 +220,9 @@ class State {
   void changed() { touch(); }  // something a cached value may have read from the history
   void setConfig(Value v) { config_ = std::move(v); }  // at the setup only: not undone
 
+  // becomes a full copy of another game with the same table of texts (a bot's own game to try things in); no mark may be open
+  void copyFrom(const State& o);
+
   // ---- undo. Marks close in the opposite order they were opened, each by undoTo or keep
   struct Mark {
     Tracked<Object>::Mark objects;

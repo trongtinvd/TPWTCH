@@ -867,7 +867,8 @@ Text Rules::step(const Value& what, const List& answers, bool fixed) {
 
 // would a cast or an activation work? When it asks something, each single pick is tried: with none that works it is refused now,
 // not after the answer. Not looked into (= fine): the other player's questions, ones that tell something, several picks at once
-Text Rules::tryStep(const Value& what) {
+// done: when nothing is asked it stays done, and this is set
+Text Rules::tryStep(const Value& what, bool* done) {
   const Silent silent(*this);
   const int p = playerOf(field(*what.record(), w::p));
   int left = 24;
@@ -875,7 +876,13 @@ Text Rules::tryStep(const Value& what) {
     Choice q;
     {
       Trial trial(st);
-      if (const Text no = step(what, answers, false); no.n || !st.choice()) return no;
+      if (const Text no = step(what, answers, false); no.n || !st.choice()) {
+        if (!no.n && done && answers.empty()) {
+          trial.keep();
+          *done = true;
+        }
+        return no;
+      }
       q = *st.choice();
     }
     const List& options = *q.options.list();
@@ -914,7 +921,8 @@ List withoutLast(const Choice& c) {
 }
 }  // namespace
 
-Text Rules::whyAnswer(int p, const Record& cmd) {
+// tried: run it too, so that an error in it shows. A command is only looked at: it runs right after (act)
+Text Rules::whyAnswer(int p, const Record& cmd, bool tried) {
   if (!st.choice() || st.choice()->player != p) return w::choice;
   const Choice c = *st.choice();
   const List ids = *field(cmd, w::ids).list();
@@ -922,6 +930,7 @@ Text Rules::whyAnswer(int p, const Record& cmd) {
     if (!includes(*c.options.list(), x)) return w::answerOption;
   if (unique(ids).size() < ids.size()) return w::answerTwice;
   if (static_cast<double>(ids.size()) < c.min || static_cast<double>(ids.size()) > c.n) return w::answerCount;
+  if (!tried) return {};
   const Silent silent(*this);
   Trial trial(st);
   st.editChoice() = Maybe<Choice>::null();
@@ -994,9 +1003,9 @@ void Rules::cancel(int p) {
 }
 
 // ---- the commands of this file
-Text Rules::whyCommand(int p, Text t, const Record& cmd) {
-  if (t == w::cast || t == w::activate) return tryStep(stepRecord(p, t, cmd));
-  if (t == w::answer) return whyAnswer(p, cmd);
+Text Rules::whyCommand(int p, Text t, const Record& cmd, bool* done) {
+  if (t == w::cast || t == w::activate) return tryStep(stepRecord(p, t, cmd), wording ? nullptr : done);  // tried without words
+  if (t == w::answer) return whyAnswer(p, cmd, !done);
   if (t == w::back) return whyBack(p);
   if (t == w::cancel) return !st.choice() || st.choice()->player != p ? w::choice : canCancel() ? Text{} : w::cancel;
   if (t == w::attack) return whyAttack(p, cmd);

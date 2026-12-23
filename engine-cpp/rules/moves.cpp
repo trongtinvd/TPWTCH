@@ -210,7 +210,7 @@ int Rules::moveTo(Ctx& c, Ref id, Dest dest, Text by, Record as, Move* prepared)
     const Value arg = List{id, from.zone};
     const Args args(&arg, 1, true);
     if (leaves.map)
-      leaves.map->fn->call(c, args, Previous{leaves.map->parent.get(), w::whenMainLeaves});
+      leaves.map->fn->call(c, args, Previous{leaves.map, w::whenMainLeaves});
     else
       leaves.function(c, args);
   }

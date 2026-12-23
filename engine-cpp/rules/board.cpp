@@ -10,8 +10,10 @@ namespace tpw {
 Rules::Rules(std::shared_ptr<const Pool> pool, State& state)
     : st(state), pool(*pool), texts(pool->texts()), pool_(std::move(pool)) {
   base_ = std::make_shared<const Dict>();
-  live_ = std::make_shared<const Dict>(Dict{Dict::Kind::live, nullptr, {}, {}, nullptr, 0});
-  dict_.version = granted_.version = askVersion_ = ownVersion_ = ~std::uint64_t{0};
+  auto live = std::make_shared<Dict>();
+  live->kind = Dict::Kind::live;
+  live_ = std::move(live);
+  dict_.version = granted_.version = askVersion_ = ownVersion_ = fitVersion_ = ~std::uint64_t{0};
   const Adder adder = [this](std::string_view name, Function f) { add(name, f); };
   mathNodes(adder);
   flowNodes(adder);
@@ -33,6 +35,17 @@ void Rules::add(std::string_view name, Function f) {
   if (table_.size() <= t.n) table_.resize(t.n + 1, nullptr);
   if (table_[t.n]) throw std::logic_error("node registered twice: " + std::string(name));
   table_[t.n] = f;
+}
+
+std::optional<bool>& Rules::slotFit(int controller, Ref card, std::size_t slot, Ref x) {
+  if (fitVersion_ != st.version()) {
+    fit_.clear();
+    fitVersion_ = st.version();
+  }
+  auto& list = fit_[static_cast<std::uint64_t>(card.number()) << 40 ^ keyOf(x)];
+  const std::size_t i = slot * 3 + static_cast<std::size_t>(controller + 1);
+  if (i >= list.size()) list.resize(i + 1);
+  return list[i];
 }
 
 Text Rules::where(const Place& p) {

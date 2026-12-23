@@ -64,12 +64,16 @@ class StatusMap : public MapFunction {
 }  // namespace
 
 const SpellsNow& Rules::printedSpells(Text cardId) {
-  const auto [it, isNew] = printed_.try_emplace(cardId.n);
-  if (isNew)
+  if (cardId.n >= printed_.size()) printed_.resize(cardId.n + 1);
+  auto& known = printed_[cardId.n];
+  if (!known) {
+    auto list = std::make_unique<SpellsNow>();
     if (const Card* c = pool.card(cardId))
       for (int k = 0; k < kKinds; ++k)
-        for (const auto& s : c->spells[k]) it->second[static_cast<std::size_t>(k)].push_back({s.get(), 0});
-  return it->second;
+        for (const auto& s : c->spells[k]) (*list)[static_cast<std::size_t>(k)].push_back({s.get(), 0});
+    known = std::move(list);
+  }
+  return *known;
 }
 
 SpellsNow Rules::sorted(const std::vector<std::pair<const Spell*, int>>& list) const {
@@ -332,6 +336,7 @@ DictPtr Rules::dictionary() {
                         l.spell->desc.n ? Value(l.spell->desc) : Value(), Value(), l.spell->effect[i], {}, true});
       }
   }
+  if (d->parent) link(d);
   dict_ = {st.version(), d, std::move(maps)};
   return d;
 }

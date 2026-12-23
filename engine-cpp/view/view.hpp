@@ -29,6 +29,10 @@ class Views : public Wording {
   Value idFor(int seat, const Value& x) { return refOf(seat, false, x); }
   Value real(int seat, const Value& x);
 
+  // for notes about a game, as somebody who sees everything reads them: a name, an answer ("picks Havnis for Merrli: Fusion")
+  std::string nameFor(const Value& x) { return name(x, kEverybody); }
+  std::string answered(const Choice& c, const List& ids) { return answerWords(c, ids, c.player, kEverybody, {}); }
+
   // Wording
   Value expr(const Value& tree, bool swapped, bool names) override;
   Value said(const Choice& c, const List& ids, int player) override;

@@ -278,7 +278,7 @@ bool fits(const Shape& s, const Record& cmd) {  // every field of its command, n
 }
 }  // namespace
 
-Text Rules::why(int p, const Record& cmd) {
+Text Rules::why(int p, const Record& cmd, bool* done) {
   const Value t = field(cmd, w::t);
   const auto shape = std::find_if(shapes().begin(), shapes().end(), [&](const Shape& s) { return t.is(s.t); });
   if (shape == shapes().end()) return w::command;
@@ -312,8 +312,8 @@ Text Rules::why(int p, const Record& cmd) {
   }
   // asking changes nothing: working out targets may use the random generator
   const std::uint32_t rng = st.game().rng;
-  const Text no = whyCommand(p, *t.text(), cmd);
-  if (st.game().rng != rng) st.editGame().rng = rng;
+  const Text no = whyCommand(p, *t.text(), cmd, done);
+  if (!(done && *done) && st.game().rng != rng) st.editGame().rng = rng;
   return no;
 }
 
@@ -345,12 +345,17 @@ void Rules::pass(int p) {
   log({{w::type, w::windowClosed}, {w::kind, kind}});
 }
 
+// an error undoes the whole command
 Text Rules::act(int p, const Record& cmd) {
-  if (const Text no = why(p, cmd); no.n) return no;
-  const Text t = *field(cmd, w::t).text();
+  Trial trial(st);
   const int n = st.game().cmds ? *st.game().cmds : 0;
   st.editGame().cmdAt = n;  // every event says which command it came from
-  if (t == w::pass) {
+  bool done = false;
+  if (const Text no = why(p, cmd, &done); no.n) return no;
+  const Text t = *field(cmd, w::t).text();
+  if (done) {
+    // a cast or activation that asked nothing
+  } else if (t == w::pass) {
     pass(p);
   } else if (t == w::draw) {
     drawByRule(p, tpw::whole(num(st.config(w::drawAction))), w::draw, w::action);
@@ -378,6 +383,7 @@ Text Rules::act(int p, const Record& cmd) {
   if (!(t == w::surrender) && !(t == w::leave) && !(t == w::continue_)) flow();
   st.editGame().cmdAt = Maybe<int>::null();
   st.editGame().cmds = n + 1;
+  trial.keep();
   return {};
 }
 

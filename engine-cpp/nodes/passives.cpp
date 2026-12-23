@@ -55,6 +55,17 @@ Value statPassive(Ctx& c, const Args& a) {
 }
 
 // passiveMap(what, name, to)
+// is one of these things what the call is about (its first argument)? held may change while an argument is worked out: a copy then
+bool touches(const List& held, Ctx& c, const Args& a) {
+  const auto in = [](const List& xs, const Value& v) {
+    const List* l = v.list();
+    return l ? std::any_of(l->begin(), l->end(), [&](const Value& x) { return includes(xs, x); }) : !v.isNull() && !v.is(Text{}) && includes(xs, v);
+  };
+  if (a.quoted()) return in(held, a.raw(0));
+  const List xs = held;
+  return in(xs, c.arg(a, 0));
+}
+
 struct PassiveMap : MapFunction {
   KeptPtr k;
   Text name;
@@ -74,8 +85,7 @@ struct PassiveMap : MapFunction {
   }
   Value call(Ctx& c, const Args& a, const Previous& previous) const override {
     if (!a.size()) return previous(c, a);
-    const List xs = held(), about = c.set(a, 0);
-    if (std::none_of(about.begin(), about.end(), [&](const Value& x) { return includes(xs, x); })) return previous(c, a);
+    if (!touches(held(), c, a)) return previous(c, a);
     Ctx in = k->ctx;
     Thunk before{&c, &a, previous, false, {}};
     const CallArgs args{&c, &a, &c.rules->pool.argNames(name)};

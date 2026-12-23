@@ -35,6 +35,7 @@ struct Spell {
 struct Slot {
   Text name;
   Value where;
+  bool alone = false;  // it reads no other slot: whether a card fits does not depend on the ones picked before
 };
 struct Card {
   Text id, name, art, frame;
@@ -69,6 +70,8 @@ class Pool {
   bool grantsSpells(const Spell* s) const;
   // does a tree only read the game, and ask nobody (a failed check in a then is worth a note)
   bool onlyReads(const Value& tree) const;
+  // could a map change what an event node says? Then a trigger is always asked in full
+  bool mapsEvents() const { return mapsEvents_; }
   bool anyGrants() const { return !granters_.empty(); }
 
  private:
@@ -76,10 +79,11 @@ class Pool {
   Json catalog_;
   std::shared_ptr<Texts> texts_;
   std::vector<std::unique_ptr<Card>> cards_;
-  std::unordered_map<std::uint32_t, const Card*> byId_;
-  std::unordered_map<std::uint32_t, const Spell*> byRef_;
+  std::vector<const Card*> byId_;  // by the number of the text
+  std::vector<const Spell*> byRef_;
   std::unordered_map<std::uint32_t, std::vector<Text>> args_;
   std::vector<const Spell*> granters_;
+  bool mapsEvents_ = false;
   std::unordered_set<std::uint32_t> notOnlyReading_;  // the nodes that act, ask or make something random
 };
 

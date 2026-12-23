@@ -44,7 +44,38 @@ void Rules::pend(const Spell& s, Pending p) {
   list.push_back(std::move(p));
 }
 
+namespace {
+bool placeIs(const Record& e, Text side, const Value& word);
+bool wasOn(const Record& e, Text side, const Value& word) {  // word: not worked out yet, so only a plain one says something
+  return (!word.isNull() && !word.text()) || placeIs(e, side, word);
+}
+// Could a trigger with this "when" fire at the event? Read from the names of its event nodes alone, so most triggers are left out
+// before anything is worked out; "true" is only a maybe
+bool mayFire(const Value& when, const Record& e) {
+  const List* t = when.list();
+  const Text* name = t && !t->empty() ? (*t)[0].text() : nullptr;
+  if (!name) return true;
+  if (*name == w::anyEvent) return std::any_of(t->begin() + 1, t->end(), [&](const Value& x) { return mayFire(x, e); });
+  const Value type = field(e, w::type);
+  const auto arg = [&](std::size_t i) { return i < t->size() ? (*t)[i] : Value(); };
+  if (*name == w::onMove) return type.is(w::move) && wasOn(e, w::from, arg(2)) && wasOn(e, w::to, arg(3));
+  if (*name == w::onEnter) return type.is(w::move) && !wasAt(e, w::from, w::board) && wasAt(e, w::to, w::board);
+  if (*name == w::onLeave) return type.is(w::move) && wasAt(e, w::from, w::board) && !wasAt(e, w::to, w::board);
+  if (*name == w::onDies) return type.is(w::move) && wasAt(e, w::from, w::board) && wasAt(e, w::to, w::gy);
+  if (*name == w::onDraw) return type.is(w::move) && field(e, w::as).is(w::draw);
+  if (*name == w::onCast) return type.is(w::move) && wasAt(e, w::to, w::stack);
+  if (*name == w::onDamaged) return type.is(w::damage);
+  if (*name == w::onAttack) return type.is(w::attack);
+  if (*name == w::onGainLife) return type.is(w::life);
+  if (*name == w::onTurnStart) return type.is(w::turnStart);
+  if (*name == w::onRoleSpell) return type.is(w::roleSpell);
+  return true;
+}
+}  // namespace
+
 void Rules::match(const Event& e, Matched& done, const std::function<Place(const Object&)>& placeOf) {
+  const bool always = pool.mapsEvents();
+  const auto could = [&](const Spell& s) { return !s.when.isNull() && (always || mayFire(s.when, *e)); };
   const auto fires = [&](const Spell& s, Ref self, int controller, const Object* card) {
     Ctx c = context(controller);
     c.self = Value::of(self);
@@ -71,12 +102,12 @@ void Rules::match(const Event& e, Matched& done, const std::function<Place(const
     const Text at = where(placeOf(o));
     if (!at.n) continue;
     const auto& now = spellsOf(o.id, SpellKind::trigger);
-    if (!now.empty()) {
+    if (std::any_of(now.begin(), now.end(), [&](const SpellNow& x) { return could(*x.spell); })) {
       const std::vector<SpellNow> spells = now;  // a map that ends or opens may change the list
       for (std::size_t i = 0; i < spells.size(); ++i) {
         const Spell& s = *spells[i].spell;
         const std::tuple key{keyOf(o.id), s.ref.n, 0};
-        if (s.when.isNull() || done.contains(key) || !worksAt(s, isSummon(&o) ? w::board : w::hand, at)) continue;
+        if (!could(s) || done.contains(key) || !worksAt(s, isSummon(&o) ? w::board : w::hand, at)) continue;
         const int c = controllerOf(o.id);
         if (!fires(s, o.id, c, isCard(&o) ? &o : nullptr) || !usable(o.id)) continue;
         done.insert(key);
@@ -87,7 +118,7 @@ void Rules::match(const Event& e, Matched& done, const std::function<Place(const
     // a default spell with a "when" is cast as a trigger: the card itself goes on the stack
     const Card* card = isCard(&o) ? cardOf(o) : nullptr;
     const Spell* s = card ? card->defaultSpell.get() : nullptr;
-    if (!s || s->when.isNull()) continue;
+    if (!s || !could(*s)) continue;
     const std::tuple key{keyOf(o.id), s->ref.n, 0};
     if (done.contains(key) || !worksAt(*s, w::hand, at)) continue;
     const int c = controllerOf(o.id);
@@ -115,7 +146,7 @@ void Rules::match(const Event& e, Matched& done, const std::function<Place(const
       for (const Status& m : by) {
         const std::tuple key{keyOf(self), s.ref.n, m.seq};
         const int who = m.map && m.map->controller ? *m.map->controller : c;
-        if (s.when.isNull() || done.contains(key) || !fires(s, self, who, nullptr)) continue;
+        if (!could(s) || done.contains(key) || !fires(s, self, who, nullptr)) continue;
         done.insert(key);
         if (st.secrets() && m.secret) openSecrets({*m.secret});
         pending(s, self, static_cast<int>(i), who, false, m.seq ? Maybe<int>(m.seq) : Maybe<int>());
@@ -130,7 +161,7 @@ void Rules::match(const Event& e, Matched& done, const std::function<Place(const
     for (std::size_t i = 0; i < spells.size(); ++i) {
       const Spell& s = *spells[i].spell;
       const std::tuple key{keyOf(self), s.ref.n, 0};
-      if (s.when.isNull() || done.contains(key) || !fires(s, self, p, nullptr)) continue;
+      if (!could(s) || done.contains(key) || !fires(s, self, p, nullptr)) continue;
       done.insert(key);
       pending(s, self, static_cast<int>(i), p);
     }

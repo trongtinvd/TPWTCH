@@ -62,13 +62,46 @@ std::string jsText(const Value& v, const Texts& texts) {
 
 // ---- the dictionary
 DictPtr extend(const DictPtr& below, Text name, std::shared_ptr<const MapFunction> fn) {
-  return std::make_shared<const Dict>(Dict{Dict::Kind::map, below, name, {}, std::move(fn), below->names | Dict::bit(name)});
+  auto d = std::make_shared<Dict>();
+  d->kind = Dict::Kind::map;
+  d->parent = below;
+  d->name = name;
+  d->fn = std::move(fn);
+  d->names = below->names | Dict::bit(name);
+  return d;
 }
 DictPtr extendAlias(const DictPtr& below, Text name, Text to) {
-  return std::make_shared<const Dict>(Dict{Dict::Kind::alias, below, name, to, nullptr, below->names | Dict::bit(name)});
+  auto d = std::make_shared<Dict>();
+  d->kind = Dict::Kind::alias;
+  d->parent = below;
+  d->name = name;
+  d->to = to;
+  d->names = below->names | Dict::bit(name);
+  return d;
+}
+void link(const DictPtr& newest) {
+  std::size_t n = 0, size = 8;
+  for (const Dict* d = newest.get(); d->parent; d = d->parent.get()) ++n;
+  while (size < n * 2 + 1) size *= 2;
+  auto index = std::make_unique<Dict::Index>();
+  index->slots.resize(size);
+  std::vector<const Dict*> last(size);  // the oldest entry seen so far of the name in that slot
+  for (const Dict* d = newest.get(); d->parent; d = d->parent.get()) {
+    std::size_t i = d->name.n * 0x9e3779b1u >> 7 & (size - 1);
+    while (index->slots[i] && index->slots[i]->name != d->name) i = (i + 1) & (size - 1);
+    if (index->slots[i])
+      last[i]->nextSame = d;
+    else
+      index->slots[i] = d;
+    last[i] = d;
+    d->linked = true;
+  }
+  newest->index = std::move(index);
 }
 
-Value Previous::operator()(Ctx& c, const Args& a) const { return c.rules->invoke(c, *older, name, a); }
+Value Previous::operator()(Ctx& c, const Args& a) const {
+  return map->linked ? c.rules->invoke(c, map->nextSame, name, a) : c.rules->invoke(c, *map->parent, name, a);
+}
 
 Rules::Meaning Rules::lookup(const Dict* d, Text name) {
   DictPtr held;  // the game dictionary lives at least as long as this search
@@ -96,6 +129,14 @@ Rules::Meaning Rules::lookup(const Dict* d, Text name) {
 
 bool Rules::mapped(const DictPtr& dict, Text name) { return lookup(dict.get(), name).map != nullptr; }
 
+// the entry of a linked dictionary for this name; null = as it is without maps
+Value Rules::invoke(Ctx& c, const Dict* entry, Text name, const Args& a) {
+  if (entry && entry->kind == Dict::Kind::map) return entry->fn->call(c, a, Previous{entry, name});
+  if (entry) return invoke(c, *entry, name, a);  // another name for something
+  const Function f = name.n < table_.size() ? table_[name.n] : nullptr;
+  if (!f) throw RuleError("unknown node " + texts.str(name));
+  return f(c, a);
+}
 Value Rules::invoke(Ctx& c, const Dict& dict, Text name, const Args& a) {
   const Dict* d = &dict;
   DictPtr held;
@@ -103,10 +144,11 @@ Value Rules::invoke(Ctx& c, const Dict& dict, Text name, const Args& a) {
     held = dictionary();  // a function may change the state, and with it the game dictionary: this one stays until it is done
     d = held.get();
   }
+  if (d->index) return invoke(c, d->names & Dict::bit(name) ? d->index->find(name) : nullptr, name, a);
   const Meaning m = d->names & Dict::bit(name) || d->kind == Dict::Kind::map || d->kind == Dict::Kind::alias
                         ? lookup(d, name)
                         : Meaning{name.n < table_.size() ? table_[name.n] : nullptr, nullptr};
-  if (m.map) return m.map->fn->call(c, a, Previous{m.map->parent.get(), name});
+  if (m.map) return m.map->fn->call(c, a, Previous{m.map, name});
   if (!m.function) throw RuleError("unknown node " + texts.str(name));
   return m.function(c, a);
 }

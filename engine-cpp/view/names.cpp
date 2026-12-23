@@ -123,7 +123,7 @@ std::string Views::answerWords(const Choice& c, const List& ids, int p, int seat
   if (trigger.record())
     asker = field(*trigger.record(), w::self_);
   else if (field(step, w::kind).is(w::resolve))
-    asker = Value(st.stack().front());
+    asker = st.stack().empty() ? Value() : Value(st.stack().front());  // empty: worded after it resolved (a bot's note)
   else if (command.record())
     asker = truthy(field(*command.record(), w::card)) ? field(*command.record(), w::card) : field(*command.record(), w::obj);
   const std::string who = up(playerName(p, seat)), s = seat == p ? "" : "s";

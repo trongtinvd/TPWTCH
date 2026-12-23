@@ -318,6 +318,42 @@ const CppFiles = (function () {
     return out;
   }
 
+  // ---- what the greedy bot decides (engine-cpp/cli/bots.cpp): every "step" commands of a game two bots take over a copy of it and play
+  // "turns" commands, with all the time they want. Each decision whole: the ranked commands, the counts, the scores and the reasoning
+  function bots(rep, loaded, step, turns) {
+    const out = [];
+    let i = 0;
+    Replay.play(rep, {
+      loaded,
+      each: st => {
+        const k = i++;
+        if (k % step !== step - 1 || st.result) return;
+        const s = Stack.copy(st),
+          two = [0, 1].map(p => GreedyBot.create({ seed: k * 2 + p, deadlineMs: Infinity, now: () => 0 })),
+          said = [];
+        for (let n = 0; n < turns && !s.result; n++) {
+          const p = s.choice ? s.choice.player : s.turn.priority,
+            d = two[p].choose(s, p);
+          if (d.note) delete d.note.ms;
+          said.push({
+            p,
+            ranked: d.ranked,
+            planned: !!d.planned,
+            capped: d.capped,
+            tried: d.tried,
+            endings: d.endings,
+            score: d.score == null ? null : d.score,
+            base: d.base == null ? null : d.base,
+            note: d.note || null,
+          });
+          if (!d.cmd || Turn.act(s, p, d.cmd)) break;
+        }
+        out.push({ at: k, said });
+      },
+    });
+    return out;
+  }
+
   // ---- what the test suites do, for the C++ engine to do again (engine-cpp/cli/suites.cpp): every command (Turn.act) and every spell
   // tree a suite runs (Engine.run), with the state before it, what it gave and the hash after it. The suites reach the rare cases no
   // random game does. Lines: {pool: number, cards: [the loaded cards]} once for each pool, then {name, pool, state, events, .., hash}.
@@ -445,5 +481,5 @@ const CppFiles = (function () {
     };
     return { suite: name => (suite = name), count };
   }
-  return { catalog, vectors, states, record, views, seen, whole };
+  return { catalog, vectors, states, record, views, bots, seen, whole };
 })();
