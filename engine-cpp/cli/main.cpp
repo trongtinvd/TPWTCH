@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <stdexcept>
 #include <string>
 
@@ -18,6 +19,7 @@
 #include "core/canon.hpp"
 #include "core/hash.hpp"
 #include "core/random.hpp"
+#include "view/text.hpp"
 
 namespace fs = std::filesystem;
 using tpw::Json;
@@ -75,6 +77,32 @@ int vectors(const fs::path& dir) {
       eq(file + ", card " + id, it == pool.cards.end() ? "not loaded" : tpw::hex(tpw::fnv(tpw::canon(it->second))),
          hash.get<std::string>());
       ++cards;
+    }
+  }
+  // the words of every card, and of random trees
+  for (const auto& [file, want] : v.at("texts").items()) {
+    const Json j = readJson(golden / file), &src = j.contains("replay") ? j["replay"] : j;
+    tpw::LoadOptions o;
+    o.types = &src.at("types");
+    const auto pool = tpw::loadPool(src.at("cards"), catalog, o);
+    std::map<std::string, const Json*> loaded, source;
+    for (const auto& [id, c] : pool.cards) loaded[id] = &c;
+    for (const Json& c : src.at("cards")) source[c.at("id").get<std::string>()] = &c;
+    for (const auto& [name, cards] : {std::pair{"loaded", &loaded}, std::pair{"source", &source}}) {
+      const tpw::CardText text(catalog, [cards = cards](const std::string& id) {
+        const auto it = cards->find(id);
+        return it == cards->end() ? nullptr : it->second;
+      });
+      for (const auto& [id, hash] : want.at(name).items()) {
+        const Json& c = *cards->at(id);
+        const std::string all = tpw::plainText(Json{text.card(c), text.typeLine(c)}) + tpw::canon(text.boxes(c));
+        check.eq(file + ", the text of " + id + " (" + name + ")", tpw::hex(tpw::fnv(all)), hash.get<std::string>());
+      }
+      if (file == "pool.json" && name == std::string("source"))
+        for (const Json& x : v.at("trees")) {
+          check.eq("the words of " + x[0].dump(), text.expr(x[0]), x[1].is_null() ? "(none)" : x[1].get<std::string>());
+          check.eq("for the foe, the words of " + x[0].dump(), text.expr(text.swapped(x[0])), x[2].is_null() ? "(none)" : x[2].get<std::string>());
+        }
     }
   }
   return check.report(std::to_string(cards) + " cards of " + std::to_string(v.at("golden").size()) + " golden files", cards > 0);

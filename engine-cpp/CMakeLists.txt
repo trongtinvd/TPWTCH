@@ -16,7 +16,8 @@ add_library(tpwtch STATIC
   rules/pool.cpp rules/eval.cpp rules/board.cpp rules/targets.cpp rules/stats.cpp rules/known.cpp
   rules/moves.cpp rules/triggers.cpp rules/damage.cpp rules/stack.cpp rules/combat.cpp rules/turn.cpp
   nodes/math.cpp nodes/flow.cpp nodes/sets.cpp nodes/values.cpp nodes/history.cpp nodes/cards.cpp nodes/passives.cpp
-  nodes/choices.cpp nodes/statuses.cpp nodes/actions.cpp)
+  nodes/choices.cpp nodes/statuses.cpp nodes/actions.cpp
+  view/text.cpp)
 target_include_directories(tpwtch PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(tpwtch SYSTEM PUBLIC third_party)
 if(MSVC)

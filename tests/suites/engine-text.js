@@ -22,6 +22,13 @@ Tests.add('engine-text', () => {
     'Target foe summon loses all its spells until it leaves the board'
   );
 
+  // drawing from an empty deck (2026-12-23: the foe's text failed)
+  eq(
+    'text: no loss by an empty deck, for you and for the foe',
+    [me, foe].map(p => ex(['passiveMap', p, 'whenCannotDraw', v(0)])),
+    ["You don't lose by drawing from an empty deck", "Your foe doesn't lose by drawing from an empty deck"]
+  );
+
   // modes (owner 2026-12-17 playtest, Kitkallos: both modes read "1:", their always-true condition)
   eq(
     'text: modes: an always-offered mode shows only what it does; a conditional one says when',

@@ -12,10 +12,24 @@ const CppFiles = (function () {
       acting: C.ACTS,
       random: C.RANDOM,
       engineRules: C.ENGINE_RULES,
+      frames: Object.fromEntries(
+        C.FRAMES.map(f => [
+          f,
+          {
+            label: C.FRAME_LABELS[f],
+            where: C.whereFor(f).in || null,
+            effect: C.defaultEffect(f),
+            power: C.POWER_FRAMES.includes(f),
+            summon: C.SUMMON_FRAMES.includes(f),
+          },
+        ])
+      ),
       nodes: C.NODES.map(n => ({
         id: n.id,
         cat: n.cat,
         ret: n.ret,
+        label: n.label,
+        text: n.text, // its words (js/engine/text.js)
         args: n.args.map(a => {
           const o = {};
           for (const k of ['n', 'kind', 't', 'opts', 'opt', 'tail', 'rest']) if (a[k] !== undefined) o[k] = a[k];
@@ -77,6 +91,35 @@ const CppFiles = (function () {
       });
     });
   }
+  // ---- card text (engine-cpp/view/text.cpp): the hash of every card's text, type line and boxes, as loaded and as written (capsules
+  // still in it); random trees with their words, as their player reads them and as the other one does
+  const words = cards =>
+    Object.fromEntries(
+      cards.map(c => {
+        const o = { pool: cards },
+          t = EngineText.card(c, o);
+        return [c.id, Replay.fnv(JSON.stringify([t.text, t.typeLine]) + Replay.canon(EngineText.boxes(c, o)))];
+      })
+    );
+  function trees(cards, n) {
+    const r = Fuzz.rng(77),
+      pool = Object.fromEntries(cards.map(c => [c.id, c])),
+      ids = cards.map(c => c.id),
+      by = f => cards.filter(c => c.token && c.frame === f).map(c => c.id),
+      out = [];
+    while (out.length < n) {
+      let tree = Fuzz.gen(r, r.pick(['action', 'num', 'set', 'action', 'str']), 0, {
+        tokens: { unit: by('summonUnit'), ench: by('summonEnchantment') },
+        spellIds: ids,
+        checkIds: [],
+      });
+      if (!Array.isArray(tree)) continue;
+      tree = JSON.parse(JSON.stringify(tree)); // a missing card id is null there too
+      const as = p => Targets.worded({ controller: 0, state: { pool } }, p, tree);
+      out.push([tree, as(0), as(1)]);
+    }
+    return out;
+  }
   // golden: [{file, cards, types}]
   function vectors(golden) {
     const texts = ['', 'a', 'ab', '{"a":1}', 'é', '\u2019', '\u{1F409}', 'line\nfeed'],
@@ -101,6 +144,13 @@ const CppFiles = (function () {
         return [seed, Array.from({ length: 8 }, () => Board.random(st) * 4294967296), st.rng];
       }),
       loader: loaderCases(),
+      texts: Object.fromEntries(
+        golden.map(g => {
+          const r = EngineLoader.load(g.cards, { types: g.types });
+          return [g.file, { loaded: words(Object.values(r.cards)), source: words(g.cards) }];
+        })
+      ),
+      trees: trees(golden[0].cards, 800),
       golden: Object.fromEntries(
         golden.map(g => {
           const r = EngineLoader.load(g.cards, { types: g.types });

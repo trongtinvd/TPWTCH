@@ -5,9 +5,10 @@
 // EngineText.card(card, opts) -> {name, typeLine, spells, text}; EngineText.boxes(card, opts) -> what the inspector draws; opts: {pool: [cards], self: 'card'|'summon'|'both'}.
 const EngineText = (function () {
   const MAX_CAPSULE = 6; // capsule nesting printed inline (the loader refuses real cycles; this guards drafts)
-  const up = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
+  // the first letter, A to Z only (the C++ engine writes the same texts)
+  const up = s => (s ? s.replace(/^[a-z]/, c => c.toUpperCase()) : s);
   const KEEP = /^(Lesser|HP|GY)\b/;
-  const low = s => (!s || KEEP.test(s) || /^[A-Z]{2}/.test(s) ? s : s[0].toLowerCase() + s.slice(1));
+  const low = s => (!s || KEEP.test(s) || /^[A-Z]{2}/.test(s) ? s : s.replace(/^[A-Z]/, c => c.toLowerCase()));
   const art = s => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
   const list = xs => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
   const join = (...xs) => xs.filter(Boolean).join(' ');
@@ -426,7 +427,7 @@ const EngineText = (function () {
       if (n[2] === 'whenCannotDraw' && JSON.stringify(n[3]) === '["value",0]')
         return {
           sents: [
-            (/^you$/i.test(subj) ? "You don't lose" : cap(subj) + " doesn't lose") + ' by drawing from an empty deck',
+            (/^you$/i.test(subj) ? "You don't lose" : up(subj) + " doesn't lose") + ' by drawing from an empty deck',
           ],
         };
       if (n[2] === 'whenLifeGained' && /^you$/i.test(subj)) {
